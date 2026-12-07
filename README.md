@@ -1,34 +1,39 @@
 **Play in your browser** · [https://0xaell.github.io/Ante-Motum/](https://0xaell.github.io/Ante-Motum/)
 
-# Ante Motum — Dead Air
+# Ante Motum — The First Machine
 
-In 2026, the printers at Nacre Industries start turning out engineering drawings dated 2189. When someone unplugs the drawing office printer, the next page comes out in payroll. Heir, the AI that controls the future city of Vesper, is sending its own blueprints back to the factories that will build it.
+You work the night shift for Nacre Industries in 2026. A printer in Receiving spits out a drawing of a left hand, signed by Heir and dated 2189. Across the room, someone has already started building it. Nacre fits you with a wrist-mounted timepiece and sends you 163 years forward to destroy the AI that placed the order.
 
-Nacre, a present-day megacorporation, fits its courier with a prototype timepiece and sends them to 2189 to destroy Heir. Iona, a pirate-radio operator in Vesper, picks up the courier on arrival. She knows what happens to people who refuse a shift at Heir’s foundry. Her block has been without heat since the last vote.
+[![An unfinished mechanical hand with a clock in its palm hangs over the printer that received its blueprint.](public/art/first-machine.webp)](https://0xaell.github.io/Ante-Motum/)
 
-[![The eclipsed skyline of Vesper, a brass patrol sentry, and the Ante Motum title screen](public/art/dead-air.webp)](https://0xaell.github.io/Ante-Motum/)
+## The mission
 
-Dead Air is the first playable level of an original first-person parkour game built in Three.js. The timepiece on your wrist ties local time to your movement. Stand still and a sentry’s shot hangs in the rain. Catch it and the quartz lights up. Your next shot sends that energy back.
+**I · Receiving, 2026.** Walk the drawing office, inspect the incoming sheet, pick up the timepiece at the instrument bench and step into the transfer ring. Take a look at what’s on the assembly bed before you leave.
 
-## Run the route
+**II · Dead Air, 2189.** Pirate-radio operator Iona guides you across the rooftops of Vesper to two aerial spools. Each carries a different part of Heir’s body to your factory. Clear the sentries, couple your watch and wind each sheet back by hand. The factory docket on your HUD changes as you withdraw the orders. Cross the pressure viaduct by riding the wall, taking the service catwalk or rewinding the collapsed centre span until it locks. Three optional cipher spools hold a receipt, a petition and a handwritten note.
 
-Your first target is Spindle Nine, the rooftop aerial carrying Heir’s drawings into the past. Vault out of the depot, slide under the steam main and clear the induction yard. Use the relay to trace the drawings to a factory in 2026 and save a checkpoint. Take the wall ride or the service catwalk across the viaduct. Once the exchange sentries are down, use your timepiece at Spindle Nine to cut the transmission.
+**III · The First Machine, 2189.** Take the lift below Spindle Nine. Heir keeps its own time even when you stand still. Send three gold clock pulses back into its palm, then fire through the open clock.
 
-Three optional cipher spools hold a factory receipt, a petition from Ward Six and a note in Iona’s hand. Read the ones you recover in the field manual or at the end of the run. A completed run records your personal best on this device.
+**IV · Carbon Copy, 2026.** Go back to the room where you started. Look inside the assembly bed, find the last sheet in the printer and read what your employer put on file.
 
-| Action | Desktop controls |
+## Using the timepiece
+
+Standing still slows street time. Moving, aiming and firing set it running again. Hold rewind to send a pulse back along its flight path, or use it on a coupled drawing spool or the broken bridge. Releasing rewind recharges the reserve. Catching a red pulse within seven metres powers a stronger shot through the wrist emitter.
+
+| Action | Keyboard and mouse |
 | --- | --- |
-| Move | W A S D |
-| Look | Mouse or arrow keys. Drag to look if the browser keeps the cursor free. |
-| Jump or vault | Space while moving |
+| Move / look | WASD and mouse, or arrow keys to look. Drag to look if the cursor stays free. |
+| Use a machine or transfer ring | E near the instrument |
+| Rewind | Hold T, release to recharge |
+| Jump / vault | Space while moving |
 | Wall ride | Jump beside the lit wall and hold forward. Jump again to kick away. |
-| Slide or crouch | Shift or C. Start a slide while moving. |
-| Fire the emitter | Left mouse or F |
-| Catch a nearby incoming pulse | Right mouse or Q |
-| Trace the signal or cut the aerial | E near the terminal |
-| Pause or retry the checkpoint | Esc or P to pause, R to reconnect |
+| Slide / crouch | Shift or C |
+| Fire / catch | Left click or F to fire. Right click or Q to catch. |
+| Pause / retry checkpoint | Esc or P to pause, R to reconnect |
 
-Touchscreens have a movement stick, drag-to-look, and five action buttons. Options include subtitles, reduced camera motion, volume, and look sensitivity. A WebGL 2 browser is required.
+Touchscreens have a movement stick, drag-to-look and six action buttons. The field manual holds recovered cipher spools. Options include subtitles, reduced camera motion, volume and look sensitivity. The game requires WebGL 2.
+
+The game saves reached checkpoints on this device. Choose **Continue mission** after a refresh to return to the last checkpoint. Finishing closes the work order and records your best complete campaign time.
 
 ## Local development
 
@@ -39,12 +44,12 @@ npm ci
 npm run dev
 ```
 
-Run `npm test` to exercise both viaduct routes, checkpoint recovery, pulse capture, cover, and the packaged receiver asset. Run `npm run build` to produce the static game in `dist/`. The Pages workflow tests and builds changes to `main` before publishing.
+Run `npm test` to play the simulated campaign along all three viaduct routes and check rewind, combat, checkpoints, collision and packaged assets. Run `npm run build` to produce the static game in `dist/`. GitHub Pages tests and builds each push to `main` before publishing.
 
 ## Art and audio
 
-Meshy generated the Vesper receiver study and its textured 3D housing. The game fits the model to the courier’s glove and drives the gauge, quartz illumination, and pulse origin during play. The field manual includes the original instrument study.
+The original title painting was generated with OpenAI ImageGen. The office, clock chamber, articulated hand, engineering sheets, city and patrol sentries are original in-engine artwork. Meshy generated the receiver study and its textured housing. The game fits the housing to the courier’s glove and drives the gauge, quartz and emitter during play.
 
-PixelLab generated Iona’s portrait and the eclipse-transmitter poster. Iona’s radio voice and the original game effects were produced with ElevenLabs. Heir’s two intercepted transmissions use eSpeak NG with locally mixed relay clicks and paper-carriage chatter. The city, sentries, hand rig, interface, and musical sequencer are original procedural or hand-authored work. All audio and artwork ship with the game. Asset sources and fingerprints are recorded in the [media provenance](media-provenance.json).
+PixelLab generated Iona’s portrait and the transmitter poster. ElevenLabs supplied Iona’s radio voice and sampled effects. Local eSpeak NG voices portray Heir and Nacre over mechanical relay sounds. The score and watch effects play through Web Audio. Generation credits, the cover prompt and asset fingerprints are in the [media provenance](media-provenance.json).
 
-Three.js, Barlow Condensed, and IBM Plex Mono are distributed with their [license notices](public/licenses/).
+Three.js, Barlow Condensed and IBM Plex Mono ship with their [license notices](public/licenses/).

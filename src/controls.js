@@ -11,6 +11,7 @@ export class Controls {
     this.stick = { x: 0, y: 0 };
     this.touchFire = false;
     this.touchDuck = false;
+    this.touchRewind = false;
     this.mouseFire = false;
     this.pointerLocked = false;
     this.handledPause = -1000;
@@ -75,7 +76,7 @@ export class Controls {
   }
   clear() {
     this.keys.clear();
-    this.mouseFire = this.touchFire = this.touchDuck = false;
+    this.mouseFire = this.touchFire = this.touchDuck = this.touchRewind = false;
     this.drag = null;
     this.stick = { x: 0, y: 0 };
     const knob = document.querySelector('#stick div');
@@ -121,6 +122,7 @@ export class Controls {
         'KeyF',
         'KeyE',
         'KeyQ',
+        'KeyT',
         'KeyC',
         'ControlLeft',
         'ControlRight',
@@ -157,6 +159,7 @@ export class Controls {
         this.touchDuck ||
         ['KeyC', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'].some((n) => this.keys.has(n)),
       fire: this.mouseFire || this.touchFire || this.keys.has('KeyF'),
+      rewind: this.touchRewind || this.keys.has('KeyT'),
     };
   }
   bindTouch() {
@@ -233,6 +236,9 @@ export class Controls {
           case 'catch':
             this.run.catchPulse();
             break;
+          case 'rewind':
+            this.touchRewind = true;
+            break;
           case 'use':
             this.run.use();
             break;
@@ -242,6 +248,7 @@ export class Controls {
         b.addEventListener(name, () => {
           if (b.dataset.action === 'fire') this.touchFire = false;
           if (b.dataset.action === 'slide') this.touchDuck = false;
+          if (b.dataset.action === 'rewind') this.touchRewind = false;
         });
     });
   }

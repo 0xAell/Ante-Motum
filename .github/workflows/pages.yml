@@ -1,4 +1,4 @@
-name: Build and publish Dead Air
+name: Build and publish Ante Motum
 
 on:
   push:

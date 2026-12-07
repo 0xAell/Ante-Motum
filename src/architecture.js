@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { roofs, obstacles, relay, uplink, spools, signs, fans, rails } from './course.js';
+import { drawingTexture, face, Kit } from './foundry-art.js';
 
 const color = {
   iron: '#29303d',
@@ -291,15 +292,19 @@ export function makeStation(point, final) {
   parts.box(0, 0.23, z - 0.04, 1.03, 0.65, 0.15, color.oxide);
   parts.finish();
   g.position.set(point.x, point.y, point.z);
-  const active = final
-    ? stationReadout('HEIR / BLUEPRINTS', '2189 → 2026', 'SENDING TO NACRE', '#ffc18c')
-    : stationReadout('INDUCTION RELAY', 'CARRIER 09', 'AWAITING TRACE', '#9fecdb');
+  const active = stationReadout(
+    'HEIR / 2189 → 2026',
+    final ? '02 OPTIC' : '01 HAND',
+    'TAP OUTGOING PLATE',
+    '#ffc18c',
+  );
+  const winding = stationReadout('NACRE / COUPLED', 'WIND BACK', 'RETRACT THE DRAWING', '#9fecdb');
   const complete = final
-    ? stationReadout('SPINDLE NINE', 'LINK CUT', 'NO CARRIER', '#aebbb5')
-    : stationReadout('SOURCE LOCATED', 'SPINDLE 09', 'DESTINATION 2026', '#9fecdb');
-  const display = new T.Mesh(new T.PlaneGeometry(.92, .48), active);
+    ? stationReadout('OPTICAL ARRAY VOID', 'LIFT OPEN', 'DESCEND TO THE CORE', '#aebbb5')
+    : stationReadout('LEFT HAND VOID', 'ORDER CUT', '2026 / PART WITHDRAWN', '#9fecdb');
+  const display = new T.Mesh(new T.PlaneGeometry(0.92, 0.48), active);
   display.name = final ? 'Aerial readout' : 'Relay readout';
-  display.position.set(0, .24, .042);
+  display.position.set(0, 0.24, 0.042);
   g.add(display);
   const ring = new T.Mesh(
     new T.TorusGeometry(0.43, 0.035, 6, 28),
@@ -313,7 +318,18 @@ export function makeStation(point, final) {
   );
   core.position.y = 1.24;
   g.add(core);
-  return { g, ring, core, display, active, complete };
+  const paper = face(
+    g,
+    0,
+    1.23,
+    0.08,
+    0.55,
+    0.72,
+    drawingTexture(final ? 'eye' : 'hand'),
+    [0, -0.08, 0.08],
+  );
+  paper.name = final ? 'Optic transfer sheet' : 'Hand transfer sheet';
+  return { g, ring, core, display, paper, active, winding, complete };
 }
 
 export function createArchitecture(scene) {
@@ -322,6 +338,20 @@ export function createArchitecture(scene) {
     gate = new T.Group(),
     gateKit = maker(gate);
   const tx = new T.Vector3();
+  const span = new T.Group();
+  span.name = 'Counterweight span';
+  span.position.set(0, 0.76, -73.69);
+  const deck = new Kit(span);
+  for (const x of [-1.53, 1.53]) {
+    deck.box(x, -0.2, -5.7, 0.19, 0.38, 11.45, '#495355');
+    deck.box(x, -0.018, -5.69, 0.08, 0.033, 11.42, '#8ed8bd', true);
+  }
+  for (let i = 0; i < 24; i++) {
+    deck.box(0, -0.088, -0.22 - i * 0.48, 3.2, 0.17, 0.45, i % 5 ? '#6d7470' : '#b98759');
+    for (const x of [-1.2, 1.2]) deck.box(x, 0.003, -0.22 - i * 0.48, 0.09, 0.015, 0.19, '#dbc395');
+  }
+  deck.finish();
+  scene.add(span);
   function roofPart(p) {
     const w = p.r - p.l,
       d = p.s - p.n,
@@ -474,6 +504,7 @@ export function createArchitecture(scene) {
     placard(scene, { x, y, z: z + 0.101, w, h, headline, code });
   }
   signs.forEach((v) => signStand(...v));
+  signStand(2.64, 2.1, -72.2, 2.28, 0.81, 'REWIND SPAN', 'NACRE / COUNTERWEIGHT');
   wallPoster(scene, kit, 6.1, 2.84, -8.9, 2.15, 2.87, -0.18);
   wallPoster(scene, kit, -6.85, 3.25, -54.6, 1.6, 2.13, 0.24);
   // The uplink is a split ring aerial with a suspended copper spindle.
@@ -562,11 +593,10 @@ export function createArchitecture(scene) {
     update(dt, run) {
       t += dt;
       gate.visible = !run.unlocked;
-      const severed = run.mode === 'won';
+      span.rotation.x = -0.5 * Math.PI * (1 - run.spanLift);
+      const severed = run.plates === 2;
       aerialLights.visible = finalUnit.core.visible = finalUnit.ring.visible = !severed;
-      relayUnit.display.material = run.unlocked ? relayUnit.complete : relayUnit.active;
-      finalUnit.display.material = severed ? finalUnit.complete : finalUnit.active;
-      broadcastTime = severed ? broadcastTime + dt : 0;
+      broadcastTime = severed ? broadcastTime + Math.abs(dt) : 0;
       broadcast.visible = severed && broadcastTime < 3.8;
       if (broadcast.visible)
         waves.forEach((m, i) => {
@@ -579,6 +609,12 @@ export function createArchitecture(scene) {
           }
         });
       for (const [i, u] of [relayUnit, finalUnit].entries()) {
+        const tapped = i === run.plates && !!run.transfer;
+        u.display.material = run.plates > i ? u.complete : tapped ? u.winding : u.active;
+        u.paper.visible = run.plates <= i;
+        const travel = tapped ? run.transfer.progress : (((t * 0.29) % 1) + 1) % 1;
+        u.paper.position.set(-0.47 + travel * 0.94, 0.96 + travel * 0.68, 0.15);
+        u.paper.rotation.z = 0.16 - travel * 0.27;
         u.ring.rotation.y = t * 0.63 + i;
         u.core.rotation.y = -t * 1.3;
         u.core.rotation.z = t * 0.48;

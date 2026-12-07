@@ -1,9 +1,9 @@
 import './style.css';
-import { View } from './scene.js';
 import { Run } from './run.js';
 import { Controls } from './controls.js';
 import { Sound, lines } from './sound.js';
-import { relay, uplink, section, spools } from './course.js';
+import { spools } from './course.js';
+import { acts, assignment, plateNames, SEALS } from './mission.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app'),
@@ -34,19 +34,24 @@ const options = Object.assign(
   },
   read('options', {}),
 );
-let record = read('fastest-seconds', null),
+const slotKey = 'first-machine/checkpoint';
+let saved = read(slotKey, null);
+if (!Run.validSave(saved)) saved = null;
+let record = read('first-machine/best-seconds', null),
   screen = '',
   panelReturn = 'title',
   view,
   control,
   radioId = null;
-let finishCard = null;
+let finishCard = null,
+  opening = false;
 let noticeTime = 0,
   hitTime = 0,
   damageTime = 0,
   uiClock = 0,
   lastHint = '',
-  displayTime = 0;
+  displayTime = 0,
+  chapterTime = 0;
 const run = new Run(onEvent),
   sound = new Sound(options, (id) => {
     radioId = id;
@@ -73,13 +78,15 @@ function captions() {
   const show = line && options.subtitles && !screen;
   toggle(caption, !show);
   if (show) {
-    caption.classList.toggle('intercept', line.speaker === 'Heir');
+    caption.classList.toggle('intercept', line.speaker !== 'Iona');
+    label(caption.querySelector('.heir-stamp'), line.speaker === 'Nacre' ? 'N' : 'H');
     label($('#radio-speaker'), line.speaker.toUpperCase());
-    label($('#radio-channel'), line.speaker === 'Heir' ? '/ INTERCEPT' : '/ DISPATCH');
+    label(
+      $('#radio-channel'),
+      { Heir: '/ INTERCEPT', Nacre: '/ FIELD ISSUE', Iona: '/ DISPATCH' }[line.speaker],
+    );
     label($('#subtitle'), line.text);
   }
-  const call = $('#ending-call');
-  if (call) toggle(call, !(screen === 'won' && radioId === 'silence' && options.subtitles));
   $('#radio-preview').classList.toggle('playing', !!radioId);
 }
 function saveOptions() {
@@ -93,6 +100,10 @@ function saveOptions() {
 }
 function mode() {
   app.dataset.mode = run.mode;
+  app.dataset.zone = run.zone;
+  label($('#start-label'), saved ? 'Continue mission' : 'Begin mission');
+  toggle($('#new-run'), !saved);
+  toggle($('#jump-card'), !(chapterTime > 0 && run.mode === 'playing'));
   toggle(menu, run.mode !== 'title');
   toggle(hud, run.mode === 'title');
   toggle($('#touch'), !(run.mode === 'playing' && control?.touch));
@@ -172,14 +183,41 @@ function addRecoveredSpools(body) {
   }
   body.append(archive);
 }
-function start() {
-  if (!view) return;
+async function start(useSave = false) {
+  if (opening) return;
   closePanel();
   sound.suspend(false);
   sound.clearRadio();
-  sound.setRunning(true);
+  sound.unlock();
   control.enter();
-  run.start();
+  if (!view) {
+    opening = true;
+    menu.inert = true;
+    $('#boot').hidden = false;
+    try {
+      const { View } = await import('./scene.js');
+      view = new View(canvas, options);
+    } catch (err) {
+      console.error(err);
+      control.release();
+      $('#start').disabled = true;
+      showPanel(
+        'graphics',
+        'RECEIVER OFFLINE',
+        'Graphics unavailable',
+        'Check the connection and use a browser with WebGL 2 and hardware acceleration enabled.',
+        null,
+        [['Try again', () => location.reload()]],
+      );
+      return;
+    } finally {
+      opening = false;
+      menu.inert = !!screen;
+      $('#boot').hidden = true;
+    }
+  }
+  sound.setRunning(true);
+  if (!useSave || !saved || !run.continueFrom(saved)) run.start();
   mode();
   updateHUD();
 }
@@ -207,7 +245,9 @@ function fieldManual(from) {
         ['Look around', 'Drag the right side'],
         ['Leap, vault, wall ride', 'Jump beside a lit wall'],
         ['Duck under a main', 'Slide while moving'],
-        ['Fire, catch or link', 'Labeled action buttons'],
+        ['Catch / fire a pulse', 'Tap Catch / Fire'],
+        ['Wind back a sheet or pulse', 'Hold Rewind'],
+        ['Use a machine', 'Use near its marker'],
       ]
     : [
         ['Move / look', ['W A S D', 'Mouse']],
@@ -215,7 +255,8 @@ function fieldManual(from) {
         ['Slide / crouch', ['Shift', 'C']],
         ['Fire pulse', ['LMB', 'F']],
         ['Catch a nearby pulse', ['RMB', 'Q']],
-        ['Trace or cut the signal', ['E']],
+        ['Hold to wind back time', ['T']],
+        ['Use a machine or transfer ring', ['E']],
         ['Keyboard look', ['← →', '↑ ↓']],
         ['Pause / retry checkpoint', ['Esc', 'R']],
       ];
@@ -230,7 +271,7 @@ function fieldManual(from) {
   title.textContent = 'Vesper phase receiver';
   const instructions = document.createElement('p');
   instructions.textContent =
-    'Nacre’s wrist unit slows the street when you stand still. The dial rises as you move. Catch a pulse within 7 m to overcharge your next shot.';
+    'Stand still to slow the street. Hold rewind to send drawings and pulses back to their source. Release it to recharge. Catch a red pulse within 7 m to power your next shot.';
   copy.append(title, instructions);
   plate.append(image, copy);
   body.append(plate, list(bindings));
@@ -239,7 +280,7 @@ function fieldManual(from) {
     'manual',
     'NACRE INDUSTRIES / FIELD ORDERS / 2026',
     'Field manual',
-    'Destroy Heir in 2189. First, cut the aerial sending its blueprints to our factories in 2026. Iona at Vesper Radio can trace the signal.',
+    'You work nights for Nacre Industries, a megacorporation. Heir is sending its own blueprints back to your factory. Pick up your watch in Receiving, withdraw the hand and optic drawings in Vesper, then destroy the clock in its palm.',
     body,
     [['Back', back]],
   );
@@ -278,9 +319,16 @@ function pauseMenu() {
   const sp = run.collected.filter(Boolean).length;
   showPanel(
     'pause',
-    'CARRIER ON HOLD',
+    'NACRE / TIME HELD',
     'Paused',
-    section(run.player.z) + ' · ' + duration(run.elapsed, true) + ' · ' + sp + '/3 cipher spools',
+    acts[run.zone][1] +
+      ' · ' +
+      acts[run.zone][2] +
+      ' · ' +
+      duration(run.elapsed, true) +
+      ' · ' +
+      sp +
+      '/3 spools',
     null,
     [
       ['Resume', resume],
@@ -305,6 +353,7 @@ function titleScreen() {
   sound.setRunning(false);
   sound.clearRadio();
   run.prepare();
+  chapterTime = 0;
   closePanel();
   mode();
   $('#start').focus({ preventScroll: true });
@@ -323,6 +372,13 @@ function notice(msg, length = 2.4) {
   noticeTime = length;
   $('#notice').style.opacity = '1';
 }
+function chapter() {
+  const [roman, title, year] = acts[run.zone];
+  label($('#jump-card small'), 'ACT ' + roman + ' / ' + year);
+  label($('#jump-card strong'), title);
+  chapterTime = options.comfort ? 1.4 : 2.05;
+  mode();
+}
 function onEvent(name, arg) {
   if (view) view.event(name, arg);
   if (name === 'radio') {
@@ -335,12 +391,48 @@ function onEvent(name, arg) {
       finishCard = null;
       lastHint = '';
       noticeTime = hitTime = damageTime = 0;
-      notice('Nacre jump · 2026 → 2189', 3.4);
+      sound.setZone(run.zone);
+      chapter();
+      break;
+    case 'zone':
+      sound.clearRadio();
+      sound.setZone(run.zone);
+      noticeTime = 0;
+      lastHint = '';
+      chapter();
+      break;
+    case 'drawing':
+      notice('Plate 01 · left hand. Issued in 2189, received in 2026.', 3.7);
+      break;
+    case 'equip':
+      notice('Timepiece fitted · transfer ring online', 2.6);
+      break;
+    case 'withdraw':
+      notice('2026 · ' + plateNames[arg - 1] + ' withdrawn from production', 3.6);
+      break;
+    case 'span':
+      notice('The counterweights catch. The span is locked.', 2.4);
+      break;
+    case 'tap':
+      notice(
+        'Receiver coupled · hold ' + (control.touch ? 'Rewind' : 'T') + ' to wind the sheet back',
+        2.5,
+      );
+      break;
+    case 'seal':
+      notice(arg ? 'Clock seal broken · ' + arg + ' left' : 'Clock exposed · fire into the palm', 2.6);
+      break;
+    case 'coreBreak':
+      sound.clearRadio();
+      notice('Heir’s clock has stopped · return ring online', 3.5);
       break;
     case 'restart':
       sound.clearRadio();
+      sound.setZone(run.zone);
+      chapterTime = 0;
+      mode();
       lastHint = '';
-      notice(arg ? 'Checkpoint restored' : 'Carrier reconnected', 1.6);
+      notice('Watch synchronised · ' + acts[run.zone][1], 1.6);
       break;
     case 'emptyCatch':
       notice('Face an incoming pulse when it gets close.', 1.25);
@@ -352,10 +444,9 @@ function onEvent(name, arg) {
       notice('Spool recovered · ' + spools[arg].title, 3);
       break;
     case 'checkpoint':
-      notice(
-        arg === 1 ? 'Signal traced to 2026 · checkpoint saved' : 'Exchange reached · checkpoint saved',
-        2.0,
-      );
+      saved = run.snap;
+      write(slotKey, saved);
+      if (run.zone === 'roofs' && arg === 2) notice('Exchange reached · checkpoint saved', 1.7);
       break;
     case 'notice':
       notice(arg);
@@ -383,23 +474,23 @@ function onEvent(name, arg) {
       break;
     case 'win': {
       control.release();
+      saved = null;
+      write(slotKey, null);
+      sound.clearRadio();
       mode();
       const better = record === null || run.elapsed < record;
       if (better) {
         record = run.elapsed;
-        write('fastest-seconds', record);
+        write('first-machine/best-seconds', record);
       }
       const body = document.createElement('div');
-      const call = document.createElement('p');
-      call.id = 'ending-call';
-      call.hidden = true;
-      call.textContent = 'Iona · “' + lines.silence.text + '”';
       body.append(
-        call,
         list(
           [
             ['Run time', duration(run.elapsed, true)],
             ['Personal best', duration(record, true)],
+            ['Drawings withdrawn', run.plates + ' / 2'],
+            ['Pulses reversed to source', String(run.returns)],
             ['Cipher spools', run.collected.filter(Boolean).length + ' / 3'],
             ['Pulses caught', String(run.caught)],
             ['Reconnects', String(run.deaths)],
@@ -411,12 +502,12 @@ function onEvent(name, arg) {
       finishCard = () =>
         showPanel(
           'won',
-          'SPINDLE NINE / LINK SEVERED',
-          'Dead air.',
-          'Back in 2026, the printers stop halfway down the page. Your watch holds the last signal it picked up. Heir’s core is still ticking beneath the exchange.',
+          'NACRE / 2026 / ORDER CLOSED',
+          'The last sheet.',
+          'The printer stamps VOID where Heir’s signature used to be. Across the glass, its cradle is empty. You take off the watch. Only the clock above the door is still ticking.',
           body,
           [
-            ['Run again', start],
+            ['Replay mission', () => start()],
             ['Title screen', titleScreen],
           ],
         );
@@ -424,18 +515,30 @@ function onEvent(name, arg) {
     }
   }
 }
-function hint() {
+function hint(job) {
   const p = run.player,
     t = control.touch;
+  const use = t ? 'Use' : 'E',
+    wind = t ? 'Hold Rewind' : 'Hold T';
+  if (run.zone === 'foundry' || run.zone === 'return') {
+    if (run.near(job[2])) return [use, job[4]];
+    return [
+      t ? 'Left stick' : 'W A S D',
+      t ? 'Move · drag on the right to look' : 'Move · mouse or arrow keys to look',
+    ];
+  }
+  if (run.zone === 'core') {
+    if (run.coreDestroyed) return run.near(job[2]) ? [use, job[4]] : null;
+    return run.seals ? [wind, 'Return a gold pulse to its source'] : [t ? 'Fire' : 'LMB / F', job[4]];
+  }
+  if (run.transfer) return run.near(job[2], 8) ? [wind, job[4]] : ['↗', 'Return to the coupled spool'];
   if (run.catchCandidate()) return [t ? 'Catch' : 'RMB / Q', 'Catch the incoming pulse'];
-  if (!run.unlocked && run.near(relay))
-    return run.remaining(1)
-      ? [t ? 'Fire' : 'LMB / F', 'Clear the two yard sentries']
-      : [t ? 'Use' : 'E', 'Trace Heir’s transmission'];
-  if (run.unlocked && run.near(uplink))
-    return run.remaining(2)
-      ? [t ? 'Fire' : 'LMB / F', 'Clear the exchange sentries']
-      : [t ? 'Use' : 'E', 'Cut Heir’s link to 2026'];
+  if (run.near(job[2]))
+    return run.plates < 2 && run.remaining(run.plates + 1)
+      ? [t ? 'Fire' : 'LMB / F', 'Clear the sentries']
+      : [use, job[4]];
+  if (run.unlocked && !run.spanLatched && p.z < -66 && p.z > -83 && Math.abs(p.x) < 5.5)
+    return [wind, 'Wind the fallen span back onto its piers'];
   if (p.z > 3.2)
     return [
       t ? 'Left stick' : 'W A S D',
@@ -458,34 +561,53 @@ function hint() {
 function updateHUD() {
   if (run.mode === 'title') return;
   label($('#timer'), duration(run.elapsed, true));
-  label($('#section'), section(run.player.z));
-  label(
-    $('#objective'),
-    !run.unlocked
-      ? run.player.z > -37
-        ? 'Trace Heir’s signal at the induction relay'
-        : run.remaining(1)
-          ? 'Clear yard sentries · ' + (2 - run.remaining(1)) + '/2'
-          : 'Trace the transmission to 2026'
-      : run.player.z > -109
-        ? 'Reach Heir’s aerial at Spindle Nine'
-        : run.remaining(2)
-          ? 'Clear exchange sentries · ' + (3 - run.remaining(2)) + '/3'
-          : 'Cut Heir’s link to 2026',
-  );
+  const job = assignment(run),
+    [roman, act, year] = acts[run.zone];
+  const conflict = run.zone === 'roofs' || run.zone === 'core';
+  app.dataset.equipped = String(run.equipped);
+  app.dataset.combat = String(conflict);
+  app.classList.toggle('reversing', run.rewinding);
+  label($('#section'), job[0]);
+  label($('#act-label'), roman + ' / ' + act.toUpperCase() + ' · ' + year);
+  label($('#objective'), job[1]);
+  toggle($('#origin-ledger'), !conflict);
+  const docket = run.coreDestroyed ? 3 : run.plates;
+  label($('#origin-state'), ['Printing hand', 'Printing optic', 'Awaiting clock', 'Order void'][docket]);
+  [...$('.plate-stamps').children].forEach((stamp, i) => stamp.classList.toggle('void', i < docket));
+  const bar = $('#draw-progress');
+  toggle(bar, !run.transfer);
+  if (run.transfer) {
+    label(
+      bar.firstElementChild,
+      plateNames[run.plates] + ' · ' + Math.round((1 - run.transfer.progress) * 100) + '% withdrawn',
+    );
+    bar.querySelector('b').style.transform = 'scaleX(' + (1 - run.transfer.progress) + ')';
+  }
+  label($('#reserve-value'), Math.round(run.reserve * 100) + '%');
+  $('.wind-reserve b').style.transform = 'scaleX(' + run.reserve + ')';
   const f = Math.round(run.flow * 100);
-  label($('#flow-value'), String(f).padStart(2, '0') + '%');
+  label($('#flow-value'), run.rewinding ? 'REV' : String(f).padStart(2, '0') + '%');
   [...$('#flow-meter').children].forEach((i, k) =>
     i.classList.toggle('on', k < Math.max(1, Math.round(run.flow * 16))),
   );
   document
     .querySelectorAll('.integrity i')
     .forEach((x, i) => x.classList.toggle('out', i >= run.health));
-  $('#reticle').classList.toggle('target', !!run.aimHit(run.eye(), run.sight(), true).enemy);
+  const aim = run.aimHit(run.eye(), run.sight(), true);
+  $('#reticle').classList.toggle('target', !!aim.enemy || aim.core);
   $('#reticle').classList.toggle('can-catch', !!run.catchCandidate());
-  label($('#charge-state'), run.charge ? 'Overcharged' : 'Pulse online');
-  label($('#collection'), run.collected.filter(Boolean).length + ' / 3 cipher spools');
-  const h = hint(),
+  label(
+    $('#charge-state'),
+    run.rewinding
+      ? 'Winding back'
+      : run.charge
+        ? 'Overcharged'
+        : conflict
+          ? 'Pulse online'
+          : 'Synchronised',
+  );
+  label($('#collection'), conflict ? run.plates + ' / 2 drawings withdrawn' : 'Origin year 2026');
+  const h = hint(job),
     id = h?.join(' ') || '';
   if (lastHint !== id || (h && $('#hint').hidden)) {
     lastHint = id;
@@ -495,19 +617,25 @@ function updateHUD() {
       label($('#hint span'), h[1]);
     }
   }
-  const target = run.unlocked ? uplink : relay,
+  const target = job[2],
     dist = Math.round(Math.hypot(target.x - run.player.x, target.z - run.player.z));
   const wp = $('#waypoint'),
-    proj = view.project({ ...target, y: target.y + 2.4 });
+    proj = view.project({
+      ...target,
+      y: target.y + (run.zone === 'roofs' ? 2 : run.zone === 'core' && !run.coreDestroyed ? 0.72 : 0.83),
+    });
   toggle(wp, !proj.visible || dist < 3 || run.mode !== 'playing');
   if (!wp.hidden) {
     wp.style.left = proj.x * 100 + '%';
     wp.style.top = proj.y * 100 + '%';
-    label(wp.lastElementChild, (run.unlocked ? 'AERIAL' : 'RELAY') + ' · ' + dist + 'm');
+    label(wp.lastElementChild, job[3] + ' · ' + dist + 'm');
   }
 }
 function escape() {
-  if (screen === 'manual' || screen === 'options') back();
+  if (screen === 'new') {
+    closePanel();
+    $('#start').focus();
+  } else if (screen === 'manual' || screen === 'options') back();
   else if (screen === 'pause') resume();
   else if (run.mode === 'playing') pause();
 }
@@ -521,12 +649,24 @@ function confirm() {
     return true;
   }
   if (!screen && run.mode === 'title') {
-    start();
+    start(!!saved);
     return true;
   }
   return false;
 }
-$('#start').onclick = start;
+$('#start').onclick = () => start(!!saved);
+$('#new-run').onclick = () =>
+  showPanel(
+    'new',
+    'NACRE / PERSONNEL',
+    'Start a new mission?',
+    'This replaces the current checkpoint with a new shift in 2026.',
+    null,
+    [
+      ['Continue current mission', () => start(true)],
+      ['Start over', () => start()],
+    ],
+  );
 $('#manual').onclick = () => fieldManual('title');
 $('#menu-options').onclick = () => settings('title');
 $('#mute').onclick = () => {
@@ -549,8 +689,7 @@ $('#radio-preview').onclick = () => {
   }
   sound.unlock();
   sound.clearRadio();
-  sound.radio('arrival');
-  sound.radio('order');
+  sound.radio('trace');
 };
 for (let i = 0; i < 16; i++) $('#flow-meter').append(document.createElement('i'));
 [5, 11, 7, 18, 13, 21, 7, 15, 22, 8, 13, 5].forEach((h, i) => {
@@ -573,66 +712,52 @@ document.addEventListener('keydown', (e) => {
   }
 });
 saveOptions();
-try {
-  view = new View(canvas, options);
-  control = new Controls(canvas, run, options, { pause, escape, confirm });
-  app.classList.toggle('touching', control.touch);
-  mode();
-  const frame = (now) => {
-    const raw = Math.max(0, (now - displayTime) / 1000);
-    displayTime = now;
-    const dt = Math.min(0.12, raw);
-    if (run.mode === 'playing') {
-      const input = control.sample(),
-        steps = Math.max(1, Math.ceil(dt / (1 / 90)));
-      for (let i = 0; i < steps; i++) run.tick(dt / steps, input);
-    }
-    view.render(dt, run, raw);
-    if (run.mode === 'won' && finishCard && view.finaleTime >= 2.55) {
-      const show = finishCard;
-      finishCard = null;
-      show();
-    }
-    const live = run.mode !== 'paused' && run.mode !== 'dead';
-    if (live) sound.update(dt, run.flow, run.mode === 'playing');
-    if (run.mode === 'playing') {
-      noticeTime -= dt;
-      hitTime -= dt;
-      damageTime -= dt;
-      $('#notice').style.opacity = String(Math.max(0, Math.min(1, noticeTime * 3.5)));
-      $('#hit-mark').style.opacity = String(Math.max(0, Math.min(1, hitTime * 9)));
-      $('#damage-flash').style.opacity = options.comfort ? '0' : String(Math.max(0, damageTime * 1.85));
-    } else $('#damage-flash').style.opacity = '0';
-    uiClock += dt;
-    if (uiClock > 0.075) {
-      uiClock = 0;
-      updateHUD();
-    }
-    requestAnimationFrame(frame);
-  };
-  displayTime = performance.now();
-  view.render(0, run);
-  $('#boot').hidden = true;
+control = new Controls(canvas, run, options, { pause, escape, confirm });
+app.classList.toggle('touching', control.touch);
+mode();
+const frame = (now) => {
+  const raw = Math.max(0, (now - displayTime) / 1000);
+  displayTime = now;
+  const dt = Math.min(0.12, raw);
+  if (run.mode === 'playing') {
+    const input = control.sample(),
+      steps = Math.max(1, Math.ceil(dt / (1 / 90)));
+    for (let i = 0; i < steps; i++) run.tick(dt / steps, input);
+  }
+  view?.render(dt, run, raw);
+  if (run.mode === 'won' && finishCard && view.finaleTime >= 2.55) {
+    const show = finishCard;
+    finishCard = null;
+    show();
+  }
+  const live = run.mode !== 'paused' && run.mode !== 'dead';
+  if (live) sound.update(dt, run.flow, run.mode === 'playing', run.zone === 'foundry' && !run.introStep);
+  if (run.mode === 'playing') {
+    chapterTime = Math.max(0, chapterTime - dt);
+    toggle($('#jump-card'), chapterTime === 0);
+    noticeTime -= dt;
+    hitTime -= dt;
+    damageTime -= dt;
+    $('#notice').style.opacity = String(Math.max(0, Math.min(1, noticeTime * 3.5)));
+    $('#hit-mark').style.opacity = String(Math.max(0, Math.min(1, hitTime * 9)));
+    $('#damage-flash').style.opacity = options.comfort ? '0' : String(Math.max(0, damageTime * 1.85));
+  } else $('#damage-flash').style.opacity = '0';
+  uiClock += dt;
+  if (uiClock > 0.075) {
+    uiClock = 0;
+    updateHUD();
+  }
   requestAnimationFrame(frame);
-  canvas.addEventListener('webglcontextlost', (e) => {
-    e.preventDefault();
-    if (run.mode === 'playing') pause();
-    $('#boot').hidden = false;
-    $('#boot').textContent = 'Graphics connection lost. Waiting for recovery…';
-  });
-  canvas.addEventListener('webglcontextrestored', () => {
-    $('#boot').hidden = true;
-  });
-} catch (err) {
-  console.error(err);
+};
+displayTime = performance.now();
+$('#boot').hidden = true;
+requestAnimationFrame(frame);
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  if (run.mode === 'playing') pause();
+  $('#boot').hidden = false;
+  $('#boot').textContent = 'Graphics connection lost. Waiting for recovery…';
+});
+canvas.addEventListener('webglcontextrestored', () => {
   $('#boot').hidden = true;
-  $('#start').disabled = true;
-  showPanel(
-    'graphics',
-    'RECEIVER OFFLINE',
-    'Graphics unavailable',
-    'Enable hardware acceleration or open this page in a browser with WebGL 2 support.',
-    null,
-    [['Try again', () => location.reload()]],
-  );
-}
+});

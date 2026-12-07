@@ -38,10 +38,10 @@ export class Runner {
       landKick: 0,
     });
   }
-  tick(dt, input, unlocked, event) {
+  tick(dt, input, unlocked, event, geometry = solids) {
     const active = (b) => b.type !== 'gate' || !unlocked;
     const clear = (x, y, z, h) =>
-      !solids.some((b) => active(b) && overlaps(x, z, b) && y < b.t - 0.009 && y + h > b.b + 0.009);
+      !geometry.some((b) => active(b) && overlaps(x, z, b) && y < b.t - 0.009 && y + h > b.b + 0.009);
     if (this.jumpQueued) this.jumpBuffer = 0.15;
     if (this.slideQueued) this.duckBuffer = 0.18;
     this.jumpQueued = this.slideQueued = false;
@@ -93,7 +93,7 @@ export class Runner {
       this.slide = 0;
       const aheadX = this.x - Math.sin(this.yaw) * 1.45,
         aheadZ = this.z - Math.cos(this.yaw) * 1.45;
-      const vault = solids.some((b) => b.type === 'vault' && overlaps(aheadX, aheadZ, b));
+      const vault = geometry.some((b) => b.type === 'vault' && overlaps(aheadX, aheadZ, b));
       if (vault) {
         this.vz -= Math.cos(this.yaw) * 1.65;
         this.vx -= Math.sin(this.yaw) * 1.65;
@@ -121,7 +121,7 @@ export class Runner {
       const x = this.x + (axis === 'x' ? amount : 0),
         z = this.z + (axis === 'z' ? amount : 0);
       let step = this.y;
-      for (const b of solids) {
+      for (const b of geometry) {
         if (
           !active(b) ||
           !overlaps(x, z, b) ||
@@ -145,7 +145,7 @@ export class Runner {
       newY = oldY + this.vy * dt;
     let top = -Infinity,
       ceiling = Infinity;
-    for (const b of solids) {
+    for (const b of geometry) {
       if (!active(b) || !overlaps(this.x, this.z, b)) continue;
       if (oldY >= b.t - 0.015 && newY <= b.t + 0.015 && this.vy <= 0) top = Math.max(top, b.t);
       if (oldY + this.height <= b.b + 0.012 && newY + this.height >= b.b && this.vy > 0)

@@ -6,21 +6,22 @@
     <meta name="theme-color" content="#171720" />
     <meta
       name="description"
-      content="Nacre Industries sends you from 2026 to 2189 with a watch that bends time. Hunt Heir, the AI sending its own blueprints into the past."
+      content="A first-person time-travel game. Take Nacre’s wristwatch from 2026 to 2189, rewind the plans for an AI’s construction, and destroy the machine that sent them."
     />
-    <meta property="og:title" content="Ante Motum — Dead Air" />
+    <meta property="og:title" content="Ante Motum — The First Machine" />
     <meta
       property="og:description"
-      content="Cross the rooftops of Vesper in 2189 and cut the aerial carrying Heir’s blueprints back to 2026. Your wristwatch bends time when you stand still."
+      content="A printer in 2026 is receiving an AI’s blueprints from 2189. Follow them back to their author."
     />
-    <meta property="og:image" content="https://0xaell.github.io/Ante-Motum/art/dead-air.webp" />
+    <meta property="og:image" content="https://0xaell.github.io/Ante-Motum/art/first-machine.webp" />
     <meta property="og:type" content="website" />
-    <title>Ante Motum — Dead Air</title>
+    <title>Ante Motum — The First Machine</title>
     <link rel="icon" href="./art/mark.svg" type="image/svg+xml" />
   </head>
   <body>
     <div id="app" data-mode="title">
-      <canvas id="world" aria-label="Three-dimensional rooftop game world"></canvas>
+      <canvas id="world" aria-label="First-person game world"></canvas>
+      <img id="key-art" src="./art/first-machine.webp" fetchpriority="high" alt="" />
       <div class="wash" aria-hidden="true"></div>
       <div class="grain" aria-hidden="true"></div>
       <div id="damage-flash" aria-hidden="true"></div>
@@ -61,7 +62,7 @@
       <div class="mast">
         <div class="network">
           <svg class="brand" aria-hidden="true"><use href="#sig" /></svg
-          ><span>VESPER <b>RADIO</b><small>INDEPENDENT NETWORK</small></span>
+          ><span>NACRE <b>INDUSTRIES</b><small>TEMPORAL DIVISION</small></span>
         </div>
         <div class="utilities">
           <button id="mute" class="utility" aria-label="Mute audio" title="Mute audio">
@@ -80,15 +81,14 @@
 
       <main id="menu">
         <div class="cover-copy">
-          <div class="mission-id"><i></i> LEVEL 01 <span></span> DEAD AIR</div>
+          <div class="mission-id"><i></i> THE FIRST MACHINE</div>
           <h1><span>ANTE</span><em>MOTUM</em></h1>
           <p>
-            In 2026, Nacre Industries receives a transmission from 2189. An AI called Heir is sending
-            back its own blueprints. The megacorp gives you a watch that bends time and sends you forward
-            to destroy Heir.
+            It’s 2026. A drawing signed by an AI in 2189 rolls off your printer.
+            Nacre Industries straps a timepiece to your wrist and sends you forward to destroy Heir before your factory finishes building it.
           </p>
           <div class="menu-actions">
-            <button class="primary" id="start"><i class="play"></i> Begin run <kbd>Enter</kbd></button>
+            <button class="primary" id="start" aria-keyshortcuts="Enter"><i class="play"></i><span id="start-label">Begin mission</span><kbd aria-hidden="true">Enter</kbd></button>
             <button class="secondary" id="manual">
               <svg><use href="#manual-icon" /></svg> Field manual
             </button>
@@ -97,20 +97,20 @@
         <button
           id="radio-preview"
           class="radio-preview"
-          title="Monitor the Vesper frequency"
-          aria-label="Monitor the Vesper frequency"
+          title="Hear the incoming order"
+          aria-label="Hear the incoming order"
         >
-          <img src="./art/iona.png" width="50" height="50" alt="" />
+          <span class="order-mark" aria-hidden="true">H</span>
           <span
-            ><small><i></i> VESPER / 107.3 FM</small><b>Monitor frequency</b></span
+            ><small><i></i> INCOMING / 2189</small><b>Play intercepted order</b></span
           >
           <span class="waveform" aria-hidden="true"></span>
         </button>
         <div class="footer">
-          <span class="location"><b></b> VESPER DISTRICT <i>/</i> 2189</span
-          ><button id="menu-options">
+          <span class="location"><b></b> 2026 / NACRE <i>⇄</i> 2189 / VESPER</span>
+          <span class="footer-buttons"><button id="new-run" hidden>Start over</button><button id="menu-options">
             <svg><use href="#gear-icon" /></svg> Options
-          </button>
+          </button></span>
         </div>
       </main>
 
@@ -118,7 +118,7 @@
         <div class="hud-top">
           <div class="hud-mission">
             <svg class="brand"><use href="#sig" /></svg>
-            <div><small>01 / DEAD AIR</small><strong id="section">Radio depot</strong></div>
+            <div><small id="act-label">I / RECEIVING · 2026</small><strong id="section">Drawing office</strong></div>
           </div>
           <div class="hud-right">
             <span id="timer" aria-label="Run time">00:00.0</span
@@ -128,6 +128,11 @@
           </div>
         </div>
         <div class="objective"><i></i><span id="objective"></span></div>
+        <div id="origin-ledger" hidden>
+          <small>2026 / FOUNDRY</small><strong id="origin-state"></strong>
+          <div class="plate-stamps"><span>HAND</span><span>OPTIC</span><span>CORE</span></div>
+        </div>
+        <div id="draw-progress" hidden><span></span><i><b></b></i></div>
         <div id="waypoint" aria-hidden="true"><i></i><span></span></div>
         <div id="reticle"><i></i><i></i><i></i><i></i><b></b></div>
         <div id="hit-mark" aria-hidden="true">×</div>
@@ -136,15 +141,17 @@
           <div class="flow">
             <div><small>TIME FLOW</small><b id="flow-value">04%</b></div>
             <div class="meter" id="flow-meter"></div>
+            <div class="wind-reserve"><small>WIND</small><i><b></b></i><span id="reserve-value">100%</span></div>
             <div class="integrity"><span>SIGNAL</span><i></i><i></i><i></i></div>
           </div>
           <div class="loadout">
             <small>NACRE TIMEPIECE</small><b id="charge-state">Pulse online</b
-            ><span id="collection">0 / 3 cipher spools</span>
+            ><span id="collection"></span>
           </div>
         </div>
         <p id="notice" role="status"></p>
       </div>
+      <div id="jump-card" hidden aria-live="polite"><small></small><strong></strong></div>
 
       <aside id="radio-caption" class="radio-caption" aria-live="polite" hidden>
         <img src="./art/iona.png" alt="" width="54" height="54" />
@@ -160,9 +167,10 @@
         <div id="stick" aria-label="Move"><div></div></div>
         <div class="touch-actions">
           <button data-action="catch" aria-label="Catch pulse">Catch</button
-          ><button data-action="use" aria-label="Use terminal">Use</button>
+          ><button data-action="use" aria-label="Use machine">Use</button>
           <button data-action="slide" aria-label="Slide">Slide</button
           ><button data-action="jump" aria-label="Jump">Jump</button>
+          <button data-action="rewind" aria-label="Hold to rewind time">Rewind</button>
           <button class="fire" data-action="fire" aria-label="Fire pulse">Fire</button>
         </div>
       </div>
@@ -176,7 +184,7 @@
         <div id="panel-body"></div>
         <div id="panel-actions"></div>
       </section>
-      <div id="boot">Tuning receiver…</div>
+      <div id="boot">Opening the foundry…</div>
       <noscript>This game needs JavaScript and WebGL 2 to run.</noscript>
     </div>
     <script type="module" src="/src/main.js"></script>

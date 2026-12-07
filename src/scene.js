@@ -2,6 +2,7 @@ import * as T from 'three';
 import { createSkyline } from './skyline.js';
 import { createArchitecture } from './architecture.js';
 import { createActors, makeGauntlets } from './actors.js';
+import { createFoundry, createChamber } from './interiors.js';
 
 function rainField(scene) {
   const n = 360,
@@ -85,10 +86,9 @@ export class View {
     const blue = new T.DirectionalLight('#8adbdc', 1.02);
     blue.position.set(-32, 12, 20);
     this.scene.add(blue);
-    this.sky = createSkyline(T, this.scene);
-    this.arch = createArchitecture(this.scene);
-    this.actors = createActors(this.scene);
-    this.rain = rainField(this.scene);
+    this.rooms = new Map();
+    this.actorLayer = new T.Group();
+    this.actors = createActors(this.actorLayer);
     this.armScene = new T.Scene();
     this.armCam = new T.PerspectiveCamera(59, 1, 0.01, 8);
     this.hand = makeGauntlets();
@@ -106,8 +106,8 @@ export class View {
     this.startEye = new T.Vector3();
     this.startLook = new T.Quaternion();
     this.finaleCam = new T.PerspectiveCamera();
-    this.finaleCam.position.set(-3.7, 5.6, -151.5);
-    this.finaleCam.lookAt(-1, 7.35, -165);
+    this.finaleCam.position.set(-1.02, 2.12, 0.71);
+    this.finaleCam.lookAt(-2.65, 1.86, -1.65);
     this.kick = 0;
     this.lift = 0;
     this.roll = 0;
@@ -138,7 +138,7 @@ export class View {
       this.startEye.copy(this.cam.position);
       this.startLook.copy(this.cam.quaternion);
     }
-    if (kind === 'start') this.hand.fitReceiver();
+    if (kind === 'equip' || kind === 'restart' || kind === 'zone') this.hand.fitReceiver();
     let muzzle;
     if (kind === 'shot') {
       this.kick = 1;
@@ -154,7 +154,7 @@ export class View {
         .add(this.cam.position);
     }
     if (kind === 'vault' || kind === 'wallkick' || kind === 'catch') this.lift = 1;
-    if (kind === 'restart' || kind === 'start') {
+    if (kind === 'restart' || kind === 'start' || kind === 'zone') {
       this.kick = this.lift = this.roll = 0;
     }
     this.actors.trigger(kind, arg, muzzle);
@@ -168,25 +168,17 @@ export class View {
     };
   }
   render(dt, run, rawDt = dt) {
+    if (run.mode === 'title') return;
     const play = run.mode === 'playing',
-      title = run.mode === 'title',
       win = run.mode === 'won',
-      moving = play || title || win;
+      moving = play || win;
     const rt = moving ? dt : 0,
-      world = play ? dt * run.flow : title ? dt * 0.51 : win ? dt : 0;
+      world = play ? dt * (run.rewinding ? -1.85 : run.flow) : win ? dt : 0;
     this.time += rt;
     const t = this.time,
       p = run.player,
       calm = this.options.comfort;
-    if (title) {
-      this.cam.position.set(
-        -0.93 + (calm ? 0 : Math.sin(t * 0.13) * 0.24),
-        3.42 + (calm ? 0 : Math.sin(t * 0.2) * 0.06),
-        9.8,
-      );
-      this.cam.lookAt(0.67, 4.47, -36);
-      this.fov = this.cam.aspect < 0.74 ? 77 : 61;
-    } else if (win) {
+    if (win) {
       this.finaleTime += rt;
       const j = calm ? 0 : T.MathUtils.smoothstep(this.finaleTime, 0, 2.45);
       this.cam.position.copy(this.startEye).lerp(this.finaleCam.position, j);
@@ -216,16 +208,31 @@ export class View {
     }
     this.cam.fov = this.fov;
     this.cam.updateProjectionMatrix();
-    const lightZ = title ? -5 : p.z - 7;
-    this.sun.position.set(30, 42, lightZ - 38);
-    this.sun.target.position.set(0, 0, lightZ);
-    this.sky.update(rt, world, this.cam);
-    this.arch.update(world, run);
+    let scene = this.scene;
+    if (run.zone === 'roofs') {
+      if (!this.sky) {
+        this.sky = createSkyline(T, scene);
+        this.arch = createArchitecture(scene);
+        this.rain = rainField(scene);
+      }
+      const lightZ = p.z - 7;
+      this.sun.position.set(30, 42, lightZ - 38);
+      this.sun.target.position.set(0, 0, lightZ);
+      this.sky.update(rt, world, this.cam);
+      this.arch.update(world, run);
+      this.rain(world, this.cam, calm);
+    } else {
+      const key = run.zone === 'core' ? 'core' : 'foundry';
+      if (!this.rooms.has(key)) this.rooms.set(key, key === 'core' ? createChamber() : createFoundry());
+      const room = this.rooms.get(key);
+      scene = room.scene;
+      room.update(run, t);
+    }
+    if (this.actorLayer.parent !== scene) scene.add(this.actorLayer);
     this.actors.update(rt, world, run, this.cam, t);
-    this.rain(world, this.cam, calm);
     this.renderer.clear();
-    this.renderer.render(this.scene, this.cam);
-    if (!title && !win) {
+    this.renderer.render(scene, this.cam);
+    if (run.equipped && !win) {
       const side = this.handSide;
       this.kick = Math.max(0, this.kick - rt * 7);
       this.lift = Math.max(0, this.lift - rt * 2);
@@ -248,7 +255,13 @@ export class View {
         -0.438 - sway * 2.4,
       );
       this.hand.left.rotation.set(0.4 + walking * 0.04, -0.11, 0.24 + this.lift * 0.28);
-      this.hand.illuminate(run.charge, this.kick, t, run.flow, rt);
+      this.hand.illuminate(
+        run.charge || run.rewinding,
+        this.kick,
+        t,
+        run.rewinding ? -0.08 : run.flow,
+        rt,
+      );
       this.renderer.clearDepth();
       this.renderer.render(this.armScene, this.armCam);
     }

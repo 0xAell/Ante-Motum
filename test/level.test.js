@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Run, emptyInput } from '../src/run.js';
-import { obstruction, RELAY_SPAWN } from '../src/course.js';
+import { obstruction, RELAY_SPAWN, heart } from '../src/course.js';
+import { Vector3 } from 'three';
 
 const DT = 1 / 120;
-function pilot() {
+function pilot(deploy = true) {
   const events = [],
     game = new Run((kind, arg) => events.push([kind, arg]));
   game.start();
@@ -46,6 +47,29 @@ function pilot() {
       assert.equal(e.health, 0, 'sentry ' + e.id + ' reachable from ' + p.z);
     }
   }
+  function leaveFoundry() {
+    travel(-2.7, 0.25);
+    stop();
+    game.use();
+    assert.equal(game.introStep, 1);
+    travel(3.4, -0.47);
+    stop();
+    game.use();
+    assert.equal(game.equipped, true);
+    travel(0, 0.7);
+    stop();
+    travel(0, -6.8);
+    stop();
+    game.use();
+    assert.equal(game.zone, 'roofs');
+  }
+  function withdraw() {
+    game.use();
+    assert.ok(game.transfer);
+    tick({ rewind: true }, 125);
+    assert.equal(game.transfer, null);
+    tick();
+  }
   function firstYard() {
     travel(0, -1.66);
     travel(0, -11.9, { jump: true });
@@ -61,14 +85,15 @@ function pilot() {
     clear(1);
     travel(1, -59.1);
     stop();
-    game.use();
+    withdraw();
     assert.equal(game.checkpoint, 1);
   }
-  return { game, p, events, tick, travel, stop, aimAt, clear, firstYard };
+  if (deploy) leaveFoundry();
+  return { game, p, events, tick, travel, stop, aimAt, clear, firstYard, withdraw, leaveFoundry };
 }
-for (const route of ['high', 'low']) {
-  test('A courier can finish Dead Air via the ' + route + ' viaduct line', () => {
-    const { game, events, p, travel, stop, clear, firstYard } = pilot();
+for (const route of ['high', 'low', 'rewound']) {
+  test('The complete campaign can be finished via the ' + route + ' viaduct line', () => {
+    const { game, events, travel, stop, clear, firstYard, tick, withdraw, aimAt } = pilot();
     firstYard();
     if (route === 'high') {
       travel(6.58, -70.3);
@@ -80,9 +105,19 @@ for (const route of ['high', 'low']) {
       );
       travel(5.95, -89.85);
       stop();
-    } else {
+    } else if (route === 'low') {
       travel(-4.7, -70);
       travel(-4.65, -87.8);
+      stop();
+      travel(5.95, -89.6);
+      stop();
+    } else {
+      travel(0, -70.2);
+      stop();
+      tick({ rewind: true }, 145);
+      tick();
+      assert.equal(game.spanLatched, true);
+      travel(0, -87);
       stop();
       travel(5.95, -89.6);
       stop();
@@ -100,17 +135,89 @@ for (const route of ['high', 'low']) {
     stop();
     travel(-1.1, -159);
     stop();
+    withdraw();
+    assert.equal(game.plates, 2);
+    game.use();
+    assert.equal(game.zone, 'core');
+    aimAt(new Vector3(heart.x, heart.y, heart.z));
+    game.shoot();
+    assert.equal(game.coreDestroyed, false);
+    for (let seal = 3; seal > 0; seal--) {
+      for (let i = 0; i < 650 && !game.bolts.some((b) => b.core && b.age > 0.3); i++) tick();
+      assert.ok(game.bolts.some((b) => b.core));
+      tick({ rewind: true }, 65);
+      assert.equal(game.seals, seal - 1);
+      tick();
+    }
+    game.shoot();
+    assert.equal(game.coreDestroyed, true);
+    travel(5.1, -2.1);
+    stop();
+    game.use();
+    assert.equal(game.zone, 'return');
+    travel(-2.7, 0.25);
+    stop();
     game.use();
     assert.equal(game.mode, 'won');
-    assert.deepEqual(events.filter(([kind]) => kind === 'radio').map(([, id]) => id),
-      ['arrival', 'order', 'gap', 'pulses', 'relay', 'trace', 'silence']);
+    for (const id of ['trace', 'issue', 'arrival', 'order', 'relay', 'pulse', 'silence'])
+      assert.ok(
+        events.some(([kind, arg]) => kind === 'radio' && arg === id),
+        id,
+      );
     assert.equal(game.collected.filter(Boolean).length, 3);
     assert.ok(events.some(([k]) => k === 'vault'));
     assert.ok(events.some(([k]) => k === 'slide'));
     assert.equal(game.deaths, 0);
-    assert.ok(p.y > 1.4);
   });
 }
+test('Checkpoint storage keeps the year and withdrawn parts together across reloads', () => {
+  const { game, firstYard } = pilot();
+  firstYard();
+  const persisted = JSON.parse(JSON.stringify(game.snap));
+  const other = new Run(() => {});
+  assert.ok(other.continueFrom(persisted));
+  assert.equal(other.zone, 'roofs');
+  assert.equal(other.plates, 1);
+  assert.equal(other.remaining(1), 0);
+  assert.equal(other.collected[0], true);
+  assert.equal(other.player.z, RELAY_SPAWN.z);
+  assert.equal(other.continueFrom({ ...persisted, zone: 'core', plates: 0 }), false);
+  assert.equal(other.continueFrom({ ...persisted, checkpoint: 3 }), false);
+  assert.equal(other.continueFrom({ ...persisted, coreDestroyed: true }), false);
+});
+test('An exhausted timepiece must be released before it charges or rewinds again', () => {
+  const { game, tick } = pilot();
+  tick({ rewind: true }, 1300);
+  assert.equal(game.reserve, 0);
+  assert.equal(game.rewinding, false);
+  tick({ rewind: true }, 720);
+  assert.equal(game.reserve, 0);
+  tick({}, 120);
+  assert.ok(game.reserve > 0);
+  tick({ rewind: true });
+  assert.equal(game.rewinding, true);
+});
+test('Rewinding a sentry pulse retraces its actual flight and strikes its sender', () => {
+  const { game, tick, travel, stop } = pilot();
+  travel(0, -1.66);
+  travel(0, -11.9, { jump: true });
+  travel(0, -12.65);
+  travel(0, -19.8, { jump: true });
+  travel(0, -25.9);
+  travel(0, -33.5, { slide: true });
+  travel(0, -42);
+  stop();
+  for (let i = 0; i < 16000 && !game.bolts.some((b) => b.age > 0.2); i++) tick();
+  const pulse = game.bolts.find((b) => b.age > 0.2);
+  assert.ok(pulse);
+  const source = game.enemies[pulse.owner],
+    previous = pulse.pos.clone();
+  tick({ rewind: true });
+  assert.ok(pulse.pos.clone().sub(previous).dot(pulse.dir) < 0);
+  tick({ rewind: true }, 100);
+  assert.equal(source.health, 0);
+  assert.ok(game.returns >= 1);
+});
 test('A fall after authentication restores relay state, health, and earned spools', () => {
   const { game, p, travel, stop, firstYard } = pilot();
   firstYard();

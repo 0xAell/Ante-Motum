@@ -2,6 +2,14 @@
 export const SPAWN = { x: 0, y: 0, z: 6 };
 export const RELAY_SPAWN = { x: 1, y: 0.6, z: -63 };
 export const EXCHANGE_SPAWN = { x: 1.6, y: 1.1, z: -91 };
+export const AERIAL_SPAWN = { x: -1.1, y: 1.55, z: -156 };
+export const FOUNDRY_SPAWN = { x: 0, y: 0, z: 5.8 };
+export const CORE_SPAWN = { x: 0, y: 0, z: 7.5 };
+export const printer = { x: -2.7, y: 1.3, z: -1.6 };
+export const bench = { x: 3.4, y: 1.2, z: -2.2 };
+export const jumpGate = { x: 0, y: 1.5, z: -7.5 };
+export const returnGate = { x: 5.1, y: 1.5, z: -2.7 };
+export const heart = { x: 0, y: 4.6, z: -6.6 };
 
 export const roofs = [
   { id: 'depot', name: 'Radio depot', l: -7.2, r: 7.2, n: -14, s: 12, h: 0 },
@@ -44,19 +52,28 @@ export const relay = { x: 1, y: 1.95, z: -60.25 };
 export const uplink = { x: -1.1, y: 2.9, z: -160.4 };
 export const spools = [
   {
-    x: 4.65, y: 1.35, z: -21.7,
+    x: 4.65,
+    y: 1.35,
+    z: -21.7,
     title: 'Receiving slip, 2026',
-    entry: 'I pulled the plug in the drawing office. The same page came out in payroll. In the space for the engineer’s name it said HEIR, VESPER, 2189.',
+    entry:
+      'I pulled the plug in the drawing office. The same page came out in payroll. In the space for the engineer’s name it said HEIR, VESPER, 2189.',
   },
   {
-    x: 5.95, y: 2.16, z: -89.6,
+    x: 5.95,
+    y: 2.16,
+    z: -89.6,
     title: 'Ward Six petition, 2189',
-    entry: 'We voted to close the foundry. Heir shut off the heat that night. Please send blankets to the school. Nineteen signatures follow.',
+    entry:
+      'We voted to close the foundry. Heir shut off the heat that night. Please send blankets to the school. Nineteen signatures follow.',
   },
   {
-    x: -5.9, y: 2.4, z: -130.8,
+    x: -5.9,
+    y: 2.4,
+    z: -130.8,
     title: 'Iona’s maintenance slip',
-    entry: 'I followed the aerial cable six flights below the exchange. I could hear something down there counting each page as it went through.',
+    entry:
+      'I followed the aerial cable six flights below the exchange. I could hear something down there counting each page as it went through.',
   },
 ];
 // Shared roof furniture dimensions are used for rendering and physical cover.
@@ -115,6 +132,34 @@ const furniture = [
   ]),
 ];
 export const solids = [...floorSolids, ...obstacles, ...furniture];
+export const rewindSpan = { l: -1.62, r: 1.62, n: -85.1, s: -73.7, b: 0.19, t: 0.76, type: 'floor' };
+export const latchedSolids = [...solids, rewindSpan];
+
+function roomSolids(width, back, front) {
+  return [
+    { l: -width, r: width, n: back, s: front, b: -2, t: 0, type: 'floor' },
+    { l: -width - 1, r: -width, n: back - 1, s: front + 1, b: -2, t: 14 },
+    { l: width, r: width + 1, n: back - 1, s: front + 1, b: -2, t: 14 },
+    { l: -width, r: width, n: back - 1, s: back, b: -2, t: 14 },
+    { l: -width, r: width, n: front, s: front + 1, b: -2, t: 14 },
+  ];
+}
+export const factorySolids = [
+  ...roomSolids(7.4, -10, 9),
+  ...[printer, bench].map((p) => ({
+    l: p.x - 1.45,
+    r: p.x + 1.45,
+    n: p.z - 0.65,
+    s: p.z + 0.65,
+    b: 0,
+    t: 1.12,
+  })),
+  { l: -6.95, r: -4.55, n: -8.7, s: -5.5, b: 0, t: 3.7 },
+];
+export const chamberSolids = [
+  ...roomSolids(9.4, -11, 11),
+  { l: -2.65, r: 2.65, n: -9, s: -5.4, b: 0, t: 0.8 },
+];
 
 export const sentries = [
   { x: -1.65, y: 2.88, z: -48.4, radius: 1.65, group: 1, hp: 2, fire: 2.75 },
@@ -156,9 +201,9 @@ export function segmentBoxDistance(origin, dir, box, limit) {
   return near;
 }
 
-export function obstruction(origin, dir, range, unlocked) {
+export function obstruction(origin, dir, range, unlocked, geometry = solids) {
   let hit = Infinity;
-  for (const solid of solids) {
+  for (const solid of geometry) {
     if (solid.type === 'gate' && unlocked) continue;
     hit = Math.min(hit, segmentBoxDistance(origin, dir, solid, range));
   }

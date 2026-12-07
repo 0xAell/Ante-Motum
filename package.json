@@ -1,9 +1,9 @@
 {
   "name": "ante-motum",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "Cross Vesper in 2189 to cut the signal carrying an AI’s own blueprints into the past.",
+  "description": "A first-person time-travel campaign between a drawing office in 2026 and the city of the AI that is ordering its own construction in 2189.",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",

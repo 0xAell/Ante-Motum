@@ -55,6 +55,9 @@ function dialFace(ctx) {
   ctx.fillText('FLOW', 0, 87);
   ctx.font = 'bold 17px monospace';
   ctx.fillText('NACRE  /  2026', 0, 121);
+  ctx.fillStyle = '#32796e';
+  ctx.font = 'bold 23px monospace';
+  ctx.fillText('REV', -113, 132);
   ctx.fillRect(-42, 145, 84, 3);
 }
 

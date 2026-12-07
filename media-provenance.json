@@ -30,6 +30,16 @@
       "width": 288,
       "height": 320,
       "sha256": "76da43c71736b5e2ca194bdd5072c53209ed2b655909dec34b67cff95971fc9d"
+    },
+    {
+      "file": "first-machine.webp",
+      "subject": "The First Machine campaign key art",
+      "provider": "OpenAI ImageGen",
+      "mode": "built-in image generation",
+      "width": 1672,
+      "height": 941,
+      "sha256": "3e4d97d25ad98b156d691ee3eba44c157637aa9526537368128d53682c95b923",
+      "prompt": "Stylized concept art, original widescreen 16:9 title painting for the first-person game Ante Motum. At the right two thirds a colossal unfinished mechanical LEFT HAND hangs vertically in a future foundry, palm toward the viewer, fingers half unfurled. Exposed dark finger linkages, ivory enamel finger plates, oxidized copper tendons and a single burning amber chronometer in the palm; suspended from a ceiling of cables. A long curling strip of perforated cream engineering paper emerges from an ordinary dot matrix printer in the lower right foreground. Faint cyan drawings of the very same finger joints on the paper. Behind the hand, deep shadows, soot, stacked industrial windows and a rain-black retrofuturist city with a few teal lamps. 2026 office machinery and a 2189 steam-and-electronics foundry share one perspective. The printer and anatomical machine hand are absolutely clear silhouettes, hero beauty lighting. Restrained 1980s science-fiction thriller one-sheet, beautifully rendered handmade industrial design, cinematic photographed miniatures, rich ink black and petrol, burnt vermilion and amber furnace light, narrow shafts of cool dusty light, fine film grain. The left third is deep quiet shadow for a website's title overlay, never a blank flat void. Keep interest in upper right for portrait crops. Edge-to-edge artwork. No words, letters, numbers, typography, logos, border or watermark. No people. Original visual design."
     }
   ],
   "audio": [
@@ -118,6 +128,20 @@
       "model": "eleven_text_to_sound_v2",
       "seconds": 1.983,
       "sha256": "85647f6d3b3743c7032e9c5d02503abbbe64dfb43190eb2742a64c5af5285aa3"
+    },
+    {
+      "file": "nacre-issue.mp3",
+      "source": "eSpeak NG",
+      "model": "en+f3 / 1.52.0",
+      "seconds": 8.124,
+      "sha256": "a458324877b9d8814d7c832f820e7c10eab6dd94946645f45376248e9cc0bdd1"
+    },
+    {
+      "file": "heir-pulse.mp3",
+      "source": "eSpeak NG",
+      "model": "en / 1.52.0",
+      "seconds": 5.869,
+      "sha256": "0c86f14abd0acf69b3e19d044acb26dd1f50461fadaee5ea6e22526c1f7f1420"
     }
   ],
   "models": [

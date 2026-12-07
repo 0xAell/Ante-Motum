@@ -347,9 +347,6 @@ export function createActors(scene) {
     a.root.name = 'Patrol sentry ' + (i + 1);
     scene.add(a.root);
   });
-  const hero = makeSentry(true);
-  scene.add(hero.root);
-  hero.root.scale.setScalar(1.27);
   const rays = [],
     fragments = [],
     projectiles = new Map();
@@ -393,33 +390,17 @@ export function createActors(scene) {
         if (arg.hit) burst(arg.end, 4, false);
       } else if (kind === 'break') burst(arg.pos, 22, true);
       else if (kind === 'catch') burst(arg, 8, false);
-      else if (kind === 'restart' || kind === 'start') {
+      else if (kind === 'coreBreak') burst(arg, 46, true);
+      else if (kind === 'restart' || kind === 'start' || kind === 'zone') {
         for (const r of [...rays, ...fragments]) scene.remove(r.m);
         rays.length = 0;
         fragments.length = 0;
       }
     },
     update(dt, wd, run, cam, t) {
-      const title = run.mode === 'title';
-      hero.root.visible = title;
-      if (title) {
-        const narrow = cam.aspect < 0.77;
-        hero.root.position.set(
-          (narrow ? 0.48 : 3.05) + Math.sin(t * 0.13) * 0.22,
-          (narrow ? 5.45 : 3.45) + Math.sin(t * 0.49) * 0.13,
-          narrow ? -2.3 : 1.02,
-        );
-        hero.root.lookAt(cam.position);
-        hero.attitude.rotation.set(
-          0.02,
-          -0.24 + Math.sin(t * 0.17) * 0.12,
-          -0.105 + Math.sin(t * 0.29) * 0.03,
-        );
-        hero.rim.rotation.z = t * 0.34;
-      }
       actors.forEach((a, i) => {
         const e = run.enemies[i];
-        a.root.visible = e.health > 0;
+        a.root.visible = run.zone === 'roofs' && e.health > 0;
         if (!a.root.visible) return;
         a.root.position.copy(e.pos);
         a.root.lookAt(cam.position);
@@ -436,10 +417,15 @@ export function createActors(scene) {
         let group = projectiles.get(b.id);
         if (!group) {
           group = new T.Group();
-          group.name = 'Hostile pulse';
+          group.name = b.core ? 'Heir clock pulse' : 'Hostile pulse';
           part(group, boltGeo, bright, [0, 0, 0]);
           part(group, boltTrail, trailMat, [0, -0.7, 0]);
           part(group, circle(0.2, 0.019, 12), glowMat, [0, -0.11, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+          if (b.core) {
+            part(group, circle(0.3, 0.032, 24), brass, [0, 0, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+            part(group, circle(0.24, 0.025, 24), bright, [0, 0, 0]);
+            group.scale.setScalar(1.35);
+          }
           group.quaternion.setFromUnitVectors(axis, b.dir);
           projectiles.set(b.id, group);
           scene.add(group);
@@ -462,9 +448,9 @@ export function createActors(scene) {
       }
       for (let i = fragments.length - 1; i >= 0; i--) {
         const v = fragments[i];
-        v.t -= wd;
-        v.v.y -= 8.8 * wd;
-        v.m.position.addScaledVector(v.v, wd);
+        v.t -= Math.abs(wd);
+        v.v.y -= 8.8 * Math.abs(wd);
+        v.m.position.addScaledVector(v.v, Math.abs(wd));
         v.m.rotation.x += wd * 3;
         v.m.rotation.z += wd * 2.9;
         if (v.t <= 0) {

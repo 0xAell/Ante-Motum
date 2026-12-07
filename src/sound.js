@@ -17,6 +17,16 @@ export const lines = {
     text: 'Nacre foundry, 2026. These are the drawings for my left hand. Please confirm receipt.',
     seconds: 7.4,
   },
+  issue: {
+    speaker: 'Nacre',
+    text: 'Field assignment approved. Arrival year, 2189. Bring the timepiece back in one piece.',
+    seconds: 8.124,
+  },
+  pulse: {
+    speaker: 'Heir',
+    text: 'I sent them my hands. I sent them my eyes. One page is enough to bring me back.',
+    seconds: 5.869,
+  },
   silence: { speaker: 'Iona', text: 'There. One heartbeat, right on time.', seconds: 2.15 },
 };
 const clipName = (id) => lines[id].speaker.toLowerCase() + '-' + id;
@@ -40,6 +50,7 @@ export class Sound {
     this.inGame = false;
     this.beat = 0;
     this.phase = 0;
+    this.zone = 'foundry';
   }
   unlock() {
     if (!this.ctx) {
@@ -90,7 +101,16 @@ export class Sound {
     return s;
   }
   ambience() {
-    if (!this.wind) this.wind = this.play('roof-wind', 0.42, 1, true);
+    if (this.zone === 'roofs' && !this.wind) this.wind = this.play('roof-wind', 0.42, 1, true);
+  }
+  setZone(zone) {
+    this.zone = zone;
+    this.beat = 0;
+    if (this.wind && zone !== 'roofs') {
+      this.wind.stop();
+      this.wind = null;
+    }
+    if (this.inGame) this.ambience();
   }
   tone(f1, f2, len, gain, type = 'sine', delay = 0) {
     if (!this.ctx || this.options.muted) return;
@@ -135,6 +155,38 @@ export class Sound {
   }
   effect(key, variant = false) {
     switch (key) {
+      case 'drawing':
+        this.hiss(1540, 0.16, 0.1);
+        this.tone(140, 420, 0.19, 0.045, 'sawtooth');
+        break;
+      case 'equip':
+      case 'tap':
+        this.play('phase-key', 0.63);
+        break;
+      case 'zone':
+        this.tone(90, 670, 0.58, 0.12, 'sine');
+        this.tone(660, 103, 0.72, 0.075, 'triangle', 0.19);
+        break;
+      case 'rewind':
+        this.tone(550, 72, 0.49, 0.07, 'triangle');
+        this.hiss(2400, 0.16, 0.045);
+        break;
+      case 'withdraw':
+      case 'span':
+        this.play('uplink', 0.63, 0.82);
+        this.tone(310, 610, 0.28, 0.048, 'sine', 0.18);
+        break;
+      case 'corePulse':
+        this.tone(127, 42, 0.42, 0.13, 'triangle');
+        break;
+      case 'seal':
+        this.play('sentry-break', 0.7, 0.72);
+        this.tone(860, 270, 0.34, 0.08);
+        break;
+      case 'coreBreak':
+        this.play('sentry-break', 0.85, 0.57);
+        this.tone(155, 30, 1.1, 0.17, 'sawtooth');
+        break;
       case 'shot':
         this.play('phase-pulse', variant ? 0.69 : 0.55, variant ? 0.76 : 1 + Math.random() * 0.06);
         break;
@@ -189,6 +241,7 @@ export class Sound {
     this.queue = [];
     this.gap = 0;
     this.talkTime = 0;
+    this.waited = 0;
     if (this.vo) {
       try {
         this.vo.stop();
@@ -212,7 +265,7 @@ export class Sound {
     if (on) this.ctx.suspend().catch(() => {});
     else this.ctx.resume().catch(() => {});
   }
-  update(dt, flow, active) {
+  update(dt, flow, active, printing = false) {
     if (this.talkTime > 0) {
       this.talkTime -= dt;
       if (this.talkTime <= 0) {
@@ -233,6 +286,18 @@ export class Sound {
       this.caption(id);
     } else if (this.queue.length) this.waited = (this.waited || 0) + dt;
     if (!active || !this.inGame) return;
+    if (this.zone !== 'roofs') {
+      this.beat -= dt;
+      if (this.beat <= 0) {
+        this.beat = this.zone === 'core' ? 1.45 : printing ? 0.49 : 2.5;
+        if (printing) {
+          this.hiss(1700, 0.045, 0.035);
+          this.tone(167, 194, 0.075, 0.019, 'sawtooth');
+        }
+        if (this.zone === 'core') this.tone(44, 41, 0.84, 0.032);
+      }
+      return;
+    }
     // A quiet original three-note sequencer follows the same clock as the city.
     this.beat -= dt * (0.32 + 0.68 * flow);
     if (this.beat <= 0) {
