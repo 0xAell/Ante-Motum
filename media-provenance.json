@@ -165,5 +165,49 @@
       "bytes": 567724,
       "sha256": "7d8336a8acc062ca907a994093452a99ce59183b6014024baf223a68089dfd15"
     }
-  ]
+  ],
+  "music": {
+    "title": "Before the Ink Dries",
+    "composer": "Codex",
+    "score": "music/before_the_ink_dries.py",
+    "instruments": "music/synth.py",
+    "sample_rate": 48000,
+    "files": [
+      {
+        "file": "night-shift.mp3",
+        "seconds": 36.0,
+        "sha256": "db560f2bc2890a3474680f4a3be4c0e9901f34da8c38eacd8df0ad82a8e9d1c3"
+      },
+      {
+        "file": "pirate-current.mp3",
+        "seconds": 53.333333,
+        "sha256": "8fa6cdc6907a3f349ced4a4dc553f5801388b9b16b6c06b4fe5dba610ec7b811"
+      },
+      {
+        "file": "pirate-current-rhythm.mp3",
+        "seconds": 53.333333,
+        "sha256": "ffdc2b36563eacaa5cf30f9e818ded08cb3da0af2f6e3f76d7a188a0702da243"
+      },
+      {
+        "file": "a-clock-with-fingers.mp3",
+        "seconds": 40.0,
+        "sha256": "e0e2b58e3fa583678649547f8b387607df7ac158d59e83d60977a4807320002a"
+      },
+      {
+        "file": "carbon-in-daylight.mp3",
+        "seconds": 30.0,
+        "sha256": "f1bb2ae9abb89f5fd26392233e472554071281d281df52ede3f3c97ad1adae05"
+      },
+      {
+        "file": "clock-out.mp3",
+        "seconds": 13.5,
+        "sha256": "9f5532f20f0636a754b7cb22068bc416f54b63b72fbf738c413a64e1baa8bd11"
+      },
+      {
+        "file": "before-the-ink-dries.mp3",
+        "seconds": 172.833333,
+        "sha256": "d4fd1894d0167485480dbf9942c4195e665ebf5244c272ef96c3eaeb2198bccd"
+      }
+    ]
+  }
 }

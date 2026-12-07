@@ -35,6 +35,20 @@ Touchscreens have a movement stick, drag-to-look and six action buttons. The fie
 
 The game saves reached checkpoints on this device. Choose **Continue mission** after a refresh to return to the last checkpoint. Finishing closes the work order and records your best complete campaign time.
 
+## Soundtrack
+
+**Before the Ink Dries** is an original five-movement score composed and synthesized by Codex for Ante Motum. The night-shift piano introduces five notes, D–A–B♭–F–E. A reed synth takes up the phrase on the rooftops. Heir plays the notes backwards in 7/8. When the courier returns to 2026, B natural and F sharp turn the phrase into a waltz. [Listen to the complete suite (2:53)](https://0xaell.github.io/Ante-Motum/music/before-the-ink-dries.mp3)
+
+| Start | Movement | In the game |
+| --- | --- | --- |
+| 0:00 | Night Shift | Nacre’s drawing office |
+| 0:36 | Pirate Current | Vesper’s rooftops. Movement brings up a separate, beat-matched percussion track. |
+| 1:29 | A Clock With Fingers | Heir’s chamber |
+| 2:09 | Carbon in Daylight | The return to Receiving |
+| 2:39 | Clock Out | The last sheet |
+
+Rewind softens the high frequencies. The music dips beneath the radio and freezes with the pause menu. Options has a separate music fader. The [written pitches and arrangements](music/before_the_ink_dries.py) and [instrument synthesis](music/synth.py) are editable. To regenerate the recordings, install NumPy and FFmpeg, then run `python3 music/before_the_ink_dries.py`.
+
 ## Local development
 
 Use Node.js 24 and npm.

@@ -1,3 +1,5 @@
+import { Music } from './music.js';
+
 export const lines = {
   arrival: { speaker: 'Iona', text: 'Courier, this is Iona.', seconds: 1.37 },
   order: {
@@ -48,8 +50,7 @@ export class Sound {
     this.talkTime = 0;
     this.gap = 0;
     this.inGame = false;
-    this.beat = 0;
-    this.phase = 0;
+    this.printerTimer = 0;
     this.zone = 'foundry';
   }
   unlock() {
@@ -59,6 +60,7 @@ export class Sound {
       this.ctx = new Audio();
       this.out = this.ctx.createGain();
       this.out.connect(this.ctx.destination);
+      this.music = new Music(this.ctx, this.out, this.options.musicVolume);
       this.level();
       this.noise = this.ctx.createBuffer(1, Math.floor(this.ctx.sampleRate * 0.23), this.ctx.sampleRate);
       const data = this.noise.getChannelData(0);
@@ -76,6 +78,7 @@ export class Sound {
     if (this.ctx?.state === 'suspended') this.ctx.resume().catch(() => {});
   }
   level() {
+    this.music?.volume(this.options.musicVolume);
     if (this.out)
       this.out.gain.setTargetAtTime(
         this.options.muted ? 0 : 0.76 * this.options.volume,
@@ -103,14 +106,17 @@ export class Sound {
   ambience() {
     if (this.zone === 'roofs' && !this.wind) this.wind = this.play('roof-wind', 0.42, 1, true);
   }
-  setZone(zone) {
+  setZone(zone, coreDestroyed = false) {
     this.zone = zone;
-    this.beat = 0;
+    this.printerTimer = 0;
     if (this.wind && zone !== 'roofs') {
       this.wind.stop();
       this.wind = null;
     }
-    if (this.inGame) this.ambience();
+    if (this.inGame) {
+      this.ambience();
+      this.music?.select(zone === 'core' && coreDestroyed ? null : zone);
+    }
   }
   tone(f1, f2, len, gain, type = 'sine', delay = 0) {
     if (!this.ctx || this.options.muted) return;
@@ -184,6 +190,7 @@ export class Sound {
         this.tone(860, 270, 0.34, 0.08);
         break;
       case 'coreBreak':
+        this.music?.stop();
         this.play('sentry-break', 0.85, 0.57);
         this.tone(155, 30, 1.1, 0.17, 'sawtooth');
         break;
@@ -199,6 +206,7 @@ export class Sound {
         this.play('phase-key', 0.67, key === 'catch' ? 1.2 : 1);
         break;
       case 'win':
+        this.music?.select('coda');
         this.play('uplink', 0.83);
         break;
       case 'hostileShot':
@@ -228,6 +236,7 @@ export class Sound {
         this.tone(720, 300, 0.068, 0.04, 'square');
         break;
       case 'dead':
+        this.music?.stop();
         this.tone(196, 46, 0.54, 0.12, 'triangle');
         break;
     }
@@ -255,9 +264,12 @@ export class Sound {
     if (on) {
       this.unlock();
       this.ambience();
-    } else if (this.wind) {
-      this.wind.stop();
-      this.wind = null;
+    } else {
+      this.music?.stop();
+      if (this.wind) {
+        this.wind.stop();
+        this.wind = null;
+      }
     }
   }
   suspend(on) {
@@ -265,7 +277,7 @@ export class Sound {
     if (on) this.ctx.suspend().catch(() => {});
     else this.ctx.resume().catch(() => {});
   }
-  update(dt, flow, active, printing = false) {
+  update(dt, flow, active, printing = false, rewinding = false) {
     if (this.talkTime > 0) {
       this.talkTime -= dt;
       if (this.talkTime <= 0) {
@@ -285,29 +297,15 @@ export class Sound {
       this.waited = 0;
       this.caption(id);
     } else if (this.queue.length) this.waited = (this.waited || 0) + dt;
-    if (!active || !this.inGame) return;
-    if (this.zone !== 'roofs') {
-      this.beat -= dt;
-      if (this.beat <= 0) {
-        this.beat = this.zone === 'core' ? 1.45 : printing ? 0.49 : 2.5;
-        if (printing) {
-          this.hiss(1700, 0.045, 0.035);
-          this.tone(167, 194, 0.075, 0.019, 'sawtooth');
-        }
-        if (this.zone === 'core') this.tone(44, 41, 0.84, 0.032);
+    if (!this.inGame) return;
+    this.music?.mix(flow, active && rewinding, this.talkTime > 0);
+    if (active && printing) {
+      this.printerTimer -= dt;
+      if (this.printerTimer <= 0) {
+        this.printerTimer = 0.49;
+        this.hiss(1700, 0.045, 0.035);
+        this.tone(167, 194, 0.075, 0.019, 'sawtooth');
       }
-      return;
-    }
-    // A quiet original three-note sequencer follows the same clock as the city.
-    this.beat -= dt * (0.32 + 0.68 * flow);
-    if (this.beat <= 0) {
-      const notes = [55, 82.41, 65.41, 73.42];
-      this.beat = 1.15;
-      const bass = notes[this.phase % 4];
-      this.tone(bass, bass * 0.997, 0.91, this.talkTime > 0 ? 0.021 : 0.044, 'sine');
-      if (this.phase % 2 === 1)
-        this.tone(bass * 4, bass * 4.01, 0.58, this.talkTime > 0 ? 0.006 : 0.015, 'triangle', 0.18);
-      this.phase++;
     }
   }
 }

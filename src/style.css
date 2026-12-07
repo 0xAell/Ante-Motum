@@ -901,6 +901,13 @@ h2 {
   width: 45%;
   accent-color: var(--orange);
 }
+.soundtrack-link {
+  justify-self: start;
+  color: var(--teal);
+  font: 500 .76rem/1.4 var(--mono);
+  text-underline-offset: .2em;
+  padding-block: 8px;
+}
 .help-text {
   font-size: 0.87rem;
   line-height: 1.45;

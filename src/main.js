@@ -28,6 +28,7 @@ const options = Object.assign(
   {
     muted: false,
     volume: 0.86,
+    musicVolume: 0.76,
     subtitles: true,
     comfort: matchMedia('(prefers-reduced-motion: reduce)').matches,
     sensitivity: 1,
@@ -291,6 +292,7 @@ function settings(from) {
   group.className = 'settings';
   for (const [name, field, type, lo, hi, step] of [
     ['Master volume', 'volume', 'range', 0, 1, 0.02],
+    ['Music volume', 'musicVolume', 'range', 0, 1, 0.02],
     ['Look sensitivity', 'sensitivity', 'range', 0.4, 2, 0.05],
     ['Mute audio', 'muted', 'checkbox'],
     ['Radio subtitles', 'subtitles', 'checkbox'],
@@ -313,6 +315,13 @@ function settings(from) {
       saveOptions();
     };
   }
+  const soundtrack = document.createElement('a');
+  soundtrack.className = 'soundtrack-link';
+  soundtrack.href = import.meta.env.BASE_URL + 'music/before-the-ink-dries.mp3';
+  soundtrack.target = '_blank';
+  soundtrack.rel = 'noopener';
+  soundtrack.textContent = 'Listen to Before the Ink Dries (2:53)';
+  group.append(soundtrack);
   showPanel('options', 'RECEIVER / CALIBRATION', 'Options', '', group, [['Done', back]]);
 }
 function pauseMenu() {
@@ -391,12 +400,12 @@ function onEvent(name, arg) {
       finishCard = null;
       lastHint = '';
       noticeTime = hitTime = damageTime = 0;
-      sound.setZone(run.zone);
+      sound.setZone(run.zone, run.coreDestroyed);
       chapter();
       break;
     case 'zone':
       sound.clearRadio();
-      sound.setZone(run.zone);
+      sound.setZone(run.zone, run.coreDestroyed);
       noticeTime = 0;
       lastHint = '';
       chapter();
@@ -428,7 +437,7 @@ function onEvent(name, arg) {
       break;
     case 'restart':
       sound.clearRadio();
-      sound.setZone(run.zone);
+      sound.setZone(run.zone, run.coreDestroyed);
       chapterTime = 0;
       mode();
       lastHint = '';
@@ -700,7 +709,7 @@ for (let i = 0; i < 16; i++) $('#flow-meter').append(document.createElement('i')
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab' || !screen) return;
-  const buttons = [...panel.querySelectorAll('button,input,summary')];
+  const buttons = [...panel.querySelectorAll('button,input,summary,a[href]')];
   if (!buttons.length) return;
   if (e.shiftKey && document.activeElement === buttons[0]) {
     e.preventDefault();
@@ -731,7 +740,14 @@ const frame = (now) => {
     show();
   }
   const live = run.mode !== 'paused' && run.mode !== 'dead';
-  if (live) sound.update(dt, run.flow, run.mode === 'playing', run.zone === 'foundry' && !run.introStep);
+  if (live)
+    sound.update(
+      dt,
+      run.flow,
+      run.mode === 'playing',
+      run.zone === 'foundry' && !run.introStep,
+      run.rewinding,
+    );
   if (run.mode === 'playing') {
     chapterTime = Math.max(0, chapterTime - dt);
     toggle($('#jump-card'), chapterTime === 0);

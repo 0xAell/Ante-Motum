@@ -1,0 +1,7 @@
+{
+  "foundry": { "title": "Night Shift", "bpm": 80, "beats": 4, "bars": 12, "track": "night-shift.mp3" },
+  "roofs": { "title": "Pirate Current", "bpm": 108, "beats": 4, "bars": 24, "track": "pirate-current.mp3", "rhythm": "pirate-current-rhythm.mp3" },
+  "core": { "title": "A Clock With Fingers", "bpm": 84, "beats": 3.5, "bars": 16, "track": "a-clock-with-fingers.mp3" },
+  "return": { "title": "Carbon in Daylight", "bpm": 72, "beats": 3, "bars": 12, "track": "carbon-in-daylight.mp3" },
+  "coda": { "title": "Clock Out", "bpm": 72, "beats": 3, "bars": 4, "track": "clock-out.mp3", "ending": true }
+}
