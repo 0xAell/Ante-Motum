@@ -1,0 +1,21 @@
+{
+  "name": "ante-motum",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dead Air, an original time-bending rooftop courier game.",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@fontsource/ibm-plex-mono": "5.3.2",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "vite": "8.4.1"
+  }
+}

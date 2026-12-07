@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#171720" />
+    <meta
+      name="description"
+      content="Run the rain-dark rooftops of Vesper, bend time, and carry the last free frequency to air. An original first-person game in Three.js."
+    />
+    <meta property="og:title" content="Ante Motum — Dead Air" />
+    <meta
+      property="og:description"
+      content="Carry the last free frequency across the rooftops of Vesper. Run, ride the walls, and catch a pulse hanging in time."
+    />
+    <meta property="og:image" content="https://0xaell.github.io/Ante-Motum/art/dead-air.webp" />
+    <meta property="og:type" content="website" />
+    <title>Ante Motum — Dead Air</title>
+    <link rel="icon" href="./art/mark.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div id="app" data-mode="title">
+      <canvas id="world" aria-label="Three-dimensional rooftop game world"></canvas>
+      <div class="wash" aria-hidden="true"></div>
+      <div class="grain" aria-hidden="true"></div>
+      <div id="damage-flash" aria-hidden="true"></div>
+      <svg aria-hidden="true" class="definitions" xmlns="http://www.w3.org/2000/svg">
+        <symbol id="sig" viewBox="0 0 46 32">
+          <path fill="currentColor" d="M1 29 17 3h7L8 29zm12 0L29 3h7L20 29zm16-14 8 14h8L33 8z" />
+        </symbol>
+        <symbol id="volume-on" viewBox="0 0 24 24">
+          <path
+            d="M3 9h4l5-4v14l-5-4H3zM15.5 8.2c2.4 2 2.4 5.6 0 7.6M18.4 4.8c4.6 3.7 4.6 10.7 0 14.4"
+          />
+        </symbol>
+        <symbol id="volume-off" viewBox="0 0 24 24">
+          <path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6" />
+        </symbol>
+        <symbol id="expand" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6" /></symbol>
+        <symbol id="manual-icon" viewBox="0 0 24 24">
+          <path
+            d="M3 4.5c3.3-1 6.2-.6 9 1.4 2.8-2 5.7-2.4 9-1.4v14c-3.3-.8-6.2-.5-9 1.5-2.8-2-5.7-2.3-9-1.5zm9 1.5v14"
+          />
+        </symbol>
+        <symbol id="pause-icon" viewBox="0 0 24 24">
+          <path d="M8 5v14m8-14v14" stroke-width="4" />
+        </symbol>
+        <symbol id="tower-icon" viewBox="0 0 24 24">
+          <path
+            d="m7 21 5-14 5 14M9 16h6M5 5a9.5 9.5 0 0 0 0 12m14-12a9.5 9.5 0 0 1 0 12M8 7a6.5 6.5 0 0 0 0 8m8-8a6.5 6.5 0 0 1 0 8"
+          />
+        </symbol>
+        <symbol id="gear-icon" viewBox="0 0 24 24">
+          <path
+            d="m10 3-.5 2.4-2 .9-2.1-1.1L3.5 8.6 5.2 10v3.1l-1.7 1.5 1.9 3.4 2.2-1 2 .9.4 2.4h4l.5-2.4 2-.9 2.1 1 1.9-3.4-1.7-1.5V10l1.7-1.4-1.9-3.4-2.2 1.1-2-.9L14 3z"
+          />
+          <circle cx="12" cy="11.8" r="3" />
+        </symbol>
+      </svg>
+
+      <div class="mast">
+        <div class="network">
+          <svg class="brand" aria-hidden="true"><use href="#sig" /></svg
+          ><span>VESPER <b>RADIO</b><small>INDEPENDENT NETWORK</small></span>
+        </div>
+        <div class="utilities">
+          <button id="mute" class="utility" aria-label="Mute audio" title="Mute audio">
+            <svg><use href="#volume-on" /></svg><span id="audio-label">Sound on</span>
+          </button>
+          <button
+            id="full"
+            class="utility icon-only"
+            aria-label="Toggle fullscreen"
+            title="Toggle fullscreen"
+          >
+            <svg><use href="#expand" /></svg>
+          </button>
+        </div>
+      </div>
+
+      <main id="menu">
+        <div class="cover-copy">
+          <div class="mission-id"><i></i> LEVEL 01 <span></span> DEAD AIR</div>
+          <h1><span>ANTE</span><em>MOTUM</em></h1>
+          <p>
+            The last free frequency is going dark. Carry its cipher across the rooftops of Vesper. When
+            you stop, time slows.
+          </p>
+          <div class="menu-actions">
+            <button class="primary" id="start"><i class="play"></i> Begin run <kbd>Enter</kbd></button>
+            <button class="secondary" id="manual">
+              <svg><use href="#manual-icon" /></svg> Field manual
+            </button>
+          </div>
+        </div>
+        <button
+          id="radio-preview"
+          class="radio-preview"
+          title="Listen to Iona’s dispatch"
+          aria-label="Listen to Iona’s dispatch"
+        >
+          <img src="./art/iona.png" width="50" height="50" alt="" />
+          <span
+            ><small><i></i> DISPATCH / 107.3 FM</small><b>Iona on comms</b></span
+          >
+          <span class="waveform" aria-hidden="true"></span>
+        </button>
+        <div class="footer">
+          <span class="location"><b></b> VESPER DISTRICT <i>/</i> PIRATE RELAY</span
+          ><button id="menu-options">
+            <svg><use href="#gear-icon" /></svg> Options
+          </button>
+        </div>
+      </main>
+
+      <div id="hud" hidden>
+        <div class="hud-top">
+          <div class="hud-mission">
+            <svg class="brand"><use href="#sig" /></svg>
+            <div><small>01 / DEAD AIR</small><strong id="section">Radio depot</strong></div>
+          </div>
+          <div class="hud-right">
+            <span id="timer" aria-label="Run time">00:00.0</span
+            ><button id="pause" aria-label="Pause game" title="Pause game">
+              <svg><use href="#pause-icon" /></svg>
+            </button>
+          </div>
+        </div>
+        <div class="objective"><i></i><span id="objective"></span></div>
+        <div id="waypoint" aria-hidden="true"><i></i><span></span></div>
+        <div id="reticle"><i></i><i></i><i></i><i></i><b></b></div>
+        <div id="hit-mark" aria-hidden="true">×</div>
+        <div id="hint" hidden><kbd></kbd><span></span></div>
+        <div class="hud-bottom">
+          <div class="flow">
+            <div><small>TIME FLOW</small><b id="flow-value">04%</b></div>
+            <div class="meter" id="flow-meter"></div>
+            <div class="integrity"><span>SIGNAL</span><i></i><i></i><i></i></div>
+          </div>
+          <div class="loadout">
+            <small>FIELD EMITTER</small><b id="charge-state">Pulse online</b
+            ><span id="collection">0 / 3 cipher spools</span>
+          </div>
+        </div>
+        <p id="notice" role="status"></p>
+      </div>
+
+      <aside id="radio-caption" class="radio-caption" aria-live="polite" hidden>
+        <img src="./art/iona.png" alt="" width="54" height="54" />
+        <div>
+          <small><i></i> IONA <span>/ DISPATCH</span></small>
+          <p id="subtitle"></p>
+        </div>
+      </aside>
+
+      <div id="touch" hidden>
+        <div id="look-zone" aria-label="Drag to look"></div>
+        <div id="stick" aria-label="Move"><div></div></div>
+        <div class="touch-actions">
+          <button data-action="catch" aria-label="Catch pulse">Catch</button
+          ><button data-action="use" aria-label="Use relay">Use</button>
+          <button data-action="slide" aria-label="Slide">Slide</button
+          ><button data-action="jump" aria-label="Jump">Jump</button>
+          <button class="fire" data-action="fire" aria-label="Fire pulse">Fire</button>
+        </div>
+      </div>
+
+      <div id="shade" hidden></div>
+      <section id="panel" role="dialog" aria-modal="true" aria-labelledby="panel-title" hidden>
+        <div class="panel-line"></div>
+        <div id="panel-brow" class="mission-id"></div>
+        <h2 id="panel-title"></h2>
+        <p id="panel-copy"></p>
+        <div id="panel-body"></div>
+        <div id="panel-actions"></div>
+      </section>
+      <div id="boot">Tuning receiver…</div>
+      <noscript>This game needs JavaScript and WebGL 2 to run.</noscript>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
