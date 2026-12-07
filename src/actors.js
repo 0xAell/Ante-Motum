@@ -304,6 +304,52 @@ export function makeGauntlets() {
   const luminousSurfaces = [];
   let modelRequest, updateDial;
 
+  const rail = new T.Group();
+  rail.name = 'Nacre induction railgun';
+  right.add(rail);
+  cub(rail, ink, [0, 0.062, -0.435], [0.156, 0.12, 0.32]);
+  cub(rail, enamel, [0, 0.015, -0.443], [0.18, 0.055, 0.28], [0.045, 0, 0]);
+  for (const side of [-1, 1]) {
+    cub(rail, plate, [side * 0.073, 0.091, -0.585], [0.048, 0.074, 0.46]);
+    cub(rail, ink, [side * 0.076, 0.135, -0.613], [0.044, 0.026, 0.405]);
+    cub(rail, cyan, [side * 0.052, 0.141, -0.616], [0.012, 0.012, 0.399]);
+    cub(rail, brass, [side * 0.071, 0.102, -0.812], [0.056, 0.079, 0.044]);
+    for (let i = 0; i < 4; i++)
+      cub(
+        rail,
+        brass,
+        [side * 0.093, 0.092, -0.387 - i * 0.049],
+        [0.028, 0.09, 0.015],
+        [0, 0, side * 0.13],
+      );
+  }
+  cub(rail, rubber, [0, 0.029, -0.722], [0.138, 0.042, 0.039]);
+  batchFittings(rail);
+  const indicators = Array.from({ length: 5 }, (_, i) =>
+    cub(rail, cyan, [0.079, 0.148, -0.35 - i * 0.036], [0.024, 0.009, 0.019]),
+  );
+  const railMuzzle = new T.Group();
+  railMuzzle.name = 'Railgun muzzle';
+  railMuzzle.position.set(0, 0.113, -0.828);
+  rail.add(railMuzzle);
+  const railFlash = glow(railMuzzle, '#b4fff4', 0, 0, 0, 0.22, 0.22, 0);
+  const field = new T.Group();
+  field.name = 'Wrist shield projector';
+  field.position.set(0, 0.11, -0.19);
+  field.rotation.x = -0.25;
+  left.add(field);
+  const fieldPaint = new T.MeshBasicMaterial({
+    color: '#86e6ed',
+    transparent: true,
+    opacity: 0.82,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  for (let i = 0; i < 3; i++)
+    part(field, circle(0.145, 0.004, 28, 1.63), fieldPaint, [0, 0, 0], [1, 1, 1], [0, 0, i * 2.094]);
+  part(field, circle(0.065, 0.006), fieldPaint, [0, 0, -0.018]);
+  field.visible = rail.visible = false;
+
   function fitReceiver() {
     if (modelRequest) return;
     // Begin the run immediately with the standard emitter. Swap only after the GLB and all
@@ -338,7 +384,20 @@ export function makeGauntlets() {
     corona.visible = corona.material.opacity > 0.015;
   }
 
-  return { arms, right, left, aperture, fitReceiver, illuminate };
+  function showLoadout(combat, ready, guarding, parrying, recoil, t) {
+    rail.visible = combat;
+    for (let i = 0; i < indicators.length; i++)
+      indicators[i].material = ready >= (i + 1) / indicators.length ? cyan : ink;
+    railFlash.material.opacity = recoil * 0.88;
+    railFlash.visible = recoil > 0.02;
+    field.visible = combat && (guarding || parrying);
+    if (field.visible) {
+      field.rotation.z = t * 0.48;
+      field.scale.setScalar(parrying ? 1.35 : 1);
+      fieldPaint.color.set(parrying ? '#ffdeb1' : '#82ede5');
+    }
+  }
+  return { arms, right, left, aperture, railMuzzle, fitReceiver, illuminate, showLoadout };
 }
 
 export function createActors(scene) {
@@ -358,11 +417,30 @@ export function createActors(scene) {
   const rayGeo = new T.CylinderGeometry(1, 1, 1, 6),
     shardGeo = new T.TetrahedronGeometry(0.13);
   const axis = new T.Vector3(0, 1, 0);
+  const rocketShape = new T.Group();
+  rocketShape.name = 'Homing rocket';
+  part(rocketShape, new T.CylinderGeometry(0.075, 0.091, 0.54, 8), bone, [0, 0, 0]);
+  part(rocketShape, new T.ConeGeometry(0.078, 0.23, 8), brass, [0, 0.37, 0]);
+  for (const a of [0, Math.PI / 2])
+    cub(rocketShape, ink, [0, -0.18, 0], [0.29, 0.15, 0.032], [0, a, 0]);
+  const flame = new T.MeshBasicMaterial({ color: '#ff9a51', toneMapped: false });
+  orb(rocketShape, flame, [0, -0.56, 0], [0.073, 0.36, 0.073]);
+  glow(rocketShape, '#ff914b', 0, -0.38, 0, 0.58, 0.58, 0.75);
+  const beamHalo = new T.MeshBasicMaterial({
+    color: '#36b8ad',
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  });
+  const boltRing = circle(0.2, 0.019, 12),
+    clockBand = circle(0.3, 0.032, 24),
+    clockRim = circle(0.24, 0.025, 24);
   function ray(a, b, width, mat, time) {
     const d = b.clone().sub(a);
     if (d.lengthSq() < 0.0001) return;
     const m = new T.Mesh(rayGeo, mat);
-    m.name = 'Emitter pulse';
+    m.name = 'Railgun tracer';
     m.position.copy(a).lerp(b, 0.5);
     m.scale.set(width, d.length(), width);
     m.quaternion.setFromUnitVectors(axis, d.normalize());
@@ -386,13 +464,17 @@ export function createActors(scene) {
   return {
     trigger(kind, arg, muzzle) {
       if (kind === 'shot') {
-        ray(muzzle, arg.end, arg.charged ? 0.036 : 0.018, arg.charged ? bright : beamMat, 0.13);
-        if (arg.hit) burst(arg.end, 4, false);
+        ray(muzzle, arg.end, arg.charged ? 0.063 : 0.041, arg.charged ? bright : beamMat, 0.2);
+        ray(muzzle, arg.end, arg.charged ? 0.15 : 0.11, beamHalo, 0.29);
+        for (const impact of arg.impacts) burst(impact, 6, false);
       } else if (kind === 'break') burst(arg.pos, 22, true);
+      else if (kind === 'rocketImpact') burst(arg, 13, false);
       else if (kind === 'catch') burst(arg, 8, false);
       else if (kind === 'coreBreak') burst(arg, 46, true);
       else if (kind === 'restart' || kind === 'start' || kind === 'zone') {
         for (const r of [...rays, ...fragments]) scene.remove(r.m);
+        for (const mesh of projectiles.values()) scene.remove(mesh);
+        projectiles.clear();
         rays.length = 0;
         fragments.length = 0;
       }
@@ -420,17 +502,31 @@ export function createActors(scene) {
           group.name = b.core ? 'Heir clock pulse' : 'Hostile pulse';
           part(group, boltGeo, bright, [0, 0, 0]);
           part(group, boltTrail, trailMat, [0, -0.7, 0]);
-          part(group, circle(0.2, 0.019, 12), glowMat, [0, -0.11, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+          part(group, boltRing, glowMat, [0, -0.11, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
           if (b.core) {
-            part(group, circle(0.3, 0.032, 24), brass, [0, 0, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
-            part(group, circle(0.24, 0.025, 24), bright, [0, 0, 0]);
-            group.scale.setScalar(1.35);
+            part(group, clockBand, brass, [0, 0, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
+            part(group, clockRim, bright, [0, 0, 0]);
+            if (b.overload)
+              part(group, clockBand, bright, [0, 0, 0], [1.5, 1.5, 1.5], [0.7, 0.3, 0]).name =
+                'Overload halo';
+            group.scale.setScalar(b.overload ? 1.85 : 1.35);
           }
           group.quaternion.setFromUnitVectors(axis, b.dir);
           projectiles.set(b.id, group);
           scene.add(group);
         }
         group.position.copy(b.pos);
+      }
+      for (const rocket of run.rockets) {
+        active.add(rocket.id);
+        let mesh = projectiles.get(rocket.id);
+        if (!mesh) {
+          mesh = rocketShape.clone();
+          projectiles.set(rocket.id, mesh);
+          scene.add(mesh);
+        }
+        mesh.position.copy(rocket.pos);
+        mesh.quaternion.setFromUnitVectors(axis, rocket.dir);
       }
       for (const [id, g] of projectiles)
         if (!active.has(id)) {

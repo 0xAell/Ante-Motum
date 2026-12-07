@@ -1,5 +1,6 @@
 import './style.css';
 import { Run } from './run.js';
+import { COMBAT } from './combat.js';
 import { Controls } from './controls.js';
 import { Sound, lines } from './sound.js';
 import { spools } from './course.js';
@@ -246,7 +247,10 @@ function fieldManual(from) {
         ['Look around', 'Drag the right side'],
         ['Leap, vault, wall ride', 'Jump beside a lit wall'],
         ['Duck under a main', 'Slide while moving'],
-        ['Catch / fire a pulse', 'Tap Catch / Fire'],
+        ['Fire the railgun', 'Tap or hold Railgun'],
+        ['Launch homing rockets', 'Tap Rockets'],
+        ['Raise the shield', 'Hold Shield'],
+        ['Catch a red pulse', 'Tap Catch'],
         ['Wind back a sheet or pulse', 'Hold Rewind'],
         ['Use a machine', 'Use near its marker'],
       ]
@@ -254,10 +258,12 @@ function fieldManual(from) {
         ['Move / look', ['W A S D', 'Mouse']],
         ['Jump / vault / wall ride', ['Space']],
         ['Slide / crouch', ['Shift', 'C']],
-        ['Fire pulse', ['LMB', 'F']],
-        ['Catch a nearby pulse', ['RMB', 'Q']],
+        ['Fire the railgun', ['LMB', 'F']],
+        ['Launch homing rockets', ['E']],
+        ['Hold the shield / parry', ['Q']],
+        ['Catch a nearby pulse', ['RMB']],
         ['Hold to wind back time', ['T']],
-        ['Use a machine or transfer ring', ['E']],
+        ['Use a machine or transfer ring', ['G']],
         ['Keyboard look', ['← →', '↑ ↓']],
         ['Pause / retry checkpoint', ['Esc', 'R']],
       ];
@@ -272,7 +278,7 @@ function fieldManual(from) {
   title.textContent = 'Vesper phase receiver';
   const instructions = document.createElement('p');
   instructions.textContent =
-    'Stand still to slow the street. Hold rewind to send drawings and pulses back to their source. Release it to recharge. Catch a red pulse within 7 m to power your next shot.';
+    'Stand still to slow the street. Rewind sends pulses and drawings back. The railgun pierces enemies and cycles in 2.4 s. Rockets seek up to two visible enemies and reload in 4 s. A fresh shield press grants 0.1 s of invulnerability. Hold to block 500 damage, then release to recover 100 per second. Every ability starts a one-second global cooldown.';
   copy.append(title, instructions);
   plate.append(image, copy);
   body.append(plate, list(bindings));
@@ -443,11 +449,20 @@ function onEvent(name, arg) {
       lastHint = '';
       notice('Watch synchronised · ' + acts[run.zone][1], 1.6);
       break;
+    case 'parry':
+      notice('Perfect guard · ' + Math.ceil(arg) + ' damage avoided', 1.7);
+      break;
+    case 'shieldSpent':
+      notice('Shield spent · release to recharge', 1.45);
+      break;
+    case 'overload':
+      notice('Clock overload · 650 damage incoming', 1.65);
+      break;
     case 'emptyCatch':
       notice('Face an incoming pulse when it gets close.', 1.25);
       break;
     case 'catch':
-      notice('Pulse caught · emitter overcharged', 1.6);
+      notice('Pulse caught · railgun overcharged', 1.6);
       break;
     case 'spool':
       notice('Spool recovered · ' + spools[arg].title, 3);
@@ -502,6 +517,7 @@ function onEvent(name, arg) {
             ['Pulses reversed to source', String(run.returns)],
             ['Cipher spools', run.collected.filter(Boolean).length + ' / 3'],
             ['Pulses caught', String(run.caught)],
+            ['Perfect guards', String(run.parries)],
             ['Reconnects', String(run.deaths)],
           ],
           'stat',
@@ -527,7 +543,7 @@ function onEvent(name, arg) {
 function hint(job) {
   const p = run.player,
     t = control.touch;
-  const use = t ? 'Use' : 'E',
+  const use = t ? 'Use' : 'G',
     wind = t ? 'Hold Rewind' : 'Hold T';
   if (run.zone === 'foundry' || run.zone === 'return') {
     if (run.near(job[2])) return [use, job[4]];
@@ -538,13 +554,14 @@ function hint(job) {
   }
   if (run.zone === 'core') {
     if (run.coreDestroyed) return run.near(job[2]) ? [use, job[4]] : null;
-    return run.seals ? [wind, 'Return a gold pulse to its source'] : [t ? 'Fire' : 'LMB / F', job[4]];
+    return run.seals ? [wind, 'Return a gold pulse to its source'] : [t ? 'Railgun' : 'LMB / F', job[4]];
   }
   if (run.transfer) return run.near(job[2], 8) ? [wind, job[4]] : ['↗', 'Return to the coupled spool'];
-  if (run.catchCandidate()) return [t ? 'Catch' : 'RMB / Q', 'Catch the incoming pulse'];
+  if (run.catchCandidate())
+    return [t ? 'Shield / Catch' : 'Q / RMB', 'Time a shield or catch the incoming pulse'];
   if (run.near(job[2]))
     return run.plates < 2 && run.remaining(run.plates + 1)
-      ? [t ? 'Fire' : 'LMB / F', 'Clear the sentries']
+      ? [t ? 'Railgun / Rockets' : 'LMB / E', 'Clear the sentries']
       : [use, job[4]];
   if (run.unlocked && !run.spanLatched && p.z < -66 && p.z > -83 && Math.abs(p.x) < 5.5)
     return [wind, 'Wind the fallen span back onto its piers'];
@@ -561,7 +578,7 @@ function hint(job) {
   if (p.z < -7.2 && p.z > -17.7) return [t ? 'Jump' : 'Space', 'Run and jump at the orange lip'];
   if (p.z < -22 && p.z > -30.2) return [t ? 'Slide' : 'Shift / C', 'Slide under the steam main'];
   if (p.z < -35 && p.z > -53 && run.remaining(1) > 0)
-    return [t ? 'Fire / Catch' : 'F / Q', 'Fire at sentries · catch a close pulse'];
+    return [t ? 'Rockets / Shield' : 'E / Q', 'Launch homing rockets · hold the shield'];
   if (run.unlocked && p.z < -65.5 && p.z > -84.5)
     return [t ? 'Jump' : 'Space', 'Jump beside the lit wall and keep moving forward'];
   if (p.z < -101.0 && p.z > -111.6) return [t ? 'Jump' : 'Space', 'Leap to the switchboard'];
@@ -601,20 +618,36 @@ function updateHUD() {
   );
   document
     .querySelectorAll('.integrity i')
-    .forEach((x, i) => x.classList.toggle('out', i >= run.health));
+    .forEach((x, i) => x.classList.toggle('out', (i * COMBAT.maxHealth) / 3 >= run.health));
   const aim = run.aimHit(run.eye(), run.sight(), true);
   $('#reticle').classList.toggle('target', !!aim.enemy || aim.core);
   $('#reticle').classList.toggle('can-catch', !!run.catchCandidate());
+  const remaining = (deadline) => {
+    const seconds = run.remainingTime(deadline);
+    return seconds ? (Math.ceil(seconds * 10) / 10).toFixed(1) + 's' : 'Ready';
+  };
+  const rail = remaining(run.railReadyAt),
+    rockets = remaining(run.rocketReadyAt);
+  const shield = Math.floor(run.shieldCharge + 1e-7);
+  label($('#loadout-label'), conflict ? 'NACRE / INDUCTION RAILGUN' : 'NACRE TIMEPIECE');
   label(
     $('#charge-state'),
-    run.rewinding
-      ? 'Winding back'
-      : run.charge
-        ? 'Overcharged'
-        : conflict
-          ? 'Pulse online'
-          : 'Synchronised',
+    !conflict
+      ? 'Synchronised'
+      : rail !== 'Ready'
+        ? 'Cycling · ' + rail
+        : run.charge
+          ? 'Overcharged'
+          : 'Railgun ready',
   );
+  label($('#hp-value'), String(Math.ceil(run.health)));
+  label($('#gcd-time'), remaining(run.globalReadyAt));
+  label($('#rocket-time'), rockets);
+  label($('#touch-rail'), rail);
+  label($('#touch-rockets'), rockets);
+  label($('#touch-shield'), shield + '/' + COMBAT.shieldCapacity);
+  label($('#shield-total'), shield + ' / ' + COMBAT.shieldCapacity);
+  $('#shield-fill').style.transform = 'scaleX(' + run.shieldCharge / COMBAT.shieldCapacity + ')';
   label($('#collection'), conflict ? run.plates + ' / 2 drawings withdrawn' : 'Origin year 2026');
   const h = hint(job),
     id = h?.join(' ') || '';
@@ -733,6 +766,13 @@ const frame = (now) => {
       steps = Math.max(1, Math.ceil(dt / (1 / 90)));
     for (let i = 0; i < steps; i++) run.tick(dt / steps, input);
   }
+  const guard =
+    run.inCombat && run.parryingAt()
+      ? 'parry'
+      : run.inCombat && run.shieldUp && run.shieldCharge > 0
+        ? 'up'
+        : 'off';
+  if (app.dataset.guard !== guard) app.dataset.guard = guard;
   view?.render(dt, run, raw);
   if (run.mode === 'won' && finishCard && view.finaleTime >= 2.55) {
     const show = finishCard;

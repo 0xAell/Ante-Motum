@@ -18,20 +18,28 @@ You work the night shift for Nacre Industries in 2026. A printer in Receiving sp
 
 ## Using the timepiece
 
-Standing still slows street time. Moving, aiming and firing set it running again. Hold rewind to send a pulse back along its flight path, or use it on a coupled drawing spool or the broken bridge. Releasing rewind recharges the reserve. Catching a red pulse within seven metres powers a stronger shot through the wrist emitter.
+Standing still slows street time. Moving, aiming and firing set it running again. Hold rewind to send a pulse back along its flight path, or use it on a coupled drawing spool or the broken bridge. Releasing rewind recharges the reserve.
+
+The induction railgun fires through aligned sentries until it hits solid cover. One shot takes out a standard patrol, and the rails cycle for 2.4 seconds. An intercepted red pulse overcharges the next shot. Press E to launch two homing rockets. They acquire visible enemies within 42 metres in any direction and reload in four seconds.
+
+Press Q for a 100 ms parry that cancels all incoming damage, including Heir’s 650-damage overload. Keep Q down and the shield absorbs up to 500 damage. Overflow hits your 300 HP. Holding costs no charge on its own. Release Q to recover 100 shield points per second. A quick tap still gives the full parry window.
+
+The railgun, rockets, shield, pulse catch and rewind share a one-second global cooldown. It starts when an ability activates and runs at the same speed when the street slows down. Holding a shield or rewind continues the original activation. The HUD shows the shared lockout, weapon timers and shield charge.
 
 | Action | Keyboard and mouse |
 | --- | --- |
 | Move / look | WASD and mouse, or arrow keys to look. Drag to look if the cursor stays free. |
-| Use a machine or transfer ring | E near the instrument |
+| Use a machine or transfer ring | G near the instrument |
 | Rewind | Hold T, release to recharge |
 | Jump / vault | Space while moving |
 | Wall ride | Jump beside the lit wall and hold forward. Jump again to kick away. |
 | Slide / crouch | Shift or C |
-| Fire / catch | Left click or F to fire. Right click or Q to catch. |
+| Fire railgun / catch a red pulse | Left click or F to fire. Right click to catch. |
+| Homing rockets | E |
+| Shield / timed parry | Hold Q to guard. Tap just before impact to parry. |
 | Pause / retry checkpoint | Esc or P to pause, R to reconnect |
 
-Touchscreens have a movement stick, drag-to-look and six action buttons. The field manual holds recovered cipher spools. Options include subtitles, reduced camera motion, volume and look sensitivity. The game requires WebGL 2.
+Touchscreens have a movement stick, drag-to-look and dedicated Railgun, Rockets and Shield buttons. The field manual holds recovered cipher spools. Options include subtitles, reduced camera motion, volume and look sensitivity. The game requires WebGL 2.
 
 The game saves reached checkpoints on this device. Choose **Continue mission** after a refresh to return to the last checkpoint. Finishing closes the work order and records your best complete campaign time.
 

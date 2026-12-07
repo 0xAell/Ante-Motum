@@ -133,6 +133,7 @@
           <div class="plate-stamps"><span>HAND</span><span>OPTIC</span><span>CORE</span></div>
         </div>
         <div id="draw-progress" hidden><span></span><i><b></b></i></div>
+        <div id="guard-veil" aria-hidden="true"></div>
         <div id="waypoint" aria-hidden="true"><i></i><span></span></div>
         <div id="reticle"><i></i><i></i><i></i><i></i><b></b></div>
         <div id="hit-mark" aria-hidden="true">×</div>
@@ -142,11 +143,16 @@
             <div><small>TIME FLOW</small><b id="flow-value">04%</b></div>
             <div class="meter" id="flow-meter"></div>
             <div class="wind-reserve"><small>WIND</small><i><b></b></i><span id="reserve-value">100%</span></div>
-            <div class="integrity"><span>SIGNAL</span><i></i><i></i><i></i></div>
+            <div class="integrity"><span>HP <strong id="hp-value">300</strong></span><i></i><i></i><i></i><small>GCD <strong id="gcd-time">Ready</strong></small></div>
           </div>
           <div class="loadout">
-            <small>NACRE TIMEPIECE</small><b id="charge-state">Pulse online</b
-            ><span id="collection"></span>
+            <small id="loadout-label">NACRE TIMEPIECE</small><b id="charge-state">Synchronised</b>
+            <div class="weapon-readouts">
+              <div><span>E · Rockets</span><strong id="rocket-time">Ready</strong></div>
+              <div><span>Q · Shield</span><strong id="shield-total">500 / 500</strong></div>
+              <i><b id="shield-fill"></b></i>
+            </div>
+            <span id="collection"></span>
           </div>
         </div>
         <p id="notice" role="status"></p>
@@ -166,12 +172,14 @@
         <div id="look-zone" aria-label="Drag to look"></div>
         <div id="stick" aria-label="Move"><div></div></div>
         <div class="touch-actions">
-          <button data-action="catch" aria-label="Catch pulse">Catch</button
-          ><button data-action="use" aria-label="Use machine">Use</button>
-          <button data-action="slide" aria-label="Slide">Slide</button
-          ><button data-action="jump" aria-label="Jump">Jump</button>
+          <button data-action="catch" aria-label="Catch pulse">Catch</button>
+          <button data-action="use" aria-label="Use machine">Use</button>
+          <button data-action="rockets" aria-label="Launch homing rockets">Rockets<small id="touch-rockets">Ready</small></button>
+          <button data-action="slide" aria-label="Slide">Slide</button>
+          <button data-action="jump" aria-label="Jump">Jump</button>
+          <button data-action="shield" aria-label="Hold shield">Shield<small id="touch-shield">500/500</small></button>
           <button data-action="rewind" aria-label="Hold to rewind time">Rewind</button>
-          <button class="fire" data-action="fire" aria-label="Fire pulse">Fire</button>
+          <button class="fire" data-action="fire" aria-label="Fire railgun">Railgun<small id="touch-rail">Ready</small></button>
         </div>
       </div>
 

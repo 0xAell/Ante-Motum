@@ -12,6 +12,7 @@ export class Controls {
     this.touchFire = false;
     this.touchDuck = false;
     this.touchRewind = false;
+    this.shieldPointers = new Set();
     this.mouseFire = false;
     this.pointerLocked = false;
     this.handledPause = -1000;
@@ -31,8 +32,8 @@ export class Controls {
       }
       if (!document.pointerLockElement) this.drag = { x: e.clientX, y: e.clientY };
     });
-    window.addEventListener('mouseup', () => {
-      this.mouseFire = false;
+    window.addEventListener('mouseup', (e) => {
+      if (e.button === 0) this.mouseFire = false;
       this.drag = null;
     });
     window.addEventListener('mousemove', (e) => {
@@ -76,6 +77,9 @@ export class Controls {
   }
   clear() {
     this.keys.clear();
+    this.shieldPointers.clear();
+    this.run.setShield(false);
+    this.run.wind(0, false);
     this.mouseFire = this.touchFire = this.touchDuck = this.touchRewind = false;
     this.drag = null;
     this.stick = { x: 0, y: 0 };
@@ -92,6 +96,8 @@ export class Controls {
   key(e, down) {
     if (!down) {
       this.keys.delete(e.code);
+      if (e.code === 'KeyQ') this.run.setShield(this.shieldPointers.size > 0);
+      if (e.code === 'KeyT' && !this.touchRewind) this.run.wind(0, false);
       return;
     }
     if (e.code === 'Escape' && !e.repeat) {
@@ -121,6 +127,7 @@ export class Controls {
         'ArrowRight',
         'KeyF',
         'KeyE',
+        'KeyG',
         'KeyQ',
         'KeyT',
         'KeyC',
@@ -141,8 +148,10 @@ export class Controls {
     if (e.code === 'Space') p.jumpQueued = true;
     if (['KeyC', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'].includes(e.code))
       p.slideQueued = true;
-    if (e.code === 'KeyQ') this.run.catchPulse();
-    if (e.code === 'KeyE') this.run.use();
+    if (e.code === 'KeyQ') this.run.setShield(true);
+    if (e.code === 'KeyE') this.run.launchRockets();
+    if (e.code === 'KeyG') this.run.use();
+    if (e.code === 'KeyT' && this.run.inCombat) this.run.wind(0, true);
     if (e.code === 'KeyF') this.run.shoot();
     if (e.code === 'KeyR') this.run.restart();
     if (e.code === 'KeyP') this.actions.pause();
@@ -159,6 +168,7 @@ export class Controls {
         this.touchDuck ||
         ['KeyC', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'].some((n) => this.keys.has(n)),
       fire: this.mouseFire || this.touchFire || this.keys.has('KeyF'),
+      shield: this.shieldPointers.size > 0 || this.keys.has('KeyQ'),
       rewind: this.touchRewind || this.keys.has('KeyT'),
     };
   }
@@ -236,8 +246,16 @@ export class Controls {
           case 'catch':
             this.run.catchPulse();
             break;
+          case 'rockets':
+            this.run.launchRockets();
+            break;
+          case 'shield':
+            this.shieldPointers.add(e.pointerId);
+            this.run.setShield(true);
+            break;
           case 'rewind':
             this.touchRewind = true;
+            if (this.run.inCombat) this.run.wind(0, true);
             break;
           case 'use':
             this.run.use();
@@ -245,10 +263,17 @@ export class Controls {
         }
       });
       for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
-        b.addEventListener(name, () => {
+        b.addEventListener(name, (e) => {
           if (b.dataset.action === 'fire') this.touchFire = false;
           if (b.dataset.action === 'slide') this.touchDuck = false;
-          if (b.dataset.action === 'rewind') this.touchRewind = false;
+          if (b.dataset.action === 'rewind') {
+            this.touchRewind = false;
+            if (!this.keys.has('KeyT')) this.run.wind(0, false);
+          }
+          if (b.dataset.action === 'shield') {
+            this.shieldPointers.delete(e.pointerId);
+            this.run.setShield(this.shieldPointers.size > 0 || this.keys.has('KeyQ'));
+          }
         });
     });
   }

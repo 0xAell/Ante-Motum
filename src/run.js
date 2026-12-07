@@ -23,6 +23,17 @@ import {
   chamberSolids,
 } from './course.js';
 import { SEALS } from './mission.js';
+import {
+  COMBAT,
+  bodyContact,
+  clockTarget,
+  flyRockets,
+  launchSalvo,
+  rocketLocks,
+  sphereContact,
+  targetRadius,
+  targets,
+} from './combat.js';
 
 const clamp = (v, low, high) => Math.min(high, Math.max(low, v));
 const pos = (p) => new Vector3(p.x, p.y, p.z);
@@ -34,6 +45,7 @@ export const emptyInput = () => ({
   turn: 0,
   aim: 0,
   fire: false,
+  shield: false,
   rewind: false,
 });
 
@@ -61,6 +73,7 @@ export class Run {
     }));
     this.collected = spools.map(() => false);
     this.bolts = [];
+    this.rockets = [];
     this.plates = 0;
     this.transfer = null;
     this.spanLift = 0;
@@ -70,7 +83,7 @@ export class Run {
     this.coreTimer = 1.2;
     this.reserve = 1;
     this.rewinding = false;
-    this.windExhausted = false;
+    this.windHeld = false;
     this.returns = 0;
     this.checkpoint = 0;
     this.snap = null;
@@ -79,14 +92,16 @@ export class Run {
     this.caught = 0;
     this.shots = 0;
     this.hits = 0;
-    this.health = 3;
+    this.health = COMBAT.maxHealth;
     this.charge = false;
     this.flow = 1;
     this.exert = 0;
     this.aimHeat = 0;
-    this.hurtTime = 0;
-    this.cooldown = 0;
-    this.catchCooldown = 0;
+    this.globalReadyAt = this.railReadyAt = this.rocketReadyAt = 0;
+    this.shieldCharge = COMBAT.shieldCapacity;
+    this.shieldHeld = this.shieldUp = false;
+    this.parryStarted = -Infinity;
+    this.parries = this.coreShots = 0;
     this.flags = new Set();
     this.serial = 0;
     this.lastStep = 0;
@@ -119,7 +134,11 @@ export class Run {
     this.player.reset(this.spawn);
     this.lastStep = 0;
     this.reserve = 1;
-    this.rewinding = this.windExhausted = false;
+    this.rewinding = false;
+    this.shieldUp = false;
+    this.parryStarted = -Infinity;
+    this.rockets = [];
+    this.coreShots = 0;
     this.transfer = null;
     this.coreTimer = 1.4;
     this.charge = false;
@@ -142,68 +161,116 @@ export class Run {
     const p = this.player;
     return new Vector3(p.x, p.y + p.eye, p.z);
   }
+  get inCombat() {
+    return this.mode === 'playing' && (this.zone === 'roofs' || this.zone === 'core');
+  }
+  remainingTime(deadline) {
+    const left = deadline - this.elapsed;
+    return left > 1e-9 ? left : 0;
+  }
+  cast(ability) {
+    if (!this.inCombat || this.remainingTime(this.globalReadyAt)) return false;
+    if (ability === 'rail') {
+      if (this.remainingTime(this.railReadyAt)) return false;
+      this.railReadyAt = this.elapsed + COMBAT.railCooldown;
+    } else if (ability === 'rockets') {
+      if (this.remainingTime(this.rocketReadyAt)) return false;
+      this.rocketReadyAt = this.elapsed + COMBAT.rocketCooldown;
+    }
+    this.globalReadyAt = this.elapsed + COMBAT.gcd;
+    return true;
+  }
+  setShield(held) {
+    if (this.shieldHeld === held) return;
+    this.shieldHeld = held;
+    if (!held) {
+      this.shieldUp = false;
+      return;
+    }
+    if (!this.cast('shield')) return;
+    this.shieldUp = true;
+    this.parryStarted = this.elapsed;
+    this.emit('shieldUp');
+  }
+  parryingAt(time = this.elapsed) {
+    return time >= this.parryStarted && time - this.parryStarted < COMBAT.parryWindow - 1e-9;
+  }
   aimHit(origin, dir, forHud = false) {
-    const limit = 55,
-      wall = obstruction(origin, dir, limit, this.unlocked, this.geometry);
-    let best = null,
-      distance = Math.min(wall, limit);
-    for (const e of this.zone === 'roofs' ? this.enemies : []) {
-      if (e.health <= 0) continue;
-      const line = e.pos.clone().sub(origin),
-        along = line.dot(dir);
-      if (along < 0 || along > limit) continue;
-      const offsetSq = Math.max(0, line.lengthSq() - along * along);
-      const radius = (e.hp === 3 ? 1.06 : 0.88) + Math.min(forHud ? 0.3 : 0.5, along * 0.009);
-      if (offsetSq > radius * radius) continue;
-      const contact = Math.max(0, along - Math.sqrt(radius * radius - offsetSq));
-      if (contact < distance) {
-        distance = contact;
-        best = e;
-      }
+    const range = COMBAT.railRange;
+    const stop = Math.min(range, obstruction(origin, dir, range, this.unlocked, this.geometry));
+    const hits = [];
+    for (const target of targets(this)) {
+      const radius =
+        targetRadius(target) +
+        (target === clockTarget
+          ? 0
+          : Math.min(forHud ? 0.3 : 0.5, origin.distanceTo(target.pos) * 0.009));
+      const distance = sphereContact(origin, dir, target.pos, radius);
+      if (distance < stop) hits.push({ target, distance });
     }
-    let core = false;
-    if (this.zone === 'core' && !this.coreDestroyed) {
-      const delta = pos(heart).sub(origin),
-        along = delta.dot(dir);
-      const offset = delta.lengthSq() - along * along;
-      if (along > 0 && offset < 1.65 ** 2) {
-        const contact = Math.max(0, along - Math.sqrt(1.65 ** 2 - offset));
-        if (contact < distance) {
-          core = true;
-          distance = contact;
-        }
-      }
-    }
-    return { enemy: best, core, distance };
+    hits.sort((a, b) => a.distance - b.distance);
+    const first = hits[0];
+    return {
+      hits,
+      enemy: first && first.target !== clockTarget ? first.target : null,
+      core: first?.target === clockTarget,
+      distance: first?.target === clockTarget ? first.distance : stop,
+    };
   }
   shoot() {
-    if (this.mode !== 'playing' || this.cooldown > 0 || !['roofs', 'core'].includes(this.zone)) return;
+    if (!this.cast('rail')) return false;
     const start = this.eye(),
-      dir = this.sight();
-    const { enemy, core, distance } = this.aimHit(start, dir),
-      charged = this.charge;
+      dir = this.sight(),
+      trace = this.aimHit(start, dir);
+    const charged = this.charge;
     this.charge = false;
     this.shots++;
-    this.cooldown = charged ? 0.32 : 0.285;
-    this.exert = 0.105;
+    this.exert = 0.22;
     this.emit('shot', {
       start,
-      end: start.clone().addScaledVector(dir, distance),
+      end: start.clone().addScaledVector(dir, trace.distance),
       charged,
-      hit: !!enemy || core,
+      hit: trace.hits.length > 0,
+      impacts: trace.hits.map((h) => start.clone().addScaledVector(dir, h.distance)),
     });
-    if (core && !this.seals) {
+    for (const { target } of trace.hits) {
+      if (target === clockTarget) this.strikeClock();
+      else {
+        this.hits++;
+        this.hitSentry(target, charged ? 4 : 2);
+      }
+    }
+    return true;
+  }
+  launchRockets() {
+    if (
+      !this.inCombat ||
+      this.remainingTime(this.rocketReadyAt) ||
+      this.remainingTime(this.globalReadyAt)
+    )
+      return false;
+    const origin = this.eye(),
+      locks = rocketLocks(this, origin);
+    if (!locks.length) {
+      this.emit('notice', 'Rockets need a visible enemy within 42 m.');
+      return false;
+    }
+    this.cast('rockets');
+    launchSalvo(this, origin, locks);
+    this.exert = 0.16;
+    this.emit('salvo');
+    return true;
+  }
+  strikeClock() {
+    if (this.coreDestroyed) return;
+    if (!this.seals) {
       this.coreDestroyed = true;
-      this.bolts = [];
+      this.rockets = [];
       this.emit('coreBreak', pos(heart));
       this.save(1);
-    } else if (core && !this.flags.has('shield')) {
-      this.flags.add('shield');
+    } else if (!this.flags.has('seals')) {
+      this.flags.add('seals');
       this.emit('notice', 'The seals turn your shot away. Wind a gold pulse back into the clock.');
-    }
-    if (enemy) {
-      this.hits++;
-      this.hitSentry(enemy, charged ? 3 : 1);
     }
   }
   hitSentry(enemy, strength) {
@@ -231,17 +298,16 @@ export class Run {
     return closest;
   }
   catchPulse() {
-    if (this.mode !== 'playing' || this.zone !== 'roofs' || this.catchCooldown > 0) return;
+    if (!this.inCombat || this.zone !== 'roofs' || this.remainingTime(this.globalReadyAt)) return;
     const nearby = this.catchCandidate();
     if (!nearby) {
-      this.catchCooldown = 0.18;
       this.emit('emptyCatch');
       return;
     }
+    if (!this.cast('catch')) return;
     this.bolts = this.bolts.filter((b) => b !== nearby);
     this.charge = true;
     this.caught++;
-    this.catchCooldown = 0.24;
     this.emit('catch', nearby.pos.clone());
   }
   remaining(group) {
@@ -294,7 +360,7 @@ export class Run {
   }
   save(index) {
     this.checkpoint = index;
-    this.health = 3;
+    this.health = COMBAT.maxHealth;
     this.bolts = [];
     this.snap = {
       version: 1,
@@ -310,6 +376,11 @@ export class Run {
       deaths: this.deaths,
       caught: this.caught,
       returns: this.returns,
+      parries: this.parries,
+      shieldCharge: this.shieldCharge,
+      gcdWait: this.remainingTime(this.globalReadyAt),
+      railWait: this.remainingTime(this.railReadyAt),
+      rocketWait: this.remainingTime(this.rocketReadyAt),
     };
     this.emit('checkpoint', index);
   }
@@ -318,7 +389,14 @@ export class Run {
     const count = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
     const platesByCheckpoint = { foundry: [0], roofs: [0, 1, 1, 2], core: [2, 2], return: [2] };
     const stages = platesByCheckpoint[s.zone];
+    const optionalRange = (value, max) =>
+      value === undefined || (Number.isFinite(value) && value >= 0 && value <= max + 1e-8);
     return (
+      optionalRange(s.shieldCharge, COMBAT.shieldCapacity) &&
+      optionalRange(s.gcdWait, COMBAT.gcd) &&
+      optionalRange(s.railWait, COMBAT.railCooldown) &&
+      optionalRange(s.rocketWait, COMBAT.rocketCooldown) &&
+      (s.parries === undefined || (Number.isSafeInteger(s.parries) && s.parries >= 0)) &&
       count(s.introStep, 2) &&
       count(s.checkpoint, stages.length - 1) &&
       s.plates === stages[s.checkpoint] &&
@@ -343,6 +421,7 @@ export class Run {
     this.prepare();
     this.snap = s;
     for (const key of ['elapsed', 'deaths', 'caught', 'returns']) this[key] = s[key];
+    this.parries = s.parries ?? 0;
     this.restore();
     return true;
   }
@@ -356,7 +435,7 @@ export class Run {
     for (const key of ['zone', 'checkpoint', 'introStep', 'plates', 'spanLatched', 'coreDestroyed'])
       this[key] = s[key];
     this.mode = 'playing';
-    this.health = 3;
+    this.health = COMBAT.maxHealth;
     this.charge = false;
     this.bolts = [];
     this.transfer = null;
@@ -364,12 +443,17 @@ export class Run {
     this.seals = this.coreDestroyed ? 0 : SEALS;
     this.coreTimer = 1.4;
     this.reserve = 1;
-    this.windExhausted = this.rewinding = false;
+    this.windHeld = this.rewinding = false;
+    this.shieldUp = this.shieldHeld = false;
+    this.parryStarted = -Infinity;
+    this.shieldCharge = s.shieldCharge ?? COMBAT.shieldCapacity;
+    this.rockets = [];
+    this.coreShots = 0;
     this.exert = this.aimHeat = 0;
-    this.hurtTime = 1;
     this.flow = this.zone === 'roofs' || this.zone === 'core' ? 0.035 : 1;
-    this.cooldown = 0.12;
-    this.catchCooldown = 0;
+    this.globalReadyAt = this.elapsed + (s.gcdWait ?? 0);
+    this.railReadyAt = this.elapsed + (s.railWait ?? 0);
+    this.rocketReadyAt = this.elapsed + (s.rocketWait ?? 0);
     this.player.reset(this.spawn);
     this.lastStep = 0;
     this.enemies.forEach((e, i) => {
@@ -387,13 +471,22 @@ export class Run {
     this.emit('restart', this.checkpoint);
   }
   wind(dt, held) {
-    if (!held) this.windExhausted = false;
-    const active = held && !this.windExhausted && this.reserve > 0;
-    if (active && !this.rewinding) this.emit('rewind');
-    this.rewinding = active;
-    if (active) this.reserve = Math.max(0, this.reserve - dt * 0.255);
-    else if (!held) this.reserve = Math.min(1, this.reserve + dt * 0.24);
-    if (!this.reserve) this.windExhausted = true;
+    if (!held) {
+      this.windHeld = this.rewinding = false;
+      this.reserve = Math.min(1, this.reserve + dt * 0.24);
+      return;
+    }
+    if (!this.windHeld) {
+      this.windHeld = true;
+      if (this.reserve > 0 && this.cast('rewind')) {
+        this.rewinding = true;
+        this.emit('rewind');
+      }
+    }
+    if (this.rewinding) {
+      this.reserve = Math.max(0, this.reserve - dt * 0.255);
+      if (!this.reserve) this.rewinding = false;
+    }
   }
   windDrawing(dt) {
     if (!this.transfer) return;
@@ -410,9 +503,12 @@ export class Run {
   }
   corePulse(eye) {
     const origin = pos(heart);
+    const overload = ++this.coreShots % 3 === 0;
     this.bolts.push({
       id: ++this.serial,
       core: true,
+      overload,
+      damage: overload ? COMBAT.overloadDamage : COMBAT.clockDamage,
       origin,
       pos: origin.clone(),
       dir: eye.clone().sub(origin).normalize(),
@@ -420,6 +516,7 @@ export class Run {
       age: 0,
     });
     this.emit('corePulse', origin);
+    if (overload) this.emit('overload');
   }
   moveBolts(dt) {
     const reverse = this.rewinding;
@@ -429,11 +526,16 @@ export class Run {
       const worldDt = dt * (reverse ? -1.85 : rate);
       const delta = b.speed * worldDt;
       const dir = reverse ? b.dir.clone().negate() : b.dir;
-      if (
-        obstruction(b.pos, dir, Math.abs(delta), this.unlocked, this.geometry) <
-        Math.abs(delta) - 0.02
-      )
+      const distance = Math.abs(delta);
+      const wall = obstruction(b.pos, dir, distance, this.unlocked, this.geometry);
+      const contact = reverse ? Infinity : bodyContact(b.pos, dir, this.player);
+      if (contact <= distance && contact < wall) {
+        const impactTime = this.elapsed - dt + (distance ? (dt * contact) / distance : 0);
+        this.damage(b.damage, impactTime);
+        if (this.mode !== 'playing') break;
         continue;
+      }
+      if (wall <= distance) continue;
       b.pos.addScaledVector(b.dir, delta);
       b.age += worldDt;
       if (reverse && b.age <= 0) {
@@ -450,12 +552,7 @@ export class Run {
         continue;
       }
       if (b.age > 8) continue;
-      const p = this.player;
-      const bodyY = clamp(b.pos.y, p.y + 0.3, p.y + p.height - 0.13);
-      if (!reverse && Math.hypot(b.pos.x - p.x, b.pos.y - bodyY, b.pos.z - p.z) < 0.48) {
-        this.damage();
-        if (this.mode !== 'playing') break;
-      } else survivors.push(b);
+      survivors.push(b);
     }
     this.bolts = survivors;
   }
@@ -465,12 +562,23 @@ export class Run {
       this.emit('dead', reason);
     }
   }
-  damage() {
-    if (this.hurtTime > 0 || this.mode !== 'playing') return;
-    this.health--;
-    this.hurtTime = 1.07;
-    this.emit('hurt');
-    if (this.health <= 0)
+  damage(amount = COMBAT.sentryDamage, time = this.elapsed) {
+    if (this.mode !== 'playing' || amount <= 0) return;
+    if (this.parryingAt(time)) {
+      this.parries++;
+      this.emit('parry', amount);
+      return;
+    }
+    if (this.shieldUp && this.shieldCharge > 0) {
+      const absorbed = Math.min(amount, this.shieldCharge);
+      this.shieldCharge -= absorbed;
+      amount -= absorbed;
+      this.emit(this.shieldCharge > 0 ? 'block' : 'shieldSpent', absorbed);
+    }
+    if (amount <= 0) return;
+    this.health = Math.max(0, this.health - amount);
+    this.emit('hurt', amount);
+    if (!this.health)
       this.fail(
         this.zone === 'core'
           ? 'Heir’s clock pulse broke your link.'
@@ -480,10 +588,14 @@ export class Run {
   tick(dt, input) {
     if (this.mode !== 'playing') return;
     const p = this.player;
+    if (this.inCombat) {
+      this.setShield(!!input.shield);
+      this.wind(dt, !!input.rewind);
+      if (input.fire) this.shoot();
+    }
+    if (!this.shieldHeld)
+      this.shieldCharge = Math.min(COMBAT.shieldCapacity, this.shieldCharge + dt * COMBAT.shieldRegen);
     this.elapsed += dt;
-    this.hurtTime = Math.max(0, this.hurtTime - dt);
-    this.cooldown = Math.max(0, this.cooldown - dt);
-    this.catchCooldown = Math.max(0, this.catchCooldown - dt);
     this.exert = Math.max(0, this.exert - dt);
     p.yaw += input.turn * 1.62 * dt;
     p.pitch = clamp(p.pitch + input.aim * 1.13 * dt, -1.28, 1.29);
@@ -500,8 +612,6 @@ export class Run {
       this.flow = 1;
       return;
     }
-    this.wind(dt, input.rewind);
-    if (input.fire) this.shoot();
     this.aimHeat = Math.max(0, this.aimHeat - dt * 2.5);
     const motion = clamp(
       Math.max(
@@ -517,6 +627,7 @@ export class Run {
     const wd = dt * (this.rewinding ? -1.85 : this.flow);
     const eye = this.eye();
     if (this.zone === 'core') {
+      flyRockets(this, dt);
       if (this.seals && !this.rewinding && !this.coreDestroyed) {
         this.coreTimer -= dt;
         if (this.coreTimer <= 0) {
@@ -569,6 +680,7 @@ export class Run {
         this.bolts.push({
           id: ++this.serial,
           owner: e.id,
+          damage: e.hp === 3 ? COMBAT.heavyDamage : COMBAT.sentryDamage,
           pos: start,
           dir,
           speed: e.hp === 3 ? 8.4 : 7.45,
@@ -578,6 +690,7 @@ export class Run {
         this.emit('hostileShot', start);
       }
     }
+    flyRockets(this, dt);
     this.moveBolts(dt);
     if (this.mode !== 'playing') return;
     spools.forEach((spot, i) => {

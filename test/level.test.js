@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Run, emptyInput } from '../src/run.js';
 import { obstruction, RELAY_SPAWN, heart } from '../src/course.js';
 import { Vector3 } from 'three';
+import { COMBAT } from '../src/combat.js';
 
 const DT = 1 / 120;
 function pilot(deploy = true) {
@@ -140,7 +141,7 @@ for (const route of ['high', 'low', 'rewound']) {
     game.use();
     assert.equal(game.zone, 'core');
     aimAt(new Vector3(heart.x, heart.y, heart.z));
-    game.shoot();
+    assert.equal(game.shoot(), true);
     assert.equal(game.coreDestroyed, false);
     for (let seal = 3; seal > 0; seal--) {
       for (let i = 0; i < 650 && !game.bolts.some((b) => b.core && b.age > 0.3); i++) tick();
@@ -149,7 +150,9 @@ for (const route of ['high', 'low', 'rewound']) {
       assert.equal(game.seals, seal - 1);
       tick();
     }
-    game.shoot();
+    assert.equal(game.shoot(), false, 'the last rewind still owns the global cooldown');
+    tick({}, Math.ceil(game.remainingTime(game.globalReadyAt) / DT));
+    assert.equal(game.shoot(), true);
     assert.equal(game.coreDestroyed, true);
     travel(5.1, -2.1);
     stop();
@@ -231,7 +234,7 @@ test('A fall after authentication restores relay state, health, and earned spool
   assert.equal(p.z, RELAY_SPAWN.z);
   assert.equal(game.unlocked, true);
   assert.equal(game.remaining(1), 0);
-  assert.equal(game.health, 3);
+  assert.equal(game.health, COMBAT.maxHealth);
   assert.equal(game.collected[0], true);
   assert.equal(game.deaths, 1);
 });
@@ -258,6 +261,8 @@ test('Time follows motion and an incoming pulse can be caught and fired back', (
   }
   assert.equal(game.caught, 1);
   assert.equal(game.charge, true);
+  assert.equal(game.shoot(), false);
+  tick({}, Math.ceil(game.remainingTime(game.globalReadyAt) / DT));
   const e = game.enemies[0];
   aimAt(e.pos);
   game.shoot();

@@ -195,7 +195,37 @@ export class Sound {
         this.tone(155, 30, 1.1, 0.17, 'sawtooth');
         break;
       case 'shot':
-        this.play('phase-pulse', variant ? 0.69 : 0.55, variant ? 0.76 : 1 + Math.random() * 0.06);
+        this.play('phase-pulse', variant ? 0.66 : 0.52, variant ? 0.6 : 0.74);
+        this.tone(205, 39, 0.33, 0.18, 'triangle');
+        this.tone(1150, 125, 0.14, 0.065, 'sawtooth');
+        this.hiss(4700, 0.095, 0.14);
+        break;
+      case 'salvo':
+        this.hiss(3200, 0.34, 0.13);
+        this.tone(195, 560, 0.26, 0.065, 'triangle');
+        this.tone(183, 495, 0.27, 0.055, 'triangle', 0.07);
+        break;
+      case 'rocketImpact':
+        this.tone(130, 32, 0.34, 0.1, 'triangle');
+        this.hiss(2300, 0.17, 0.1);
+        break;
+      case 'shieldUp':
+        this.tone(213, 461, 0.12, 0.055);
+        break;
+      case 'block':
+        this.tone(335, 174, 0.19, 0.092, 'triangle');
+        break;
+      case 'parry':
+        this.tone(523, 1046, 0.19, 0.092);
+        this.tone(784, 1175, 0.23, 0.063, 'sine', 0.055);
+        break;
+      case 'shieldSpent':
+        this.hiss(1600, 0.21, 0.11);
+        this.tone(270, 82, 0.24, 0.092, 'triangle');
+        break;
+      case 'overload':
+        this.tone(147, 294, 0.27, 0.073, 'triangle');
+        this.tone(294, 440, 0.22, 0.062, 'triangle', 0.25);
         break;
       case 'break':
         this.play('sentry-break', 0.7, 0.94 + Math.random() * 0.12);

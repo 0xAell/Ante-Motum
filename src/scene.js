@@ -3,6 +3,7 @@ import { createSkyline } from './skyline.js';
 import { createArchitecture } from './architecture.js';
 import { createActors, makeGauntlets } from './actors.js';
 import { createFoundry, createChamber } from './interiors.js';
+import { COMBAT } from './combat.js';
 
 function rainField(scene) {
   const n = 360,
@@ -128,6 +129,8 @@ export class View {
     this.hand.right.scale.setScalar(0.88 - 0.27 * narrow);
     this.hand.left.scale.setScalar(0.88 - 0.27 * narrow);
     this.handSide = Math.min(0.355, this.armCam.aspect * (0.188 - 0.052 * narrow));
+    const barrelReach = -this.hand.railMuzzle.position.z * this.hand.right.scale.x;
+    this.railYaw = Math.atan2(this.handSide * 0.7, barrelReach);
     this.handHeight = -0.257 + 0.022 * narrow;
     this.cam.updateProjectionMatrix();
     this.armCam.updateProjectionMatrix();
@@ -142,9 +145,8 @@ export class View {
     let muzzle;
     if (kind === 'shot') {
       this.kick = 1;
-      // The hands use a separate FOV. Project the actual quartz tip through both cameras
-      // so the pulse begins at the visible aperture during recoil, wall rides, and on phones.
-      muzzle = this.hand.aperture.getWorldPosition(new T.Vector3()).project(this.armCam);
+      // The first-person model has its own FOV. Start the world tracer at its visible muzzle.
+      muzzle = this.hand.railMuzzle.getWorldPosition(new T.Vector3()).project(this.armCam);
       muzzle.z = 0.5;
       muzzle
         .unproject(this.cam)
@@ -153,7 +155,7 @@ export class View {
         .multiplyScalar(0.66)
         .add(this.cam.position);
     }
-    if (kind === 'vault' || kind === 'wallkick' || kind === 'catch') this.lift = 1;
+    if (kind === 'vault' || kind === 'wallkick' || kind === 'catch' || kind === 'salvo') this.lift = 1;
     if (kind === 'restart' || kind === 'start' || kind === 'zone') {
       this.kick = this.lift = this.roll = 0;
     }
@@ -234,6 +236,7 @@ export class View {
     this.renderer.render(scene, this.cam);
     if (run.equipped && !win) {
       const side = this.handSide;
+      const armed = run.zone === 'core' || run.zone === 'roofs';
       this.kick = Math.max(0, this.kick - rt * 7);
       this.lift = Math.max(0, this.lift - rt * 2);
       const sway = calm ? 0 : Math.sin(p.gait * 1.45) * Math.min(1, p.speed / 8) * 0.013;
@@ -245,16 +248,24 @@ export class View {
         -0.478 + this.kick * 0.084,
       );
       this.hand.right.rotation.set(
-        0.39 + this.kick * 0.25 + this.lift * 0.18,
-        0.52 + p.wall * 0.037,
+        (armed ? 0.13 : 0.39) + this.kick * 0.25 + this.lift * 0.18,
+        (armed ? this.railYaw : 0.52) + p.wall * 0.037,
         -0.105 - sway * 2.8,
       );
       this.hand.left.position.set(
         -side - sway,
-        -0.359 + air + this.lift * 0.089 + (p.wall > 0 ? 0.057 : 0),
+        -0.359 + air + this.lift * 0.089 + (p.wall > 0 ? 0.057 : 0) + (run.shieldUp ? 0.1 : 0),
         -0.438 - sway * 2.4,
       );
       this.hand.left.rotation.set(0.4 + walking * 0.04, -0.11, 0.24 + this.lift * 0.28);
+      this.hand.showLoadout(
+        armed,
+        1 - run.remainingTime(run.railReadyAt) / COMBAT.railCooldown,
+        run.shieldUp && run.shieldCharge > 0,
+        run.parryingAt(),
+        this.kick,
+        t,
+      );
       this.hand.illuminate(
         run.charge || run.rewinding,
         this.kick,
