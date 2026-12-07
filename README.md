@@ -1,100 +1,181 @@
-**Play in your browser** · [https://0xaell.github.io/Ante-Motum/](https://0xaell.github.io/Ante-Motum/)
+<div align="center">
 
-# Ante Motum — The First Machine
+# ANTE MOTUM — THE FIRST MACHINE
 
-You work the night shift for Nacre Industries in 2026. A printer in Receiving spits out a drawing of a left hand, signed by Heir and dated 2189. Across the room, someone has already started building it. Nacre fits you with a wrist-mounted timepiece and sends you 163 years forward to destroy the AI that placed the order.
+**A first-person time-bending & rhythm-action 3D sci-fi campaign built with Three.js, Web Audio, and Python procedural synthesis.**
 
-[![An unfinished mechanical hand with a clock in its palm hangs over the printer that received its blueprint.](public/art/first-machine.webp)](https://0xaell.github.io/Ante-Motum/)
+[![Play Live](https://img.shields.io/badge/Play%20Live-Ante%20Motum%202.0-e07a3d?style=for-the-badge&logo=googlechrome&logoColor=white)](https://0xaell.github.io/Ante-Motum/)
+[![Engine](https://img.shields.io/badge/Engine-Three.js%20%2B%20WebGL%202-1f6feb?style=for-the-badge)](#architecture--engineering)
+[![Audio](https://img.shields.io/badge/Audio-Web%20Audio%20%2B%20Python%20Synth-8957e5?style=for-the-badge)](#original-interactive-soundtrack)
+[![Tests](https://img.shields.io/badge/Verified-7%20Automated%20Suites-2ea043?style=for-the-badge)](#local-development--testing)
 
-## The mission
+[**▶ Play in Browser (WebGL 2)**](https://0xaell.github.io/Ante-Motum/) · [The Campaign](#the-five-chapter-campaign) · [Timepiece & Beat Combat](#timepiece-combat--rhythm-mechanics) · [Listen to the Score](#original-interactive-soundtrack) · [Architecture](#architecture--engineering)
 
-**I · Receiving, 2026.** Walk the drawing office, inspect the incoming sheet, pick up the timepiece at the instrument bench and step into the transfer ring. Take a look at what’s on the assembly bed before you leave.
+<br />
 
-**II · Dead Air, 2189.** Pirate-radio operator Iona guides you across the rooftops of Vesper to two aerial spools. Each carries a different part of Heir’s body to your factory. Clear the sentries, couple your watch and wind each sheet back by hand. The factory docket on your HUD changes as you withdraw the orders. Cross the pressure viaduct by riding the wall, taking the service catwalk or rewinding the collapsed centre span until it locks. Three optional cipher spools hold a receipt, a petition and a handwritten note.
+[![Ante Motum — The First Machine key art](public/art/first-machine.webp)](https://0xaell.github.io/Ante-Motum/)
 
-**III · The Bell Foundry, 2189.** Beneath Spindle Nine, Heir stamps its blueprints into a carrier bound for 2026. Cross the tuning floor, duck the hammer gallery’s steam main, jump the counterweight channels and enter the casting nave. Each of the four signal wheels opens after its guards fall. The 24 enemies include finches, lancers with fast projectiles, carillons with spreading volleys and the Bellkeeper. At half health the Bellkeeper locks its core. Land two separate on-beat weapon hits or rewind one of its own pulses to open it. The next volley can carry a 650-damage overload.
+</div>
 
-**IV · The First Machine, 2189.** Descend past the casting line. Move to draw a gold pulse from Heir. Release movement to hold it in the air, then move with rewind held to send it back. Return three pulses and fire through the open clock.
+---
 
-**V · Carbon Copy, 2026.** Go back to the room where you started. Look inside the assembly bed, find the last sheet in the printer and read what your employer put on file.
+## About the Game
 
-## Using the timepiece
+You work the night shift for **Nacre Industries** in **2026**. A dot-matrix printer in Receiving spits out an engineering blueprint of a mechanical left hand — signed by **Heir** and dated **2189**. Across the room, someone has already started building it.
 
-Hold a movement key to advance time and gravity. Release WASD to stop at your exact position, even halfway through a fall. You can look around, aim and fire while suspended. Enemy pulses, launched rockets, machinery and rain resume when you move again. Hold rewind as you move to return a pulse, wind a coupled drawing spool or raise the fallen span.
+Nacre fits you with a wrist-mounted phase timepiece and sends you **163 years forward** into the rain-black rooftops and industrial foundries of Vesper to cut Heir’s transmission off at the source.
 
-Press Space a second time in the air for another upward push. Landing restores the air jump. Double-tap the same movement key within 260 milliseconds while airborne to charge up to 4.5 metres in that direction, relative to where you are looking. A charge stops at solid cover and preserves your vertical momentum.
+---
 
-The induction railgun fires through aligned sentries until it hits solid cover. One shot takes out a standard patrol, and the rails cycle for 2.4 seconds. An intercepted red pulse overcharges the next shot. Press E to launch two homing rockets. They acquire visible enemies within 42 metres in any direction and reload in four seconds.
+## Gameplay Showcase
 
-Press Q for a 100 ms parry that cancels all incoming damage, including Heir’s 650-damage overload. Keep Q down and the shield absorbs up to 500 damage. Overflow hits your 300 HP. Holding costs no charge on its own. Release Q to recover 100 shield points per second. A quick tap still gives the full parry window.
+| III · The Bell Foundry (Live 3D Rhythm-Action FPS) | II · Dead Air — Vesper Rooftops (2189) |
+| :---: | :---: |
+| ![The Bell Foundry live 3D gameplay with induction railgun, wrist timepiece, and 120 BPM beat HUD](docs/screenshots/bell-foundry.jpg) | ![Dead Air rooftops in Vesper 2189 with Vesper Radio 107.3 FM HUD](public/art/dead-air.webp) |
 
-The railgun, rockets, shield, pulse catch and rewind share a one-second global cooldown. Weapon cooldowns, shield recharge and the 100 ms parry window run on the courier’s own clock, even when the world is stopped. Holding a shield or rewind continues the original activation. The HUD shows the shared lockout, weapon timers and shield charge.
+---
 
-| Action | Keyboard and mouse |
-| --- | --- |
-| Move / look | WASD and mouse, or arrow keys to look. Drag to look if the cursor stays free. |
-| Use a machine or transfer ring | G near the instrument |
-| Rewind | Hold T and move. Release T to recharge. |
-| Jump / vault / double jump | Space while moving. Press Space again in the air. |
-| Air charge | Double-tap W, A, S or D in midair |
-| Wall ride | Jump beside the lit wall and hold forward. Jump again to kick away. |
-| Slide / crouch | Shift or C |
-| Fire railgun / catch a red pulse | Left click or F to fire. Right click to catch. |
-| Homing rockets | E |
-| Shield / timed parry | Hold Q to guard. Tap just before impact to parry. |
-| Pause / retry checkpoint | Esc or P to pause, R to reconnect |
+## Key Features
 
-On touchscreens, centre the movement stick to freeze time. Tap Jump again for a double jump or flick the stick twice in the same direction for an air charge. Drag to look and use the Railgun, Rockets and Shield buttons for combat. The field manual holds recovered cipher spools. Options include subtitles, reduced camera motion, volume and look sensitivity. The game requires WebGL 2.
+- **Time Moves When You Move — Plus Manual Rewind** — Hold movement to advance time and gravity; release `WASD` to freeze at your exact coordinate, even halfway through a jump, while you aim and fire. Hold `T` while moving to rewind incoming pulses, wind drawing spools back by hand, or raise a collapsed viaduct span.
+- **Kinetic Parkour & Aerial Control** — Chain double jumps (`Space`), `4.5 m` directional air charges (double-tap within `260 ms`), wall-rides, and slides (`Shift` / `C`) while preserving vertical momentum.
+- **Tactical Arsenal & 100 ms Timed Parry** — Pierce aligned sentries with an overchargeable induction railgun, fire dual `42 m` homing rockets (`E`), or tap `Q` for a `100 ms` full-damage parry that cancels even Heir’s `650`-damage overload — backed by a `500`-point rechargeable shield.
+- **120 BPM Beat-Synced Combat** — Act as the dual crosshair ticks converge (`±105 ms` on-beat, `±55 ms` **Perfect**) in *The Bell Foundry* to stack speed boosts, bonus weapon damage, faster cycles, double shield recovery, and sustain healing.
+- **Original Interactive Score** — Two multi-stem soundtracks composed and synthesized in Python/NumPy (`48 kHz` stereo) with movement-driven percussion stems, low-pass rewind filtering, and automatic ducking under radio transmissions.
+- **Zero-Install Desktop & Touch Play** — Runs natively in any WebGL 2 browser with full mouse/keyboard and touchscreen controls, subtitles, reduced camera motion, audio latency calibration, and local checkpoint persistence.
 
-The game saves reached checkpoints on this device. Choose **Continue mission** after a refresh to return to the last checkpoint. Finishing closes the work order and records your best complete campaign time.
+---
 
-## Playing the beat
+## The Five-Chapter Campaign
 
-Choose **Play Bell Foundry** for the standalone chapter. Its checkpoint is separate from the campaign. Each shutter restores integrity and saves the next hall. Four optional signal forks reward steps, shots, perfect timing and alternating actions. Each completed fork repairs 45 HP. The last screen records the forks, on-beat actions, longest chain and reconnects.
+| Chapter | Year & Location | Objective & Highlights |
+| :--- | :--- | :--- |
+| **I · Receiving** | `2026` · Nacre Drawing Office | Inspect the incoming blueprint, inspect the assembly bed, equip the wrist timepiece at the instrument bench, and step into the transfer ring. |
+| **II · Dead Air** | `2189` · Rooftops of Vesper | Guided over pirate radio by **Iona**, clear sentries across two aerial spools and wind Heir’s drawings back by hand. Cross the pressure viaduct by wall-riding, taking the service catwalk, or rewinding the collapsed center span. Three optional cipher spools reveal a receipt, a petition, and a handwritten note. |
+| **III · The Bell Foundry** | `2189` · Beneath Spindle Nine | Available both in-campaign and via standalone **Play Bell Foundry** mode. Navigate the tuning floor, steam main, and counterweight channels against **24 enemies** (finches, lancers, carillons, and the **Bellkeeper**), unlocking four signal wheels and four optional beat-synced signal forks. |
+| **IV · The First Machine** | `2189` · Heir’s Clock Chamber | Draw gold pulses from Heir by moving, suspend them in mid-air by stopping, and rewind them back into the core. Return three pulses and fire through the open clock. |
+| **V · Carbon Copy** | `2026` · Receiving (Return) | Step back into the drawing office where the shift began, inspect the assembly bed, and pull the final sheet from the printer. |
 
-The two ticks below the crosshair meet on the music’s pulse, even in midair with the world frozen. Press a fresh movement direction or flick the stick, or fire the railgun or rockets within 105 ms of a beat. The inner 55 ms earns **Perfect**. Holding movement counts once. A blocked step or an unavailable weapon earns no credit. Options includes a beat offset for audio devices with latency.
+---
 
-| Timing | Effect |
-| --- | --- |
-| On-beat movement | 25% faster movement for four beats |
-| On-beat rail shot | +1 damage on each target pierced and a 1.8 s cycle |
-| On-beat rockets | +1 damage per rocket and a 3 s reload |
-| Four-beat chain | Double shield recovery for four beats while the shield is released |
-| Eight-beat chain and higher | 12 HP restored on each new successful beat |
+## Timepiece, Combat & Rhythm Mechanics
 
-A step and a shot can both earn their effects on the same beat. The chain advances once per beat and allows one skipped beat. The shared one-second spell cooldown still applies.
+<p align="center">
+  <img src="public/art/receiver-study.webp" alt="Vesper phase receiver wrist instrument study" width="220" />
+</p>
 
-## Soundtrack
+### Time & Combat Loop
+- **Time Suspension:** Enemy pulses, rockets, foundry machinery, and rain freeze whenever movement stops; looking, aiming, and firing remain responsive at all times.
+- **Courier Clock & Global Cooldown:** The railgun, homing rockets, shield, pulse catch, and rewind share a **`1.0 s` global cooldown**. Cooldowns, shield recharge, and the `100 ms` parry window tick on the courier’s own clock even while the world is frozen.
+- **Induction Railgun:** Pierces aligned targets until solid cover (`2.4 s` cycle). Catching a red enemy pulse with right-click overcharges the next shot.
+- **Homing Rockets (`E`):** Launches two seeking rockets targeting visible enemies within `42 m` in any direction (`4.0 s` reload).
+- **Shield & Timed Parry (`Q`):** Tap right before impact for a **`100 ms` parry** cancelling all incoming damage (including `650`-damage overloads). Hold `Q` to guard up to **`500` shield points** at zero drain; release to recover `100/s` (overflow hits your `300 HP`).
 
-**The Fourth Hammer** is an original 32-bar score in D Dorian for the Bell Foundry. A pitched iron strike marks each downbeat, the kick marks every quarter, and movement brings in a separate layer of flywheel percussion and staccato keys. The bridge hands the lead to organ pipe and cast bell. The final phrase brings the reed melody and tines together. Both 48 kHz stereo stems loop exactly every 64 seconds at 120 BPM. [Hear the full mix](https://0xaell.github.io/Ante-Motum/music/the-fourth-hammer-mix.mp3) · [Written notes, percussion and instrument design](music/the_fourth_hammer.py)
+### Playing the Beat (*The Bell Foundry*)
+In **Play Bell Foundry** (or Chapter III), two ticks below the crosshair converge on every `120 BPM` beat — even while suspended in mid-air. Fresh movement inputs or weapon shots within **`±105 ms`** count as on-beat (**`±55 ms`** earns **Perfect**), and chains tolerate one skipped beat. Each completed Signal Fork repairs `45 HP`.
 
-**Before the Ink Dries** is an original five-movement score composed and synthesized by Codex for Ante Motum. The night-shift piano introduces five notes, D–A–B♭–F–E. A reed synth takes up the phrase on the rooftops. Heir plays the notes backwards in 7/8. When the courier returns to 2026, B natural and F sharp turn the phrase into a waltz. [Listen to the complete suite (2:53)](https://0xaell.github.io/Ante-Motum/music/before-the-ink-dries.mp3)
+| Timing / Chain | Combat Effect |
+| :--- | :--- |
+| **On-beat movement** | `+25%` movement speed for 4 beats |
+| **On-beat railgun shot** | `+1` piercing damage per target and `1.8 s` cycle (down from `2.4 s`) |
+| **On-beat homing rockets** | `+1` damage per rocket and `3.0 s` reload (down from `4.0 s`) |
+| **4-beat chain** | `2×` shield recovery rate for 4 beats while guard is released |
+| **8+ beat chain** | Restores `12 HP` on every subsequent on-beat action |
 
-| Start | Movement | In the game |
-| --- | --- | --- |
-| 0:00 | Night Shift | Nacre’s drawing office |
-| 0:36 | Pirate Current | Vesper’s rooftops. Movement brings up a separate, beat-matched percussion track. |
-| 1:29 | A Clock With Fingers | Heir’s chamber |
-| 2:09 | Carbon in Daylight | The return to Receiving |
-| 2:39 | Clock Out | The last sheet |
+### Controls
 
-Rewind softens the high frequencies. The music dips beneath the radio and freezes with the pause menu. Options has a separate music fader. The [written pitches and arrangements](music/before_the_ink_dries.py) and [instrument synthesis](music/synth.py) are editable. To regenerate the recordings, install NumPy and FFmpeg, then run `python3 music/before_the_ink_dries.py` for the suite and `python3 music/the_fourth_hammer.py` for the foundry.
+| Action | Keyboard & Mouse | Touchscreen |
+| :--- | :--- | :--- |
+| **Move / Freeze time** | Hold `W` `A` `S` `D` to move; release to stop time | Move stick; center stick to freeze time |
+| **Look / Aim** | Mouse (or arrow keys / drag if cursor is free) | Drag viewport |
+| **Jump / Double jump** | `Space` while moving; press again in mid-air | Tap **Jump** again in mid-air |
+| **Directional air charge** | Double-tap `W`, `A`, `S`, or `D` within `260 ms` airborne | Flick stick twice in the same direction |
+| **Wall ride / Slide** | Jump beside lit wall + hold forward / `Shift` or `C` | Hold forward beside wall / Slide button |
+| **Interact / Transfer ring** | `G` near instrument | Context interact button |
+| **Rewind** | Hold `T` + move (release `T` to recharge) | Hold Rewind + move stick |
+| **Railgun / Catch red pulse** | Left click or `F` to fire · Right click to catch | **Railgun** / **Catch** buttons |
+| **Homing rockets / Shield & Parry** | `E` for rockets · `Q` hold to guard / tap to parry | **Rockets** / **Shield** buttons |
+| **Pause / Retry checkpoint** | `Esc` or `P` to pause · `R` to reconnect | Pause button |
 
-## Local development
+---
 
-Use Node.js 24 and npm.
+## Original Interactive Soundtrack
+
+![Panoramic skyline of Vesper seen through the Bell Foundry clerestory windows](src/assets/vesper-bell-windows.webp)
+
+All campaign music is composed and synthesized directly in Python (`48 kHz` stereo) and dynamically mixed in Web Audio — rewinding applies a low-pass filter, dialogue ducks the stems, and movement seamlessly fades in beat-matched percussion layers.
+
+- **The Fourth Hammer** *(32-bar score in D Dorian, 120 BPM, 64 s seamless dual stems)* — Written for the Bell Foundry with pitched iron downbeats, flywheel percussion driven by movement, organ pipe, and cast bell.
+  - [▶ Listen to full mix (MP3)](https://0xaell.github.io/Ante-Motum/music/the-fourth-hammer-mix.mp3) · [Score source (`music/the_fourth_hammer.py`)](music/the_fourth_hammer.py)
+- **Before the Ink Dries** *(Five-movement campaign suite, 2:53)* — Introduces a five-note motif (`D–A–B♭–F–E`) on night-shift piano, hands it to rooftop reed synth, reverses it in `7/8` for Heir, and resolves into a daylight waltz back in 2026.
+  - [▶ Listen to complete suite (MP3)](https://0xaell.github.io/Ante-Motum/music/before-the-ink-dries.mp3) · [Score source (`music/before_the_ink_dries.py`)](music/before_the_ink_dries.py) · [Synthesizer (`music/synth.py`)](music/synth.py)
+
+| Timestamp | Movement | Scene |
+| :--- | :--- | :--- |
+| `0:00` | **Night Shift** | Nacre’s drawing office (2026) |
+| `0:36` | **Pirate Current** | Vesper rooftops — movement drives a beat-matched percussion stem |
+| `1:29` | **A Clock With Fingers** | Heir’s chamber (`7/8` retrograde motif) |
+| `2:09` | **Carbon in Daylight** | Return to Receiving |
+| `2:39` | **Clock Out** | The final sheet |
+
+<details>
+<summary>Regenerate soundtrack stems from source</summary>
+
+Install **Python 3**, **NumPy**, and **FFmpeg**, then run:
 
 ```sh
+python3 music/before_the_ink_dries.py
+python3 music/the_fourth_hammer.py
+```
+
+</details>
+
+---
+
+## Architecture & Engineering
+
+Ante Motum ships as a lean, zero-framework **ES Module + Three.js** codebase (~7,700 LOC of game code across 19 modules) backed by deterministic headless simulation tests (`120 Hz` fixed timestep) and automated GitHub Pages deployment.
+
+| Directory / Module | Role |
+| :--- | :--- |
+| `src/run.js`, `src/runner.js`, `src/controls.js` | Deterministic `120 Hz` game simulation, time-dilation/rewind state machine, double-jump/air-charge/wall-ride physics, and desktop/touch input. |
+| `src/combat.js`, `src/rhythm.js`, `src/mission.js` | Piercing railgun, homing rocket acquisition, `100 ms` parry & `500`-point shield, `120 BPM` beat-window scoring, and 5-chapter mission progression. |
+| `src/scene.js`, `src/architecture.js`, `src/interiors.js`, `src/skyline.js`, `src/bell-foundry.js`, `src/bell-art.js`, `src/foundry-art.js`, `src/actors.js`, `src/flow-dial.js` | Procedural Three.js environments (office, rooftops, viaduct, Bell Foundry, Heir’s clock chamber), articulated hand, sentries, and live PBR wrist receiver (`src/assets/vesper-receiver.glb`, 5,879 tris). |
+| `src/music.js`, `src/sound.js` | Web Audio multi-stem crossfading, movement-reactive rhythm layers, rewind low-pass filter, and radio caption timing. |
+| `music/` | Editable Python/NumPy synthesis engine (`synth.py`) and full programmatic scores (`before_the_ink_dries.py`, `the_fourth_hammer.py`, `cues.json`). |
+| `test/` | 7 Node test suites (`combat`, `level`, `movement`, `music`, `radio`, `receiver`, `rhythm`) covering a full headless campaign playthrough across all three viaduct routes, beat-window symmetry, and SHA-256 media/glTF integrity checks. |
+
+---
+
+## Local Development & Testing
+
+Requires **Node.js 24+** and **npm**.
+
+```sh
+git clone https://github.com/0xAell/Ante-Motum.git
+cd Ante-Motum
 npm ci
 npm run dev
 ```
 
-Run `npm test` to play the simulated campaign along all three viaduct routes and check rewind, combat, checkpoints, collision and packaged assets. Run `npm run build` to produce the static game in `dist/`. GitHub Pages tests and builds each push to `main` before publishing.
+Run the full automated verification suite (headless campaign routes, physics, combat, rhythm windows, Web Audio transport, and binary asset provenance):
 
-## Art and audio
+```sh
+npm test
+```
 
-OpenAI ImageGen supplied the original title painting and the Vesper panorama that spans the Bell Foundry windows. The office, clock chamber, articulated hand, engineering sheets, city and patrol sentries are original in-engine artwork. Meshy generated the receiver study and its textured housing. The game fits the housing to the courier’s glove and drives the gauge, quartz and emitter during play.
+Build the static production bundle to `dist/`:
 
-PixelLab generated Iona’s portrait and the transmitter poster. ElevenLabs supplied Iona’s radio voice and sampled effects. Local eSpeak NG voices portray Heir and Nacre over mechanical relay sounds. The score and watch effects play through Web Audio. Generation credits, the cover prompt and asset fingerprints are in the [media provenance](media-provenance.json).
+```sh
+npm run build
+```
 
-Three.js, Barlow Condensed and IBM Plex Mono ship with their [license notices](public/licenses/).
+Every push and pull request targeting `main` runs `npm ci`, `npm test`, and `npm run build` in GitHub Actions before publishing `dist/` to GitHub Pages.
+
+---
+
+## Art, Audio & Media Provenance
+
+- **In-Engine 3D Artwork:** The drawing office, Vesper rooftops, Bell Foundry metalwork, clock chamber, articulated hand, engineering sheets, and patrol sentries are built directly in Three.js.
+- **External & Generative Assets:** OpenAI ImageGen supplied the key art (`first-machine.webp`) and Vesper clerestory panorama (`vesper-bell-windows.webp`); Meshy generated the phase receiver study and textured glTF housing (`vesper-receiver.glb`); PixelLab generated Iona’s portrait and relay poster; ElevenLabs supplied Iona’s radio lines and sampled SFX; local eSpeak NG voices portray Heir and Nacre over mechanical relay effects; Codex composed and synthesized the original Python/NumPy soundtracks.
+- **Verification & Licenses:** Full generation credits, cover prompt, and SHA-256 asset fingerprints are recorded in [`media-provenance.json`](media-provenance.json). Third-party software and typeface notices (Three.js, Barlow Condensed, IBM Plex Mono) live in [`public/licenses/`](public/licenses/).
