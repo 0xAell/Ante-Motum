@@ -1,12 +1,24 @@
-import { solids, SPAWN } from './course.js';
+import { segmentBoxDistance, solids, SPAWN } from './course.js';
 
 const RADIUS = 0.31,
   HEIGHT = 1.79,
   DUCK = 0.99,
   STEP = 0.59;
 const approach = (a, b, max) => a + Math.sign(b - a) * Math.min(Math.abs(b - a), max);
+const TAP_WINDOW = 0.26;
+const CHARGE_DISTANCE = 4.5;
+const bearings = { forward: 0, left: Math.PI / 2, back: Math.PI, right: -Math.PI / 2 };
 function overlaps(x, z, b) {
   return x + RADIUS > b.l && x - RADIUS < b.r && z + RADIUS > b.n && z - RADIUS < b.s;
+}
+function fits(x, y, z, height, unlocked, geometry) {
+  return !geometry.some(
+    (b) =>
+      (b.type !== 'gate' || !unlocked) &&
+      overlaps(x, z, b) &&
+      y < b.t - 0.009 &&
+      y + height > b.b + 0.009,
+  );
 }
 export class Runner {
   constructor() {
@@ -32,16 +44,68 @@ export class Runner {
       jumpBuffer: 0,
       duckBuffer: 0,
       jumpQueued: false,
+      airJumpReady: true,
+      lastAirTap: null,
+      lastAirTapAt: -Infinity,
       slideQueued: false,
       speed: 0,
       gait: 0,
       landKick: 0,
     });
   }
+  tapDirection(direction, time, unlocked, geometry) {
+    if (this.grounded || !Object.hasOwn(bearings, direction)) return false;
+    const interval = time - this.lastAirTapAt;
+    if (direction !== this.lastAirTap || interval < 0 || interval > TAP_WINDOW) {
+      this.lastAirTap = direction;
+      this.lastAirTapAt = time;
+      return false;
+    }
+    this.lastAirTap = null;
+    const angle = this.yaw + bearings[direction];
+    const dir = { x: -Math.sin(angle), y: 0, z: -Math.cos(angle) };
+    const pad = RADIUS - 0.0001;
+    let distance = CHARGE_DISTANCE;
+    // Sweep the whole body along the tap. A thin interlock can stop even a one-frame charge.
+    for (const b of geometry) {
+      if (
+        (b.type === 'gate' && unlocked) ||
+        this.y >= b.t - 0.008 ||
+        this.y + this.height <= b.b + 0.004
+      )
+        continue;
+      const bounds = {
+        l: b.l - pad,
+        r: b.r + pad,
+        n: b.n - pad,
+        s: b.s + pad,
+        b: -Infinity,
+        t: Infinity,
+      };
+      const contact = segmentBoxDistance(this, dir, bounds, distance);
+      distance = Math.min(distance, Math.max(0, contact - 0.002));
+    }
+    if (!distance) return false;
+    this.x += dir.x * distance;
+    this.z += dir.z * distance;
+    this.vx = dir.x * 8.6;
+    this.vz = dir.z * 8.6;
+    this.speed = 8.6;
+    this.wall = 0;
+    return true;
+  }
+  airJump(unlocked, geometry, event) {
+    if (this.grounded || !this.airJumpReady || this.coyote > 0 || this.wall > 0) return false;
+    if (!fits(this.x, this.y, this.z, HEIGHT, unlocked, geometry)) return false;
+    this.vy = 7.65;
+    this.airJumpReady = false;
+    this.jumpBuffer = this.slide = 0;
+    event('doubleJump');
+    return true;
+  }
   tick(dt, input, unlocked, event, geometry = solids) {
     const active = (b) => b.type !== 'gate' || !unlocked;
-    const clear = (x, y, z, h) =>
-      !geometry.some((b) => active(b) && overlaps(x, z, b) && y < b.t - 0.009 && y + h > b.b + 0.009);
+    const clear = (x, y, z, h) => fits(x, y, z, h, unlocked, geometry);
     if (this.jumpQueued) this.jumpBuffer = 0.15;
     if (this.slideQueued) this.duckBuffer = 0.18;
     this.jumpQueued = this.slideQueued = false;
@@ -83,6 +147,7 @@ export class Runner {
       this.vz = -11.4;
       this.vy = 6.4;
       this.wall = 0;
+      this.airJumpReady = false;
       this.jumpBuffer = 0;
       event('wallkick');
     } else if (this.jumpBuffer > 0 && this.coyote > 0 && clear(this.x, this.y, this.z, HEIGHT)) {
@@ -99,7 +164,7 @@ export class Runner {
         this.vx -= Math.sin(this.yaw) * 1.65;
       }
       event(vault ? 'vault' : 'jump');
-    }
+    } else if (this.jumpBuffer > 0) this.airJump(unlocked, geometry, event);
     this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
     const onRail = this.x > 5.66 && this.x < 7.6 && this.z < -69.5 && this.z > -88.5 && this.y > -0.3;
     if (!this.grounded && !this.wallUsed && onRail && this.vz < -2 && f > 0.25) {
@@ -159,6 +224,8 @@ export class Runner {
       }
       this.vy = 0;
       this.grounded = true;
+      this.airJumpReady = true;
+      this.lastAirTap = null;
       this.wallUsed = false;
       this.wall = 0;
     } else if (Number.isFinite(ceiling)) {

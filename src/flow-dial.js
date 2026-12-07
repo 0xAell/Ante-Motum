@@ -106,7 +106,7 @@ export function fitFlowDial(receiver) {
   needle.position.y = 0.0008;
   face.add(needle);
   const angle = (flow) => (0.5 - flow) * SWEEP;
-  needle.rotation.y = angle(0.035);
+  needle.rotation.y = angle(0);
   return (flow, dt) => {
     needle.rotation.y += (angle(flow) - needle.rotation.y) * (1 - Math.exp(-15 * dt));
   };

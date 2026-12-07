@@ -94,9 +94,7 @@ export class Run {
     this.hits = 0;
     this.health = COMBAT.maxHealth;
     this.charge = false;
-    this.flow = 1;
-    this.exert = 0;
-    this.aimHeat = 0;
+    this.flow = this.worldTime = 0;
     this.globalReadyAt = this.railReadyAt = this.rocketReadyAt = 0;
     this.shieldCharge = COMBAT.shieldCapacity;
     this.shieldHeld = this.shieldUp = false;
@@ -142,7 +140,7 @@ export class Run {
     this.transfer = null;
     this.coreTimer = 1.4;
     this.charge = false;
-    this.flow = zone === 'return' ? 1 : 0.035;
+    this.flow = this.worldTime = 0;
     this.emit('zone', zone);
     this.save(0);
     if (zone === 'roofs') {
@@ -163,6 +161,20 @@ export class Run {
   }
   get inCombat() {
     return this.mode === 'playing' && (this.zone === 'roofs' || this.zone === 'core');
+  }
+  get worldRate() {
+    return this.flow * (this.rewinding ? -1.85 : 1);
+  }
+  tapDirection(direction, time) {
+    if (
+      this.mode === 'playing' &&
+      this.player.tapDirection(direction, time, this.unlocked, this.geometry)
+    )
+      this.emit('airCharge', direction);
+  }
+  jump() {
+    if (this.mode === 'playing' && !this.player.airJump(this.unlocked, this.geometry, this.emit))
+      this.player.jumpQueued = true;
   }
   remainingTime(deadline) {
     const left = deadline - this.elapsed;
@@ -225,7 +237,6 @@ export class Run {
     const charged = this.charge;
     this.charge = false;
     this.shots++;
-    this.exert = 0.22;
     this.emit('shot', {
       start,
       end: start.clone().addScaledVector(dir, trace.distance),
@@ -257,7 +268,6 @@ export class Run {
     }
     this.cast('rockets');
     launchSalvo(this, origin, locks);
-    this.exert = 0.16;
     this.emit('salvo');
     return true;
   }
@@ -449,8 +459,7 @@ export class Run {
     this.shieldCharge = s.shieldCharge ?? COMBAT.shieldCapacity;
     this.rockets = [];
     this.coreShots = 0;
-    this.exert = this.aimHeat = 0;
-    this.flow = this.zone === 'roofs' || this.zone === 'core' ? 0.035 : 1;
+    this.flow = this.worldTime = 0;
     this.globalReadyAt = this.elapsed + (s.gcdWait ?? 0);
     this.railReadyAt = this.elapsed + (s.railWait ?? 0);
     this.rocketReadyAt = this.elapsed + (s.rocketWait ?? 0);
@@ -484,15 +493,14 @@ export class Run {
       }
     }
     if (this.rewinding) {
-      this.reserve = Math.max(0, this.reserve - dt * 0.255);
+      this.reserve = Math.max(0, this.reserve - dt * this.flow * 0.255);
       if (!this.reserve) this.rewinding = false;
     }
   }
   windDrawing(dt) {
     if (!this.transfer) return;
     const coupled = this.near(this.plates === 0 ? relay : uplink, 8);
-    this.transfer.progress +=
-      this.rewinding && coupled ? -0.78 * dt : 0.17 * Math.max(0.25, this.flow) * dt;
+    this.transfer.progress += (this.rewinding && coupled ? -0.78 : 0.17) * dt;
     if (this.transfer.progress >= 1) this.transfer.progress = 0.16;
     if (this.transfer.progress > 0) return;
     this.transfer = null;
@@ -519,11 +527,11 @@ export class Run {
     if (overload) this.emit('overload');
   }
   moveBolts(dt) {
+    const worldDt = dt * this.worldRate;
+    if (!worldDt) return;
     const reverse = this.rewinding;
     const survivors = [];
     for (const b of this.bolts) {
-      const rate = b.core ? Math.max(0.55, this.flow) : this.flow;
-      const worldDt = dt * (reverse ? -1.85 : rate);
       const delta = b.speed * worldDt;
       const dir = reverse ? b.dir.clone().negate() : b.dir;
       const distance = Math.abs(delta);
@@ -588,6 +596,7 @@ export class Run {
   tick(dt, input) {
     if (this.mode !== 'playing') return;
     const p = this.player;
+    this.flow = Math.hypot(input.forward, input.strafe) > 0.04 ? 1 : 0;
     if (this.inCombat) {
       this.setShield(!!input.shield);
       this.wind(dt, !!input.rewind);
@@ -596,9 +605,14 @@ export class Run {
     if (!this.shieldHeld)
       this.shieldCharge = Math.min(COMBAT.shieldCapacity, this.shieldCharge + dt * COMBAT.shieldRegen);
     this.elapsed += dt;
-    this.exert = Math.max(0, this.exert - dt);
     p.yaw += input.turn * 1.62 * dt;
     p.pitch = clamp(p.pitch + input.aim * 1.13 * dt, -1.28, 1.29);
+    if (!this.flow) {
+      if (p.grounded && !p.slide) p.speed = p.vx = p.vz = 0;
+      return;
+    }
+    const wd = dt * this.worldRate;
+    this.worldTime += wd;
     p.tick(dt, input, this.unlocked, this.emit, this.geometry);
     if (p.y < -7.5) {
       this.fail('Your signal dropped below the roofline.');
@@ -608,23 +622,7 @@ export class Run {
       this.lastStep = p.gait;
       this.emit('step');
     }
-    if (this.zone === 'foundry' || this.zone === 'return') {
-      this.flow = 1;
-      return;
-    }
-    this.aimHeat = Math.max(0, this.aimHeat - dt * 2.5);
-    const motion = clamp(
-      Math.max(
-        p.speed / 8.4,
-        !p.grounded ? Math.abs(p.vy) / 11 : 0,
-        this.exert > 0 ? 0.63 : 0,
-        Math.max(this.aimHeat, Math.abs(input.turn), Math.abs(input.aim)) * 0.11,
-      ),
-      0,
-      1,
-    );
-    this.flow += (0.035 + 0.965 * motion - this.flow) * (1 - Math.exp(-dt * (motion > 0.2 ? 10 : 17)));
-    const wd = dt * (this.rewinding ? -1.85 : this.flow);
+    if (this.zone === 'foundry' || this.zone === 'return') return;
     const eye = this.eye();
     if (this.zone === 'core') {
       flyRockets(this, dt);

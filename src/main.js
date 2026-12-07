@@ -53,6 +53,7 @@ let noticeTime = 0,
   uiClock = 0,
   lastHint = '',
   displayTime = 0,
+  simulationTime = 0,
   chapterTime = 0;
 const run = new Run(onEvent),
   sound = new Sound(options, (id) => {
@@ -245,24 +246,26 @@ function fieldManual(from) {
     ? [
         ['Move and steer', 'Left stick'],
         ['Look around', 'Drag the right side'],
-        ['Leap, vault, wall ride', 'Jump beside a lit wall'],
+        ['Jump / jump again in midair', 'Tap Jump for each leap'],
+        ['Charge in midair', 'Flick the stick twice in one direction'],
         ['Duck under a main', 'Slide while moving'],
         ['Fire the railgun', 'Tap or hold Railgun'],
         ['Launch homing rockets', 'Tap Rockets'],
         ['Raise the shield', 'Hold Shield'],
         ['Catch a red pulse', 'Tap Catch'],
-        ['Wind back a sheet or pulse', 'Hold Rewind'],
+        ['Wind back a sheet or pulse', 'Move while holding Rewind'],
         ['Use a machine', 'Use near its marker'],
       ]
     : [
         ['Move / look', ['W A S D', 'Mouse']],
-        ['Jump / vault / wall ride', ['Space']],
+        ['Jump / jump again in midair', ['Space']],
+        ['Air charge', ['Double-tap W, A, S or D']],
         ['Slide / crouch', ['Shift', 'C']],
         ['Fire the railgun', ['LMB', 'F']],
         ['Launch homing rockets', ['E']],
         ['Hold the shield / parry', ['Q']],
         ['Catch a nearby pulse', ['RMB']],
-        ['Hold to wind back time', ['T']],
+        ['Move while winding back time', ['T', 'W A S D']],
         ['Use a machine or transfer ring', ['G']],
         ['Keyboard look', ['← →', '↑ ↓']],
         ['Pause / retry checkpoint', ['Esc', 'R']],
@@ -278,7 +281,7 @@ function fieldManual(from) {
   title.textContent = 'Vesper phase receiver';
   const instructions = document.createElement('p');
   instructions.textContent =
-    'Stand still to slow the street. Rewind sends pulses and drawings back. The railgun pierces enemies and cycles in 2.4 s. Rockets seek up to two visible enemies and reload in 4 s. A fresh shield press grants 0.1 s of invulnerability. Hold to block 500 damage, then release to recover 100 per second. Every ability starts a one-second global cooldown.';
+    'Release movement to stop time and gravity, even mid-jump. You can aim, fire or raise your shield while suspended. Move with Rewind held to send pulses and drawings back. The railgun cycles in 2.4 s and rockets reload in 4 s. A fresh shield press cancels all damage for 0.1 s. Hold for 500 points of protection. Release to recover 100 per second. Combat abilities share a one-second cooldown.';
   copy.append(title, instructions);
   plate.append(image, copy);
   body.append(plate, list(bindings));
@@ -478,6 +481,12 @@ function onEvent(name, arg) {
     case 'wallrun':
       notice('Wall ride', 0.83);
       break;
+    case 'doubleJump':
+      notice('Second jump', 0.55);
+      break;
+    case 'airCharge':
+      notice('Air charge · ' + arg, 0.55);
+      break;
     case 'vault':
       notice('Vault', 0.62);
       break;
@@ -544,7 +553,7 @@ function hint(job) {
   const p = run.player,
     t = control.touch;
   const use = t ? 'Use' : 'G',
-    wind = t ? 'Hold Rewind' : 'Hold T';
+    wind = t ? 'Rewind + stick' : 'T + WASD';
   if (run.zone === 'foundry' || run.zone === 'return') {
     if (run.near(job[2])) return [use, job[4]];
     return [
@@ -554,7 +563,10 @@ function hint(job) {
   }
   if (run.zone === 'core') {
     if (run.coreDestroyed) return run.near(job[2]) ? [use, job[4]] : null;
-    return run.seals ? [wind, 'Return a gold pulse to its source'] : [t ? 'Railgun' : 'LMB / F', job[4]];
+    if (!run.seals) return [t ? 'Railgun' : 'LMB / F', job[4]];
+    return run.bolts.length
+      ? [wind, 'Move to wind the gold pulse back']
+      : [t ? 'Left stick' : 'WASD', 'Move to draw a gold pulse'];
   }
   if (run.transfer) return run.near(job[2], 8) ? [wind, job[4]] : ['↗', 'Return to the coupled spool'];
   if (run.catchCandidate())
@@ -563,6 +575,8 @@ function hint(job) {
     return run.plates < 2 && run.remaining(run.plates + 1)
       ? [t ? 'Railgun / Rockets' : 'LMB / E', 'Clear the sentries']
       : [use, job[4]];
+  if (!p.grounded && !run.flow)
+    return [t ? 'Double-flick stick' : 'WASD ×2', 'Air charge in the direction you tap'];
   if (run.unlocked && !run.spanLatched && p.z < -66 && p.z > -83 && Math.abs(p.x) < 5.5)
     return [wind, 'Wind the fallen span back onto its piers'];
   if (p.z > 3.2)
@@ -575,7 +589,8 @@ function hint(job) {
           : 'Move · drag to look or use arrow keys',
     ];
   if (p.z > -3.5 && p.z < 2.4) return [t ? 'Jump' : 'Space', 'Vault the striped barrier'];
-  if (p.z < -7.2 && p.z > -17.7) return [t ? 'Jump' : 'Space', 'Run and jump at the orange lip'];
+  if (p.z < -7.2 && p.z > -17.7)
+    return [t ? 'Jump' : 'Space', 'Jump at the lip. Press again in midair.'];
   if (p.z < -22 && p.z > -30.2) return [t ? 'Slide' : 'Shift / C', 'Slide under the steam main'];
   if (p.z < -35 && p.z > -53 && run.remaining(1) > 0)
     return [t ? 'Rockets / Shield' : 'E / Q', 'Launch homing rockets · hold the shield'];
@@ -592,7 +607,7 @@ function updateHUD() {
   const conflict = run.zone === 'roofs' || run.zone === 'core';
   app.dataset.equipped = String(run.equipped);
   app.dataset.combat = String(conflict);
-  app.classList.toggle('reversing', run.rewinding);
+  app.classList.toggle('reversing', run.worldRate < 0);
   label($('#section'), job[0]);
   label($('#act-label'), roman + ' / ' + act.toUpperCase() + ' · ' + year);
   label($('#objective'), job[1]);
@@ -611,11 +626,10 @@ function updateHUD() {
   }
   label($('#reserve-value'), Math.round(run.reserve * 100) + '%');
   $('.wind-reserve b').style.transform = 'scaleX(' + run.reserve + ')';
-  const f = Math.round(run.flow * 100);
-  label($('#flow-value'), run.rewinding ? 'REV' : String(f).padStart(2, '0') + '%');
-  [...$('#flow-meter').children].forEach((i, k) =>
-    i.classList.toggle('on', k < Math.max(1, Math.round(run.flow * 16))),
-  );
+  label($('#flow-value'), !run.flow ? 'STOP' : run.rewinding ? 'REV' : '100%');
+  for (const bar of $('#flow-meter').children) bar.classList.toggle('on', !!run.flow);
+  toggle($('#air-state'), run.player.grounded);
+  label($('#air-state'), run.player.airJumpReady ? 'Air jump ready' : 'Air jump spent');
   document
     .querySelectorAll('.integrity i')
     .forEach((x, i) => x.classList.toggle('out', (i * COMBAT.maxHealth) / 3 >= run.health));
@@ -754,18 +768,23 @@ document.addEventListener('keydown', (e) => {
   }
 });
 saveOptions();
-control = new Controls(canvas, run, options, { pause, escape, confirm });
+function advance(now = performance.now()) {
+  if (now <= simulationTime) return;
+  const dt = Math.min(0.12, (now - simulationTime) / 1000);
+  simulationTime = now;
+  if (run.mode !== 'playing') return;
+  const input = control.sample(),
+    steps = Math.ceil(dt * 90);
+  for (let i = 0; i < steps; i++) run.tick(dt / steps, input);
+}
+control = new Controls(canvas, run, options, { pause, escape, confirm, advance });
 app.classList.toggle('touching', control.touch);
 mode();
 const frame = (now) => {
   const raw = Math.max(0, (now - displayTime) / 1000);
   displayTime = now;
   const dt = Math.min(0.12, raw);
-  if (run.mode === 'playing') {
-    const input = control.sample(),
-      steps = Math.max(1, Math.ceil(dt / (1 / 90)));
-    for (let i = 0; i < steps; i++) run.tick(dt / steps, input);
-  }
+  advance(now);
   const guard =
     run.inCombat && run.parryingAt()
       ? 'parry'
@@ -785,8 +804,8 @@ const frame = (now) => {
       dt,
       run.flow,
       run.mode === 'playing',
-      run.zone === 'foundry' && !run.introStep,
-      run.rewinding,
+      run.zone === 'foundry' && !run.introStep && !!run.flow,
+      run.worldRate < 0,
     );
   if (run.mode === 'playing') {
     chapterTime = Math.max(0, chapterTime - dt);
@@ -805,7 +824,7 @@ const frame = (now) => {
   }
   requestAnimationFrame(frame);
 };
-displayTime = performance.now();
+displayTime = simulationTime = performance.now();
 $('#boot').hidden = true;
 requestAnimationFrame(frame);
 canvas.addEventListener('webglcontextlost', (e) => {

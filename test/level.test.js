@@ -34,6 +34,12 @@ function pilot(deploy = true) {
   function stop() {
     tick({}, 70);
   }
+  function pace(input = {}, n = 1) {
+    for (let i = 0; i < n; i++) {
+      const beat = Math.round(game.elapsed / DT) % 48;
+      tick({ ...input, strafe: beat % 24 === 0 ? 0 : beat < 24 ? 1 : -1 });
+    }
+  }
   function aimAt(v) {
     const d = v.clone().sub(game.eye());
     p.yaw = Math.atan2(-d.x, -d.z);
@@ -67,7 +73,7 @@ function pilot(deploy = true) {
   function withdraw() {
     game.use();
     assert.ok(game.transfer);
-    tick({ rewind: true }, 125);
+    pace({ rewind: true }, 125);
     assert.equal(game.transfer, null);
     tick();
   }
@@ -90,11 +96,11 @@ function pilot(deploy = true) {
     assert.equal(game.checkpoint, 1);
   }
   if (deploy) leaveFoundry();
-  return { game, p, events, tick, travel, stop, aimAt, clear, firstYard, withdraw, leaveFoundry };
+  return { game, p, events, tick, pace, travel, stop, aimAt, clear, firstYard, withdraw, leaveFoundry };
 }
 for (const route of ['high', 'low', 'rewound']) {
   test('The complete campaign can be finished via the ' + route + ' viaduct line', () => {
-    const { game, events, travel, stop, clear, firstYard, tick, withdraw, aimAt } = pilot();
+    const { game, events, travel, stop, clear, firstYard, tick, pace, withdraw, aimAt } = pilot();
     firstYard();
     if (route === 'high') {
       travel(6.58, -70.3);
@@ -115,7 +121,7 @@ for (const route of ['high', 'low', 'rewound']) {
     } else {
       travel(0, -70.2);
       stop();
-      tick({ rewind: true }, 145);
+      pace({ rewind: true }, 145);
       tick();
       assert.equal(game.spanLatched, true);
       travel(0, -87);
@@ -144,14 +150,15 @@ for (const route of ['high', 'low', 'rewound']) {
     assert.equal(game.shoot(), true);
     assert.equal(game.coreDestroyed, false);
     for (let seal = 3; seal > 0; seal--) {
-      for (let i = 0; i < 650 && !game.bolts.some((b) => b.core && b.age > 0.3); i++) tick();
+      for (let i = 0; i < 650 && !game.bolts.some((b) => b.core && b.age > 0.3); i++) pace();
       assert.ok(game.bolts.some((b) => b.core));
-      tick({ rewind: true }, 65);
+      pace({ rewind: true }, 65);
       assert.equal(game.seals, seal - 1);
       tick();
     }
     assert.equal(game.shoot(), false, 'the last rewind still owns the global cooldown');
     tick({}, Math.ceil(game.remainingTime(game.globalReadyAt) / DT));
+    aimAt(new Vector3(heart.x, heart.y, heart.z));
     assert.equal(game.shoot(), true);
     assert.equal(game.coreDestroyed, true);
     travel(5.1, -2.1);
@@ -189,8 +196,8 @@ test('Checkpoint storage keeps the year and withdrawn parts together across relo
   assert.equal(other.continueFrom({ ...persisted, coreDestroyed: true }), false);
 });
 test('An exhausted timepiece must be released before it charges or rewinds again', () => {
-  const { game, tick } = pilot();
-  tick({ rewind: true }, 1300);
+  const { game, tick, pace } = pilot();
+  pace({ rewind: true }, 1300);
   assert.equal(game.reserve, 0);
   assert.equal(game.rewinding, false);
   tick({ rewind: true }, 720);
@@ -201,7 +208,7 @@ test('An exhausted timepiece must be released before it charges or rewinds again
   assert.equal(game.rewinding, true);
 });
 test('Rewinding a sentry pulse retraces its actual flight and strikes its sender', () => {
-  const { game, tick, travel, stop } = pilot();
+  const { game, tick, pace, travel, stop } = pilot();
   travel(0, -1.66);
   travel(0, -11.9, { jump: true });
   travel(0, -12.65);
@@ -210,14 +217,14 @@ test('Rewinding a sentry pulse retraces its actual flight and strikes its sender
   travel(0, -33.5, { slide: true });
   travel(0, -42);
   stop();
-  for (let i = 0; i < 16000 && !game.bolts.some((b) => b.age > 0.2); i++) tick();
+  for (let i = 0; i < 1200 && !game.bolts.some((b) => b.age > 0.2); i++) pace();
   const pulse = game.bolts.find((b) => b.age > 0.2);
   assert.ok(pulse);
   const source = game.enemies[pulse.owner],
     previous = pulse.pos.clone();
-  tick({ rewind: true });
+  tick({ rewind: true, strafe: 1 });
   assert.ok(pulse.pos.clone().sub(previous).dot(pulse.dir) < 0);
-  tick({ rewind: true }, 100);
+  pace({ rewind: true }, 100);
   assert.equal(source.health, 0);
   assert.ok(game.returns >= 1);
 });
@@ -239,7 +246,7 @@ test('A fall after authentication restores relay state, health, and earned spool
   assert.equal(game.deaths, 1);
 });
 test('Time follows motion and an incoming pulse can be caught and fired back', () => {
-  const { game, p, tick, travel, stop, aimAt, events } = pilot();
+  const { game, p, tick, pace, travel, stop, aimAt, events } = pilot();
   assert.ok(game.flow < 0.05);
   travel(0, -1.66);
   assert.ok(game.flow > 0.9);
@@ -251,13 +258,13 @@ test('Time follows motion and an incoming pulse can be caught and fired back', (
   travel(0, -42);
   stop();
   assert.ok(game.flow < 0.05);
-  for (let i = 0; i < 16000 && game.caught === 0; i++) {
+  for (let i = 0; i < 1200 && game.caught === 0; i++) {
     const near = game.bolts.find((b) => b.pos.distanceTo(game.eye()) < 6.0);
     if (near) {
       aimAt(near.pos);
       game.catchPulse();
     }
-    tick();
+    pace();
   }
   assert.equal(game.caught, 1);
   assert.equal(game.charge, true);

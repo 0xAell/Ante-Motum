@@ -1453,7 +1453,7 @@ noscript {
 [data-combat='false'] .integrity {
   display: none;
 }
-[data-combat='false'] .touch-actions button:not([data-action='use']) {
+[data-combat='false'] .touch-actions button:not([data-action='use'], [data-action='jump']) {
   display: none;
 }
 [data-combat='false'] .touch-actions {
@@ -1462,6 +1462,13 @@ noscript {
 [data-action='rewind'] {
   color: #bff9e6;
   border-color: #8cd6c5;
+}
+#air-state {
+  display: block;
+  margin-top: 5px;
+  color: var(--teal);
+  font: 500 .59rem/1.1 var(--mono);
+  text-transform: uppercase;
 }
 #jump-card {
   position: absolute;

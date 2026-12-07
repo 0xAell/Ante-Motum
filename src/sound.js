@@ -254,6 +254,14 @@ export class Sound {
       case 'wallkick':
         this.hiss(1800, 0.15, 0.09);
         break;
+      case 'doubleJump':
+        this.hiss(2100, 0.13, 0.09);
+        this.tone(310, 645, 0.12, 0.065, 'triangle');
+        break;
+      case 'airCharge':
+        this.hiss(3200, 0.14, 0.15);
+        this.tone(210, 64, 0.16, 0.1, 'sawtooth');
+        break;
       case 'slide':
       case 'wallrun':
       case 'vault':

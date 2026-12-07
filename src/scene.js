@@ -103,6 +103,7 @@ export class View {
     fill.position.set(-2, 1, 1);
     this.armScene.add(fill);
     this.time = 0;
+    this.lastWorldTime = 0;
     this.finaleTime = 0;
     this.startEye = new T.Vector3();
     this.startLook = new T.Quaternion();
@@ -155,9 +156,10 @@ export class View {
         .multiplyScalar(0.66)
         .add(this.cam.position);
     }
-    if (kind === 'vault' || kind === 'wallkick' || kind === 'catch' || kind === 'salvo') this.lift = 1;
+    if (['vault', 'wallkick', 'doubleJump', 'airCharge', 'catch', 'salvo'].includes(kind)) this.lift = 1;
     if (kind === 'restart' || kind === 'start' || kind === 'zone') {
       this.kick = this.lift = this.roll = 0;
+      this.lastWorldTime = 0;
     }
     this.actors.trigger(kind, arg, muzzle);
   }
@@ -175,7 +177,8 @@ export class View {
       win = run.mode === 'won',
       moving = play || win;
     const rt = moving ? dt : 0,
-      world = play ? dt * (run.rewinding ? -1.85 : run.flow) : win ? dt : 0;
+      world = play ? run.worldTime - this.lastWorldTime : win ? dt : 0;
+    this.lastWorldTime = run.worldTime;
     this.time += rt;
     const t = this.time,
       p = run.player,
@@ -228,7 +231,7 @@ export class View {
       if (!this.rooms.has(key)) this.rooms.set(key, key === 'core' ? createChamber() : createFoundry());
       const room = this.rooms.get(key);
       scene = room.scene;
-      room.update(run, t);
+      room.update(run, run.worldTime + (win ? this.finaleTime : 0));
     }
     if (this.actorLayer.parent !== scene) scene.add(this.actorLayer);
     this.actors.update(rt, world, run, this.cam, t);
@@ -270,7 +273,7 @@ export class View {
         run.charge || run.rewinding,
         this.kick,
         t,
-        run.rewinding ? -0.08 : run.flow,
+        run.worldRate < 0 ? -0.08 : run.flow,
         rt,
       );
       this.renderer.clearDepth();

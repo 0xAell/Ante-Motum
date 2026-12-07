@@ -47,7 +47,7 @@ export function assignment(run) {
           'Wind Heir’s pulses back into its palm · ' + run.seals + ' seals left',
           heart,
           'PALM',
-          'Hold rewind as a gold pulse leaves the palm',
+          'Move with rewind held as a gold pulse leaves the palm',
         ]
       : [
           'Heir’s chamber',
@@ -69,7 +69,7 @@ export function assignment(run) {
       'Wind the drawing back into its spool',
       station,
       label,
-      'Hold rewind to withdraw the ' + plateNames[run.plates].toLowerCase(),
+      'Move with rewind held to withdraw the ' + plateNames[run.plates].toLowerCase(),
     ];
   if (run.near(station, 25) && run.remaining(run.plates + 1))
     return [place, 'Clear the sentries guarding the drawing', station, label, 'Clear the sentries'];

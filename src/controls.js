@@ -1,5 +1,8 @@
 import { emptyInput } from './run.js';
 
+const directions = { KeyW: 'forward', KeyA: 'left', KeyS: 'back', KeyD: 'right' };
+const stickDeadZone = 0.16;
+
 export class Controls {
   constructor(canvas, run, options, actions) {
     this.run = run;
@@ -21,6 +24,7 @@ export class Controls {
     document.addEventListener('keyup', (e) => this.key(e, false));
     canvas.addEventListener('mousedown', (e) => {
       if (run.mode !== 'playing') return;
+      this.actions.advance();
       if (e.button === 2) {
         run.catchPulse();
         e.preventDefault();
@@ -77,6 +81,10 @@ export class Controls {
   }
   clear() {
     this.keys.clear();
+    this.padId = null;
+    this.stickLatched = false;
+    this.run.player.lastAirTap = null;
+    this.run.player.jumpQueued = this.run.player.slideQueued = false;
     this.shieldPointers.clear();
     this.run.setShield(false);
     this.run.wind(0, false);
@@ -91,9 +99,12 @@ export class Controls {
       p = this.run.player;
     p.yaw -= x * s;
     p.pitch = Math.max(-1.28, Math.min(1.29, p.pitch - y * s));
-    this.run.aimHeat = Math.min(1, (Math.abs(x) + Math.abs(y)) * 0.09);
   }
   key(e, down) {
+    const direction = directions[e.code];
+    const wasDown = this.keys.has(e.code);
+    // Finish the previous input interval before switching the world clock, even between display frames.
+    if (down !== wasDown && this.run.mode === 'playing') this.actions.advance();
     if (!down) {
       this.keys.delete(e.code);
       if (e.code === 'KeyQ') this.run.setShield(this.shieldPointers.size > 0);
@@ -143,9 +154,10 @@ export class Controls {
       return;
     e.preventDefault();
     this.keys.add(e.code);
-    if (e.repeat) return;
+    if (e.repeat || wasDown) return;
     const p = this.run.player;
-    if (e.code === 'Space') p.jumpQueued = true;
+    if (direction) this.run.tapDirection(direction, performance.now() / 1000);
+    if (e.code === 'Space') this.run.jump();
     if (['KeyC', 'ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight'].includes(e.code))
       p.slideQueued = true;
     if (e.code === 'KeyQ') this.run.setShield(true);
@@ -176,31 +188,46 @@ export class Controls {
     const pad = document.querySelector('#stick'),
       knob = pad.firstElementChild,
       look = document.querySelector('#look-zone');
-    let padId = null,
-      lookId = null,
+    this.padId = null;
+    this.stickLatched = false;
+    let lookId = null,
       last = null;
     const move = (e) => {
-      if (padId !== e.pointerId) return;
+      if (this.padId !== e.pointerId) return;
       const rect = pad.getBoundingClientRect();
       let x = (e.clientX - rect.x - rect.width / 2) / (rect.width * 0.35),
         y = (e.clientY - rect.y - rect.height / 2) / (rect.height * 0.35);
-      const mag = Math.max(1, Math.hypot(x, y));
-      x /= mag;
-      y /= mag;
+      const strength = Math.hypot(x, y);
+      this.actions.advance();
+      if (strength <= stickDeadZone) {
+        x = y = 0;
+        this.stickLatched = false;
+      } else {
+        x /= Math.max(1, strength);
+        y /= Math.max(1, strength);
+        if (strength >= 0.5 && !this.stickLatched) {
+          this.stickLatched = true;
+          const direction =
+            Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'back' : 'forward';
+          this.run.tapDirection(direction, performance.now() / 1000);
+        }
+      }
       this.stick = { x, y };
       knob.style.transform = 'translate(' + x * 30 + 'px,' + y * 30 + 'px)';
     };
     pad.addEventListener('pointerdown', (e) => {
-      if (padId !== null) return;
+      if (this.padId !== null) return;
       e.preventDefault();
-      padId = e.pointerId;
-      pad.setPointerCapture(padId);
+      this.padId = e.pointerId;
+      pad.setPointerCapture(this.padId);
       move(e);
     });
     pad.addEventListener('pointermove', move);
     const endPad = (e) => {
-      if (e.pointerId === padId) {
-        padId = null;
+      if (e.pointerId === this.padId) {
+        this.actions.advance();
+        this.padId = null;
+        this.stickLatched = false;
         this.stick = { x: 0, y: 0 };
         knob.style.transform = '';
       }
@@ -231,9 +258,10 @@ export class Controls {
         e.preventDefault();
         b.setPointerCapture(e.pointerId);
         if (this.run.mode !== 'playing') return;
+        this.actions.advance();
         switch (b.dataset.action) {
           case 'jump':
-            this.run.player.jumpQueued = true;
+            this.run.jump();
             break;
           case 'slide':
             this.touchDuck = true;
@@ -264,6 +292,7 @@ export class Controls {
       });
       for (const name of ['pointerup', 'pointercancel', 'lostpointercapture'])
         b.addEventListener(name, (e) => {
+          this.actions.advance();
           if (b.dataset.action === 'fire') this.touchFire = false;
           if (b.dataset.action === 'slide') this.touchDuck = false;
           if (b.dataset.action === 'rewind') {
