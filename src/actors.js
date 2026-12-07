@@ -1,5 +1,6 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fitFlowDial } from './flow-dial.js';
 
 const ink = new T.MeshStandardMaterial({
   color: '#252834',
@@ -207,7 +208,7 @@ export function makeGauntlets() {
     roughness: 0.49,
     flatShading: true,
   });
-  function glove(hand, side, tool) {
+  function glove(hand, side) {
     orb(hand, sleeve, [0, -0.032, 0.18], [0.128, 0.11, 0.26]);
     part(
       hand,
@@ -233,7 +234,9 @@ export function makeGauntlets() {
       cub(hand, plate, [x, 0.046, -0.207], [0.027, 0.014, 0.045]);
     }
     orb(hand, rubber, [-side * 0.081, -0.015, -0.144], [0.041, 0.044, 0.081]);
-    if (!tool) return;
+  }
+
+  function buildIssueEmitter(hand) {
     cub(hand, ink, [0, 0.075, -0.113], [0.152, 0.094, 0.31], [-0.06, 0, 0]);
     for (const x of [-0.067, 0.067]) {
       cub(hand, plate, [x, 0.116, -0.15], [0.046, 0.05, 0.266]);
@@ -267,16 +270,75 @@ export function makeGauntlets() {
       [Math.PI / 2, 0, 0],
     );
     orb(hand, cyan, [0, 0.1, -0.341], [0.032, 0.03, 0.012]);
-    for (let i = 0; i < 3; i++)
-      cub(hand, brass, [side * 0.087, 0.021, 0.049 + i * 0.033], [0.022, 0.1, 0.012]);
+    for (let i = 0; i < 3; i++) cub(hand, brass, [0.087, 0.021, 0.049 + i * 0.033], [0.022, 0.1, 0.012]);
   }
-  glove(right, 1, true);
-  glove(left, -1, false);
+  glove(right, 1);
+  glove(left, -1);
+  // Leather saddle and the two copper clamps carry the weight of the receiver on the glove.
+  cub(right, rubber, [0, 0.043, -0.126], [0.153, 0.052, 0.284]);
+  for (const z of [-0.024, -0.171]) {
+    part(
+      right,
+      new T.CylinderGeometry(0.104, 0.105, 0.043, 12),
+      rubber,
+      [0, -0.007, z],
+      [1, 1, 0.92],
+      [Math.PI / 2, 0, 0],
+    );
+    for (const side of [-1, 1]) {
+      cub(right, brass, [side * 0.087, 0.038, z], [0.013, 0.059, 0.026], [0, 0, -side * 0.21]);
+    }
+  }
+  const issueEmitter = new T.Group();
+  issueEmitter.name = 'Standard field emitter';
+  buildIssueEmitter(issueEmitter);
+  batchFittings(issueEmitter);
+  right.add(issueEmitter);
   batchFittings(right);
   batchFittings(left);
-  right.scale.setScalar(0.88);
-  left.scale.setScalar(0.88);
-  return { arms, right, left };
+  const aperture = new T.Group();
+  aperture.name = 'Quartz aperture';
+  aperture.position.set(0, 0.1, -0.343);
+  right.add(aperture);
+  const corona = glow(aperture, '#98ffe1', 0, 0, 0, 0.09, 0.09, 0);
+  const luminousSurfaces = [];
+  let modelRequest, updateDial;
+
+  function fitReceiver() {
+    if (modelRequest) return;
+    // Begin the run immediately with the standard emitter. Swap only after the GLB and all
+    // its embedded textures have decoded; a subsequent run can retry a transient failure.
+    modelRequest = import('three/addons/loaders/GLTFLoader.js')
+      .then(({ GLTFLoader }) =>
+        new GLTFLoader().loadAsync(new URL('./assets/vesper-receiver.glb', import.meta.url).href),
+      )
+      .then(({ scene }) => {
+        scene.name = 'Vesper phase receiver';
+        scene.traverse((part) => {
+          if (part.isMesh && part.material.emissiveMap) luminousSurfaces.push(part.material);
+        });
+        updateDial = fitFlowDial(scene);
+        right.add(scene);
+        aperture.position.set(0.0015, 0.138, -0.31);
+        issueEmitter.visible = false;
+      })
+      .catch((error) => {
+        modelRequest = null;
+        console.warn('Standard emitter active while the receiver is unavailable.', error);
+      });
+  }
+
+  function illuminate(charged, recoil, t, flow, dt) {
+    updateDial?.(flow, dt);
+    const breathing = 0.5 + 0.5 * Math.sin(t * 4.9);
+    for (const material of luminousSurfaces) {
+      material.emissiveIntensity = 0.4 + (charged ? 1.36 + breathing * 0.55 : 0) + recoil * 1.15;
+    }
+    corona.material.opacity = (charged ? 0.24 + breathing * 0.17 : 0) + recoil * 0.56;
+    corona.visible = corona.material.opacity > 0.015;
+  }
+
+  return { arms, right, left, aperture, fitReceiver, illuminate };
 }
 
 export function createActors(scene) {
@@ -303,6 +365,7 @@ export function createActors(scene) {
     const d = b.clone().sub(a);
     if (d.lengthSq() < 0.0001) return;
     const m = new T.Mesh(rayGeo, mat);
+    m.name = 'Emitter pulse';
     m.position.copy(a).lerp(b, 0.5);
     m.scale.set(width, d.length(), width);
     m.quaternion.setFromUnitVectors(axis, d.normalize());
@@ -324,12 +387,9 @@ export function createActors(scene) {
     }
   }
   return {
-    trigger(kind, arg, cam) {
+    trigger(kind, arg, muzzle) {
       if (kind === 'shot') {
-        const start = new T.Vector3(0.255, -0.19, -0.55)
-          .applyQuaternion(cam.quaternion)
-          .add(cam.position);
-        ray(start, arg.end, arg.charged ? 0.036 : 0.018, arg.charged ? bright : beamMat, 0.13);
+        ray(muzzle, arg.end, arg.charged ? 0.036 : 0.018, arg.charged ? bright : beamMat, 0.13);
         if (arg.hit) burst(arg.end, 4, false);
       } else if (kind === 'break') burst(arg.pos, 22, true);
       else if (kind === 'catch') burst(arg, 8, false);

@@ -1194,3 +1194,50 @@ noscript {
 [data-mode='won']::after {
   bottom: 0;
 }
+
+.manual-receiver {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-block: 1px solid #b9a58e35;
+  background: linear-gradient(100deg, #57413455, #1a1d2800);
+  padding: 5px 10px 7px 3px;
+  margin-bottom: 7px;
+}
+.manual-receiver img {
+  width: clamp(90px, 23%, 120px);
+  height: 86px;
+  object-fit: contain;
+  flex: none;
+}
+.manual-receiver h3 {
+  font: 600 1.28rem/1.05 var(--display);
+  color: var(--orange);
+  margin: 0 0 4px;
+}
+.manual-receiver p {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: #eadbc9;
+  margin: 0;
+}
+@media (max-height: 550px) and (orientation: landscape) {
+  .manual-receiver img {
+    height: 60px;
+    width: 78px;
+  }
+  .manual-receiver {
+    padding-block: 3px;
+  }
+}
+
+@media (max-width: 590px) and (min-height: 530px) and (orientation: portrait) {
+  .touching[data-mode='playing'] .radio-caption {
+    top: clamp(164px, 21dvh, 196px);
+    bottom: auto;
+  }
+  .touching[data-mode='playing'] #hint {
+    top: 56.5%;
+    bottom: auto;
+  }
+}

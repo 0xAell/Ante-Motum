@@ -6,7 +6,7 @@ Vesper’s last free radio station is losing its carrier. Iona has the frequency
 
 [![The eclipsed skyline of Vesper, a brass patrol sentry, and the Ante Motum title screen](public/art/dead-air.webp)](https://0xaell.github.io/Ante-Motum/)
 
-Dead Air is the first playable level of an original first-person parkour game built in Three.js. The city clock follows your movement. Stand still to read a sentry’s shot hanging in the rain. Catch it, and your wrist emitter can send it back overcharged.
+Dead Air is the first playable level of an original first-person parkour game built in Three.js. The city clock follows your movement. Stand still to read a sentry’s shot hanging in the rain. Catch it, and the quartz in your wrist receiver lights up. Your next shot sends that energy back. The analog needle swings with the city clock as you run and comes to rest when you stop.
 
 ## Run the route
 
@@ -35,10 +35,12 @@ npm ci
 npm run dev
 ```
 
-Run `npm test` to exercise both viaduct routes, checkpoint recovery, pulse capture, and cover. Run `npm run build` to produce the static game in `dist/`. The Pages workflow tests and builds changes to `main` before publishing.
+Run `npm test` to exercise both viaduct routes, checkpoint recovery, pulse capture, cover, and the packaged receiver asset. Run `npm run build` to produce the static game in `dist/`. The Pages workflow tests and builds changes to `main` before publishing.
 
 ## Art and audio
 
-PixelLab generated Iona’s portrait and the eclipse-transmitter poster. ElevenLabs produced Iona’s five radio calls, the capacitor pulse, sentry break, phase-key chime, uplink, and rooftop ambience. These assets are served with the game. The city, machinery, actors, gauntlets, interface, and musical sequencer are original procedural or hand-authored work. Generation models and asset fingerprints are in the [media provenance](media-provenance.json).
+Meshy generated the Vesper receiver study and its textured 3D housing. The game fits the model to the courier’s glove and drives the gauge, quartz illumination, and pulse origin during play. The field manual includes the original instrument study.
+
+PixelLab generated Iona’s portrait and the eclipse-transmitter poster. ElevenLabs produced Iona’s five radio calls, the capacitor pulse, sentry break, phase-key chime, uplink, and rooftop ambience. The city, sentries, hand rig, interface, and musical sequencer are original procedural or hand-authored work. All generated assets are served with the game. Generation models and fingerprints are recorded in the [media provenance](media-provenance.json).
 
 Three.js, Barlow Condensed, and IBM Plex Mono are distributed with their [license notices](public/licenses/).

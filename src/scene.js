@@ -124,6 +124,11 @@ export class View {
     this.renderer.setPixelRatio(this.pixelLimit);
     this.renderer.setSize(w, h, false);
     this.cam.aspect = this.armCam.aspect = w / h;
+    const narrow = 1 - T.MathUtils.smoothstep(this.armCam.aspect, 0.5, 1.05);
+    this.hand.right.scale.setScalar(0.88 - 0.27 * narrow);
+    this.hand.left.scale.setScalar(0.88 - 0.27 * narrow);
+    this.handSide = Math.min(0.355, this.armCam.aspect * (0.188 - 0.052 * narrow));
+    this.handHeight = -0.257 + 0.022 * narrow;
     this.cam.updateProjectionMatrix();
     this.armCam.updateProjectionMatrix();
   }
@@ -133,12 +138,26 @@ export class View {
       this.startEye.copy(this.cam.position);
       this.startLook.copy(this.cam.quaternion);
     }
-    if (kind === 'shot') this.kick = 1;
+    if (kind === 'start') this.hand.fitReceiver();
+    let muzzle;
+    if (kind === 'shot') {
+      this.kick = 1;
+      // The hands use a separate FOV. Project the actual quartz tip through both cameras
+      // so the pulse begins at the visible aperture during recoil, wall rides, and on phones.
+      muzzle = this.hand.aperture.getWorldPosition(new T.Vector3()).project(this.armCam);
+      muzzle.z = 0.5;
+      muzzle
+        .unproject(this.cam)
+        .sub(this.cam.position)
+        .normalize()
+        .multiplyScalar(0.66)
+        .add(this.cam.position);
+    }
     if (kind === 'vault' || kind === 'wallkick' || kind === 'catch') this.lift = 1;
     if (kind === 'restart' || kind === 'start') {
       this.kick = this.lift = this.roll = 0;
     }
-    this.actors.trigger(kind, arg, this.cam);
+    this.actors.trigger(kind, arg, muzzle);
   }
   project(point) {
     const v = new T.Vector3(point.x, point.y, point.z).project(this.cam);
@@ -207,7 +226,7 @@ export class View {
     this.renderer.clear();
     this.renderer.render(this.scene, this.cam);
     if (!title && !win) {
-      const side = Math.min(0.355, Math.max(0.145, this.armCam.aspect * 0.188));
+      const side = this.handSide;
       this.kick = Math.max(0, this.kick - rt * 7);
       this.lift = Math.max(0, this.lift - rt * 2);
       const sway = calm ? 0 : Math.sin(p.gait * 1.45) * Math.min(1, p.speed / 8) * 0.013;
@@ -215,12 +234,12 @@ export class View {
         air = p.grounded ? 0 : 0.034;
       this.hand.right.position.set(
         side + sway,
-        -0.257 + air + Math.abs(sway) * 0.36 + p.landKick * 0.011,
+        this.handHeight + air + Math.abs(sway) * 0.36 + p.landKick * 0.011,
         -0.478 + this.kick * 0.084,
       );
       this.hand.right.rotation.set(
-        0.23 + this.kick * 0.25 + this.lift * 0.18,
-        -0.18 + p.wall * 0.037,
+        0.39 + this.kick * 0.25 + this.lift * 0.18,
+        0.52 + p.wall * 0.037,
         -0.105 - sway * 2.8,
       );
       this.hand.left.position.set(
@@ -229,6 +248,7 @@ export class View {
         -0.438 - sway * 2.4,
       );
       this.hand.left.rotation.set(0.4 + walking * 0.04, -0.11, 0.24 + this.lift * 0.28);
+      this.hand.illuminate(run.charge, this.kick, t, run.flow, rt);
       this.renderer.clearDepth();
       this.renderer.render(this.armScene, this.armCam);
     }

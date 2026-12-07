@@ -195,12 +195,27 @@ function fieldManual(from) {
         ['Keyboard look', ['← →', '↑ ↓']],
         ['Pause / retry checkpoint', ['Esc', 'R']],
       ];
+  const body = document.createElement('div');
+  const plate = document.createElement('div');
+  plate.className = 'manual-receiver';
+  const image = new Image(120, 98);
+  image.src = import.meta.env.BASE_URL + 'art/receiver-study.webp';
+  image.alt = 'Red enamel wrist receiver with an analog dial, copper coils and a quartz tip';
+  const copy = document.createElement('div');
+  const title = document.createElement('h3');
+  title.textContent = 'Vesper phase receiver';
+  const instructions = document.createElement('p');
+  instructions.textContent =
+    'The dial follows city time. Catch an incoming pulse within 7 m to light the quartz and overcharge your next shot.';
+  copy.append(title, instructions);
+  plate.append(image, copy);
+  body.append(plate, list(bindings));
   showPanel(
     'manual',
     'RUNNER HANDBOOK / 01',
     'Field manual',
-    'Stand still to slow the city. Sentries and incoming pulses speed up as you move. Catch a pulse to overcharge your next shot.',
-    list(bindings),
+    'Stand still to slow the city. Sentries and incoming pulses speed up as you move.',
+    body,
     [['Back', back]],
   );
 }

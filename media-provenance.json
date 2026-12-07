@@ -19,6 +19,17 @@
       "width": 144,
       "height": 192,
       "sha256": "8f9ceff9989d39ce0e585fdeb230b4981e03b34a009f04bedf6691169e1aa61a"
+    },
+    {
+      "file": "receiver-study.webp",
+      "subject": "Vesper phase receiver, field manual study",
+      "provider": "Meshy",
+      "tool": "meshy_text_to_image",
+      "model": "nano-banana-2",
+      "job_id": "01a25178-b03e-73d1-bd9a-106415c36dc1",
+      "width": 288,
+      "height": 320,
+      "sha256": "76da43c71736b5e2ca194bdd5072c53209ed2b655909dec34b67cff95971fc9d"
     }
   ],
   "audio": [
@@ -91,6 +102,28 @@
       "model": "eleven_text_to_sound_v2",
       "seconds": 1.983,
       "sha256": "85647f6d3b3743c7032e9c5d02503abbbe64dfb43190eb2742a64c5af5285aa3"
+    }
+  ],
+  "models": [
+    {
+      "file": "src/assets/vesper-receiver.glb",
+      "subject": "Vesper phase receiver, first-person instrument",
+      "provider": "Meshy",
+      "tool": "meshy_image_to_3d",
+      "geometry_model": "meshy-t2.5",
+      "texture_model": "meshy-7",
+      "source_image_job_id": "01a25178-b03e-73d1-bd9a-106415c36dc1",
+      "job_id": "01a2517a-bd33-70f9-a13e-9fade984d9b1",
+      "triangles": 5879,
+      "materials": 1,
+      "embedded_maps": [
+        "base color",
+        "metallic-roughness",
+        "normal",
+        "quartz emission"
+      ],
+      "bytes": 567724,
+      "sha256": "7d8336a8acc062ca907a994093452a99ce59183b6014024baf223a68089dfd15"
     }
   ]
 }
