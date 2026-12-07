@@ -804,7 +804,7 @@ function artSigns(T) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   const signs = [
-    { name: 'NACRE', sub: 'INTERCITY EXCHANGE', c: '#8ed5cd', bg: '#242a3b' },
+    { name: 'NACRE', sub: 'INDUSTRIES  /  VESPER WORKS', c: '#8ed5cd', bg: '#242a3b' },
     { name: 'TIDE', sub: 'COPPER WORKS', c: '#e5a17c', bg: '#3b2e39' },
     { name: 'LOOM', sub: 'PUBLIC BAND', c: '#95b6bb', bg: '#272c3e' },
   ];

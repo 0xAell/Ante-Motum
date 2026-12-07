@@ -3,7 +3,7 @@ import { View } from './scene.js';
 import { Run } from './run.js';
 import { Controls } from './controls.js';
 import { Sound, lines } from './sound.js';
-import { relay, uplink, section } from './course.js';
+import { relay, uplink, section, spools } from './course.js';
 
 const $ = (s) => document.querySelector(s);
 const app = $('#app'),
@@ -68,11 +68,18 @@ const toggle = (el, hidden) => {
   if (el.hidden !== hidden) el.hidden = hidden;
 };
 function captions() {
-  const show = radioId && options.subtitles && !screen;
-  if (screen === 'won' && radioId === 'home' && options.subtitles)
-    label($('#panel-copy'), 'Iona · “' + lines.home[0] + '”');
-  toggle($('#radio-caption'), !show);
-  if (show) label($('#subtitle'), lines[radioId][0]);
+  const line = lines[radioId];
+  const caption = $('#radio-caption');
+  const show = line && options.subtitles && !screen;
+  toggle(caption, !show);
+  if (show) {
+    caption.classList.toggle('intercept', line.speaker === 'Heir');
+    label($('#radio-speaker'), line.speaker.toUpperCase());
+    label($('#radio-channel'), line.speaker === 'Heir' ? '/ INTERCEPT' : '/ DISPATCH');
+    label($('#subtitle'), line.text);
+  }
+  const call = $('#ending-call');
+  if (call) toggle(call, !(screen === 'won' && radioId === 'silence' && options.subtitles));
   $('#radio-preview').classList.toggle('playing', !!radioId);
 }
 function saveOptions() {
@@ -148,6 +155,23 @@ function list(items, kind = 'binding') {
   }
   return dl;
 }
+function addRecoveredSpools(body) {
+  const recovered = spools.filter((_, i) => run.collected[i]);
+  if (!recovered.length) return;
+  const archive = document.createElement('details');
+  archive.className = 'spool-archive';
+  const summary = document.createElement('summary');
+  summary.textContent = 'Read recovered spools (' + recovered.length + ')';
+  archive.append(summary);
+  for (const spool of recovered) {
+    const title = document.createElement('h3');
+    const entry = document.createElement('p');
+    title.textContent = spool.title;
+    entry.textContent = spool.entry;
+    archive.append(title, entry);
+  }
+  body.append(archive);
+}
 function start() {
   if (!view) return;
   closePanel();
@@ -191,7 +215,7 @@ function fieldManual(from) {
         ['Slide / crouch', ['Shift', 'C']],
         ['Fire pulse', ['LMB', 'F']],
         ['Catch a nearby pulse', ['RMB', 'Q']],
-        ['Use a relay', ['E']],
+        ['Trace or cut the signal', ['E']],
         ['Keyboard look', ['← →', '↑ ↓']],
         ['Pause / retry checkpoint', ['Esc', 'R']],
       ];
@@ -206,15 +230,16 @@ function fieldManual(from) {
   title.textContent = 'Vesper phase receiver';
   const instructions = document.createElement('p');
   instructions.textContent =
-    'The dial follows city time. Catch an incoming pulse within 7 m to light the quartz and overcharge your next shot.';
+    'Nacre’s wrist unit slows the street when you stand still. The dial rises as you move. Catch a pulse within 7 m to overcharge your next shot.';
   copy.append(title, instructions);
   plate.append(image, copy);
   body.append(plate, list(bindings));
+  addRecoveredSpools(body);
   showPanel(
     'manual',
-    'RUNNER HANDBOOK / 01',
+    'NACRE INDUSTRIES / FIELD ORDERS / 2026',
     'Field manual',
-    'Stand still to slow the city. Sentries and incoming pulses speed up as you move.',
+    'Destroy Heir in 2189. First, cut the aerial sending its blueprints to our factories in 2026. Iona at Vesper Radio can trace the signal.',
     body,
     [['Back', back]],
   );
@@ -310,6 +335,7 @@ function onEvent(name, arg) {
       finishCard = null;
       lastHint = '';
       noticeTime = hitTime = damageTime = 0;
+      notice('Nacre jump · 2026 → 2189', 3.4);
       break;
     case 'restart':
       sound.clearRadio();
@@ -323,11 +349,11 @@ function onEvent(name, arg) {
       notice('Pulse caught · emitter overcharged', 1.6);
       break;
     case 'spool':
-      notice('Cipher spool recovered · ' + run.collected.filter(Boolean).length + ' / 3', 2);
+      notice('Spool recovered · ' + spools[arg].title, 3);
       break;
     case 'checkpoint':
       notice(
-        arg === 1 ? 'Relay authenticated · checkpoint saved' : 'Exchange reached · checkpoint saved',
+        arg === 1 ? 'Signal traced to 2026 · checkpoint saved' : 'Exchange reached · checkpoint saved',
         2.0,
       );
       break;
@@ -363,22 +389,31 @@ function onEvent(name, arg) {
         record = run.elapsed;
         write('fastest-seconds', record);
       }
-      const body = list(
-        [
-          ['Run time', duration(run.elapsed, true)],
-          ['Personal best', duration(record, true)],
-          ['Cipher spools', run.collected.filter(Boolean).length + ' / 3'],
-          ['Pulses caught', String(run.caught)],
-          ['Reconnects', String(run.deaths)],
-        ],
-        'stat',
+      const body = document.createElement('div');
+      const call = document.createElement('p');
+      call.id = 'ending-call';
+      call.hidden = true;
+      call.textContent = 'Iona · “' + lines.silence.text + '”';
+      body.append(
+        call,
+        list(
+          [
+            ['Run time', duration(run.elapsed, true)],
+            ['Personal best', duration(record, true)],
+            ['Cipher spools', run.collected.filter(Boolean).length + ' / 3'],
+            ['Pulses caught', String(run.caught)],
+            ['Reconnects', String(run.deaths)],
+          ],
+          'stat',
+        ),
       );
+      addRecoveredSpools(body);
       finishCard = () =>
         showPanel(
           'won',
-          '107.3 FM / TRANSMISSION COMPLETE',
-          'You’re on air.',
-          'The cipher is live. Across Vesper, silent receivers start to sing.',
+          'SPINDLE NINE / LINK SEVERED',
+          'Dead air.',
+          'Back in 2026, the printers stop halfway down the page. Your watch holds the last signal it picked up. Heir’s core is still ticking beneath the exchange.',
           body,
           [
             ['Run again', start],
@@ -396,11 +431,11 @@ function hint() {
   if (!run.unlocked && run.near(relay))
     return run.remaining(1)
       ? [t ? 'Fire' : 'LMB / F', 'Clear the two yard sentries']
-      : [t ? 'Use' : 'E', 'Authenticate the induction relay'];
+      : [t ? 'Use' : 'E', 'Trace Heir’s transmission'];
   if (run.unlocked && run.near(uplink))
     return run.remaining(2)
       ? [t ? 'Fire' : 'LMB / F', 'Clear the exchange sentries']
-      : [t ? 'Use' : 'E', 'Transmit the phase key'];
+      : [t ? 'Use' : 'E', 'Cut Heir’s link to 2026'];
   if (p.z > 3.2)
     return [
       t ? 'Left stick' : 'W A S D',
@@ -428,15 +463,15 @@ function updateHUD() {
     $('#objective'),
     !run.unlocked
       ? run.player.z > -37
-        ? 'Reach the induction relay'
+        ? 'Trace Heir’s signal at the induction relay'
         : run.remaining(1)
           ? 'Clear yard sentries · ' + (2 - run.remaining(1)) + '/2'
-          : 'Authenticate the induction relay'
+          : 'Trace the transmission to 2026'
       : run.player.z > -109
-        ? 'Carry the phase key to Spindle Nine'
+        ? 'Reach Heir’s aerial at Spindle Nine'
         : run.remaining(2)
           ? 'Clear exchange sentries · ' + (3 - run.remaining(2)) + '/3'
-          : 'Broadcast from the uplink',
+          : 'Cut Heir’s link to 2026',
   );
   const f = Math.round(run.flow * 100);
   label($('#flow-value'), String(f).padStart(2, '0') + '%');
@@ -468,7 +503,7 @@ function updateHUD() {
   if (!wp.hidden) {
     wp.style.left = proj.x * 100 + '%';
     wp.style.top = proj.y * 100 + '%';
-    label(wp.lastElementChild, (run.unlocked ? 'UPLINK' : 'RELAY') + ' · ' + dist + 'm');
+    label(wp.lastElementChild, (run.unlocked ? 'AERIAL' : 'RELAY') + ' · ' + dist + 'm');
   }
 }
 function escape() {
@@ -508,13 +543,14 @@ $('#full').onclick = async () => {
 if (!document.fullscreenEnabled) $('#full').hidden = true;
 $('#pause').onclick = pause;
 $('#radio-preview').onclick = () => {
-  if (radioId) {
+  if (radioId || sound.queue.length) {
     sound.clearRadio();
     return;
   }
   sound.unlock();
   sound.clearRadio();
-  sound.radio('launch');
+  sound.radio('arrival');
+  sound.radio('order');
 };
 for (let i = 0; i < 16; i++) $('#flow-meter').append(document.createElement('i'));
 [5, 11, 7, 18, 13, 21, 7, 15, 22, 8, 13, 5].forEach((h, i) => {
@@ -525,7 +561,7 @@ for (let i = 0; i < 16; i++) $('#flow-meter').append(document.createElement('i')
 });
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab' || !screen) return;
-  const buttons = [...panel.querySelectorAll('button,input')];
+  const buttons = [...panel.querySelectorAll('button,input,summary')];
   if (!buttons.length) return;
   if (e.shiftKey && document.activeElement === buttons[0]) {
     e.preventDefault();

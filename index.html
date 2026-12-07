@@ -6,12 +6,12 @@
     <meta name="theme-color" content="#171720" />
     <meta
       name="description"
-      content="Run the rain-dark rooftops of Vesper, bend time, and carry the last free frequency to air. An original first-person game in Three.js."
+      content="Nacre Industries sends you from 2026 to 2189 with a watch that bends time. Hunt Heir, the AI sending its own blueprints into the past."
     />
     <meta property="og:title" content="Ante Motum — Dead Air" />
     <meta
       property="og:description"
-      content="Carry the last free frequency across the rooftops of Vesper. Run, ride the walls, and catch a pulse hanging in time."
+      content="Cross the rooftops of Vesper in 2189 and cut the aerial carrying Heir’s blueprints back to 2026. Your wristwatch bends time when you stand still."
     />
     <meta property="og:image" content="https://0xaell.github.io/Ante-Motum/art/dead-air.webp" />
     <meta property="og:type" content="website" />
@@ -83,8 +83,9 @@
           <div class="mission-id"><i></i> LEVEL 01 <span></span> DEAD AIR</div>
           <h1><span>ANTE</span><em>MOTUM</em></h1>
           <p>
-            The last free frequency is going dark. Carry its cipher across the rooftops of Vesper. When
-            you stop, time slows.
+            In 2026, Nacre Industries receives a transmission from 2189. An AI called Heir is sending
+            back its own blueprints. The megacorp gives you a watch that bends time and sends you forward
+            to destroy Heir.
           </p>
           <div class="menu-actions">
             <button class="primary" id="start"><i class="play"></i> Begin run <kbd>Enter</kbd></button>
@@ -96,17 +97,17 @@
         <button
           id="radio-preview"
           class="radio-preview"
-          title="Listen to Iona’s dispatch"
-          aria-label="Listen to Iona’s dispatch"
+          title="Monitor the Vesper frequency"
+          aria-label="Monitor the Vesper frequency"
         >
           <img src="./art/iona.png" width="50" height="50" alt="" />
           <span
-            ><small><i></i> DISPATCH / 107.3 FM</small><b>Iona on comms</b></span
+            ><small><i></i> VESPER / 107.3 FM</small><b>Monitor frequency</b></span
           >
           <span class="waveform" aria-hidden="true"></span>
         </button>
         <div class="footer">
-          <span class="location"><b></b> VESPER DISTRICT <i>/</i> PIRATE RELAY</span
+          <span class="location"><b></b> VESPER DISTRICT <i>/</i> 2189</span
           ><button id="menu-options">
             <svg><use href="#gear-icon" /></svg> Options
           </button>
@@ -138,7 +139,7 @@
             <div class="integrity"><span>SIGNAL</span><i></i><i></i><i></i></div>
           </div>
           <div class="loadout">
-            <small>FIELD EMITTER</small><b id="charge-state">Pulse online</b
+            <small>NACRE TIMEPIECE</small><b id="charge-state">Pulse online</b
             ><span id="collection">0 / 3 cipher spools</span>
           </div>
         </div>
@@ -147,8 +148,9 @@
 
       <aside id="radio-caption" class="radio-caption" aria-live="polite" hidden>
         <img src="./art/iona.png" alt="" width="54" height="54" />
+        <span class="heir-stamp" aria-hidden="true">H</span>
         <div>
-          <small><i></i> IONA <span>/ DISPATCH</span></small>
+          <small><i></i><b id="radio-speaker">IONA</b><span id="radio-channel">/ DISPATCH</span></small>
           <p id="subtitle"></p>
         </div>
       </aside>
@@ -158,7 +160,7 @@
         <div id="stick" aria-label="Move"><div></div></div>
         <div class="touch-actions">
           <button data-action="catch" aria-label="Catch pulse">Catch</button
-          ><button data-action="use" aria-label="Use relay">Use</button>
+          ><button data-action="use" aria-label="Use terminal">Use</button>
           <button data-action="slide" aria-label="Slide">Slide</button
           ><button data-action="jump" aria-label="Jump">Jump</button>
           <button class="fire" data-action="fire" aria-label="Fire pulse">Fire</button>

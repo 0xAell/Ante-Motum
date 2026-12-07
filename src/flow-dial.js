@@ -54,7 +54,7 @@ function dialFace(ctx) {
   ctx.font = 'bold 40px Arial, sans-serif';
   ctx.fillText('FLOW', 0, 87);
   ctx.font = 'bold 17px monospace';
-  ctx.fillText('PERCENT', 0, 121);
+  ctx.fillText('NACRE  /  2026', 0, 121);
   ctx.fillRect(-42, 145, 84, 3);
 }
 

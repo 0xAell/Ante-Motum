@@ -1,22 +1,33 @@
+export const lines = {
+  arrival: { speaker: 'Iona', text: 'Courier, this is Iona.', seconds: 1.37 },
+  order: {
+    speaker: 'Heir',
+    text: 'Ward Six. I will turn your heat back on when my foundry opens. You may vote again.',
+    seconds: 6.03,
+  },
+  gap: { speaker: 'Iona', text: 'Take the gap. Trust your legs.', seconds: 1.71 },
+  pulses: {
+    speaker: 'Iona',
+    text: 'Stand still. See the pulses hanging there? Move when you have a line.',
+    seconds: 4.4,
+  },
+  relay: { speaker: 'Iona', text: 'Relay has you. I saved your signal.', seconds: 2.26 },
+  trace: {
+    speaker: 'Heir',
+    text: 'Nacre foundry, 2026. These are the drawings for my left hand. Please confirm receipt.',
+    seconds: 7.4,
+  },
+  silence: { speaker: 'Iona', text: 'There. One heartbeat, right on time.', seconds: 2.15 },
+};
+const clipName = (id) => lines[id].speaker.toLowerCase() + '-' + id;
 const names = [
-  'iona-launch',
-  'iona-gap',
-  'iona-pulses',
-  'iona-relay',
-  'iona-home',
+  ...Object.keys(lines).map(clipName),
   'phase-pulse',
   'sentry-break',
   'phase-key',
   'uplink',
   'roof-wind',
 ];
-export const lines = {
-  launch: ['Courier, this is Iona. The city clock is slipping. Get the phase key to the uplink.', 4.7],
-  gap: ['Take the gap. Trust your legs.', 1.9],
-  pulses: ['Stand still. See the pulses hanging there? Move when you have a line.', 4.5],
-  relay: ['Relay has you. I saved your signal.', 2.5],
-  home: ['There. One heartbeat, right on time. Welcome home, courier.', 4],
-};
 export class Sound {
   constructor(options, caption) {
     this.options = options;
@@ -170,7 +181,7 @@ export class Sound {
     }
   }
   radio(id) {
-    if (id === 'home' || id === 'relay') this.clearRadio();
+    if (id === 'silence' || id === 'relay') this.clearRadio();
     if (id === 'pulses') this.queue = this.queue.filter((x) => x !== 'gap');
     this.queue.push(id);
   }
@@ -212,11 +223,12 @@ export class Sound {
     } else if (this.gap > 0) this.gap -= dt;
     else if (
       this.queue.length &&
-      (!this.ctx || this.clips.has('iona-' + this.queue[0]) || this.waited > 1.3 || this.options.muted)
+      (!this.ctx || this.clips.has(clipName(this.queue[0])) || this.waited > 1.3 || this.options.muted)
     ) {
       const id = this.queue.shift();
-      this.vo = this.play('iona-' + id, 0.95);
-      this.talkTime = this.clips.get('iona-' + id)?.duration ?? lines[id][1];
+      const name = clipName(id);
+      this.vo = this.play(name, 0.95);
+      this.talkTime = this.clips.get(name)?.duration ?? lines[id].seconds;
       this.waited = 0;
       this.caption(id);
     } else if (this.queue.length) this.waited = (this.waited || 0) + dt;

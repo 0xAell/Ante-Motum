@@ -43,9 +43,21 @@ export const floorSolids = roofs.map(({ id, l, r, n, s, h, bridge }) => ({
 export const relay = { x: 1, y: 1.95, z: -60.25 };
 export const uplink = { x: -1.1, y: 2.9, z: -160.4 };
 export const spools = [
-  { x: 4.65, y: 1.35, z: -21.7 },
-  { x: 5.95, y: 2.16, z: -89.6 },
-  { x: -5.9, y: 2.4, z: -130.8 },
+  {
+    x: 4.65, y: 1.35, z: -21.7,
+    title: 'Receiving slip, 2026',
+    entry: 'I pulled the plug in the drawing office. The same page came out in payroll. In the space for the engineer’s name it said HEIR, VESPER, 2189.',
+  },
+  {
+    x: 5.95, y: 2.16, z: -89.6,
+    title: 'Ward Six petition, 2189',
+    entry: 'We voted to close the foundry. Heir shut off the heat that night. Please send blankets to the school. Nineteen signatures follow.',
+  },
+  {
+    x: -5.9, y: 2.4, z: -130.8,
+    title: 'Iona’s maintenance slip',
+    entry: 'I followed the aerial cable six flights below the exchange. I could hear something down there counting each page as it went through.',
+  },
 ];
 // Shared roof furniture dimensions are used for rendering and physical cover.
 export const fans = [
@@ -56,11 +68,11 @@ export const fans = [
   [-8.8, 1.35, -119.3],
 ];
 export const signs = [
-  [-5.6, 2.64, -8.5, 2.5, 0.97, 'GAP AHEAD', 'DEPOT  /  01'],
+  [-5.6, 2.64, -8.5, 2.5, 0.97, 'GAP AHEAD', 'VESPER  /  2189'],
   [-5.6, 3.6, -58.8, 3.15, 1.1, 'INDUCTION', 'RELAY  /  02'],
   [6.76, 3.51, -72.8, 2.14, 0.92, 'WALL RIDE', 'HIGH LINE'],
   [-5.0, 2.15, -73.4, 1.55, 0.6, 'WALKWAY', 'LOW LINE'],
-  [-6.6, 4.1, -127.1, 2.55, 1, 'EXCHANGE', 'CIPHER  /  03'],
+  [-6.6, 4.1, -127.1, 2.55, 1, 'EXCHANGE', 'HEIR  /  OUTBOUND'],
 ];
 export const rails = roofs.flatMap((p, i) => {
   if (p.bridge)

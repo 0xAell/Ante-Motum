@@ -102,6 +102,8 @@ for (const route of ['high', 'low']) {
     stop();
     game.use();
     assert.equal(game.mode, 'won');
+    assert.deepEqual(events.filter(([kind]) => kind === 'radio').map(([, id]) => id),
+      ['arrival', 'order', 'gap', 'pulses', 'relay', 'trace', 'silence']);
     assert.equal(game.collected.filter(Boolean).length, 3);
     assert.ok(events.some(([k]) => k === 'vault'));
     assert.ok(events.some(([k]) => k === 'slide'));

@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Dead Air, an original time-bending rooftop courier game.",
+  "description": "Cross Vesper in 2189 to cut the signal carrying an AI’s own blueprints into the past.",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",

@@ -62,7 +62,8 @@ export class Run {
     this.prepare();
     this.mode = 'playing';
     this.emit('start');
-    this.emit('radio', 'launch');
+    this.emit('radio', 'arrival');
+    this.emit('radio', 'order');
   }
   sight() {
     const p = this.player,
@@ -168,19 +169,20 @@ export class Run {
       this.save(1);
       this.emit('relay');
       this.emit('radio', 'relay');
+      this.emit('radio', 'trace');
     } else if (this.near(uplink)) {
       if (!this.unlocked) {
-        this.emit('notice', 'Authenticate at the induction relay first.');
+        this.emit('notice', 'Trace Heir’s signal at the induction relay first.');
         return;
       }
       if (this.remaining(2)) {
-        this.emit('notice', 'The exchange sentries are jamming this frequency.');
+        this.emit('notice', 'Heir’s sentries still hold the aerial.');
         return;
       }
       this.mode = 'won';
       this.bolts = [];
       this.emit('win');
-      this.emit('radio', 'home');
+      this.emit('radio', 'silence');
     }
   }
   save(index) {

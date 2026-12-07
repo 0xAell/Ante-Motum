@@ -34,25 +34,33 @@
   ],
   "audio": [
     {
+      "file": "heir-order.mp3",
+      "source": "eSpeak NG",
+      "model": "en-gb / 1.52.0",
+      "seconds": 6.027,
+      "sha256": "41318cc9ee7fe039349e66fdf6f83649d85080ae28e7210ad0d338e3abe7ff85"
+    },
+    {
+      "file": "heir-trace.mp3",
+      "source": "eSpeak NG",
+      "model": "en-gb / 1.52.0",
+      "seconds": 7.398,
+      "sha256": "81a476b188ab3155ed33a61fbe2289b6c57d0ff8e511f28f32d1da0567d40503"
+    },
+    {
+      "file": "iona-arrival.mp3",
+      "source": "ElevenLabs",
+      "model": "eleven_multilingual_v2",
+      "seconds": 1.366,
+      "sha256": "907205de80476da249b083248e8d8820498648b6609cd85cd021a792e58e582d",
+      "edit_of": "iona-launch.mp3"
+    },
+    {
       "file": "iona-gap.mp3",
       "source": "ElevenLabs",
       "model": "eleven_multilingual_v2",
       "seconds": 1.708,
       "sha256": "625025631d7ec887a94bf227a29681cf5b6e86c3247a4966f1470b7b7bdbd45f"
-    },
-    {
-      "file": "iona-home.mp3",
-      "source": "ElevenLabs",
-      "model": "eleven_multilingual_v2",
-      "seconds": 3.657,
-      "sha256": "61466b7cdfa0ed7b617278b0162f841bb97f4275d229f8fa1e93c9324de0eb0c"
-    },
-    {
-      "file": "iona-launch.mp3",
-      "source": "ElevenLabs",
-      "model": "eleven_multilingual_v2",
-      "seconds": 4.602,
-      "sha256": "da95a1defae199ff4fc4d2325859e082d45b2db8c4327352f630a178be5fa1f3"
     },
     {
       "file": "iona-pulses.mp3",
@@ -67,6 +75,14 @@
       "model": "eleven_multilingual_v2",
       "seconds": 2.264,
       "sha256": "6257c53688ae8fb2030a13d415c6f88f4cf00bc6b09d94f6f8de03b908ae3baa"
+    },
+    {
+      "file": "iona-silence.mp3",
+      "source": "ElevenLabs",
+      "model": "eleven_multilingual_v2",
+      "seconds": 2.15,
+      "sha256": "4e9719019ca35f238db8ac529e636a0147306d1d97b30ff948d31f6dfb8acc74",
+      "edit_of": "iona-home.mp3"
     },
     {
       "file": "phase-key.mp3",

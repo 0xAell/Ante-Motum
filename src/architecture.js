@@ -259,6 +259,24 @@ function chevron(kit, x, y, z, scale = 1, c = color.orange) {
   for (const dir of [-1, 1])
     kit.box(x + dir * 0.33 * scale, y, z, 0.16 * scale, 0.014, 0.99 * scale, c, true, 0, dir * 0.75);
 }
+function stationReadout(header, status, footer, ink) {
+  const texture = canvasTex(384, 192, (c, w, h) => {
+    c.fillStyle = '#0c1c21';
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = ink;
+    c.textBaseline = 'middle';
+    c.font = 'bold 25px monospace';
+    c.fillText(header, 17, 30, 350);
+    c.fillRect(17, 51, 350, 2);
+    c.font = 'bold 49px monospace';
+    c.fillText(status, 15, 98, 354);
+    c.font = 'bold 23px monospace';
+    c.fillText(footer, 17, 156, 350);
+    c.fillStyle = 'rgba(5, 14, 16, .15)';
+    for (let i = 1; i < h; i += 4) c.fillRect(0, i, w, 1);
+  });
+  return new T.MeshBasicMaterial({ map: texture, toneMapped: false });
+}
 export function makeStation(point, final) {
   const g = new T.Group(),
     parts = maker(g);
@@ -270,12 +288,19 @@ export function makeStation(point, final) {
     parts.rod(s * 0.5, 0.36, z, 0.06, 1.48, color.brass);
     parts.rod(s * 0.5, 1.0, z, 0.09, 0.15, color.orange, true);
   }
-  parts.box(0, 0.23, z - 0.04, 0.68, 0.91, 0.15, color.oxide);
-  parts.box(0, 0.26, z + 0.05, 0.55, 0.53, 0.035, color.mint, true);
-  for (let i = 0; i < 4; i++)
-    parts.box(-0.13 + i * 0.09, 0.25, z + 0.075, 0.035, 0.13 + i * 0.037, 0.012, color.iron);
+  parts.box(0, 0.23, z - 0.04, 1.03, 0.65, 0.15, color.oxide);
   parts.finish();
   g.position.set(point.x, point.y, point.z);
+  const active = final
+    ? stationReadout('HEIR / BLUEPRINTS', '2189 → 2026', 'SENDING TO NACRE', '#ffc18c')
+    : stationReadout('INDUCTION RELAY', 'CARRIER 09', 'AWAITING TRACE', '#9fecdb');
+  const complete = final
+    ? stationReadout('SPINDLE NINE', 'LINK CUT', 'NO CARRIER', '#aebbb5')
+    : stationReadout('SOURCE LOCATED', 'SPINDLE 09', 'DESTINATION 2026', '#9fecdb');
+  const display = new T.Mesh(new T.PlaneGeometry(.92, .48), active);
+  display.name = final ? 'Aerial readout' : 'Relay readout';
+  display.position.set(0, .24, .042);
+  g.add(display);
   const ring = new T.Mesh(
     new T.TorusGeometry(0.43, 0.035, 6, 28),
     new T.MeshBasicMaterial({ color: color.mint, toneMapped: false }),
@@ -288,7 +313,7 @@ export function makeStation(point, final) {
   );
   core.position.y = 1.24;
   g.add(core);
-  return { g, ring, core };
+  return { g, ring, core, display, active, complete };
 }
 
 export function createArchitecture(scene) {
@@ -452,18 +477,21 @@ export function createArchitecture(scene) {
   wallPoster(scene, kit, 6.1, 2.84, -8.9, 2.15, 2.87, -0.18);
   wallPoster(scene, kit, -6.85, 3.25, -54.6, 1.6, 2.13, 0.24);
   // The uplink is a split ring aerial with a suspended copper spindle.
+  const aerialLights = new T.Group();
+  aerialLights.name = 'Spindle Nine carrier lamps';
+  const lamps = maker(aerialLights);
   for (const side of [-1, 1]) {
     const xx = uplink.x + side * 3.65;
     kit.box(xx, 4.9, -161.9, 0.65, 6.6, 0.74, color.iron);
     kit.pipe([xx, 7.9, -161.9], [uplink.x + side * 2.35, 10.65, -161.9], 0.21, color.brass);
-    kit.pipe(
+    lamps.pipe(
       [uplink.x + side * 2.35, 10.65, -161.9],
       [uplink.x + side * 0.75, 11.26, -161.9],
       0.14,
       color.mint,
       true,
     );
-    kit.box(xx, 5.5, -161.48, 0.16, 4.2, 0.1, color.mint, true);
+    lamps.box(xx, 5.5, -161.48, 0.16, 4.2, 0.1, color.mint, true);
   }
   for (let i = 0; i < 3; i++) {
     const ring = new T.Mesh(
@@ -475,7 +503,9 @@ export function createArchitecture(scene) {
     scene.add(ring);
   }
   kit.rod(uplink.x, 8.83, -161.9, 0.15, 8.8, color.copper);
-  kit.rod(uplink.x, 13.2, -161.9, 0.072, 1.4, color.mint, 0, 0, 0, true);
+  lamps.rod(uplink.x, 13.2, -161.9, 0.072, 1.4, color.mint, 0, 0, 0, true);
+  lamps.finish();
+  scene.add(aerialLights);
   kit.finish();
   const relayUnit = makeStation(relay, false),
     finalUnit = makeStation(uplink, true);
@@ -505,7 +535,7 @@ export function createArchitecture(scene) {
     return obj;
   });
   const broadcast = new T.Group();
-  broadcast.name = 'Uplink transmission';
+  broadcast.name = 'Carrier discharge';
   scene.add(broadcast);
   const waveGeometry = new T.TorusGeometry(1, 0.009, 5, 88);
   const waves = Array.from({ length: 5 }, (_, i) => {
@@ -532,14 +562,18 @@ export function createArchitecture(scene) {
     update(dt, run) {
       t += dt;
       gate.visible = !run.unlocked;
-      broadcast.visible = run.mode === 'won';
-      broadcastTime = broadcast.visible ? broadcastTime + dt : 0;
+      const severed = run.mode === 'won';
+      aerialLights.visible = finalUnit.core.visible = finalUnit.ring.visible = !severed;
+      relayUnit.display.material = run.unlocked ? relayUnit.complete : relayUnit.active;
+      finalUnit.display.material = severed ? finalUnit.complete : finalUnit.active;
+      broadcastTime = severed ? broadcastTime + dt : 0;
+      broadcast.visible = severed && broadcastTime < 3.8;
       if (broadcast.visible)
         waves.forEach((m, i) => {
-          const age = broadcastTime - i * 0.34;
-          m.visible = age > 0;
+          const age = broadcastTime - i * 0.25;
+          m.visible = age > 0 && age < 2.8;
           if (m.visible) {
-            const u = (age % 3.8) / 3.8;
+            const u = age / 2.8;
             m.scale.setScalar(0.5 + u * 27);
             m.material.opacity = (1 - u) * (1 - u) * 0.92;
           }
