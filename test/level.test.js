@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { Run, emptyInput } from '../src/run.js';
 import { obstruction, RELAY_SPAWN, heart } from '../src/course.js';
 import { Vector3 } from 'three';
+import { galleries, consoleAt } from '../src/bell-foundry.js';
 import { COMBAT } from '../src/combat.js';
 
 const DT = 1 / 120;
@@ -95,12 +96,73 @@ function pilot(deploy = true) {
     withdraw();
     assert.equal(game.checkpoint, 1);
   }
+  function bellFoundry() {
+    assert.equal(game.zone, 'bells');
+    function silence(guards) {
+      for (const enemy of guards) {
+        for (let i = 0; i < 8000 && enemy.health > 0; i++) {
+          aimAt(enemy.pos);
+          tick({ fire: Math.abs(game.beat.error) < 0.045 });
+        }
+        assert.equal(
+          enemy.health,
+          0,
+          enemy.role + ' at ' + enemy.z + ' from ' + JSON.stringify(game.eye()),
+        );
+      }
+    }
+    function jumpChannel(lip, across) {
+      travel(0, lip);
+      game.jump();
+      tick({ forward: 1 }, 35);
+      game.jump();
+      travel(0, across);
+    }
+    for (let i = 0; i < galleries.length; i++) {
+      const guards = game.bellEnemies.filter((e) => e.section === i);
+      if (i === 1) {
+        silence(guards.slice(0, 2));
+        travel(0, -40);
+        travel(0, -46.5, { slide: true });
+        stop();
+        silence(guards.slice(2));
+      } else silence(guards);
+      assert.equal(game.bellRemaining, 0);
+      if (i === 0) {
+        travel(0, -10.9);
+        travel(0, -17, { jump: true });
+      }
+      if (i === 2) {
+        jumpChannel(-74.1, -83.4);
+        jumpChannel(-90, -96.8);
+      }
+      const wheel = consoleAt(i);
+      travel(0, wheel.z + 0.22);
+      stop();
+      game.use();
+    }
+  }
   if (deploy) leaveFoundry();
-  return { game, p, events, tick, pace, travel, stop, aimAt, clear, firstYard, withdraw, leaveFoundry };
+  return {
+    game,
+    p,
+    events,
+    tick,
+    pace,
+    travel,
+    stop,
+    aimAt,
+    clear,
+    firstYard,
+    withdraw,
+    leaveFoundry,
+    bellFoundry,
+  };
 }
 for (const route of ['high', 'low', 'rewound']) {
   test('The complete campaign can be finished via the ' + route + ' viaduct line', () => {
-    const { game, events, travel, stop, clear, firstYard, tick, pace, withdraw, aimAt } = pilot();
+    const { game, events, travel, stop, clear, firstYard, tick, pace, withdraw, aimAt, bellFoundry } =
+      pilot();
     firstYard();
     if (route === 'high') {
       travel(6.58, -70.3);
@@ -145,6 +207,7 @@ for (const route of ['high', 'low', 'rewound']) {
     withdraw();
     assert.equal(game.plates, 2);
     game.use();
+    bellFoundry();
     assert.equal(game.zone, 'core');
     aimAt(new Vector3(heart.x, heart.y, heart.z));
     assert.equal(game.shoot(), true);

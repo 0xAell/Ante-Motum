@@ -3,6 +3,7 @@ import { createSkyline } from './skyline.js';
 import { createArchitecture } from './architecture.js';
 import { createActors, makeGauntlets } from './actors.js';
 import { createFoundry, createChamber } from './interiors.js';
+import { createBellFoundry } from './bell-art.js';
 import { COMBAT } from './combat.js';
 
 function rainField(scene) {
@@ -227,8 +228,12 @@ export class View {
       this.arch.update(world, run);
       this.rain(world, this.cam, calm);
     } else {
-      const key = run.zone === 'core' ? 'core' : 'foundry';
-      if (!this.rooms.has(key)) this.rooms.set(key, key === 'core' ? createChamber() : createFoundry());
+      const key = run.zone === 'return' ? 'foundry' : run.zone;
+      if (!this.rooms.has(key))
+        this.rooms.set(
+          key,
+          key === 'bells' ? createBellFoundry() : key === 'core' ? createChamber() : createFoundry(),
+        );
       const room = this.rooms.get(key);
       scene = room.scene;
       room.update(run, run.worldTime + (win ? this.finaleTime : 0));
@@ -239,7 +244,7 @@ export class View {
     this.renderer.render(scene, this.cam);
     if (run.equipped && !win) {
       const side = this.handSide;
-      const armed = run.zone === 'core' || run.zone === 'roofs';
+      const armed = ['core', 'roofs', 'bells'].includes(run.zone);
       this.kick = Math.max(0, this.kick - rt * 7);
       this.lift = Math.max(0, this.lift - rt * 2);
       const sway = calm ? 0 : Math.sin(p.gait * 1.45) * Math.min(1, p.speed / 8) * 0.013;

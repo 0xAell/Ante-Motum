@@ -109,3 +109,19 @@ test('Packaged music matches the arrangement, stem lengths and recorded fingerpr
     assert.equal(createHash('sha256').update(bytes).digest('hex'), file.sha256, file.file);
   }
 });
+
+test('The foundry downbeat survives a late backing decode and stays aligned with the playable timing grid', async () => {
+  const { ctx, score, starts, deliver } = transport();
+  score.select('bells');
+  const origin = ctx.currentTime + 0.06;
+  ctx.currentTime = origin + 65.375;
+  assert.equal(score.timeInCue('bells'), 65.375);
+  assert.equal(score.timeInCue('core'), null);
+  await deliver(cues.bells.track, 64);
+  await deliver(cues.bells.rhythm, 64);
+  assert.equal(starts.length, 2);
+  for (const source of starts) {
+    assert.ok(Math.abs(source.offset - (source.time - origin - 64)) < 1e-8);
+    assert.equal(source.source.loopEnd, 64);
+  }
+});

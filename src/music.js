@@ -19,6 +19,19 @@ export class Music {
     this.motion = 0.1;
   }
 
+  timeInCue(id) {
+    if (this.group?.id !== id) return null;
+    const stamp = this.ctx.getOutputTimestamp?.();
+    const heard =
+      this.ctx.state === 'running' && stamp?.performanceTime > 0
+        ? Math.min(
+            this.ctx.currentTime,
+            stamp.contextTime + (performance.now() - stamp.performanceTime) / 1000,
+          )
+        : this.ctx.currentTime;
+    return heard - this.group.downbeat;
+  }
+
   volume(value) {
     this.fader.gain.setTargetAtTime(value, this.ctx.currentTime, 0.045);
   }
@@ -100,6 +113,7 @@ export class Music {
     const group = {
       id,
       cue,
+      downbeat: this.ctx.currentTime + 0.06,
       request: new AbortController(),
       sources: new Set(),
       bus: this.ctx.createGain(),
@@ -118,9 +132,9 @@ export class Music {
     this.load(cue.track, signal)
       .then((buffer) => {
         if (this.group !== group) return;
-        group.downbeat = this.ctx.currentTime + 0.025;
-        group.bus.gain.setValueAtTime(0, group.downbeat);
-        group.bus.gain.linearRampToValueAtTime(1, group.downbeat + 0.34);
+        const fade = Math.max(group.downbeat, this.ctx.currentTime);
+        group.bus.gain.setValueAtTime(0, fade);
+        group.bus.gain.linearRampToValueAtTime(1, fade + 0.2);
         this.playLayer(group, buffer, group.bus);
         rhythm?.then((stem) => {
           if (stem) this.playLayer(group, stem, group.motor);

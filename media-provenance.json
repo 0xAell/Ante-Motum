@@ -207,7 +207,49 @@
         "file": "before-the-ink-dries.mp3",
         "seconds": 172.833333,
         "sha256": "d4fd1894d0167485480dbf9942c4195e665ebf5244c272ef96c3eaeb2198bccd"
+      },
+      {
+        "file": "the-fourth-hammer.mp3",
+        "seconds": 64.0,
+        "sha256": "dfb69ff85ffb0ba68ded4170a1d59952b895cd3c8d9f3960f0c0071c42a6b024"
+      },
+      {
+        "file": "the-fourth-hammer-drive.mp3",
+        "seconds": 64.0,
+        "sha256": "5995d7c3796ddb9ee80890e185274c0895d1ac3a120219825ced57179ccb2b3a"
+      },
+      {
+        "file": "the-fourth-hammer-mix.mp3",
+        "seconds": 64.0,
+        "sha256": "0091ce715043e268df2477631fa07563dbca5747aa0d373825ec5f370af2c6e4"
       }
     ]
+  },
+  "bell_foundry_score": {
+    "title": "The Fourth Hammer",
+    "score": "music/the_fourth_hammer.py",
+    "composer": "Codex",
+    "recordings": [
+      {
+        "file": "the-fourth-hammer.mp3",
+        "seconds": 64.0,
+        "sha256": "dfb69ff85ffb0ba68ded4170a1d59952b895cd3c8d9f3960f0c0071c42a6b024"
+      },
+      {
+        "file": "the-fourth-hammer-drive.mp3",
+        "seconds": 64.0,
+        "sha256": "5995d7c3796ddb9ee80890e185274c0895d1ac3a120219825ced57179ccb2b3a"
+      },
+      {
+        "file": "the-fourth-hammer-mix.mp3",
+        "seconds": 64.0,
+        "sha256": "0091ce715043e268df2477631fa07563dbca5747aa0d373825ec5f370af2c6e4"
+      }
+    ]
+  },
+  "bell_foundry_art": {
+    "asset": "src/assets/vesper-bell-windows.webp",
+    "creation": "Original Vesper skyline generated with OpenAI ImageGen for the clerestory windows. Architecture, metalwork, sentries and animated presses are built in Three.js.",
+    "sha256": "4ff5ecad97e1c8199edb0e18f8ccd625b0460ca7bbd5256370f2792e3b20f4ce"
   }
 }

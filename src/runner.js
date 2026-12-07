@@ -103,7 +103,7 @@ export class Runner {
     event('doubleJump');
     return true;
   }
-  tick(dt, input, unlocked, event, geometry = solids) {
+  tick(dt, input, unlocked, event, geometry = solids, speedScale = 1, wallRide = true) {
     const active = (b) => b.type !== 'gate' || !unlocked;
     const clear = (x, y, z, h) => fits(x, y, z, h, unlocked, geometry);
     if (this.jumpQueued) this.jumpBuffer = 0.15;
@@ -131,7 +131,7 @@ export class Runner {
       this.slide > 0 || input.duck || (this.height < HEIGHT && !clear(this.x, this.y, this.z, HEIGHT));
     this.height = this.crouched ? DUCK : HEIGHT;
     const moving = Math.abs(f) + Math.abs(s) > 0.04;
-    const maxSpeed = this.crouched ? 3.9 : 8.6;
+    const maxSpeed = (this.crouched ? 3.9 : 8.6) * speedScale;
     if (this.slide > 0) {
       this.vx *= Math.exp(-0.4 * dt);
       this.vz *= Math.exp(-0.4 * dt);
@@ -166,7 +166,8 @@ export class Runner {
       event(vault ? 'vault' : 'jump');
     } else if (this.jumpBuffer > 0) this.airJump(unlocked, geometry, event);
     this.jumpBuffer = Math.max(0, this.jumpBuffer - dt);
-    const onRail = this.x > 5.66 && this.x < 7.6 && this.z < -69.5 && this.z > -88.5 && this.y > -0.3;
+    const onRail =
+      wallRide && this.x > 5.66 && this.x < 7.6 && this.z < -69.5 && this.z > -88.5 && this.y > -0.3;
     if (!this.grounded && !this.wallUsed && onRail && this.vz < -2 && f > 0.25) {
       this.wall = 1.42;
       this.wallUsed = true;

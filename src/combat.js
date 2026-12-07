@@ -55,12 +55,15 @@ export function bodyContact(origin, dir, player) {
 }
 
 export function targets(run) {
+  if (run.zone === 'bells')
+    return run.bellEnemies.filter((e) => e.section === run.checkpoint && e.health > 0);
   if (run.zone === 'core') return run.coreDestroyed ? [] : [clockTarget];
   if (run.zone !== 'roofs') return [];
   return run.enemies.filter((e) => e.health > 0 && (e.group === 1 || run.unlocked));
 }
 
 export function targetRadius(target) {
+  if (target.hitRadius) return target.hitRadius;
   return target === clockTarget ? 1.65 : target.hp === 3 ? 1.06 : 0.88;
 }
 
@@ -78,8 +81,9 @@ export function rocketLocks(run, origin) {
     .sort((a, b) => origin.distanceToSquared(a.pos) - origin.distanceToSquared(b.pos));
 }
 
-export function launchSalvo(run, origin, locks) {
+export function launchSalvo(run, origin, locks, damage = 2) {
   const sideways = new Vector3(Math.cos(run.player.yaw), 0, -Math.sin(run.player.yaw));
+  const beatCast = damage > 2 ? 'salvo-' + (run.serial + 1) : null;
   for (const [index, side] of [-1, 1].entries()) {
     const target = locks[index % locks.length];
     const dir = target.pos
@@ -88,7 +92,15 @@ export function launchSalvo(run, origin, locks) {
       .normalize()
       .addScaledVector(sideways, side * 0.72);
     dir.y += 0.38;
-    run.rockets.push({ id: ++run.serial, target, pos: origin.clone(), dir: dir.normalize(), age: 0 });
+    run.rockets.push({
+      id: ++run.serial,
+      target,
+      damage,
+      beatCast,
+      pos: origin.clone(),
+      dir: dir.normalize(),
+      age: 0,
+    });
   }
 }
 
@@ -119,7 +131,7 @@ export function flyRockets(run, dt) {
     if (contact <= stride || rocket.age >= 3) {
       run.emit('rocketImpact', rocket.pos.clone());
       if (victim === clockTarget) run.strikeClock();
-      else if (victim) run.hitSentry(victim, 2);
+      else if (victim) run.hitSentry(victim, rocket.damage, rocket.beatCast);
       if (run.coreDestroyed) {
         run.rockets = [];
         return;

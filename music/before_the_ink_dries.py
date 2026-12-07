@@ -246,7 +246,7 @@ def render(lossless):
     metadata = {'artist': 'Codex', 'composer': 'Codex', 'album': 'Ante Motum — The First Machine', 'genre': 'Soundtrack'}
     movements, files, marks = [], [], []
     cursor = 0
-    for i, (zone, cue) in enumerate(CUES.items()):
+    for i, (zone, cue) in enumerate((key, CUES[key]) for key in studio):
         arrange, decay, rms = studio[zone]
         desks = [Desk(cue, 2026 + i * 163, decay)]
         if 'rhythm' in cue:
@@ -289,9 +289,10 @@ def render(lossless):
 
     manifest_path = ROOT / 'media-provenance.json'
     manifest = json.loads(manifest_path.read_text())
+    foundry_files = manifest.get('bell_foundry_score', {}).get('recordings', [])
     manifest['music'] = {
         'title': TITLE, 'composer': 'Codex', 'score': 'music/before_the_ink_dries.py',
-        'instruments': 'music/synth.py', 'sample_rate': RATE, 'files': files,
+        'instruments': 'music/synth.py', 'sample_rate': RATE, 'files': files + foundry_files,
     }
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n')
     for file in files:

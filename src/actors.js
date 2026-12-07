@@ -421,8 +421,7 @@ export function createActors(scene) {
   rocketShape.name = 'Homing rocket';
   part(rocketShape, new T.CylinderGeometry(0.075, 0.091, 0.54, 8), bone, [0, 0, 0]);
   part(rocketShape, new T.ConeGeometry(0.078, 0.23, 8), brass, [0, 0.37, 0]);
-  for (const a of [0, Math.PI / 2])
-    cub(rocketShape, ink, [0, -0.18, 0], [0.29, 0.15, 0.032], [0, a, 0]);
+  for (const a of [0, Math.PI / 2]) cub(rocketShape, ink, [0, -0.18, 0], [0.29, 0.15, 0.032], [0, a, 0]);
   const flame = new T.MeshBasicMaterial({ color: '#ff9a51', toneMapped: false });
   orb(rocketShape, flame, [0, -0.56, 0], [0.073, 0.36, 0.073]);
   glow(rocketShape, '#ff914b', 0, -0.38, 0, 0.58, 0.58, 0.75);
@@ -464,7 +463,13 @@ export function createActors(scene) {
   return {
     trigger(kind, arg, muzzle) {
       if (kind === 'shot') {
-        ray(muzzle, arg.end, arg.charged ? 0.063 : 0.041, arg.charged ? bright : beamMat, 0.2);
+        ray(
+          muzzle,
+          arg.end,
+          arg.charged || arg.onBeat ? 0.063 : 0.041,
+          arg.charged || arg.onBeat ? bright : beamMat,
+          0.2,
+        );
         ray(muzzle, arg.end, arg.charged ? 0.15 : 0.11, beamHalo, 0.29);
         for (const impact of arg.impacts) burst(impact, 6, false);
       } else if (kind === 'break') burst(arg.pos, 22, true);
@@ -503,7 +508,7 @@ export function createActors(scene) {
           part(group, boltGeo, bright, [0, 0, 0]);
           part(group, boltTrail, trailMat, [0, -0.7, 0]);
           part(group, boltRing, glowMat, [0, -0.11, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
-          if (b.core) {
+          if (b.core || b.overload) {
             part(group, clockBand, brass, [0, 0, 0], [1, 1, 1], [Math.PI / 2, 0, 0]);
             part(group, clockRim, bright, [0, 0, 0]);
             if (b.overload)

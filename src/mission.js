@@ -1,12 +1,15 @@
 import { bench, heart, jumpGate, printer, relay, returnGate, section, uplink } from './course.js';
 
+import { consoleAt, galleries } from './bell-foundry.js';
+
 export const plateNames = ['Left hand', 'Optical array'];
 export const SEALS = 3;
 export const acts = {
   foundry: ['I', 'Receiving', '2026'],
   roofs: ['II', 'Dead Air', '2189'],
-  core: ['III', 'The First Machine', '2189'],
-  return: ['IV', 'Carbon Copy', '2026'],
+  bells: ['III', 'The Bell Foundry', '2189'],
+  core: ['IV', 'The First Machine', '2189'],
+  return: ['V', 'Carbon Copy', '2026'],
 };
 
 // This also drives the physical waypoint. Changing the world state changes the orders.
@@ -32,6 +35,22 @@ export function assignment(run) {
       'PRINTER',
       'Read the last sheet',
     ];
+  if (run.zone === 'bells') {
+    const g = galleries[run.checkpoint],
+      left = run.bellRemaining,
+      end = run.checkpoint === galleries.length - 1;
+    return [
+      g.name,
+      left
+        ? g.order + ' · ' + left + (left === 1 ? ' hostile' : ' hostiles')
+        : end
+          ? 'Sever the outgoing signal at the final gate'
+          : 'Open the shutter at the signal wheel',
+      consoleAt(run.checkpoint),
+      left ? 'INTERLOCK' : 'SIGNAL WHEEL',
+      end ? 'Sever the signal' : 'Open shutter',
+    ];
+  }
   if (run.zone === 'core') {
     if (run.coreDestroyed)
       return [
@@ -59,7 +78,7 @@ export function assignment(run) {
   }
   const place = section(run.player.z);
   if (run.plates === 2)
-    return [place, 'Take the lift under Spindle Nine', uplink, 'LIFT', 'Descend to Heir’s chamber'];
+    return [place, 'Take the lift under Spindle Nine', uplink, 'LIFT', 'Descend to the Bell Foundry'];
   const first = run.plates === 0,
     station = first ? relay : uplink;
   const label = first ? 'INDUCTION' : 'SPINDLE NINE';

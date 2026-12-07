@@ -1,4 +1,14 @@
 import { Vector3 } from 'three';
+import { Rhythm, beatAt } from './rhythm.js';
+import {
+  attackFoundry,
+  bellGeometry,
+  bellGuard,
+  bellRoster,
+  bellSpawn,
+  consoleAt,
+  galleries,
+} from './bell-foundry.js';
 import { Runner } from './runner.js';
 import {
   SPAWN,
@@ -71,6 +81,16 @@ export class Run {
       aggro: false,
       flash: 0,
     }));
+    this.bellPractice = false;
+    this.bellEnemies = bellRoster.map(bellGuard);
+    this.pressContacts = new Set();
+    this.tuned = galleries.map(() => false);
+    this.trialCount = 0;
+    this.trialBeat = -Infinity;
+    this.trialKind = '';
+    this.rhythm = new Rhythm();
+    this.pendingBeatStep = null;
+    this.rhythmOrigin = 0.25;
     this.collected = spools.map(() => false);
     this.bolts = [];
     this.rockets = [];
@@ -110,6 +130,54 @@ export class Run {
     this.emit('start');
     this.save(0);
   }
+  startBells() {
+    this.prepare();
+    this.mode = 'playing';
+    this.bellPractice = true;
+    this.introStep = this.plates = 2;
+    this.spanLatched = true;
+    this.enterZone('bells');
+  }
+  get beat() {
+    if (!this.inCombat || this.coreDestroyed) return null;
+    const seconds = this.musicTime?.(this.zone);
+    return beatAt(this.zone, seconds ?? this.elapsed - this.rhythmOrigin);
+  }
+  playBeat(kind, beat = this.beat) {
+    const result = this.rhythm.strike(kind, beat, this.elapsed);
+    if (!result) return false;
+    if (result.repair) this.health = Math.min(COMBAT.maxHealth, this.health + 12);
+    if (this.zone === 'bells' && !this.tuned[this.checkpoint]) {
+      const g = galleries[this.checkpoint];
+      const matches =
+        g.rule === kind ||
+        (g.rule === 'perfect' && result.perfect) ||
+        (g.rule === 'alternate' && this.trialKind !== kind);
+      if (matches && this.trialBeat !== result.index) {
+        this.trialBeat = result.index;
+        this.trialKind = kind;
+        if (++this.trialCount >= g.quota) {
+          this.tuned[this.checkpoint] = true;
+          this.health = Math.min(COMBAT.maxHealth, this.health + 45);
+          this.emit('tuned', g.name);
+        }
+      }
+    }
+    this.emit('beatHit', result);
+    return true;
+  }
+  clearRhythm() {
+    this.rhythm = new Rhythm(this.rhythm.best, this.rhythm.hits);
+    this.pendingBeatStep = null;
+    this.rhythmOrigin = this.elapsed + 0.25;
+    this.trialCount = 0;
+    this.trialBeat = -Infinity;
+    this.trialKind = '';
+    this.pressContacts.clear();
+  }
+  get bellRemaining() {
+    return this.bellEnemies.filter((e) => e.section === this.checkpoint && e.health > 0).length;
+  }
   get equipped() {
     return this.introStep === 2;
   }
@@ -117,11 +185,13 @@ export class Run {
     return this.plates > 0;
   }
   get geometry() {
+    if (this.zone === 'bells') return bellGeometry[this.checkpoint];
     if (this.zone === 'core') return chamberSolids;
     if (this.zone !== 'roofs') return factorySolids;
     return this.spanLatched ? latchedSolids : solids;
   }
   get spawn() {
+    if (this.zone === 'bells') return bellSpawn(this.checkpoint);
     if (this.zone === 'core') return CORE_SPAWN;
     if (this.zone !== 'roofs') return FOUNDRY_SPAWN;
     return [SPAWN, RELAY_SPAWN, EXCHANGE_SPAWN, AERIAL_SPAWN][this.checkpoint];
@@ -141,6 +211,7 @@ export class Run {
     this.coreTimer = 1.4;
     this.charge = false;
     this.flow = this.worldTime = 0;
+    this.clearRhythm();
     this.emit('zone', zone);
     this.save(0);
     if (zone === 'roofs') {
@@ -160,17 +231,43 @@ export class Run {
     return new Vector3(p.x, p.y + p.eye, p.z);
   }
   get inCombat() {
-    return this.mode === 'playing' && (this.zone === 'roofs' || this.zone === 'core');
+    return this.mode === 'playing' && ['roofs', 'bells', 'core'].includes(this.zone);
   }
   get worldRate() {
     return this.flow * (this.rewinding ? -1.85 : 1);
   }
   tapDirection(direction, time) {
-    if (
-      this.mode === 'playing' &&
-      this.player.tapDirection(direction, time, this.unlocked, this.geometry)
-    )
+    if (this.mode !== 'playing') return;
+    const beat = this.beat,
+      p = this.player;
+    const offset = { forward: 0, left: Math.PI / 2, back: Math.PI, right: -Math.PI / 2 }[direction];
+    if (beat && Number.isFinite(offset)) {
+      const angle = p.yaw + offset;
+      this.pendingBeatStep = {
+        beat,
+        x: p.x,
+        z: p.z,
+        dx: -Math.sin(angle),
+        dz: -Math.cos(angle),
+        deadline: this.elapsed + 0.18,
+      };
+    }
+    if (p.tapDirection(direction, time, this.unlocked, this.geometry)) {
+      this.confirmStep();
       this.emit('airCharge', direction);
+    }
+  }
+  confirmStep() {
+    const step = this.pendingBeatStep;
+    if (!step) return;
+    if (this.elapsed > step.deadline) {
+      this.pendingBeatStep = null;
+      return;
+    }
+    // Judge the input edge, then verify real displacement in the requested direction.
+    if ((this.player.x - step.x) * step.dx + (this.player.z - step.z) * step.dz < 0.022) return;
+    this.pendingBeatStep = null;
+    this.playBeat('step', step.beat);
   }
   jump() {
     if (this.mode === 'playing' && !this.player.airJump(this.unlocked, this.geometry, this.emit))
@@ -234,6 +331,8 @@ export class Run {
     const start = this.eye(),
       dir = this.sight(),
       trace = this.aimHit(start, dir);
+    const onBeat = this.playBeat('shot');
+    if (onBeat) this.railReadyAt = this.elapsed + 1.8;
     const charged = this.charge;
     this.charge = false;
     this.shots++;
@@ -241,6 +340,7 @@ export class Run {
       start,
       end: start.clone().addScaledVector(dir, trace.distance),
       charged,
+      onBeat,
       hit: trace.hits.length > 0,
       impacts: trace.hits.map((h) => start.clone().addScaledVector(dir, h.distance)),
     });
@@ -248,7 +348,7 @@ export class Run {
       if (target === clockTarget) this.strikeClock();
       else {
         this.hits++;
-        this.hitSentry(target, charged ? 4 : 2);
+        this.hitSentry(target, (charged ? 4 : 2) + (onBeat ? 1 : 0), onBeat ? this.shots : null);
       }
     }
     return true;
@@ -267,7 +367,9 @@ export class Run {
       return false;
     }
     this.cast('rockets');
-    launchSalvo(this, origin, locks);
+    const onBeat = this.playBeat('shot');
+    if (onBeat) this.rocketReadyAt = this.elapsed + 3;
+    launchSalvo(this, origin, locks, onBeat ? 3 : 2);
     this.emit('salvo');
     return true;
   }
@@ -283,7 +385,28 @@ export class Run {
       this.emit('notice', 'The seals turn your shot away. Wind a gold pulse back into the clock.');
     }
   }
-  hitSentry(enemy, strength) {
+  hitSentry(enemy, strength, beatCast = null, returned = false) {
+    if (enemy.role === 'keeper') {
+      if (enemy.locks > 0) {
+        if (returned) enemy.locks = 0;
+        else if (beatCast !== null && beatCast !== enemy.lastCast) {
+          enemy.lastCast = beatCast;
+          enemy.locks--;
+        }
+        enemy.flash = 0.18;
+        if (!enemy.locks) this.emit('keeperOpen');
+        else this.emit('keeperGuard', enemy.locks);
+        return;
+      }
+      if (enemy.health > enemy.hp / 2 && enemy.health - strength <= enemy.hp / 2) {
+        enemy.health = enemy.hp / 2;
+        enemy.locks = 2;
+        enemy.lastCast = beatCast;
+        enemy.flash = 0.18;
+        this.emit('keeperLocks');
+        return;
+      }
+    }
     enemy.health = Math.max(0, enemy.health - strength);
     enemy.flash = 0.18;
     if (enemy.health) this.emit('hit', enemy.pos.clone());
@@ -308,7 +431,7 @@ export class Run {
     return closest;
   }
   catchPulse() {
-    if (!this.inCombat || this.zone !== 'roofs' || this.remainingTime(this.globalReadyAt)) return;
+    if (!this.inCombat || this.zone === 'core' || this.remainingTime(this.globalReadyAt)) return;
     const nearby = this.catchCandidate();
     if (!nearby) {
       this.emit('emptyCatch');
@@ -349,12 +472,33 @@ export class Run {
       }
       return;
     }
+    if (this.zone === 'bells') {
+      if (!this.near(consoleAt(this.checkpoint))) return;
+      if (this.bellRemaining) {
+        this.emit('notice', 'The gate is locked to the surviving sentries.');
+        return;
+      }
+      if (this.checkpoint === galleries.length - 1) {
+        if (this.bellPractice) {
+          this.mode = 'cleared';
+          this.emit('bellFinish');
+        } else this.enterZone('core');
+      } else {
+        this.trialCount = 0;
+        this.trialBeat = -Infinity;
+        this.trialKind = '';
+        this.reserve = 1;
+        this.save(this.checkpoint + 1);
+        this.emit('bellGate', galleries[this.checkpoint].name);
+      }
+      return;
+    }
     if (this.zone === 'core') {
       if (this.coreDestroyed && this.near(returnGate)) this.enterZone('return');
       return;
     }
     if (this.plates === 2) {
-      if (this.near(uplink)) this.enterZone('core');
+      if (this.near(uplink)) this.enterZone('bells');
       return;
     }
     if (!this.near(this.plates === 0 ? relay : uplink)) return;
@@ -374,6 +518,10 @@ export class Run {
     this.bolts = [];
     this.snap = {
       version: 1,
+      bellPractice: this.bellPractice,
+      tuned: [...this.tuned],
+      bestBeat: this.rhythm.best,
+      beatHits: this.rhythm.hits,
       zone: this.zone,
       checkpoint: index,
       introStep: this.introStep,
@@ -395,13 +543,27 @@ export class Run {
     this.emit('checkpoint', index);
   }
   static validSave(s) {
-    if (!s || s.version !== 1 || !['foundry', 'roofs', 'core', 'return'].includes(s.zone)) return false;
+    if (!s || s.version !== 1 || !['foundry', 'roofs', 'bells', 'core', 'return'].includes(s.zone))
+      return false;
     const count = (n, max) => Number.isInteger(n) && n >= 0 && n <= max;
-    const platesByCheckpoint = { foundry: [0], roofs: [0, 1, 1, 2], core: [2, 2], return: [2] };
+    const platesByCheckpoint = {
+      foundry: [0],
+      roofs: [0, 1, 1, 2],
+      bells: [2, 2, 2, 2],
+      core: [2, 2],
+      return: [2],
+    };
     const stages = platesByCheckpoint[s.zone];
     const optionalRange = (value, max) =>
       value === undefined || (Number.isFinite(value) && value >= 0 && value <= max + 1e-8);
     return (
+      (s.bellPractice === undefined ||
+        (typeof s.bellPractice === 'boolean' && (!s.bellPractice || s.zone === 'bells'))) &&
+      (s.tuned === undefined ||
+        (Array.isArray(s.tuned) &&
+          s.tuned.length === galleries.length &&
+          s.tuned.every((v) => typeof v === 'boolean'))) &&
+      [s.bestBeat, s.beatHits].every((n) => n === undefined || (Number.isSafeInteger(n) && n >= 0)) &&
       optionalRange(s.shieldCharge, COMBAT.shieldCapacity) &&
       optionalRange(s.gcdWait, COMBAT.gcd) &&
       optionalRange(s.railWait, COMBAT.railCooldown) &&
@@ -445,6 +607,13 @@ export class Run {
     for (const key of ['zone', 'checkpoint', 'introStep', 'plates', 'spanLatched', 'coreDestroyed'])
       this[key] = s[key];
     this.mode = 'playing';
+    this.bellPractice = s.bellPractice ?? false;
+    this.tuned = s.tuned ? [...s.tuned] : galleries.map(() => false);
+    this.rhythm = new Rhythm(s.bestBeat ?? 0, s.beatHits ?? 0);
+    this.clearRhythm();
+    this.bellEnemies = bellRoster.map(bellGuard);
+    if (this.zone === 'bells')
+      for (const e of this.bellEnemies) if (e.section < this.checkpoint) e.health = 0;
     this.health = COMBAT.maxHealth;
     this.charge = false;
     this.bolts = [];
@@ -530,6 +699,7 @@ export class Run {
     const worldDt = dt * this.worldRate;
     if (!worldDt) return;
     const reverse = this.rewinding;
+    const guards = this.zone === 'bells' ? this.bellEnemies : this.enemies;
     const survivors = [];
     for (const b of this.bolts) {
       const delta = b.speed * worldDt;
@@ -553,9 +723,9 @@ export class Run {
           this.reserve = Math.min(1, this.reserve + 0.27);
           this.coreTimer = 1.1;
           this.emit('seal', this.seals);
-        } else if (!b.core && this.enemies[b.owner]?.health > 0) {
+        } else if (!b.core && guards[b.owner]?.health > 0) {
           this.returns++;
-          this.hitSentry(this.enemies[b.owner], 2);
+          this.hitSentry(guards[b.owner], 2, null, true);
         }
         continue;
       }
@@ -603,19 +773,36 @@ export class Run {
       if (input.fire) this.shoot();
     }
     if (!this.shieldHeld)
-      this.shieldCharge = Math.min(COMBAT.shieldCapacity, this.shieldCharge + dt * COMBAT.shieldRegen);
+      this.shieldCharge = Math.min(
+        COMBAT.shieldCapacity,
+        this.shieldCharge + dt * COMBAT.shieldRegen * (this.elapsed < this.rhythm.recoveryUntil ? 2 : 1),
+      );
     this.elapsed += dt;
     p.yaw += input.turn * 1.62 * dt;
     p.pitch = clamp(p.pitch + input.aim * 1.13 * dt, -1.28, 1.29);
     if (!this.flow) {
+      this.pendingBeatStep = null;
       if (p.grounded && !p.slide) p.speed = p.vx = p.vz = 0;
       return;
     }
     const wd = dt * this.worldRate;
     this.worldTime += wd;
-    p.tick(dt, input, this.unlocked, this.emit, this.geometry);
+    p.tick(
+      dt,
+      input,
+      this.unlocked,
+      this.emit,
+      this.geometry,
+      this.elapsed < this.rhythm.speedUntil ? 1.25 : 1,
+      this.zone === 'roofs',
+    );
+    this.confirmStep();
     if (p.y < -7.5) {
-      this.fail('Your signal dropped below the roofline.');
+      this.fail(
+        this.zone === 'bells'
+          ? 'Your signal fell into the slag channel.'
+          : 'Your signal dropped below the roofline.',
+      );
       return;
     }
     if (p.gait - this.lastStep > 2.17) {
@@ -623,6 +810,13 @@ export class Run {
       this.emit('step');
     }
     if (this.zone === 'foundry' || this.zone === 'return') return;
+    if (this.zone === 'bells') {
+      attackFoundry(this, dt);
+      if (this.mode !== 'playing') return;
+      flyRockets(this, dt);
+      this.moveBolts(dt);
+      return;
+    }
     const eye = this.eye();
     if (this.zone === 'core') {
       flyRockets(this, dt);

@@ -12,9 +12,11 @@ You work the night shift for Nacre Industries in 2026. A printer in Receiving sp
 
 **II · Dead Air, 2189.** Pirate-radio operator Iona guides you across the rooftops of Vesper to two aerial spools. Each carries a different part of Heir’s body to your factory. Clear the sentries, couple your watch and wind each sheet back by hand. The factory docket on your HUD changes as you withdraw the orders. Cross the pressure viaduct by riding the wall, taking the service catwalk or rewinding the collapsed centre span until it locks. Three optional cipher spools hold a receipt, a petition and a handwritten note.
 
-**III · The First Machine, 2189.** Take the lift below Spindle Nine. Move to draw a gold pulse from Heir. Release movement to hold it in the air, then move with rewind held to send it back. Return three pulses and fire through the open clock.
+**III · The Bell Foundry, 2189.** Beneath Spindle Nine, Heir stamps its blueprints into a carrier bound for 2026. Cross the tuning floor, duck the hammer gallery’s steam main, jump the counterweight channels and enter the casting nave. Each of the four signal wheels opens after its guards fall. The 24 enemies include finches, lancers with fast projectiles, carillons with spreading volleys and the Bellkeeper. At half health the Bellkeeper locks its core. Land two separate on-beat weapon hits or rewind one of its own pulses to open it. The next volley can carry a 650-damage overload.
 
-**IV · Carbon Copy, 2026.** Go back to the room where you started. Look inside the assembly bed, find the last sheet in the printer and read what your employer put on file.
+**IV · The First Machine, 2189.** Descend past the casting line. Move to draw a gold pulse from Heir. Release movement to hold it in the air, then move with rewind held to send it back. Return three pulses and fire through the open clock.
+
+**V · Carbon Copy, 2026.** Go back to the room where you started. Look inside the assembly bed, find the last sheet in the printer and read what your employer put on file.
 
 ## Using the timepiece
 
@@ -46,7 +48,25 @@ On touchscreens, centre the movement stick to freeze time. Tap Jump again for a 
 
 The game saves reached checkpoints on this device. Choose **Continue mission** after a refresh to return to the last checkpoint. Finishing closes the work order and records your best complete campaign time.
 
+## Playing the beat
+
+Choose **Play Bell Foundry** for the standalone chapter. Its checkpoint is separate from the campaign. Each shutter restores integrity and saves the next hall. Four optional signal forks reward steps, shots, perfect timing and alternating actions. Each completed fork repairs 45 HP. The last screen records the forks, on-beat actions, longest chain and reconnects.
+
+The two ticks below the crosshair meet on the music’s pulse, even in midair with the world frozen. Press a fresh movement direction or flick the stick, or fire the railgun or rockets within 105 ms of a beat. The inner 55 ms earns **Perfect**. Holding movement counts once. A blocked step or an unavailable weapon earns no credit. Options includes a beat offset for audio devices with latency.
+
+| Timing | Effect |
+| --- | --- |
+| On-beat movement | 25% faster movement for four beats |
+| On-beat rail shot | +1 damage on each target pierced and a 1.8 s cycle |
+| On-beat rockets | +1 damage per rocket and a 3 s reload |
+| Four-beat chain | Double shield recovery for four beats while the shield is released |
+| Eight-beat chain and higher | 12 HP restored on each new successful beat |
+
+A step and a shot can both earn their effects on the same beat. The chain advances once per beat and allows one skipped beat. The shared one-second spell cooldown still applies.
+
 ## Soundtrack
+
+**The Fourth Hammer** is an original 32-bar score in D Dorian for the Bell Foundry. A pitched iron strike marks each downbeat, the kick marks every quarter, and movement brings in a separate layer of flywheel percussion and staccato keys. The bridge hands the lead to organ pipe and cast bell. The final phrase brings the reed melody and tines together. Both 48 kHz stereo stems loop exactly every 64 seconds at 120 BPM. [Hear the full mix](https://0xaell.github.io/Ante-Motum/music/the-fourth-hammer-mix.mp3) · [Written notes, percussion and instrument design](music/the_fourth_hammer.py)
 
 **Before the Ink Dries** is an original five-movement score composed and synthesized by Codex for Ante Motum. The night-shift piano introduces five notes, D–A–B♭–F–E. A reed synth takes up the phrase on the rooftops. Heir plays the notes backwards in 7/8. When the courier returns to 2026, B natural and F sharp turn the phrase into a waltz. [Listen to the complete suite (2:53)](https://0xaell.github.io/Ante-Motum/music/before-the-ink-dries.mp3)
 
@@ -58,7 +78,7 @@ The game saves reached checkpoints on this device. Choose **Continue mission** a
 | 2:09 | Carbon in Daylight | The return to Receiving |
 | 2:39 | Clock Out | The last sheet |
 
-Rewind softens the high frequencies. The music dips beneath the radio and freezes with the pause menu. Options has a separate music fader. The [written pitches and arrangements](music/before_the_ink_dries.py) and [instrument synthesis](music/synth.py) are editable. To regenerate the recordings, install NumPy and FFmpeg, then run `python3 music/before_the_ink_dries.py`.
+Rewind softens the high frequencies. The music dips beneath the radio and freezes with the pause menu. Options has a separate music fader. The [written pitches and arrangements](music/before_the_ink_dries.py) and [instrument synthesis](music/synth.py) are editable. To regenerate the recordings, install NumPy and FFmpeg, then run `python3 music/before_the_ink_dries.py` for the suite and `python3 music/the_fourth_hammer.py` for the foundry.
 
 ## Local development
 
@@ -73,7 +93,7 @@ Run `npm test` to play the simulated campaign along all three viaduct routes and
 
 ## Art and audio
 
-The original title painting was generated with OpenAI ImageGen. The office, clock chamber, articulated hand, engineering sheets, city and patrol sentries are original in-engine artwork. Meshy generated the receiver study and its textured housing. The game fits the housing to the courier’s glove and drives the gauge, quartz and emitter during play.
+OpenAI ImageGen supplied the original title painting and the Vesper panorama that spans the Bell Foundry windows. The office, clock chamber, articulated hand, engineering sheets, city and patrol sentries are original in-engine artwork. Meshy generated the receiver study and its textured housing. The game fits the housing to the courier’s glove and drives the gauge, quartz and emitter during play.
 
 PixelLab generated Iona’s portrait and the transmitter poster. ElevenLabs supplied Iona’s radio voice and sampled effects. Local eSpeak NG voices portray Heir and Nacre over mechanical relay sounds. The score and watch effects play through Web Audio. Generation credits, the cover prompt and asset fingerprints are in the [media provenance](media-provenance.json).
 

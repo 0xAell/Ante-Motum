@@ -3,6 +3,7 @@ import { Run } from './run.js';
 import { COMBAT } from './combat.js';
 import { Controls } from './controls.js';
 import { Sound, lines } from './sound.js';
+import { galleries } from './bell-foundry.js';
 import { spools } from './course.js';
 import { acts, assignment, plateNames, SEALS } from './mission.js';
 
@@ -33,12 +34,16 @@ const options = Object.assign(
     subtitles: true,
     comfort: matchMedia('(prefers-reduced-motion: reduce)').matches,
     sensitivity: 1,
+    beatDelay: 0,
   },
   read('options', {}),
 );
 const slotKey = 'first-machine/checkpoint';
+const bellSlot = 'bell-foundry/checkpoint';
+let bellSave = read(bellSlot, null);
+if (!Run.validSave(bellSave) || !bellSave.bellPractice) bellSave = null;
 let saved = read(slotKey, null);
-if (!Run.validSave(saved)) saved = null;
+if (!Run.validSave(saved) || saved.bellPractice) saved = null;
 let record = read('first-machine/best-seconds', null),
   screen = '',
   panelReturn = 'title',
@@ -60,6 +65,10 @@ const run = new Run(onEvent),
     radioId = id;
     captions();
   });
+run.musicTime = (zone) => {
+  const t = sound.music?.timeInCue(zone);
+  return (t ?? run.elapsed - run.rhythmOrigin) - (options.beatDelay || 0) / 1000;
+};
 const duration = (s, tenths = false) => {
   const ms = Math.floor(s * 10);
   return (
@@ -105,6 +114,7 @@ function mode() {
   app.dataset.mode = run.mode;
   app.dataset.zone = run.zone;
   label($('#start-label'), saved ? 'Continue mission' : 'Begin mission');
+  label($('#bell-label'), bellSave ? 'Continue Bell Foundry' : 'Play Bell Foundry');
   toggle($('#new-run'), !saved);
   toggle($('#jump-card'), !(chapterTime > 0 && run.mode === 'playing'));
   toggle(menu, run.mode !== 'title');
@@ -186,7 +196,7 @@ function addRecoveredSpools(body) {
   }
   body.append(archive);
 }
-async function start(useSave = false) {
+async function start(useSave = false, directBells = false) {
   if (opening) return;
   closePanel();
   sound.suspend(false);
@@ -220,7 +230,11 @@ async function start(useSave = false) {
     }
   }
   sound.setRunning(true);
-  if (!useSave || !saved || !run.continueFrom(saved)) run.start();
+  const checkpoint = directBells ? bellSave : saved;
+  if (!useSave || !checkpoint || !run.continueFrom(checkpoint)) {
+    if (directBells) run.startBells();
+    else run.start();
+  }
   mode();
   updateHUD();
 }
@@ -284,7 +298,15 @@ function fieldManual(from) {
     'Release movement to stop time and gravity, even mid-jump. You can aim, fire or raise your shield while suspended. Move with Rewind held to send pulses and drawings back. The railgun cycles in 2.4 s and rockets reload in 4 s. A fresh shield press cancels all damage for 0.1 s. Hold for 500 points of protection. Release to recover 100 per second. Combat abilities share a one-second cooldown.';
   copy.append(title, instructions);
   plate.append(image, copy);
-  body.append(plate, list(bindings));
+  const beatTitle = document.createElement('h3'),
+    beatText = document.createElement('p');
+  const rhythmHelp = document.createElement('section');
+  rhythmHelp.className = 'rhythm-help';
+  beatTitle.textContent = 'Reading the beat';
+  beatText.textContent =
+    'Act as the two ticks meet. Tap a direction or flick the stick for 25% extra speed. Fire on the beat for +1 damage and a 1.8 s rail cycle or 3 s rocket reload. Chain four beats for double shield recovery while released. From eight, each new beat repairs 12 HP. You can skip one beat between actions. Each gallery has an optional signal fork worth 45 HP.';
+  rhythmHelp.append(beatTitle, beatText);
+  body.append(plate, rhythmHelp, list(bindings));
   addRecoveredSpools(body);
   showPanel(
     'manual',
@@ -303,6 +325,7 @@ function settings(from) {
     ['Master volume', 'volume', 'range', 0, 1, 0.02],
     ['Music volume', 'musicVolume', 'range', 0, 1, 0.02],
     ['Look sensitivity', 'sensitivity', 'range', 0.4, 2, 0.05],
+    ['Beat offset', 'beatDelay', 'range', -180, 180, 5],
     ['Mute audio', 'muted', 'checkbox'],
     ['Radio subtitles', 'subtitles', 'checkbox'],
     ['Reduced camera motion', 'comfort', 'checkbox'],
@@ -319,8 +342,10 @@ function settings(from) {
     else {
       Object.assign(input, { min: lo, max: hi, step, value: options[field] });
     }
+    if (field === 'beatDelay') span.textContent = 'Beat offset · ' + options.beatDelay + ' ms';
     input.oninput = () => {
       options[field] = type === 'checkbox' ? input.checked : Number(input.value);
+      if (field === 'beatDelay') span.textContent = 'Beat offset · ' + options.beatDelay + ' ms';
       saveOptions();
     };
   }
@@ -330,7 +355,10 @@ function settings(from) {
   soundtrack.target = '_blank';
   soundtrack.rel = 'noopener';
   soundtrack.textContent = 'Listen to Before the Ink Dries (2:53)';
-  group.append(soundtrack);
+  const hammer = soundtrack.cloneNode();
+  hammer.href = import.meta.env.BASE_URL + 'music/the-fourth-hammer-mix.mp3';
+  hammer.textContent = 'Listen to The Fourth Hammer (1:04)';
+  group.append(soundtrack, hammer);
   showPanel('options', 'RECEIVER / CALIBRATION', 'Options', '', group, [['Done', back]]);
 }
 function pauseMenu() {
@@ -418,12 +446,31 @@ function onEvent(name, arg) {
       noticeTime = 0;
       lastHint = '';
       chapter();
+      if (run.zone === 'bells') notice('Each strike sends a blueprint to 2026. Cut the four relays.', 4);
       break;
     case 'drawing':
       notice('Plate 01 · left hand. Issued in 2189, received in 2026.', 3.7);
       break;
     case 'equip':
       notice('Timepiece fitted · transfer ring online', 2.6);
+      break;
+    case 'bellGate':
+      notice('Shutter released · ' + arg + ' · checkpoint saved', 2.5);
+      break;
+    case 'tuned':
+      notice('Signal fork tuned · +45 HP', 2.0);
+      break;
+    case 'keeperLocks':
+      notice('Resonance lock · land two on-beat shots or rewind a Bellkeeper pulse', 4);
+      break;
+    case 'keeperOpen':
+      notice('Resonance broken · the Bellkeeper is exposed', 2.4);
+      break;
+    case 'keeperGuard':
+      notice('Resonance lock · ' + arg + ' on-beat hits left, or return its pulse', 1.5);
+      break;
+    case 'keeperOverload':
+      notice('Bellkeeper overload · parry, dodge or take cover', 1.8);
       break;
     case 'withdraw':
       notice('2026 · ' + plateNames[arg - 1] + ' withdrawn from production', 3.6);
@@ -471,8 +518,13 @@ function onEvent(name, arg) {
       notice('Spool recovered · ' + spools[arg].title, 3);
       break;
     case 'checkpoint':
-      saved = run.snap;
-      write(slotKey, saved);
+      if (run.bellPractice) {
+        bellSave = run.snap;
+        write(bellSlot, bellSave);
+      } else {
+        saved = run.snap;
+        write(slotKey, saved);
+      }
       if (run.zone === 'roofs' && arg === 2) notice('Exchange reached · checkpoint saved', 1.7);
       break;
     case 'notice':
@@ -505,6 +557,37 @@ function onEvent(name, arg) {
         ['Title screen', titleScreen],
       ]);
       break;
+    case 'bellFinish': {
+      control.release();
+      sound.clearRadio();
+      bellSave = null;
+      write(bellSlot, null);
+      chapterTime = 0;
+      mode();
+      const body = list(
+        [
+          ['Time', duration(run.elapsed, true)],
+          ['Sentries silenced', '24 / 24'],
+          ['Signal forks', run.tuned.filter(Boolean).length + ' / 4'],
+          ['Longest chain', run.rhythm.best + ' beats'],
+          ['On-beat actions', String(run.rhythm.hits)],
+          ['Reconnects', String(run.deaths)],
+        ],
+        'stat',
+      );
+      showPanel(
+        'cleared',
+        'VESPER BELL WORKS / CARRIER CUT',
+        'The bells fall silent.',
+        'The Bellkeeper folds into the casting pit. Four shutters stand open. The next blueprint never reaches 2026.',
+        body,
+        [
+          ['Replay Bell Foundry', () => start(false, true)],
+          ['Title screen', titleScreen],
+        ],
+      );
+      break;
+    }
     case 'win': {
       control.release();
       saved = null;
@@ -527,6 +610,8 @@ function onEvent(name, arg) {
             ['Cipher spools', run.collected.filter(Boolean).length + ' / 3'],
             ['Pulses caught', String(run.caught)],
             ['Perfect guards', String(run.parries)],
+            ['Signal forks', run.tuned.filter(Boolean).length + ' / 4'],
+            ['Longest beat chain', run.rhythm.best + ' beats'],
             ['Reconnects', String(run.deaths)],
           ],
           'stat',
@@ -560,6 +645,20 @@ function hint(job) {
       t ? 'Left stick' : 'W A S D',
       t ? 'Move · drag on the right to look' : 'Move · mouse or arrow keys to look',
     ];
+  }
+  if (run.zone === 'bells') {
+    if (!run.bellRemaining && run.near(job[2])) return [use, job[4]];
+    if (run.checkpoint === 0 && p.z > -6)
+      return [t ? 'Stick / Railgun' : 'WASD / Fire', 'Act when the two beat ticks meet'];
+    if (run.checkpoint === 0 && p.z > -13.3 && p.z < -6)
+      return [t ? 'Jump' : 'Space', 'Vault the brass rail or take the right aisle'];
+    if (run.checkpoint === 1 && p.z > -44.6 && p.z < -36)
+      return [t ? 'Slide' : 'Shift / C', 'Crouch beneath the steam main'];
+    if (run.checkpoint === 1 && p.z < -44.6 && p.z > -61)
+      return ['!', 'Amber floor panels mark the hammer stroke'];
+    if (run.checkpoint === 2 && p.z < -68 && p.z > -96)
+      return [t ? 'Jump ×2' : 'Space ×2', 'Jump the channels or use the side grates'];
+    return null;
   }
   if (run.zone === 'core') {
     if (run.coreDestroyed) return run.near(job[2]) ? [use, job[4]] : null;
@@ -604,14 +703,31 @@ function updateHUD() {
   label($('#timer'), duration(run.elapsed, true));
   const job = assignment(run),
     [roman, act, year] = acts[run.zone];
-  const conflict = run.zone === 'roofs' || run.zone === 'core';
+  const conflict = ['roofs', 'core', 'bells'].includes(run.zone);
   app.dataset.equipped = String(run.equipped);
   app.dataset.combat = String(conflict);
   app.classList.toggle('reversing', run.worldRate < 0);
   label($('#section'), job[0]);
   label($('#act-label'), roman + ' / ' + act.toUpperCase() + ' · ' + year);
   label($('#objective'), job[1]);
-  toggle($('#origin-ledger'), !conflict);
+  toggle($('#origin-ledger'), !conflict || run.zone === 'bells');
+  toggle($('#trial-card'), run.zone !== 'bells');
+  if (run.zone === 'bells') {
+    const g = galleries[run.checkpoint],
+      tuned = run.tuned[run.checkpoint];
+    label($('#fork-index'), g.emblem + ' / IV');
+    label($('#fork-task'), g.challenge);
+    label(
+      $('#fork-count'),
+      tuned ? 'Tuned ✓' : Math.min(run.trialCount, g.quota) + ' / ' + g.quota + ' · optional',
+    );
+    const keeper = run.bellEnemies.at(-1);
+    toggle($('#boss-meter'), run.checkpoint !== 3 || !keeper.health);
+    if (run.checkpoint === 3) {
+      label($('#boss-hp'), keeper.locks ? 'LOCK ×' + keeper.locks : keeper.health + ' / ' + keeper.hp);
+      $('#boss-meter i b').style.transform = 'scaleX(' + keeper.health / keeper.hp + ')';
+    }
+  }
   const docket = run.coreDestroyed ? 3 : run.plates;
   label($('#origin-state'), ['Printing hand', 'Printing optic', 'Awaiting clock', 'Order void'][docket]);
   [...$('.plate-stamps').children].forEach((stamp, i) => stamp.classList.toggle('void', i < docket));
@@ -711,6 +827,7 @@ function confirm() {
   return false;
 }
 $('#start').onclick = () => start(!!saved);
+$('#bell-start').onclick = () => start(!!bellSave, true);
 $('#new-run').onclick = () =>
   showPanel(
     'new',
@@ -780,6 +897,28 @@ function advance(now = performance.now()) {
 control = new Controls(canvas, run, options, { pause, escape, confirm, advance });
 app.classList.toggle('touching', control.touch);
 mode();
+const dial = $('#beat-dial'),
+  tempo = $('#beat-tempo'),
+  beatChain = $('#beat-chain'),
+  beatResult = $('#beat-result'),
+  beatBuffs = $('#beat-buffs');
+function showBeat() {
+  const beat = run.beat;
+  toggle(dial, !beat);
+  if (!beat) return;
+  const r = run.rhythm,
+    chain = r.liveChain(beat);
+  dial.style.setProperty('--spread', (1 - beat.phase) * (options.comfort ? 17 : 42) + 'px');
+  dial.classList.toggle('in-window', Math.abs(beat.error) <= 0.105);
+  label(tempo, beat.bpm + ' BPM');
+  label(beatChain, chain ? '×' + chain : '');
+  label(beatResult, run.elapsed < r.feedbackUntil ? r.feedback : '');
+  const buffs = [];
+  if (run.elapsed < r.speedUntil) buffs.push('+25% speed');
+  if (run.elapsed < r.recoveryUntil) buffs.push('2× shield regen');
+  if (chain >= 8) buffs.push('+12 HP / beat');
+  label(beatBuffs, buffs.join(' · '));
+}
 const frame = (now) => {
   const raw = Math.max(0, (now - displayTime) / 1000);
   displayTime = now;
@@ -792,6 +931,7 @@ const frame = (now) => {
         ? 'up'
         : 'off';
   if (app.dataset.guard !== guard) app.dataset.guard = guard;
+  showBeat();
   view?.render(dt, run, raw);
   if (run.mode === 'won' && finishCard && view.finaleTime >= 2.55) {
     const show = finishCard;

@@ -89,9 +89,7 @@
           </p>
           <div class="menu-actions">
             <button class="primary" id="start" aria-keyshortcuts="Enter"><i class="play"></i><span id="start-label">Begin mission</span><kbd aria-hidden="true">Enter</kbd></button>
-            <button class="secondary" id="manual">
-              <svg><use href="#manual-icon" /></svg> Field manual
-            </button>
+            <button class="secondary" id="bell-start"><span class="fork-icon" aria-hidden="true">♬</span><span id="bell-label">Play Bell Foundry</span></button>
           </div>
         </div>
         <button
@@ -108,7 +106,7 @@
         </button>
         <div class="footer">
           <span class="location"><b></b> 2026 / NACRE <i>⇄</i> 2189 / VESPER</span>
-          <span class="footer-buttons"><button id="new-run" hidden>Start over</button><button id="menu-options">
+          <span class="footer-buttons"><button id="manual">Field manual</button><button id="new-run" hidden>Start over</button><button id="menu-options">
             <svg><use href="#gear-icon" /></svg> Options
           </button></span>
         </div>
@@ -132,10 +130,16 @@
           <small>2026 / FOUNDRY</small><strong id="origin-state"></strong>
           <div class="plate-stamps"><span>HAND</span><span>OPTIC</span><span>CORE</span></div>
         </div>
+        <aside id="trial-card" hidden><small>SIGNAL FORK <b id="fork-index"></b></small><strong id="fork-task"></strong><span id="fork-count"></span><div id="boss-meter" hidden><small>BELLKEEPER <b id="boss-hp"></b></small><i><b></b></i></div></aside>
         <div id="draw-progress" hidden><span></span><i><b></b></i></div>
         <div id="guard-veil" aria-hidden="true"></div>
         <div id="waypoint" aria-hidden="true"><i></i><span></span></div>
         <div id="reticle"><i></i><i></i><i></i><i></i><b></b></div>
+        <div id="beat-dial" aria-label="Musical timing" hidden>
+          <div class="beat-track" aria-hidden="true"><i></i><i></i><b></b></div>
+          <div class="beat-caption"><span id="beat-tempo"></span><b id="beat-chain"></b></div>
+          <strong id="beat-result"></strong><small id="beat-buffs"></small>
+        </div>
         <div id="hit-mark" aria-hidden="true">×</div>
         <div id="hint" hidden><kbd></kbd><span></span></div>
         <div class="hud-bottom">

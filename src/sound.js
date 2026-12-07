@@ -161,6 +161,17 @@ export class Sound {
   }
   effect(key, variant = false) {
     switch (key) {
+      case 'beatHit':
+        this.tone(587.33, 587.33, 0.076, 0.018, 'sine');
+        break;
+      case 'bellGate':
+      case 'tuned':
+        this.tone(440, 440, 0.47, 0.057);
+        this.tone(659.25, 659.25, 0.39, 0.041, 'sine', 0.12);
+        break;
+      case 'keeperOverload':
+        this.tone(146.83, 293.66, 0.52, 0.09, 'triangle');
+        break;
       case 'drawing':
         this.hiss(1540, 0.16, 0.1);
         this.tone(140, 420, 0.19, 0.045, 'sawtooth');
@@ -235,6 +246,7 @@ export class Sound {
       case 'catch':
         this.play('phase-key', 0.67, key === 'catch' ? 1.2 : 1);
         break;
+      case 'bellFinish':
       case 'win':
         this.music?.select('coda');
         this.play('uplink', 0.83);
