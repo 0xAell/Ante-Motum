@@ -6,7 +6,7 @@ A first-person action game for one to four players. You start the story empty-ha
 
 ## Play
 
-Open `Ante-Motum.rbxl` in Roblox Studio, press **F5**, and select **Story**. The first player in a server chooses the run for the squad. One hit takes you down. A surviving teammate can reach the exit and bring you back in the next room.
+Download [the playable Studio file](build/Ante-Motum.rbxl), open it in Roblox Studio, press **F5**, and select **Story**. The first player in a server chooses the run for the squad. One hit takes you down. A surviving teammate can reach the exit and bring you back in the next room.
 
 | Action | Keyboard and mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
