@@ -1,0 +1,13 @@
+{
+  "name": "Ante Motum",
+  "tree": {
+    "$className": "DataModel",
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "$ignoreUnknownInstances": true,
+      "AnteMotum": {
+        "$path": "src/server"
+      }
+    }
+  }
+}
