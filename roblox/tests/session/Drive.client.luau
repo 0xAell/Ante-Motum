@@ -1,0 +1,14 @@
+local rs = game:GetService("ReplicatedStorage")
+local p = game.Players.LocalPlayer
+local qa = rs:WaitForChild("QA")
+local hud = p:WaitForChild("PlayerGui"):WaitForChild("Run interface",15)
+qa.OnClientEvent:Connect(function(op,a,b)
+	if op=="input" then rs.Ante.Input:FireServer(a,b)
+	elseif op=="locker" then rs.Ante.Locker:FireServer(a,b)
+	elseif op=="report" then qa:FireServer("report",workspace:GetAttribute("TimeScale"))
+	elseif op=="ui" then qa:FireServer("ui",hud and hud:FindFirstChild("Run desk",true)~=nil) end
+end)
+for _ = 1, 8 do
+	qa:FireServer("ready",hud~=nil)
+	task.wait(.35)
+end

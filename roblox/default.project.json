@@ -1,41 +1,40 @@
 {
   "name": "Ante Motum",
+  "servePort": 34872,
   "tree": {
     "$className": "DataModel",
-    "ServerScriptService": {
-      "$className": "ServerScriptService",
-      "$ignoreUnknownInstances": true,
-      "AnteMotum": {
-        "$path": "src/server"
-      }
-    },
-    "StarterPlayer": {
-      "$className": "StarterPlayer",
-      "$ignoreUnknownInstances": true,
-      "StarterPlayerScripts": {
-        "$className": "StarterPlayerScripts",
-        "$ignoreUnknownInstances": true,
-        "AnteMotumClient": {
-          "$path": "src/client"
-        },
-        "ObservatoryEffects": {
-          "$path": "src/presentation"
-        }
-      }
-    },
     "Workspace": {
       "$className": "Workspace",
-      "$ignoreUnknownInstances": true,
-      "Meridian Observatory": {
-        "$path": "assets/MeridianObservatory.rbxm"
+      "$properties": { "Gravity": 150 },
+      "First Room Preview": { "$path": "game/assets/FirstRoom.rbxm" }
+    },
+    "ReplicatedStorage": {
+      "Ante": {
+        "$className": "Folder",
+        "Input": { "$className": "RemoteEvent" },
+        "Feedback": { "$className": "RemoteEvent" },
+        "Locker": { "$className": "RemoteEvent" },
+        "Kits": { "$path": "game/shared/Kits.luau" },
+        "Finishes": { "$path": "game/shared/Finishes.luau" }
       }
     },
-    "TextChatService": {
-      "$className": "TextChatService",
+    "ServerScriptService": { "Game": { "$path": "game/server" } },
+    "StarterPlayer": {
+      "$properties": { "LoadCharacterAppearance": false, "EnableMouseLockOption": false },
+      "StarterPlayerScripts": {
+        "Game": { "$path": "game/client" },
+        "Locker": { "$path": "game/interface/Locker.client.luau" }
+      }
+    },
+    "Lighting": {
       "$properties": {
-        "ChatVersion": "TextChatService"
+        "ClockTime": 14.4, "Brightness": 2.2, "GlobalShadows": true,
+        "Ambient": [0.43, 0.45, 0.49], "OutdoorAmbient": [0.62, 0.65, 0.67],
+        "EnvironmentDiffuseScale": 0.65, "EnvironmentSpecularScale": 0.4,
+        "ShadowSoftness": 0.22
       },
-      "$ignoreUnknownInstances": true
-    }
+      "Daylight": { "$className": "ColorCorrectionEffect", "$properties": { "Contrast": 0.05, "Saturation": -0.06 } }
+    },
+    "TextChatService": { "$properties": { "ChatVersion": "TextChatService" } }
   }
 }
