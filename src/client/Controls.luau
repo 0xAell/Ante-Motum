@@ -1,0 +1,202 @@
+local Input = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+
+local Controls = {}
+Controls.__index = Controls
+
+local buttons = {
+	[Enum.KeyCode.E] = "grab", [Enum.KeyCode.Q] = "throw", [Enum.KeyCode.R] = "retry",
+	[Enum.KeyCode.ButtonR2] = "primary", [Enum.KeyCode.ButtonX] = "grab",
+	[Enum.KeyCode.ButtonL2] = "throw", [Enum.KeyCode.ButtonY] = "retry",
+	[Enum.KeyCode.Space] = "start",
+}
+
+local function deviceFor(inputType, fallback)
+	if inputType == Enum.UserInputType.Touch then return "touch" end
+	if inputType.Name:match("^Gamepad") then return "gamepad" end
+	if inputType == Enum.UserInputType.Keyboard or inputType.Name:match("^Mouse") then return "keyboard" end
+	return fallback
+end
+
+local function disc(parent, name, text, size, position, interactive)
+	local item = Instance.new(if interactive then "TextButton" else "TextLabel")
+	item.Name = name
+	item.AnchorPoint = Vector2.new(0.5, 0.5)
+	item.Size = UDim2.fromOffset(size, size)
+	item.Position = position
+	item.BackgroundColor3 = Color3.fromRGB(24, 24, 27)
+	item.BackgroundTransparency = 0.32
+	item.BorderSizePixel = 0
+	item.Text = text
+	item.TextColor3 = Color3.fromRGB(249, 247, 241)
+	item.Font = Enum.Font.GothamMedium
+	item.TextSize = 12
+	if interactive then item.Selectable = false end
+	local round = Instance.new("UICorner")
+	round.CornerRadius = UDim.new(1, 0)
+	round.Parent = item
+	item.Parent = parent
+	return item
+end
+
+local function clearTouches(self)
+	self.moveTouch, self.lookTouch = nil, nil
+	self.stick, self.aimDelta = Vector2.zero, Vector2.zero
+	self.knob.Position = UDim2.fromScale(0.5, 0.5)
+end
+
+function Controls.new(guiParent, onAction)
+	local gui = Instance.new("ScreenGui")
+	gui.Name = "AnteMotumControls"
+	gui.DisplayOrder = 20
+	gui.ResetOnSpawn = false
+	gui.Parent = guiParent
+	local layout = Instance.new("Frame")
+	layout.Name = "TouchControls"
+	layout.BackgroundTransparency = 1
+	layout.Size = UDim2.fromScale(1, 1)
+	layout.Parent = gui
+	local pad = disc(layout, "Move", "", 94, UDim2.new(0, 72, 1, -75), false)
+	local knob = disc(pad, "Thumb", "", 38, UDim2.fromScale(0.5, 0.5), false)
+	knob.BackgroundTransparency = 0.48
+	knob.BackgroundColor3 = Color3.fromRGB(230, 226, 218)
+
+	local self = setmetatable({
+		gui = gui, layout = layout, knob = knob, connections = {}, onAction = onAction,
+		device = deviceFor(Input:GetLastInputType(), if Input.TouchEnabled then "touch" else "keyboard"),
+		focused = true, captured = false, stick = Vector2.zero, aimDelta = Vector2.zero,
+	}, Controls)
+	local function bind(signal, callback)
+		table.insert(self.connections, signal:Connect(callback))
+	end
+	for _, spec in {
+		{ "primary", "ATTACK", 70, -60, -63 }, { "grab", "GRAB", 50, -132, -62 },
+		{ "throw", "THROW", 50, -65, -136 }, { "retry", "RETRY", 42, -125, -124 },
+	} do
+		local button = disc(layout, spec[1], spec[2], spec[3], UDim2.new(1, spec[4], 1, spec[5]), true)
+		bind(button.InputBegan, function(input)
+			if input.UserInputType == Enum.UserInputType.Touch and self:available() then onAction(spec[1]) end
+		end)
+	end
+	bind(Input.LastInputTypeChanged, function(kind)
+		local device = deviceFor(kind, self.device)
+		if self.device == "touch" and device ~= "touch" then clearTouches(self) end
+		self.device = device
+	end)
+	bind(Input.WindowFocusReleased, function()
+		self.focused = false
+		self:release()
+	end)
+	bind(Input.WindowFocused, function() self.focused = true end)
+	bind(GuiService.MenuOpened, function() self:release() end)
+	bind(Input.InputBegan, function(input, handled)
+		if handled or not self:available() then return end
+		local kind = input.UserInputType
+		if kind == Enum.UserInputType.Touch then
+			if not self.captured then onAction("start") end
+			local pos = Vector2.new(input.Position.X, input.Position.Y)
+			local camera = workspace.CurrentCamera
+			if not camera then return end
+			if pos.X < camera.ViewportSize.X * 0.44 then
+				if not self.moveTouch then
+					self.moveTouch, self.moveOrigin = input, pos
+				end
+			elseif not self.lookTouch then
+				self.lookTouch, self.lastLook = input, pos
+			end
+		elseif kind == Enum.UserInputType.MouseButton1 then
+			onAction("primary")
+		elseif buttons[input.KeyCode] then
+			onAction(buttons[input.KeyCode])
+		end
+	end)
+	bind(Input.TouchMoved, function(input)
+		local pos = Vector2.new(input.Position.X, input.Position.Y)
+		if input == self.moveTouch then
+			local offset = pos - self.moveOrigin
+			local radius = offset.Magnitude
+			self.stick = if radius <= 4 then Vector2.zero else offset.Unit * math.min(1, (radius - 4) / 38)
+			knob.Position = UDim2.new(0.5, self.stick.X * 27, 0.5, self.stick.Y * 27)
+		elseif input == self.lookTouch then
+			self.aimDelta += pos - self.lastLook
+			self.lastLook = pos
+		end
+	end)
+	bind(Input.TouchEnded, function(input)
+		if input == self.moveTouch then
+			self.moveTouch, self.stick = nil, Vector2.zero
+			knob.Position = UDim2.fromScale(0.5, 0.5)
+		elseif input == self.lookTouch then
+			self.lookTouch = nil
+		end
+	end)
+	-- The first tap anywhere starts the encounter before the touch overlay appears.
+	layout.Visible = false
+	return self
+end
+
+function Controls:available()
+	return self.focused and not GuiService.MenuIsOpen and Input:GetFocusedTextBox() == nil
+end
+
+function Controls:release()
+	clearTouches(self)
+	if self.captured then
+		Input.MouseBehavior = Enum.MouseBehavior.Default
+		Input.MouseIconEnabled = true
+	end
+	self.captured = false
+end
+
+local function stickValue(pos)
+	local radius = pos.Magnitude
+	if radius < 0.15 then return Vector2.zero end
+	return pos.Unit * math.clamp((radius - 0.15) / 0.85, 0, 1)
+end
+
+function Controls:sample(dt, active)
+	active = active and self:available()
+	self.layout.Visible = active and self.device == "touch"
+	if not active then
+		if self.captured then self:release() end
+		return Vector2.zero, Vector2.zero
+	end
+	self.captured = true
+	Input.MouseBehavior = if self.device == "keyboard" then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
+	Input.MouseIconEnabled = false
+
+	if self.device == "touch" then
+		local look = self.aimDelta * 0.0048
+		self.aimDelta = Vector2.zero
+		return self.stick, look
+	elseif self.device == "gamepad" then
+		local move, look = Vector2.zero, Vector2.zero
+		local pad = Input:GetLastInputType()
+		if not pad.Name:match("^Gamepad") then pad = Enum.UserInputType.Gamepad1 end
+		for _, input in Input:GetGamepadState(pad) do
+			local pos = Vector2.new(input.Position.X, -input.Position.Y)
+			if input.KeyCode == Enum.KeyCode.Thumbstick1 then
+				move = stickValue(pos)
+			elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
+				local axis = stickValue(pos)
+				look = axis * axis.Magnitude * math.min(dt, 0.1) * 3.5
+			end
+		end
+		return move, look
+	end
+	local function key(a, b)
+		return if Input:IsKeyDown(a) or Input:IsKeyDown(b) then 1 else 0
+	end
+	local move = Vector2.new(key(Enum.KeyCode.D, Enum.KeyCode.Right) - key(Enum.KeyCode.A, Enum.KeyCode.Left),
+		key(Enum.KeyCode.S, Enum.KeyCode.Down) - key(Enum.KeyCode.W, Enum.KeyCode.Up))
+	if move.Magnitude > 1 then move = move.Unit end
+	return move, Input:GetMouseDelta() * 0.0027
+end
+
+function Controls:destroy()
+	self:release()
+	for _, connection in self.connections do connection:Disconnect() end
+	self.gui:Destroy()
+end
+
+return Controls

@@ -1,0 +1,104 @@
+"""Compile and test the Luau source, inspect the packaged scripts, and build the place."""
+
+import hashlib
+import io
+import os
+from pathlib import Path
+import platform
+import subprocess
+import tempfile
+import urllib.request
+import xml.etree.ElementTree as ET
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+LUAU = "0.749"
+ROJO = "7.7.1"
+LUAU_HASH = {
+    "macos": "3049e9e32e15d88dbc2b585f1666b6963220382baa72f1a3be0a61e84e3038fc",
+    "ubuntu": "f568cabf32f3ab69ce164de023cc0a089027092395b03ac66ec7093570f11bc4",
+    "windows": "69801e99955eb93a9cb01c74d6deb6ab289f80d61fe53a46c2d09abb75a17327",
+}
+ROJO_HASH = {
+    "linux-x86_64": "00feb4fa0829a1dd72b49df2639da519a352bfe13cadcd83969e2ba2bb5693c4",
+    "macos-aarch64": "a702659940f6ca061a62df34aa0002ff024aa264efb859007ba890e9524753a4",
+    "macos-x86_64": "e69796edea5a0f28d5092e78b901024762b495238fce93c7015289926a9762a2",
+    "windows-x86_64": "d4dfa3493a1613a43fc87312d6dac660d7c8bf38e6a99aa5dcd0d26154ba0b82",
+    "windows-aarch64": "9bbbcd7b6df4f8b91cc1b5fc3d8da4d6041f562fe654347998e33ca398430e81",
+}
+
+
+def fetch_tools(directory, url, digest, names):
+    print(f"Fetching {url.rsplit('/', 1)[-1]}", flush=True)
+    request = urllib.request.Request(url, headers={"User-Agent": "Ante-Motum-build"})
+    with urllib.request.urlopen(request, timeout=90) as response:
+        data = response.read()
+    if hashlib.sha256(data).hexdigest() != digest:
+        raise RuntimeError("Tool download does not match the pinned SHA-256")
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        for name in names:
+            member = next(path for path in archive.namelist() if Path(path).name == name)
+            binary = directory / name
+            binary.write_bytes(archive.read(member))
+            binary.chmod(0o755)
+
+
+def check_place(place, sources):
+    tree = ET.parse(place)
+    packed = {}
+    for item in tree.iter("Item"):
+        properties = item.find("Properties")
+        if properties is None:
+            continue
+        source = properties.find("*[@name='Source']")
+        if source is not None:
+            name = properties.findtext("*[@name='Name']")
+            packed[(item.attrib["class"], name)] = source.text or ""
+    expected = {}
+    for path in sources:
+        name, *suffixes = path.name.split(".")
+        kind = {"client": "LocalScript", "server": "Script"}.get(suffixes[0], "ModuleScript")
+        expected[(kind, name)] = path.read_text(encoding="utf-8")
+    if packed != expected:
+        raise RuntimeError("Packaged script names, classes or source differ from src/")
+    print(f"Verified all {len(expected)} scripts inside the place", flush=True)
+
+
+def main():
+    os.chdir(ROOT)
+    system = {"Darwin": "macos", "Windows": "windows", "Linux": "linux"}[platform.system()]
+    arch = platform.machine().lower()
+    arch = {"arm64": "aarch64", "amd64": "x86_64"}.get(arch, arch)
+    suffix = ".exe" if system == "windows" else ""
+    luau_names = ["luau" + suffix, "luau-compile" + suffix, "luau-analyze" + suffix]
+    with tempfile.TemporaryDirectory() as temporary:
+        temp = Path(temporary)
+        luau_dir = Path(os.environ.get("LUAU_BIN_DIR", temp)).resolve()
+        rojo = Path(os.environ.get("ROJO", temp / ("rojo" + suffix))).resolve()
+        if "LUAU_BIN_DIR" not in os.environ:
+            target = "ubuntu" if system == "linux" else system
+            if system == "linux" and arch != "x86_64":
+                raise SystemExit("Set LUAU_BIN_DIR and ROJO to native tool paths on this architecture")
+            fetch_tools(temp, f"https://github.com/luau-lang/luau/releases/download/{LUAU}/luau-{target}.zip",
+                        LUAU_HASH[target], luau_names)
+        if "ROJO" not in os.environ:
+            target = f"{system}-{arch}"
+            fetch_tools(temp, f"https://github.com/rojo-rbx/rojo/releases/download/v{ROJO}/rojo-{ROJO}-{target}.zip",
+                        ROJO_HASH[target], [rojo.name])
+
+        sources = sorted(Path("src").rglob("*.luau"))
+        tests = sorted(Path("tests").glob("*.luau"))
+        subprocess.run([luau_dir / luau_names[1], "--null", *sources, *tests], check=True)
+        subprocess.run([luau_dir / luau_names[2], *sorted(Path("src/shared").glob("*.luau")), *tests], check=True)
+        for suite in tests:
+            subprocess.run([luau_dir / luau_names[0], suite], check=True)
+        xml = temp / "inspect.rbxlx"
+        subprocess.run([rojo, "build", "-o", xml], check=True)
+        check_place(xml, sources)
+        output = Path("dist/Ante-Motum.rbxl")
+        output.parent.mkdir(exist_ok=True)
+        subprocess.run([rojo, "build", "-o", output], check=True)
+
+
+if __name__ == "__main__":
+    main()

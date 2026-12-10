@@ -1,0 +1,31 @@
+{
+  "name": "Ante Motum",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "AnteMotum": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "Session": { "$path": "src/server/Session.server.luau" }
+    },
+    "Players": {
+      "$className": "Players",
+      "$properties": { "CharacterAutoLoads": false }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "DevTouchMovementMode": "Scriptable",
+        "DevComputerMovementMode": "Scriptable",
+        "LoadCharacterAppearance": false
+      },
+      "StarterPlayerScripts": {
+        "AnteMotum": { "$path": "src/client" }
+      }
+    },
+    "TextChatService": {
+      "$className": "TextChatService",
+      "ChatWindowConfiguration": { "$className": "ChatWindowConfiguration", "$properties": { "Enabled": false } },
+      "ChatInputBarConfiguration": { "$className": "ChatInputBarConfiguration", "$properties": { "Enabled": false } }
+    }
+  }
+}

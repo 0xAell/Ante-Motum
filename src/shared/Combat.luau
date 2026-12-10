@@ -1,0 +1,519 @@
+-- The client supplies world-space input. All simulation geometry is in studs.
+local Combat = {}
+Combat.__index = Combat
+
+local STEP = 1 / 120
+local SPEED = 15
+local EYES = 3.35
+local BODY = 0.93
+local GUN_FLOOR = 0.32
+local EPS = 1e-7
+local INF = math.huge
+
+local function length(x, z)
+	return math.sqrt(x * x + z * z)
+end
+
+local function distance3(x, y, z)
+	return math.sqrt(x * x + y * y + z * z)
+end
+
+-- Intervals on a finite segment. The nearest solid always wins a tie with a body.
+local function slab(origin, delta, low, high)
+	if math.abs(delta) < EPS then
+		if origin < low or origin > high then return INF, -INF end
+		return -INF, INF
+	end
+	local a, b = (low - origin) / delta, (high - origin) / delta
+	return math.min(a, b), math.max(a, b)
+end
+
+local function solidAt(level, x, y, z, vx, vy, vz)
+	local b = level.bounds
+	local _, endX = slab(x, vx, b.minX, b.maxX)
+	local _, endZ = slab(z, vz, b.minZ, b.maxZ)
+	local hit = math.min(endX, endZ)
+	if vy < 0 then hit = math.min(hit, -y / vy) end
+	for _, w in level.walls do
+		local a, d = slab(x, vx, w.x - w.w / 2, w.x + w.w / 2)
+		local b1, e = slab(z, vz, w.z - w.d / 2, w.z + w.d / 2)
+		local c, f = slab(y, vy, 0, w.h)
+		local enter, leave = math.max(0, a, b1, c), math.min(d, e, f)
+		if enter <= leave then hit = math.min(hit, enter) end
+	end
+	return if hit >= 0 and hit <= 1 then hit else INF
+end
+
+local function bodyAt(x, y, z, vx, vy, vz, cx, cz, r)
+	local ox, oz = x - cx, z - cz
+	local a = vx * vx + vz * vz
+	local b = ox * vx + oz * vz
+	local c = ox * ox + oz * oz - r * r
+	local near, far = -INF, INF
+	if a < EPS then
+		if c > 0 then return INF end
+	else
+		local det = b * b - a * c
+		if det < 0 then return INF end
+		local root = math.sqrt(det)
+		near, far = (-b - root) / a, (-b + root) / a
+	end
+	local bottom, top = slab(y, vy, 0.15, 4.6)
+	local enter = math.max(0, bottom, near)
+	return if enter <= math.min(1, top, far) then enter else INF
+end
+
+-- Clip one axis against the circular profile of each obstacle corner.
+local function moveAxis(level, a, b, delta, radius, alongX)
+	if math.abs(delta) < EPS then return a end
+	local bounds = level.bounds
+	local low, high = bounds.minZ, bounds.maxZ
+	if alongX then low, high = bounds.minX, bounds.maxX end
+	local target = math.clamp(a + delta, low + radius, high - radius)
+	for _, w in level.walls do
+		local ca, cb, ha, hb = w.z, w.x, w.d / 2, w.w / 2
+		if alongX then ca, cb, ha, hb = w.x, w.z, w.w / 2, w.d / 2 end
+		local gap = math.max(0, math.abs(b - cb) - hb)
+		if gap < radius then
+			local reach = ha + math.sqrt(radius * radius - gap * gap)
+			if delta > 0 and a <= ca - reach + EPS then
+				target = math.min(target, ca - reach)
+			elseif delta < 0 and a >= ca + reach - EPS then
+				target = math.max(target, ca + reach)
+			end
+		end
+	end
+	return target
+end
+
+local function clipBodies(a, b, target, enemies, alongX)
+	for _, e in enemies do
+		local ca, cb = e.z, e.x
+		if alongX then ca, cb = e.x, e.z end
+		local gap = math.abs(b - cb)
+		if gap < 1.65 then
+			local reach = math.sqrt(1.65 ^ 2 - gap ^ 2)
+			if target > a and a <= ca - reach + EPS then
+				target = math.min(target, ca - reach)
+			elseif target < a and a >= ca + reach - EPS then
+				target = math.max(target, ca + reach)
+			end
+		end
+	end
+	return target
+end
+
+local function move(level, x, z, dx, dz, r, enemies)
+	local nextX = moveAxis(level, x, z, dx, r, true)
+	if enemies then nextX = clipBodies(x, z, nextX, enemies, true) end
+	local nextZ = moveAxis(level, z, nextX, dz, r, false)
+	if enemies then nextZ = clipBodies(z, nextX, nextZ, enemies, false) end
+	return nextX, nextZ
+end
+
+-- Navigation uses the same cover as collision. Corners form a small static graph.
+local function clearPath(level, x, z, tx, tz)
+	for _, w in level.walls do
+		local hw, hd = w.w / 2 + BODY, w.d / 2 + BODY
+		local a, b = slab(x, tx - x, w.x - hw, w.x + hw)
+		local c, d = slab(z, tz - z, w.z - hd, w.z + hd)
+		if math.max(0, a, c) <= math.min(1, b, d) then return false end
+	end
+	return true
+end
+
+local function makeGraph(level)
+	local nodes = {}
+	local b = level.bounds
+	for _, w in level.walls do
+		for sx = -1, 1, 2 do
+			for sz = -1, 1, 2 do
+				local x = w.x + sx * (w.w / 2 + BODY + 0.16)
+				local z = w.z + sz * (w.d / 2 + BODY + 0.16)
+				if x > b.minX + BODY and x < b.maxX - BODY and z > b.minZ + BODY and z < b.maxZ - BODY
+					and clearPath(level, x, z, x, z) then
+					table.insert(nodes, {x = x, z = z, links = {}})
+				end
+			end
+		end
+	end
+	for i, a in nodes do
+		for j = i + 1, #nodes do
+			local dest = nodes[j]
+			if clearPath(level, a.x, a.z, dest.x, dest.z) then
+				local cost = length(dest.x - a.x, dest.z - a.z)
+				a.links[j], dest.links[i] = cost, cost
+			end
+		end
+	end
+	return nodes
+end
+
+-- Search from the enemy to the player, retaining the first step of each route.
+local function waypoint(self, e)
+	if clearPath(self.level, e.x, e.z, self.x, self.z) then return self.x, self.z end
+	local costs, first, visited = {}, {}, {}
+	for i, n in self.nodes do
+		if clearPath(self.level, e.x, e.z, n.x, n.z) then
+			costs[i], first[i] = length(n.x - e.x, n.z - e.z), i
+		end
+	end
+	local best, result = INF, nil
+	while true do
+		local nearest, distance = nil, best
+		for i, cost in costs do
+			if not visited[i] and cost < distance then nearest, distance = i, cost end
+		end
+		if not nearest then break end
+		visited[nearest] = true
+		local n = self.nodes[nearest]
+		local full = distance + length(n.x - self.x, n.z - self.z)
+		if full < best and clearPath(self.level, n.x, n.z, self.x, self.z) then
+			best, result = full, self.nodes[first[nearest]]
+		end
+		for i, step in n.links do
+			if not visited[i] and distance + step < (costs[i] or INF) then
+				costs[i], first[i] = distance + step, first[nearest]
+			end
+		end
+	end
+	if result then return result.x, result.z end
+	return e.x, e.z
+end
+
+local function event(self, kind, x, y, z, details)
+	local value = details or {}
+	value.kind, value.x, value.y, value.z = kind, x, y, z
+	table.insert(self.events, value)
+end
+
+local function nextId(self)
+	self.lastId += 1
+	return self.lastId
+end
+
+local function drop(self, x, y, z, ammo, vx, vy, vz)
+	local id = nextId(self)
+	local d = {id = id, x = x, y = y, z = z, ammo = ammo, gun = "pistol",
+		vx = vx or 0, vy = vy or 0, vz = vz or 0, spin = 0, moving = vx ~= nil}
+	self.drops[id] = d
+	return d
+end
+
+local function startWave(self)
+	self.wave += 1
+	self.waveDelay = nil
+	local members = self.level.waves[self.wave]
+	for i, entry in members do
+		local id = nextId(self)
+		local gun = entry.gun or "fists"
+		self.enemies[id] = {id = id, x = entry.x, z = entry.z, gun = gun,
+			yaw = math.atan2(self.x - entry.x, entry.z - self.z),
+			stride = 0, windup = 0, stagger = 0, cooldown = 0.42 + (i - 1) * 0.2,
+			routeTimer = 0, ammo = entry.ammo or 4}
+	end
+	event(self, "wave", self.x, EYES, self.z, {wave = self.wave})
+end
+
+function Combat.new(level)
+	local self = setmetatable({level = level, nodes = makeGraph(level)}, Combat)
+	self:reset()
+	return self
+end
+
+function Combat:reset()
+	self.x, self.z = self.level.spawn.x, self.level.spawn.z
+	self.previousX, self.previousZ = self.x, self.z
+	self.renderX, self.renderZ = self.x, self.z
+	self.vx, self.vz, self.speed = 0, 0, 0
+	self.clock, self.worldTime, self.accumulator = 0, 0, 0
+	self.phase, self.wave, self.kills = "play", 0, 0
+	self.weapon, self.ammo, self.recovery = "fists", 0, 0
+	self.enemies, self.shots, self.drops, self.events = {}, {}, {}, {}
+	self.lastId, self.waveDelay = 0, nil
+	event(self, "reset", self.x, EYES, self.z)
+	for _, item in self.level.drops do
+		drop(self, item.x, GUN_FLOOR, item.z, item.ammo or 4)
+	end
+	if #self.level.waves > 0 then
+		startWave(self)
+	else
+		self.phase = "exit"
+	end
+end
+
+function Combat:drainEvents()
+	local result = self.events
+	self.events = {}
+	return result
+end
+
+local function disarm(self, e)
+	if e.gun == "pistol" then
+		-- Toss toward the player's feet so a successful strike can chain into a catch.
+		local dx, dz = self.x - e.x, self.z - e.z
+		local n = math.max(length(dx, dz), EPS)
+		drop(self, e.x, 2.85, e.z, e.ammo, dx / n * 5, 3, dz / n * 5)
+		e.gun = "fists"
+	end
+end
+
+local function stagger(self, e)
+	disarm(self, e)
+	e.stagger, e.windup, e.cooldown = 1.35, 0, 0.4
+	event(self, "stagger", e.x, 2.8, e.z, {id = e.id})
+end
+
+local function kill(self, e)
+	disarm(self, e)
+	self.enemies[e.id] = nil
+	self.kills += 1
+	event(self, "kill", e.x, 2.65, e.z, {id = e.id})
+	if next(self.enemies) == nil then
+		if self.wave < #self.level.waves then
+			self.waveDelay = 0.45
+		else
+			self.phase = "exit"
+			local door = self.level.exit
+			event(self, "exit", door.x, 1, door.z)
+		end
+	end
+end
+
+local function die(self)
+	self.phase, self.clock, self.speed = "dead", 0, 0
+	event(self, "dead", self.x, EYES, self.z)
+end
+
+local function fire(self, x, y, z, dx, dy, dz, enemyId)
+	local id = nextId(self)
+	local hostile = enemyId ~= nil
+	self.shots[id] = {id = id, x = x, y = y, z = z, dx = dx, dy = dy, dz = dz, hostile = hostile}
+	event(self, "fire", x, y, z, {id = id, hostile = hostile, enemyId = enemyId, dx = dx, dy = dy, dz = dz})
+end
+
+local function firstEnemy(self, x, y, z, vx, vy, vz, maxT, radius)
+	local selected = nil
+	for _, e in self.enemies do
+		local t = bodyAt(x, y, z, vx, vy, vz, e.x, e.z, radius)
+		if t < maxT then maxT, selected = t, e end
+	end
+	return maxT, selected
+end
+
+local function stepShots(self, dt)
+	for id, s in self.shots do
+		local units = dt * (if s.hostile then 31 else 95)
+		local vx, vy, vz = s.dx * units, s.dy * units, s.dz * units
+		local t = solidAt(self.level, s.x, s.y, s.z, vx, vy, vz)
+		local enemy, player
+		if s.hostile then
+			local u = bodyAt(s.x, s.y, s.z, vx, vy, vz, self.x, self.z, BODY)
+			if u < t then t, player = u, true end
+		else
+			t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, t, 1.05)
+		end
+		local step = math.min(1, t)
+		s.x, s.y, s.z = s.x + vx * step, s.y + vy * step, s.z + vz * step
+		if t < INF or s.y > 85 then
+			self.shots[id] = nil
+			if t < INF then
+				event(self, "impact", s.x, s.y, s.z, {hostile = s.hostile, dx = s.dx, dy = s.dy, dz = s.dz})
+				if enemy then kill(self, enemy) end
+				if player then
+					die(self)
+					return
+				end
+			end
+		end
+	end
+end
+
+local function stepDrops(self, dt)
+	for _, d in self.drops do
+		if not d.moving then continue end
+		d.spin += 5.5 * dt
+		d.vy -= 38 * dt
+		local vx, vy, vz = d.vx * dt, d.vy * dt, d.vz * dt
+		local t = solidAt(self.level, d.x, d.y, d.z, vx, vy, vz)
+		local enemy
+		if d.thrown then
+			t, enemy = firstEnemy(self, d.x, d.y, d.z, vx, vy, vz, t, 1.22)
+		end
+		if t < INF then
+			-- Pull back from a vertical surface so the next gravity step stays clear.
+			local s = math.max(0, t - 0.004 / math.max(0.004, distance3(vx, vy, vz)))
+			d.x, d.y, d.z = d.x + vx * s, d.y + vy * s, d.z + vz * s
+			d.vx, d.vy, d.vz, d.thrown = 0, 0, 0, false
+			if enemy then
+				stagger(self, enemy)
+			elseif vy < 0 and solidAt(self.level, d.x, d.y, d.z, 0, -0.04, 0) < INF then
+				d.moving = false
+			end
+		else
+			d.x, d.y, d.z = d.x + vx, d.y + vy, d.z + vz
+		end
+		if d.y <= GUN_FLOOR then d.y, d.moving = GUN_FLOOR, false end
+		if not d.moving then d.vx, d.vy, d.vz = 0, 0, 0 end
+	end
+end
+
+local function stepEnemy(self, e, dt)
+	e.stagger = math.max(0, e.stagger - dt)
+	if e.stagger > 0 then return end
+	local dx, dz = self.x - e.x, self.z - e.z
+	local distance = length(dx, dz)
+	if distance > EPS then e.yaw = math.atan2(dx, -dz) end
+	local armed = e.gun == "pistol"
+	local sees = solidAt(self.level, e.x, EYES, e.z, dx, 0, dz) == INF
+	local canAttack = sees and distance <= (if armed then 30 else 3.5)
+	if not canAttack then
+		e.windup = 0
+		e.routeTimer -= dt
+		local tx, tz = e.routeX, e.routeZ
+		if e.routeTimer <= 0 or tx == nil or length(tx - e.x, tz - e.z) < 0.2 then
+			tx, tz = waypoint(self, e)
+			e.routeX, e.routeZ, e.routeTimer = tx, tz, 0.32
+		end
+		local nx, nz = tx - e.x, tz - e.z
+		local n = length(nx, nz)
+		if n > EPS then
+			local step = math.min(n, (if armed then 5.8 else 9.3) * dt)
+			local x, z = move(self.level, e.x, e.z, nx / n * step, nz / n * step, BODY)
+			e.stride += 1.7 * length(x - e.x, z - e.z)
+			e.x, e.z = x, z
+		end
+	end
+	e.cooldown = math.max(0, e.cooldown - dt)
+	if not canAttack or e.cooldown > 0 then return end
+	e.windup = math.min(1, e.windup + dt / (if armed then 0.68 else 0.48))
+	if e.windup < 1 then return end
+	e.windup, e.cooldown = 0, if armed then 1.52 else 0.8
+	if armed then
+		local n = math.max(distance, EPS)
+		fire(self, e.x, EYES, e.z, dx / n, 0, dz / n, e.id)
+	else
+		die(self)
+	end
+end
+
+local function step(self, dt, ix, iz)
+	if self.phase == "dead" or self.phase == "won" then return end
+	self.recovery = math.max(0, self.recovery - dt)
+	local dvx, dvz = ix * SPEED - self.vx, iz * SPEED - self.vz
+	local dv = length(dvx, dvz)
+	if dv > 0 then
+		local gain = math.min(1, (if ix == 0 and iz == 0 then 135 else 105) * dt / dv)
+		self.vx, self.vz = self.vx + dvx * gain, self.vz + dvz * gain
+	end
+	local x, z = move(self.level, self.x, self.z, self.vx * dt, self.vz * dt, BODY, self.enemies)
+	self.vx, self.vz = (x - self.x) / dt, (z - self.z) / dt
+	self.speed = length(self.vx, self.vz)
+	self.clock = if self.speed < 0.0001 then 0 else math.min(1, self.speed / SPEED)
+	self.x, self.z = x, z
+	local worldDt = dt * self.clock
+	if worldDt > 0 then
+		self.worldTime += worldDt
+		if self.waveDelay then
+			self.waveDelay -= worldDt
+			if self.waveDelay <= 0 then startWave(self) end
+		end
+		for _, e in self.enemies do
+			stepEnemy(self, e, worldDt)
+			if self.phase == "dead" then return end
+		end
+		stepShots(self, worldDt)
+		if self.phase == "dead" then return end
+		stepDrops(self, worldDt)
+	end
+	local exit = self.level.exit
+	if self.phase == "exit" and length(self.x - exit.x, self.z - exit.z) <= 2.2 then
+		self.phase, self.clock, self.speed = "won", 0, 0
+		event(self, "won", self.x, EYES, self.z)
+	end
+end
+
+function Combat:advance(dt, intent)
+	local ix, iz = intent.x or 0, intent.z or 0
+	local mag = length(ix, iz)
+	if mag > 1 then ix, iz = ix / mag, iz / mag end
+	self.accumulator += math.clamp(dt, 0, 0.25)
+	while self.accumulator + EPS >= STEP do
+		self.accumulator = math.max(0, self.accumulator - STEP)
+		self.previousX, self.previousZ = self.x, self.z
+		step(self, STEP, ix, iz)
+	end
+	local alpha = self.accumulator / STEP
+	self.renderX = self.previousX + (self.x - self.previousX) * alpha
+	self.renderZ = self.previousZ + (self.z - self.previousZ) * alpha
+end
+
+function Combat:grabTarget(dir)
+	if self.phase == "won" or self.phase == "dead" then return nil end
+	local bestScore, best = INF, nil
+	for _, d in self.drops do
+		local ox, oz = d.x - self.x, d.z - self.z
+		local depth = length(ox, oz)
+		local facing = (ox * dir.x + oz * dir.z) / math.max(depth, EPS)
+		if depth <= 6.6 and math.abs(EYES - d.y) <= 5 and (depth <= 2.8 or facing >= 0.45)
+			and solidAt(self.level, self.x, EYES, self.z, ox, d.y - EYES, oz) == INF then
+			local score = depth - 1.45 * facing
+			if score < bestScore then best, bestScore = d, score end
+		end
+	end
+	return best
+end
+
+local function grab(self, dir)
+	local best = self:grabTarget(dir)
+	if not best then return false end
+	self.drops[best.id] = nil
+	if self.weapon == "pistol" then drop(self, self.x, GUN_FLOOR, self.z, self.ammo) end
+	self.weapon, self.ammo, self.recovery = "pistol", best.ammo, 0.08
+	event(self, "grab", best.x, best.y, best.z, {id = best.id})
+	return true
+end
+
+function Combat:act(kind, dir)
+	if kind == "retry" then
+		self:reset()
+		return true
+	end
+	if self.phase == "won" or self.phase == "dead" then return false end
+	local dx, dy, dz = dir.x, dir.y, dir.z
+	local n = distance3(dx, dy, dz)
+	if n < EPS then return false end
+	dx, dy, dz = dx / n, dy / n, dz / n
+	if kind == "grab" then return grab(self, {x = dx, z = dz}) end
+	if kind == "throw" then
+		if self.weapon ~= "pistol" then return false end
+		local d = drop(self, self.x, EYES, self.z, self.ammo, dx * 45, dy * 45 + 3, dz * 45)
+		d.thrown = true
+		self.weapon, self.ammo, self.recovery = "fists", 0, 0.1
+		event(self, "throw", d.x, d.y, d.z, {id = d.id, dx = dx, dy = dy, dz = dz})
+		return true
+	end
+	if kind ~= "primary" or self.recovery > EPS then return false end
+	if self.weapon == "pistol" then
+		if self.ammo == 0 then
+			self.recovery = 0.2
+			event(self, "dry", self.x, EYES, self.z)
+			return true
+		end
+		self.ammo -= 1
+		self.recovery = 0.24
+		fire(self, self.x, EYES, self.z, dx, dy, dz, nil)
+	else
+		local vx, vy, vz = dx * 4.55, dy * 4.55, dz * 4.55
+		local t = solidAt(self.level, self.x, EYES, self.z, vx, vy, vz)
+		local _, e = firstEnemy(self, self.x, EYES, self.z, vx, vy, vz, t, 1.12)
+		self.recovery = 0.25
+		event(self, "punch", self.x, EYES, self.z, {hit = e ~= nil, dx = dx, dy = dy, dz = dz})
+		if e then
+			if e.gun == "pistol" then stagger(self, e) else kill(self, e) end
+		end
+	end
+	return true
+end
+
+return Combat
