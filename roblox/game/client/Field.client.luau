@@ -18,18 +18,17 @@ local report=net:WaitForChild("Feedback")
 -- Collapse chat once on join. Keep Roblox's own toggle, input bar, and
 -- channels enabled so teammates can open chat at any time.
 task.spawn(function()
-	local listHidden, chatClosed = false, false
-	for _ = 1, 30 do
-		if not listHidden then
-			listHidden = pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false) end)
-		end
-		if not chatClosed then
-			chatClosed = pcall(function() StarterGui:SetCore("ChatActive", false) end)
-		end
-		if listHidden and chatClosed then break end
+	for _=1,25 do
+		if pcall(function() StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false) end) then return end
 		task.wait(0.15)
 	end
 end)
+
+local function collapseInitialChat()
+	-- Request the initial state once. Roblox may restore a saved preference;
+	-- the reserved chat position keeps either state clear of the game HUD.
+	pcall(function() StarterGui:SetCore("ChatActive",false) end)
+end
 
 local function placeChat()
 	local chat=TextChatService:FindFirstChildOfClass("ChatWindowConfiguration")
@@ -110,6 +109,7 @@ local function handle(action,selection,pressed)
 end
 
 local hud=Interface.new(player,handle)
+collapseInitialChat()
 local bindings={
 	Primary={Enum.UserInputType.MouseButton1,Enum.KeyCode.ButtonR2},
 	Throw={Enum.UserInputType.MouseButton2,Enum.KeyCode.Q,Enum.KeyCode.ButtonL2},

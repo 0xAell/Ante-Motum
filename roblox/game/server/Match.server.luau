@@ -62,7 +62,7 @@ stopSlide = function(player)
 	if root and humanoid then
 		if not root.Anchored then
 			root.AssemblyLinearVelocity = Vector3.new(0,root.AssemblyLinearVelocity.Y,0)
-			root:SetNetworkOwnershipAuto()
+			if root:CanSetNetworkOwnership() then root:SetNetworkOwnershipAuto() end
 		end
 		humanoid.AutoRotate = true
 	end
@@ -120,7 +120,7 @@ local function moveToStart(player)
 	humanoid.UseJumpPower = true
 	humanoid.JumpPower = if playing then 41 else 0
 	root.Anchored = not playing
-	r.last, r.movedAt, r.lastSlide = root.Position, -2, -2
+	r.last, r.spawnPosition, r.movedAt, r.lastSlide = root.Position, root.Position, -2, -2
 	player:SetAttribute("Alive", playing)
 	player:SetAttribute("Sliding", false)
 	if fight and playing then
@@ -266,7 +266,7 @@ local function slide(player, direction)
 		local look = root.CFrame.LookVector
 		heading = Vector3.new(look.X,0,look.Z)
 	end
-	if heading.Magnitude < 0.01 then return end
+	if heading.Magnitude < 0.01 or not root:CanSetNetworkOwnership() then return end
 	r.slide = {dir=heading.Unit, progress=0, cast=cast, hit=false}
 	r.lastSlide = now
 	root:SetNetworkOwner(nil)
@@ -372,6 +372,17 @@ RunService.Heartbeat:Connect(function(dt)
 		local delta = root.Position - (r.last or root.Position)
 		local velocity = root.AssemblyLinearVelocity
 		local planar = Vector3.new(velocity.X,0,velocity.Z).Magnitude
+		-- Settling onto the floor after teleporting must not start the room.
+		if r.spawnPosition then
+			local drift = root.Position - r.spawnPosition
+			local stepped = Vector3.new(drift.X,0,drift.Z).Magnitude > 0.22
+			if r.slide or stepped or velocity.Y > 8 then
+				r.spawnPosition = nil
+			else
+				r.last = root.Position
+				continue
+			end
+		end
 		if r.slide or planar > 1.25 or math.abs(velocity.Y) > 3 or
 			Vector3.new(delta.X,0,delta.Z).Magnitude > math.max(0.018,dt*0.8) then
 			r.movedAt = now

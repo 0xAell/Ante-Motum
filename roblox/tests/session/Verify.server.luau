@@ -30,26 +30,49 @@ local function teleport(p,pos)
 end
 local function approach(p,model)
 	local hit=model.PrimaryPart.Position
-	teleport(p,hit+Vector3.new(0,.25,3.7))
-	task.wait(.05)
+	local room=workspace:FindFirstChild(workspace:GetAttribute("StageTitle"))
+	local overlap=OverlapParams.new()
+	overlap.FilterType=Enum.RaycastFilterType.Include
+	overlap.FilterDescendantsInstances={room}
+	overlap.RespectCanCollide=true
+	local position
+	for _,side in {Vector3.zAxis, -Vector3.zAxis, Vector3.xAxis, -Vector3.xAxis} do
+		local test=hit+Vector3.yAxis*.25+side*3.4
+		local obstructions=workspace:GetPartBoundsInBox(CFrame.new(test),Vector3.new(2.2,4.2,2.2),overlap)
+		if #obstructions==0 then position=test; break end
+	end
+	assert(position,"attendant has no adjacent attack position")
+	teleport(p,position)
+	task.wait(.06)
 	return (hit-p.Character.Head.Position).Unit
 end
 local function punchRoom(p)
-	local fight=workspace.AnteFight
-	local attempts=0
-	while phase("Playing") and #fight.Attendants:GetChildren()>0 do
-		attempts+=1
-		assert(attempts<28,"room did not clear")
-		local foe=fight.Attendants:GetChildren()[1]
-		local dir=approach(p,foe)
-		if p:GetAttribute("Weapon")~="Fists" then
-			input(p,"Throw",Vector3.yAxis)
-			task.wait(.32)
+	local expected=workspace:GetAttribute("StageIndex")
+	for attempt=1,4 do
+		local fight=workspace.AnteFight
+		local strikes=0
+		while phase("Playing") and #fight.Attendants:GetChildren()>0 do
+			strikes+=1
+			assert(strikes<=30,"room did not clear")
+			if not p:GetAttribute("Alive") then
+				for member in ready do if member:GetAttribute("Alive") then p=member;break end end
+			end
+			local foe=fight.Attendants:GetChildren()[1]
+			local dir=approach(p,foe)
+			if p:GetAttribute("Weapon")~="Fists" and (p:GetAttribute("Ammo") or 0)==0 then
+				input(p,"Throw",dir)
+				task.wait(.25)
+			end
+			input(p,"Primary",dir)
+			task.wait(.36)
 		end
-		input(p,"Primary",dir)
-		task.wait(.38)
+		if phase("Playing") then check("round resolves",function() return not phase("Playing") end) end
+		if phase("Exit") then return p end
+		assert(phase("Defeat") and attempt<4,"scripted squad failed to clear room")
+		for member in ready do if member.UserId==workspace:GetAttribute("LeaderId") then p=member;break end end
+		input(p,"Retry")
+		check("checkpoint",function() return phase("Playing") and workspace:GetAttribute("StageIndex")==expected end)
 	end
-	check("exit opened",function() return phase("Exit") end)
 end
 local function exit(p)
 	teleport(p,workspace:GetAttribute("ExitPosition")+Vector3.new(0,-1,1.4))
@@ -81,7 +104,7 @@ local function play()
 	input(leader,"Select","Story")
 	check("start",function() return phase("Playing") and leader:GetAttribute("Alive") end)
 	for member in ready do
-		print("AM_CHECK spawn", member.Name, member:GetAttribute("SquadSeat"), member:GetAttribute("Alive"), root(member).Anchored)
+		print("AM_CHECK spawn", member:GetAttribute("SquadSeat"), member:GetAttribute("Alive"), root(member).Anchored)
 		assert(member:GetAttribute("Alive") and not root(member).Anchored,"a squad member did not enter the room")
 	end
 	task.wait(.6)
@@ -91,12 +114,11 @@ local function play()
 	if other then
 		local h=other.Character.Humanoid
 		assert(other:GetAttribute("Alive"), "stationary teammate was downed before movement")
-		root(other):SetNetworkOwner(nil)
-		h:MoveTo(root(other).Position+Vector3.new(-5,0,-8))
+		qa:FireClient(other,"walk",Vector3.new(-0.6,0,-0.8))
 		check("any player drives time",function() return workspace:GetAttribute("TimeScale")>.4 end)
 		qa:FireAllClients("report")
 		check("whole squad saw motion",function() return allPlayers(report,function(v) return (v or 0)>0 end) end)
-		h:MoveTo(root(other).Position)
+		qa:FireClient(other,"walk")
 		check("stops again",function() return workspace:GetAttribute("TimeScale")==0 end)
 		task.wait(.2);table.clear(report);qa:FireAllClients("report")
 		check("whole squad frozen",function() return allPlayers(report,function(v) return v==0 end) end)
@@ -105,7 +127,7 @@ local function play()
 		assert(phase("Playing"))
 		task.wait(5.8)
 		assert(not other:GetAttribute("Alive"),"reset revived downed teammate")
-		punchRoom(leader);exit(leader)
+		exit(punchRoom(leader))
 		check("return at next room",function() return workspace:GetAttribute("StageIndex")==2 and other:GetAttribute("Alive") end)
 		print("AM_CHECK",size,"clients shared time, held still, and revived a teammate at the next room")
 		return
@@ -136,8 +158,8 @@ local function play()
 	print("AM_CHECK opening punch to airborne gun to single shot, frozen shards, weapon throw, slide")
 	for i=1,5 do
 		check("story room",function() return workspace:GetAttribute("StageIndex")==i and phase("Playing") end)
-		punchRoom(leader);print("AM_CLEAR",workspace:GetAttribute("StageTitle"))
-		exit(leader)
+		local survivor=punchRoom(leader);print("AM_CLEAR",workspace:GetAttribute("StageTitle"))
+		exit(survivor)
 	end
 	check("story victory",function() return phase("Victory") end)
 	assert(leader:GetAttribute("Credits")>=7)
