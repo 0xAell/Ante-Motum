@@ -8,6 +8,34 @@
       "AnteMotum": {
         "$path": "src/server"
       }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "$ignoreUnknownInstances": true,
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "$ignoreUnknownInstances": true,
+        "AnteMotumClient": {
+          "$path": "src/client"
+        },
+        "ObservatoryEffects": {
+          "$path": "src/presentation"
+        }
+      }
+    },
+    "Workspace": {
+      "$className": "Workspace",
+      "$ignoreUnknownInstances": true,
+      "Meridian Observatory": {
+        "$path": "assets/MeridianObservatory.rbxm"
+      }
+    },
+    "TextChatService": {
+      "$className": "TextChatService",
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      },
+      "$ignoreUnknownInstances": true
     }
   }
 }
