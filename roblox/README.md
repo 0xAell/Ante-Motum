@@ -47,4 +47,6 @@ Run the Studio integration checks from this directory with `python3 tools/test-s
 
 For isolated combat regression checks, run Studio with `--background --task RunScript --localPlaceFile /absolute/path/to/Ante-Motum.rbxl --runScriptFile /absolute/path/to/roblox/tests/fight.luau --quitAfterExecution`. A passing run prints `ANTE_MOTUM_FIGHT_PASS`.
 
+The archived mode and locker fixtures are in `tests/modes` and `tests/locker`. Run each `prepare.py` from an empty temporary directory to generate its disposable Rojo project. The stage clearance and reachability probe is `tests/layouts.luau`.
+
 The shared-clock, disarm-and-catch, throw, slide, squad and room-clear mechanics follow the publicly described gameplay of [ZERO HOUR](https://www.roblox.com/games/136742199756950/ZERO-HOUR). All encounter layouts in this project are original.

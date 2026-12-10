@@ -1,0 +1,6 @@
+local rs=game:GetService("ReplicatedStorage")
+local qa=rs:WaitForChild("QA")
+qa.OnClientEvent:Connect(function(action,arg)
+    rs.Ante.Input:FireServer(action,arg)
+end)
+qa:FireServer("ready")
