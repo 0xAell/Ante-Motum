@@ -2,6 +2,7 @@
 local Lighting = game:GetService("Lighting")
 local World = game:GetService("Workspace")
 local Art = require(script.Parent:WaitForChild("Art"))
+local skyline = require(script.Parent:WaitForChild("Skyline"))
 
 local Room = {}
 local V = Vector3.new
@@ -335,7 +336,22 @@ end
 local function cover(room, wall)
 	local x, z, w, d, h = wall.x, wall.z, wall.w, wall.d, wall.h
 	part(room, "Recessed foot", V(w - 0.20, 0.22, d - 0.20), C(x, 0.11, z), steel)
-	if wall.finish == "bed" then
+	if wall.finish == "case" then
+		local rise = h - 0.22
+		local center = C(x, h / 2 + 0.11, z)
+		part(room, "Type case", V(w - 0.09, rise - 0.25, d - 0.09), center, chalk)
+		for _, side in {-1, 1} do
+			part(room, "Skid", V(w, 0.126, d), center * C(0, side * (rise / 2 - 0.063), 0), if side == 1 then paper else steel)
+			part(room, "Strap", V(0.12, rise + 0.02, d + 0.02), center * C(side * w * 0.32, 0, 0), ash)
+			for _, face in {-1, 1} do
+				part(room, "Buckle", V(0.23, 0.35, 0.05), center * C(side * w * 0.32, -rise * 0.23, face * d/2), ink)
+				part(room, "Tab", V(0.182, 0.063, 0.06), center * C(side * w * 0.32, -rise * 0.25, face * d/2), rgb(239, 173, 80))
+			end
+		end
+		for i = 1, 3 do
+			part(room, "Signature", V(w - 0.08, 0.028, d - 0.08), center * C(0, rise * (0.23 + i * 0.045), 0), concrete)
+		end
+	elseif wall.finish == "bed" then
 		part(room, "Tension bed", V(w - 0.16, h - 0.4, d - 0.16), C(x, h / 2, z), concrete)
 		part(room, "Worktop", V(w, 0.2, d), C(x, h - 0.10, z), paper)
 		for side = -1, 1, 2 do
@@ -552,40 +568,7 @@ local function gate(room, b, exit, title)
 	}
 end
 
-function Room.build(level, parent)
-	local room = model(parent, level.title)
-	local b = level.bounds
-	local width, depth = b.maxX - b.minX, b.maxZ - b.minZ
-	local cx, cz = (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2
-	local scene = level.scene
-	local roof = ({ gallery = 11.2, press = 13.5, lightwell = 15, eclipse = 15.4, bindery = 15.8, loom = 15.8 })[scene]
-	local motions = {}
-	local old = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient,
-		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness,
-		ExposureCompensation = Lighting.ExposureCompensation }
-	Lighting.Ambient = if scene == "eclipse" then rgb(134, 139, 153) else rgb(163, 168, 175)
-	Lighting.OutdoorAmbient = rgb(187, 190, 199)
-	Lighting.ClockTime = if scene == "lightwell" then 14.3 else 12.6
-	Lighting.Brightness = 1.75
-	Lighting.ExposureCompensation = if scene == "eclipse" then 0.02 else 0.18
-	local bloom = Instance.new("BloomEffect")
-	bloom.Name = "Skylight"
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.18, 18, 0.93
-	bloom.Parent = Lighting
-	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Name = "Print stock"
-	grade.Contrast = 0.075
-	grade.Saturation = 0.06
-	grade.TintColor = if scene == "press" then rgb(255, 247, 232) else rgb(248, 251, 255)
-	grade.Parent = Lighting
-
-	part(room, "Ground", V(width + 2, 0.4, depth + 2), C(cx, -0.21, cz), chalk)
-	for x = b.minX + 4, b.maxX - 1, 8 do
-		part(room, "Stone joint", V(0.035, 0.015, depth), C(x, -0.007, cz), concrete)
-	end
-	for z = b.minZ + 4, b.maxZ - 1, 8 do
-		part(room, "Stone joint", V(width, 0.015, 0.035), C(cx, -0.007, z), concrete)
-	end
+local function interior(room, b, width, depth, cx, cz, roof, scene)
 	for _, side in ipairs({ -1, 1 }) do
 		local wallX = cx + side * (width + 0.55) / 2
 		part(room, "Gallery wall", V(0.55, roof, depth + 1), C(wallX, roof / 2, cz), chalk)
@@ -620,6 +603,43 @@ function Room.build(level, parent)
 	for z = b.minZ + 2, b.maxZ, 7 do
 		part(room, "Concrete crossbeam", V(width, 0.54, 0.24), C(cx, roof - 0.23, z), plaster)
 	end
+end
+
+function Room.build(level, parent)
+	local room = model(parent, level.title)
+	local b = level.bounds
+	local width, depth = b.maxX - b.minX, b.maxZ - b.minZ
+	local cx, cz = (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2
+	local scene = level.scene
+	local roof = ({ gallery = 11.2, press = 13.5, lightwell = 15, eclipse = 15.4, bindery = 15.8, loom = 15.8 })[scene]
+	local motions = {}
+	local old = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient,
+		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness,
+		ExposureCompensation = Lighting.ExposureCompensation }
+	Lighting.Ambient = if scene == "eclipse" then rgb(134, 139, 153) else rgb(163, 168, 175)
+	Lighting.OutdoorAmbient = rgb(187, 190, 199)
+	Lighting.ClockTime = if scene == "lightwell" then 14.3 else 12.6
+	Lighting.Brightness = 1.75
+	Lighting.ExposureCompensation = if scene == "eclipse" then 0.02 else 0.18
+	local bloom = Instance.new("BloomEffect")
+	bloom.Name = "Skylight"
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.18, 18, 0.93
+	bloom.Parent = Lighting
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "Print stock"
+	grade.Contrast = 0.075
+	grade.Saturation = 0.06
+	grade.TintColor = if scene == "press" then rgb(255, 247, 232) else rgb(248, 251, 255)
+	grade.Parent = Lighting
+
+	part(room, "Ground", V(width + 2, 0.4, depth + 2), C(cx, -0.21, cz), chalk)
+	for x = b.minX + 4, b.maxX - 1, 8 do
+		part(room, "Stone joint", V(0.035, 0.015, depth), C(x, -0.007, cz), concrete)
+	end
+	for z = b.minZ + 4, b.maxZ - 1, 8 do
+		part(room, "Stone joint", V(width, 0.015, 0.035), C(cx, -0.007, z), concrete)
+	end
+	if scene ~= "skyline" then interior(room, b, width, depth, cx, cz, roof, scene) end
 	for _, wall in ipairs(level.walls) do cover(room, wall) end
 	local fly
 	if scene == "gallery" then
@@ -634,6 +654,8 @@ function Room.build(level, parent)
 		fly = bindery(room, b)
 	elseif scene == "loom" then
 		fly = loom(room, b)
+	elseif scene == "skyline" then
+		fly = skyline(room, level, part)
 	end
 
 	local gates = {}

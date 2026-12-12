@@ -55,8 +55,11 @@ local function random(seed)
 	end
 end
 
+-- Existing chapter codes use 6 for Loom. Skyline follows it in Night
+-- Shift, while the individual room selector skips the exclusive opener.
 local function room(levels, index)
-	return levels[index] or loom
+	if index == 6 then return loom end
+	return levels[if index > 6 then index - 1 else index]
 end
 
 local function copy(list, sign)
@@ -82,10 +85,14 @@ local function checkDigit(value)
 	return sum % 10
 end
 
+-- Preserve the six original room IDs. The unused part of the nine-digit
+-- payload has space for a seventh room across all 1,000 chapters.
+local extension = 1000 * 4096 * 6
 local function encode(chapter, ticket, plate)
 	if chapter > 1000 then return nil end
 	local n = (chapter - 1) * 4096 + ticket.seed % 4096
-	n = (n * 6 + ticket.index - 1) * 6 + table.find(names, ticket.rule) - 1
+	n = if ticket.index == 7 then extension + n else n * 6 + ticket.index - 1
+	n = n * 6 + table.find(names, ticket.rule) - 1
 	n = n * 5 + plate
 	return string.format("%09d%d", n, checkDigit(n))
 end
@@ -98,8 +105,8 @@ function Shift.load(code)
 	n = math.floor(n / 5)
 	local rule = n % 6 + 1
 	n = math.floor(n / 6)
-	local index = n % 6 + 1
-	n = math.floor(n / 6)
+	local index = if n >= extension then 7 else n % 6 + 1
+	n = if index == 7 then n - extension else math.floor(n / 6)
 	local chapter = math.floor(n / 4096) + 1
 	if chapter > 1000 then return nil end
 	if chapter == 1 and (index ~= 6 or rule ~= 1 or plate ~= 0) then return nil end
@@ -185,6 +192,7 @@ local prompts = {
 	"Switch to Prism to catch several red shots.",
 	"Use Bank to rebound around the ring.",
 	"Jump and shoot while the room hangs still.",
+	"Strafe right. Line up three figures for Overprint.",
 }
 
 function Shift.practice(source, index)
@@ -214,6 +222,10 @@ local function waves(source, sign, roll, ticket, number)
 			e.gun = gun
 		end
 		result[i] = volley(wave, i, ticket.rule, number)
+		if source.scene == "skyline" and i == 1 and wave[#wave].gun == "fists" then
+			-- Keep the opening diagonal intact while the player lines it up.
+			wave[#wave].gun = "prism"
+		end
 	end
 	if closer then
 		local coda = copy(source.waves[1], sign)
@@ -229,6 +241,7 @@ function Shift:build(levels)
 	local source = room(levels, ticket.index)
 	local level = table.clone(source)
 	local sign = if roll(2) == 1 then -1 else 1
+	level.mirror = sign < 0
 	level.spawn = {x = source.spawn.x * sign, z = source.spawn.z, yaw = source.spawn.yaw * sign}
 	level.walls = copy(source.walls, sign)
 	level.panes = copy(source.panes, sign)
@@ -262,7 +275,7 @@ function Shift:build(levels)
 end
 
 local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65,
-	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300 }
+	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200 }
 function Shift:resetRoom()
 	self.window = if self.plate == 2 then 2.8 else Shift.window
 	self.points, self.multiplier, self.chainTime, self.last = 0, 1, -10, nil
@@ -272,6 +285,7 @@ end
 local function kind(e)
 	if e.kind == "kill" then
 		if e.crossfire then return "CROSS" end
+		if e.line then return "OVERPRINT" end
 		if e.banked then return "BANK" end
 		if e.gun == "prism" then return "PRISM" end
 		return if e.gun then "PULSE" else "BREAK"
@@ -295,7 +309,8 @@ function Shift:record(events)
 			end
 			self.last, self.chainTime = action, e.time
 			self.high = math.max(self.high, self.multiplier)
-			self.lastGain = awards[action] * self.multiplier * (if self.ticket.risk then 2 else 1)
+			local base = awards[action] + (if e.line then 100 * (e.line - 1) else 0)
+			self.lastGain = base * self.multiplier * (if self.ticket.risk then 2 else 1)
 			self.points += self.lastGain
 		end
 	end

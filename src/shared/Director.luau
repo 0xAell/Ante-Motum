@@ -5,6 +5,7 @@ Director.__index = Director
 local function setMode(self, mode)
 	self.mode, self.age = mode, 0
 	self.review, self.focus, self.turn = false, 0, nil
+	self.feature = nil
 	self.paused, self.slow, self.playbackDelta = false, false, 0
 end
 
@@ -57,6 +58,12 @@ local function playBack(self)
 	self.tape:begin(if self.review then 3.25 else nil)
 end
 
+local function bestShot(self)
+	if not self.tape:highlight() then return end
+	setMode(self, "replay")
+	self.feature, self.slow = self.tape.feature, true
+end
+
 -- A failed attempt is opt-in. Keep the original view until the last fraction
 -- of a second, then follow the actual source of the hit in slow motion.
 local function playbackStep(self, dt)
@@ -70,8 +77,13 @@ local function playbackStep(self, dt)
 		local full = math.clamp(tape.duration - tape.time - window, 0, dt)
 		dt = full + (dt - full) * 0.28
 	end
+	if self.feature then dt = math.min(dt, math.max(0, self.feature.finish - tape.time)) end
 	self.playbackDelta = dt
 	local frame, events, done = tape:sample(dt)
+	if self.feature and tape.time >= self.feature.finish - 1e-7 then
+		setMode(self, "results")
+		return self.sim, {{kind = "reset"}}
+	end
 	if self.review and tape.duration - tape.time <= window then
 		local fatal = self.sim.fatal
 		local subject = if done then nil else frame.shots[fatal.id] or frame.enemies[fatal.id] or frame.enemies[fatal.owner]
@@ -159,6 +171,8 @@ local function navigate(self, action)
 	elseif mode == "replay" then
 		if action == "primary" or action == "skip" then
 			setMode(self, if self.review then "dead" else "results")
+		elseif action == "grab" or action == "highlight" then
+			if self.feature then playBack(self) else bestShot(self) end
 		elseif action == "start" or action == "pause" then
 			self.paused = not self.paused
 		elseif action == "watch" or action == "speed" then
@@ -166,6 +180,7 @@ local function navigate(self, action)
 		elseif action == "left" or action == "right" or action == "previous" or action == "next" then
 			local previous = action == "left" or action == "previous"
 			if self.tape:jump(if previous then -1 else 1) then
+				if self.feature then self.feature, self.slow = nil, false end
 				self.paused, self.turn, self.focus = false, nil, 0
 			end
 		end
@@ -175,6 +190,8 @@ local function navigate(self, action)
 		if self.shift and (action == "left" or action == "right") then
 			local step = if action == "left" then -1 else 1
 			self.shift.choice = (self.shift.choice - 1 + step) % #self.shift.options + 1
+		elseif action == "grab" or action == "highlight" then
+			bestShot(self)
 		elseif action == "watch" then
 			playBack(self)
 		elseif enter and self.shift then

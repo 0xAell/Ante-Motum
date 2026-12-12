@@ -53,8 +53,26 @@ function Fragments:warm()
 	end
 end
 
-local function acquire(self, cf, size, color, opacity)
-	if #self.spare == 0 and self.count >= cap then release(self, 1) end
+-- In a single flight three figures and two windows can break in a
+-- quarter second. Reuse dust and small transparent shards first. Large
+-- red planes survive across impacts without increasing the part budget.
+local function priority(born, size, opacity, fixed)
+	if fixed then return born end
+	local area = size.Y * size.Z
+	if opacity > 0.4 then return born + 0.07 + math.min(0.5, area * 0.25) end
+	return born + 0.08 + math.min(0.68, area * 2.65) + math.min(0.16, size.X * 0.52)
+end
+
+local function acquire(self, cf, size, color, opacity, joining)
+	if #self.spare == 0 and self.count >= cap then
+		local oldest, first = 0, math.huge
+		for i, f in self.active do
+			if f ~= joining and f.priority < first then
+				oldest, first = i, f.priority
+			end
+		end
+		release(self, oldest)
+	end
 	local part = table.remove(self.spare)
 	if not part then part = wedge() self.count += 1 end
 	part.CFrame, part.Size = cf, size
@@ -77,6 +95,7 @@ function Fragments:add(cf, size, color, velocity, spin, life, opacity, fixed)
 		speed = speed, axis = if speed > 0 then spin.Unit else Vector3.yAxis,
 		radius = math.min(0.14, size.X * 0.5), born = self.born,
 		life = life, start = 0, bounces = 0, fixed = fixed,
+		priority = priority(self.born, size, opacity or 0, fixed),
 	}
 	if not fixed then arc(self, f) end
 	table.insert(self.active, f)
@@ -86,7 +105,8 @@ end
 -- A triangular face often needs two Roblox wedges. Use one transform
 -- and one flight for the pair so the diagonal never opens in midair.
 function Fragments:join(f, cf, size, color)
-	f.mate = acquire(self, cf, size, color, f.opacity)
+	f.mate = acquire(self, cf, size, color, f.opacity, f)
+	f.priority = math.max(f.priority, priority(f.born, size, f.opacity, f.fixed))
 	f.offset = f.origin:ToObjectSpace(cf)
 end
 

@@ -628,7 +628,7 @@ tick()
 tap("left")
 tap("left")
 tap("primary")
-for index, curve in {4.45, 1, 0, 0, 0} do
+for index, curve in {4.45, 1, 0, 0, 0, 0.85} do
 	assert(session.index == index and session.mode == "play")
 	local fold, initial
 	if session.level.scene == "bindery" then
@@ -689,6 +689,136 @@ for index, curve in {4.45, 1, 0, 0, 0} do
 	tap("primary")
 end
 assert(session.mode == "title" and session.index == 1 and hud("Cover").Visible)
+-- Take the marked diagonal on the lift with a single tap. Follow with a
+-- real keyboard clear so both playback modes see the same recorded shot.
+tap("style")
+tap("left")
+tap("primary")
+assert(session.level.scene == "skyline" and session.sim.overprint and hud("Overprint").Visible)
+local city = workspace.AnteMotumScene.Skyline.City
+local girder, minute, leaf = city["Passing girder"], city["Minute hand"], city.Flysheet
+local parked = {girder.CFrame, minute.CFrame, leaf.CFrame}
+local function checkLift(pose)
+	assert(girder.CFrame == pose[1] and minute.CFrame == pose[2] and leaf.CFrame == pose[3])
+end
+keys[key.D] = true
+tick(17)
+keys[key.D] = nil
+tick(15)
+local stillLift = {girder.CFrame, minute.CFrame, leaf.CFrame}
+for i, before in parked do assert(before ~= stillLift[i]) end
+tick(8)
+checkLift(stillLift)
+press(key.R)
+tick()
+checkLift(parked)
+keys[key.D] = true
+tick(17)
+keys[key.D] = nil
+tick(15)
+mouse = V2.new(math.atan2(-session.sim.x, 9) / 0.0027, 0)
+tick()
+assert(hud("Line").Visible and hud("Aligned").Text == "3 IN LINE")
+switch(device.MouseButton1)
+press(nil)
+input.InputEnded:fire({UserInputType = active})
+tick(25)
+local activeShot = workspace.AnteMotumScene.Round
+assert(session.sim.kills == 1 and not session.sim.overprint and not hud("Overprint").Visible)
+assert(hud("Binding").Text == "HOLD SPACE TO ADVANCE")
+local wake = workspace.AnteMotumScene.Fragments.Afterlight
+local stillTrail = wake.CFrame
+tick(5)
+assert(wake.CFrame == stillTrail)
+assert(activeShot.Tip.Color.G > 0.95 and activeShot.Trace.Transparency < 0.1)
+switch(device.Keyboard)
+keys[key.Space] = true
+tick(22)
+keys[key.Space] = nil
+tick()
+assert(hud("Aligned").Text == "3 HITS" and session.sim.shotsFired == 1 and session.sim.kills == 3)
+-- Keep large pieces from each figure visible at once when the second
+-- glass pane and the last shatter exceed the fragment pool.
+local clusters, count = {0, 0, 0}, 0
+for _, shard in workspace.AnteMotumScene.Fragments:GetChildren() do
+	if shard.Name ~= "Splinter" then continue end
+	count += 1
+	if shard.Color.R > 1.6 * shard.Color.G then
+		local cluster = if shard.Position.Z > 5.5 then 1 elseif shard.Position.Z > -3.5 then 2 else 3
+		clusters[cluster] += 1
+	end
+end
+assert(count <= 320 and math.min(table.unpack(clusters)) >= 10)
+for frame = 1, 30 * 60 do
+	keyboardFrame(pilot(session, frame, 60, 1.2))
+	if session.mode ~= "play" then break end
+end
+table.clear(keys)
+if mouseHeld then
+	input.InputEnded:fire({UserInputType = device.MouseButton1})
+	mouseHeld = false
+end
+assert(session.mode == "clear", "Skyline Pulse " .. session.mode .. " after " .. session.sim.kills)
+local savedTime = session.sim.worldTime
+tick(28)
+assert(session.mode == "replay" and hud("highlight").Visible)
+switch(device.Keyboard)
+press(key.E)
+tick()
+assert(session.slow and session.feature and #session.feature.hits == 3)
+local eye, take = camera.CFrame, session.feature
+assert(math.abs(eye.Position.X - session.sim.x) > 0.5 or math.abs(eye.Position.Z - session.sim.z) > 0.5)
+for _, hit in take.hits do
+	local point = V3.new(hit.pose.x, 2.28, hit.pose.z)
+	assert(session.sim:clearView(eye.Position, point))
+	local v = eye:PointToObjectSpace(point)
+	local height = -v.Z * math.tan(math.rad(camera.FieldOfView / 2))
+	assert(math.abs(v.X) < height * 1.77 and math.abs(v.Y) < height)
+end
+tick(28)
+assert(camera.CFrame ~= eye)
+tap("pause")
+local heldFrame, heldClock = camera.CFrame, minute.CFrame
+tick(14)
+assert(session.paused and camera.CFrame == heldFrame and minute.CFrame == heldClock)
+-- Keep the same paused moment while changing the viewport. On a tall
+-- phone a broadside view would cut off both ends of the diagonal.
+for _, size in {V2.new(390, 844), V2.new(768, 1024), V2.new(1024, 768), V2.new(1920, 820), V2.new(1366, 768)} do
+	camera.ViewportSize = size
+	tick()
+	assert(session.paused and minute.CFrame == heldClock)
+	for _, hit in take.hits do
+		for _, height in {0.2, 2.28, 3.4, 4.1} do
+			local target = V3.new(hit.pose.x, height, hit.pose.z)
+			local v = camera.CFrame:PointToObjectSpace(target)
+			local half = -v.Z * math.tan(math.rad(camera.FieldOfView / 2))
+			assert(math.abs(v.X) < half * (size.X / size.Y) * 0.92 and math.abs(v.Y) < half * 0.78)
+			if height == 2.28 then assert(session.sim:clearView(camera.CFrame.Position, target)) end
+		end
+	end
+end
+tap("pause")
+switch(device.Gamepad1)
+press(key.ButtonX)
+tick()
+assert(session.mode == "replay" and not session.feature and not session.slow)
+press(key.ButtonX)
+tick()
+assert(session.feature and session.slow)
+tap("skip")
+assert(session.mode == "results" and hud("BestShot").Visible and session.sim.worldTime == savedTime)
+switch(device.Touch)
+tap("BestShot")
+assert(session.feature and session.slow)
+for _ = 1, 320 do
+	tick()
+	if session.mode == "results" then break end
+end
+assert(session.mode == "results" and session.sim.worldTime == savedTime and session.best[6] == savedTime)
+tap("primary")
+switch(device.Keyboard)
+assert(session.mode == "title" and not session.classic and session.index == 1)
+print("Skyline lift, three-hit Overprint, Best Shot camera, pause, full replay and touch playback verified")
 -- The packed place receives the same ten key presses a player would use.
 assert(hud("night").Visible and hud("Ticket").Visible)
 switch(device.Keyboard)

@@ -7,6 +7,7 @@ local muted = Color3.fromRGB(178, 184, 193)
 local vermilion = Color3.fromRGB(237, 53, 42)
 local cyan = Color3.fromRGB(142, 230, 255)
 local amber = Color3.fromRGB(255, 171, 54)
+local mint = Color3.fromRGB(111, 255, 213)
 local mono = Enum.Font.Code
 local bold = Enum.Font.GothamBold
 local display = Enum.Font.GothamBlack
@@ -96,6 +97,9 @@ local function menu(self, gui, enqueue)
 	self.ticket = action(typeArea, enqueue, "watch", 306, 274, 98, 43, Color3.fromRGB(47, 51, 57), 14)
 	self.ticket.Name = "Ticket"
 	self.watch = action(typeArea, enqueue, "watch", 231, 332, 173, 51, Color3.fromRGB(47, 51, 57), 16)
+	self.highlight = action(typeArea, enqueue, "highlight", 246, 332, 157, 51, mint, 14)
+	self.highlight.Name = "BestShot"
+	self.highlight.TextColor3 = ink
 	self.back = action(typeArea, enqueue, "menu", 0, 332, 207, 51, Color3.fromRGB(47, 51, 57), 16)
 	self.keypad = box(typeArea, "Keypad", ink, at(-4, 0), at(412, 472))
 	self.keypad.ZIndex = 2
@@ -132,7 +136,7 @@ local function film(self, gui, enqueue)
 	self.track = box(self.foot, "Track", Color3.fromRGB(75, 81, 88), at(0, 0), UDim2.new(1, 0, 0, 3))
 	self.progress = box(self.track, "Elapsed", vermilion, at(0, 0), at(0, 3))
 	self.buttons, self.cuts = {}, {}
-	for _, name in {"previous", "pause", "next", "speed", "skip"} do
+	for _, name in {"previous", "pause", "next", "speed", "highlight", "skip"} do
 		local button = action(self.foot, enqueue, name, 0, 0, 72, 40, ink, 14)
 		button.Font = mono
 		table.insert(self.buttons, button)
@@ -141,29 +145,34 @@ end
 
 local function showFilm(self, size, device, run)
 	local tape = run.tape
-	local length = math.max(0.001, tape.duration - tape.startTime)
+	local start = if run.feature then run.feature.start else tape.startTime
+	local stop = if run.feature then run.feature.finish else tape.duration
+	local length = math.max(0.001, stop - start)
+	local progress = math.clamp((tape.time - start) / length, 0, 1)
 	local compact = size.X < 720
 	local touch, pad = device == "touch", device == "gamepad"
-	local title = if run.review then "LAST HIT" else "REPLAY"
+	local title = if run.feature then "BEST SHOT" elseif run.review then "LAST HIT" else "REPLAY"
 	local detail = if run.review then string.upper(run.sim.loss) else string.upper(self.level.title)
+	if run.feature and #run.feature.hits > 1 then detail = string.format("%d IN LINE", #run.feature.hits) end
 	self.filmTitle.Text = if size.X < 485 then title else title .. "   /   " .. detail
 	self.filmTitle.Position = UDim2.new(if size.X < 485 then 0.65 else 0.5, -112, 0, 0)
 	self.timecode.Visible = not compact
 	if not compact then
 		local rate = if run.paused then "PAUSED" elseif run.slow then "0.25x"
 			elseif run.review and run.focus > 0 then "0.28x" else "1x"
-		self.timecode.Text = string.format("%s    %05.2f / %05.2f", rate, tape.time - tape.startTime, length)
+		self.timecode.Text = string.format("%s    %05.2f / %05.2f", rate, tape.time - start, length)
 	end
-	self.progress.Size = UDim2.new(tape:progress(), 0, 0, 3)
-	if self.lastMarks ~= tape.marks then
-		self.lastMarks = tape.marks
+	self.progress.Size = UDim2.new(progress, 0, 0, 3)
+	local marks = if run.feature then run.feature.marks else tape.marks
+	if self.lastMarks ~= marks then
+		self.lastMarks = marks
 		for _, pip in self.cuts do pip:Destroy() end
 		table.clear(self.cuts)
-		for _, cut in tape.marks do
-			local color = if cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
+		for _, cut in marks do
+			local color = if cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
 				elseif cut.kind == "clash" or cut.kind == "return" or cut.kind == "fold" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
-			local fraction = (cut.time - tape.startTime) / length
+			local fraction = (cut.time - start) / length
 			pip.Position = UDim2.new(fraction, 5 - fraction * 10, 0, 1)
 			table.insert(self.cuts, pip)
 		end
@@ -179,15 +188,23 @@ local function showFilm(self, size, device, run)
 	else
 		texts = {"‹  PREV", "SPACE  " .. play, "NEXT  ›", "V  " .. speed, "CLICK  SKIP"}
 	end
+	local slots = if tape.feature then 6 else 5
+	if tape.feature then
+		local key = if touch or compact then "" elseif pad then "X  " else "E  "
+		table.insert(texts, 5, key .. (if run.feature then "FULL" else "BEST"))
+	end
 	local height = if touch then 44 else 35
 	self.foot.Size = UDim2.new(1, 0, 0, height + (if touch then 34 else 22))
 	for i, button in self.buttons do
-		local highlighted = (i == 2 and run.paused) or (i == 4 and run.slow)
-		button.Text, button.TextSize = texts[i], if size.X < 400 then 12 else 14
+		button.Visible = i ~= 5 or tape.feature ~= nil
+		if not button.Visible then continue end
+		local index = if i == 6 then slots else i
+		local highlighted = (i == 2 and run.paused) or (i == 4 and run.slow) or (i == 5 and run.feature)
+		button.Text, button.TextSize = texts[index], if size.X < 400 then 12 else 14
 		button.TextColor3 = if highlighted then ink else stock
 		button.BackgroundColor3 = if highlighted then stock else Color3.fromRGB(36, 40, 46)
-		button.Position = UDim2.new(0.5, (i - 3.5) * width / 5 + 2, 0, 12)
-		button.Size = at(width / 5 - 4, height)
+		button.Position = UDim2.new(0.5, (index - 1 - slots / 2) * width / slots + 2, 0, 12)
+		button.Size = at(width / slots - 4, height)
 	end
 end
 
@@ -214,6 +231,11 @@ local function sights(self, gui)
 	self.hint = box(self.sight, "Action", ink, at(-89, 30), at(178, 26), 0.12)
 	self.hintText = label(self.hint, "Binding", 0, 0, 178, 26, 14, mono, stock)
 	self.hintText.TextXAlignment = Enum.TextXAlignment.Center
+	if self.level.volley then
+		self.beacon = box(self.sight, "Line", ink, at(-39, -53), at(78, 20), 0.06)
+		self.aligned = label(self.beacon, "Aligned", 0, 0, 78, 20, 13, mono, mint)
+		self.aligned.TextXAlignment = Enum.TextXAlignment.Center
+	end
 	self.danger = box(gui, "Incoming", ink, at(0, 0), at(20, 14), 1)
 	self.danger.AnchorPoint = center
 	for _, side in { -1, 1 } do
@@ -324,6 +346,9 @@ function Hud.new(level, guiParent, enqueue)
 			self.streak[i] = mark(self.ammo, "Streak", muted, 68 + i * 6, 14, 3, 9, 0)
 		end
 		self.count.TextXAlignment = Enum.TextXAlignment.Right
+		self.prime = box(self.ammo, "Overprint", mint, at(0, -25), at(166, 23))
+		self.ready = label(self.prime, "Ready", 0, 0, 166, 23, 13, mono, ink)
+		self.ready.TextXAlignment = Enum.TextXAlignment.Center
 		self.charge = box(self.ammo, "Charge time", cyan, at(0, 51), at(0, 3))
 		local cells = if level.plate == 3 then 12 else 8
 		for i = 1, cells do
@@ -430,7 +455,14 @@ local function showMenu(self, size, run, device)
 	self.roomName.Visible = title or choosing
 	self.roomName.TextSize = if choosing then 17 else 22
 	self.second.Position = at(-5, if choosing then 118 else 138)
-	self.back.Position, self.watch.Position = at(0, if choosing then 263 else 332), at(231, if choosing then 263 else 332)
+	local row = if choosing then 263 else 332
+	local best = run.mode == "results" and run.tape.feature ~= nil
+	self.highlight.Visible = best
+	self.highlight.Text = (if gamepad then "X   " elseif device == "touch" then "" else "E   ") .. "BEST SHOT"
+	self.highlight.Position = at(246, row)
+	self.back.Position, self.watch.Position = at(0, row), at(if best then 115 else 231, row)
+	self.back.Size, self.watch.Size = at(if best then 110 else 207, 51), at(if best then 126 else 173, 51)
+	self.back.TextSize, self.watch.TextSize = if best then 13 else 16, if best then 13 else 16
 	self.night.Visible = title and run.night ~= nil
 	self.ticket.Visible = self.night.Visible
 	self.ticket.Text = if gamepad then "LB CODE" elseif device == "touch" then "CODE" else "V CODE"
@@ -478,7 +510,9 @@ local function showMenu(self, size, run, device)
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
 		self.first.Text, self.second.Text = "ROOM", "CLEAR"
-		local report = if run.level.volley then string.format("%d shots    /    %d streak    /    %d banks",
+		local report = if run.sim.longestLine >= 2 then string.format("%d shots   /   %d streak   /   %d in line",
+			run.sim.shotsFired, run.sim.precision.best, run.sim.longestLine)
+			elseif run.level.volley then string.format("%d shots    /    %d streak    /    %d banks",
 			run.sim.shotsFired, run.sim.precision.best, run.sim.banks)
 			else string.format("%d shattered   /   %d returned   /   %d blocked", run.sim.kills, run.sim.returns, run.sim.clashes)
 		self.description.Text = string.format("%.2fs    /    Best %.2fs\n%s", run.sim.worldTime, run.best[run.index], report)
@@ -526,8 +560,14 @@ local function hintText(sim, device, target, counter, strike)
 	end
 	if sim.phase == "exit" then return if sim.level.gates then "WALK INTO A DOOR" else "REACH THE EXIT" end
 	if sim.level.volley then
-		if sim.arrivals and sim.clock == 0 then
-			return if touch then "HOLD FLOW TO ADVANCE" elseif gamepad then "HOLD A TO ADVANCE" else "HOLD SPACE TO ADVANCE"
+		if sim.clock == 0 then
+			local hanging = false
+			for _, shot in sim.shots do
+				if shot.overprint then hanging = true break end
+			end
+			if hanging or sim.arrivals then
+				return if touch then "HOLD FLOW TO ADVANCE" elseif gamepad then "HOLD A TO ADVANCE" else "HOLD SPACE TO ADVANCE"
+			end
 		end
 		if sim.ammo == 0 then return "RECHARGING" end
 		return ""
@@ -549,8 +589,16 @@ local function hintText(sim, device, target, counter, strike)
 	return ""
 end
 
-local function tutorial(run, device)
+local function tutorial(run, device, count)
 	if run.level.volley then
+		if run.level.scene == "skyline" and run.sim.overprint and run.sim.weapon == "pulse" then
+			if count >= 2 then
+				local flow = if device == "touch" then "Flow" elseif device == "gamepad" then "A" else "Space"
+				return "Tap fire once. Hold " .. flow .. " to let the shot travel.\nOverprint passes through figures and halos."
+			end
+			local side = if run.level.mirror then "left" else "right"
+			return "Step " .. side .. " and aim at the nearest figure.\nLine up all three for Overprint."
+		end
 		local keys = if device == "gamepad" then "Hold RT   /   X Prism   /   LT Bank"
 			elseif device == "touch" then "Hold Fire. Tap Prism or Bank to switch."
 			else "Hold click   /   E Prism   /   Q Bank"
@@ -579,7 +627,7 @@ local function tutorial(run, device)
 	return run.level.prompt .. "\n" .. keys
 end
 
-function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots)
+function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line)
 	local size = camera.ViewportSize
 	local active, touch = run.mode == "play", device == "touch"
 	local result = run.mode == "results" or run.mode == "dead"
@@ -609,7 +657,19 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.ammo.Position = UDim2.new(1, -21, 1, if touch then -177 else -21)
 	self.weapon.Text = string.upper(sim.weapon)
 	if self.count then
-		local color = if sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
+		local charged = sim.overprint and sim.weapon == "pulse"
+		local color = if charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
+		self.prime.Visible = sim.overprint
+		self.prime.BackgroundColor3 = if charged then mint else stock
+		local key = if sim.weapon == "prism" then (if touch then "PRISM" elseif device == "gamepad" then "X" else "E")
+			else (if touch then "BANK" elseif device == "gamepad" then "LT" else "Q")
+		self.ready.Text = if charged then "OVERPRINT   READY" else key .. "   /   OVERPRINT"
+		self.beacon.Visible = count >= 2 or line >= 2
+		if self.beacon.Visible then
+			self.aligned.Text = if count >= 2 then string.format("%d IN LINE", count) else string.format("%d HITS", line)
+			self.beacon.BackgroundColor3 = if count >= 2 then ink else mint
+			self.aligned.TextColor3 = if count >= 2 then mint else ink
+		end
 		local p = sim.precision
 		local streak = if p.flash > 0 then 4 else p.streak % 4
 		for i, bar in self.streak do
@@ -643,8 +703,8 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	for i, tick in self.ticks do
 		local a = (i - 1) * math.pi / 2
 		local distance = 8 + math.min(14, sim.recovery * 40)
-		tick.Visible = sim.recovery > 0.005 or counter ~= nil
-		tick.BackgroundColor3 = if counter then cyan else ink
+		tick.Visible = sim.recovery > 0.005 or counter ~= nil or count > 0
+		tick.BackgroundColor3 = if counter then cyan elseif count > 1 then Color3.fromRGB(0, 91, 86) else ink
 		tick.Position = at(math.cos(a) * distance, math.sin(a) * distance)
 	end
 	local aimDirection = incoming(sim, camera, camera.CFrame.Position)
@@ -682,7 +742,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.lesson.Size = at(width, 62)
 		self.help.Size = at(width - 16, 62)
 		self.help.TextSize = if width < 440 then 12 else 15
-		self.help.Text = tutorial(run, device)
+		self.help.Text = tutorial(run, device, count)
 	end
 end
 

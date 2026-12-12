@@ -2,6 +2,7 @@ local Room = require(script.Parent:WaitForChild("Room"))
 local Art = require(script.Parent:WaitForChild("Art"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Fragments = require(script.Parent:WaitForChild("Fragments"))
+local Angle = require(script.Parent:WaitForChild("Angle"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 
 local Presentation = {}
@@ -11,6 +12,8 @@ local ink = Color3.fromRGB(22, 23, 22)
 local scarlet = Color3.fromRGB(255, 53, 29)
 local ivory = Color3.fromRGB(255, 237, 197)
 local ice = Color3.fromRGB(112, 224, 255)
+local mint = Color3.fromRGB(80, 255, 201)
+local teal = Color3.fromRGB(7, 143, 128)
 local amber = Color3.fromRGB(255, 171, 54)
 local glass = {
 	Color3.fromRGB(147, 9, 19), Color3.fromRGB(204, 21, 30),
@@ -78,11 +81,14 @@ local function reset(self)
 	self.debris:reset()
 	self.fx:ClearAllChildren()
 	table.clear(self.flares)
+	table.clear(self.wakes)
 	self.audio:reset()
 	self.kick, self.kickVelocity = 0, 0
 	self.reaction, self.coolHit, self.connected = 0, false, false
+	self.lineCount, self.lineAge = 0, 0
 	self.punch, self.grab, self.hit, self.flash, self.stop = 0, 0, 0, 0, 0
 	self.time = -1
+	self.angle = nil
 	self.walk = 0
 	self.fold = 0
 	self.gait = 0
@@ -105,11 +111,12 @@ function Presentation.new(level, guiParent, enqueue)
 	local self = setmetatable({
 		folder = folder, fx = fx, level = level, world = Room.build(level, folder), hands = Art.hands(folder),
 		hud = Hud.new(level, guiParent, enqueue), audio = Audio.new(folder), rng = Random.new(407),
-		actors = {}, shots = {}, drops = {}, flares = {}, launches = {},
+		actors = {}, shots = {}, drops = {}, flares = {}, wakes = {}, launches = {},
 		rigs = {sidearm = {}, prism = {}},
 		roundPool = {[true] = {}, [false] = {}},
 	}, Presentation)
 	self.debris = Fragments.new(level, fx, self.audio)
+	self.audio.skyline = level.scene == "skyline"
 	reset(self)
 	return self
 end
@@ -139,6 +146,32 @@ local function impact(self, event, colors, amount)
 	end
 end
 
+-- The wake stops at each contact and never extends back to the eye.
+-- Hold it on the room clock so a frozen shot still shows its path.
+local function wake(self, event, basis)
+	if not event.wake or event.wake < 0.1 then return end
+	if #self.wakes >= 12 then table.remove(self.wakes, 1).part:Destroy() end
+	local item = part(self.fx, "Part", "Afterlight", teal, Vector3.one)
+	table.insert(self.wakes, {part = item, born = event.time, basis = basis, span = event.wake})
+end
+
+local function expose(self, time)
+	for i = #self.wakes, 1, -1 do
+		local trail = self.wakes[i]
+		local t = math.max(0, time - trail.born) / 0.38
+		if t >= 1 then
+			trail.part:Destroy()
+			table.remove(self.wakes, i)
+		else
+			local span = trail.span * (1 - 0.58*t*t)
+			local thickness = 0.018 + 0.034 * (1 - t)
+			trail.part.Size = Vector3.new(thickness, thickness, span)
+			trail.part.CFrame = trail.basis * CFrame.new(0, 0, span / 2)
+			trail.part.Transparency = 0.22 + 0.78*t
+		end
+	end
+end
+
 -- The break travels out from the actual contact. Plates near it separate
 -- first. The far side keeps the pose for a few more ticks of world time.
 local function shatter(self, event)
@@ -150,9 +183,10 @@ local function shatter(self, event)
 	local center = Vector3.new(event.x, event.y, event.z)
 	local direction = Vector3.new(event.dx, event.dy, event.dz)
 	local basis = look(center, direction)
+	wake(self, event, basis)
 	-- Local randomness makes a replay jump independent of earlier breaks.
 	local rng = Random.new(3151 + event.id * 97)
-	local power = if event.returned then 1.32 elseif event.melee then 1.13 else 1
+	local power = if event.line then 1.38 elseif event.returned then 1.32 elseif event.melee then 1.13 else 1
 	local face = 0
 	rig:fracture(function(cf, size, color, mate, otherSize)
 		local offset = (if mate then cf.Position:Lerp(mate.Position, 0.5) else cf.Position) - center
@@ -168,7 +202,7 @@ local function shatter(self, event)
 		if mate then debris:join(fragment, mate, otherSize, color) end
 		face += 1
 		if charge > 0.46 and face % 4 == 1 then
-			fragment.tint, fragment.hot = color, if event.returned then ice else amber
+			fragment.tint, fragment.hot = color, if event.line then mint elseif event.returned then ice else amber
 		end
 	end)
 	if not self.actors[event.id] then releaseRig(self, actor) end
@@ -344,11 +378,19 @@ local function poseShot(shot, round, actual)
 	local cf = look(point(0), dir)
 	for i, offset in shot.offsets do shot.frames[i] = cf * offset end
 	workspace:BulkMoveTo(shot.parts, shot.frames, Enum.BulkMoveMode.FireCFrameChanged)
-	local reach = if round.hostile then 6.5 else 5.75
+	local reach = if round.overprint then 20 elseif round.hostile then 7.8 else 5.75
 	local a, b, c = point(0.21), point(reach * 0.33), point(reach * 0.68)
-	local color = if round.hostile then scarlet elseif round.gun == "bank" then amber
+	local color = if round.overprint then teal elseif round.hostile then scarlet elseif round.gun == "bank" then amber
 		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
+	if round.overprint then
+		shot.tip.Color, shot.trail.Color = mint, mint
+		streak(shot.trail, a, b, 0.138, 0.06)
+		streak(shot.tail, b, c, 0.092, 0.19)
+		streak(shot.thread, c, point(reach), 0.046, 0.39)
+		return
+	end
+	shot.tip.Color = ivory
 	streak(shot.trail, a, b, 0.095, if round.hostile then 0.15 else 0.33)
 	streak(shot.tail, b, c, 0.048, 0.49)
 	streak(shot.thread, c, point(reach), 0.024, 0.66)
@@ -444,6 +486,15 @@ local function fire(self, event)
 	self.shots[event.id] = shot
 	if event.side then return end
 	local split = event.gun == "prism"
+	if event.overprint then
+		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81, 0.076, mint)
+		self.kickVelocity = 58
+		self.audio:note("knock", muzzle, 0.78, 0.37, 0.19, -0.34)
+		self.audio:note("crack", muzzle, 1.38, 0.70, 0.17, -0.46)
+		self.audio:note("air", muzzle, 2.30, 0.31, 0.26, -1.4)
+		self.audio:note("ring", muzzle, 3.31, 0.26, 0.21, -0.55, 0.029)
+		return
+	end
 	local edge = if event.hostile then scarlet elseif split or event.gun == "pulse" then ice else amber
 	burst(self, muzzle + direction * 0.19, direction, ivory, if event.hostile then 0.84 elseif split then 0.62 else 0.51, 0.058, edge)
 	if not event.hostile then
@@ -485,6 +536,8 @@ local function process(self, event)
 		self.audio:note("ring", position, if event.gun == "bank" then 1.4 elseif event.gun == "prism" then 2 else 2.6, 0.18, 0.13, -0.26)
 	elseif kind == "charged" then
 		self.audio:note("glass", position, 2.82, 0.105, 0.12, -0.42)
+	elseif kind == "prime" then
+		self.audio:note("ring", position, 1.35, 0.21, 0.24, 0.72, 0.12)
 	elseif kind == "streak" then
 		self.audio:note("ring", position, 1.88, 0.3, 0.16, 0.05)
 		self.audio:note("ring", position, 2.82, 0.25, 0.18, 0.09, 0.065)
@@ -558,14 +611,19 @@ local function process(self, event)
 	elseif kind == "kill" then
 		shatter(self, event)
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
-		local edge = if event.crossfire or event.banked then amber elseif event.returned then ice else scarlet
+		local edge = if event.line then mint elseif event.crossfire or event.banked then amber elseif event.returned then ice else scarlet
 		burst(self, position, back, ivory, if event.melee then 0.47 else 0.72, 0.062, edge)
 		if event.crossfire then
 			self.audio:note("ring", position, 1.78, 0.28, 0.23, 0.6)
 		else
 			self.hit, self.stop = 0.15, math.max(self.stop, if self.level.volley and not event.banked then 0.022 else 0.035)
-			self.coolHit = event.returned == true or event.banked == true
+			self.coolHit = event.returned == true or event.banked == true or event.line ~= nil
 			self.flash = math.max(self.flash, 0.10)
+			if event.line then
+				self.lineCount, self.lineAge = event.line, 0.62
+				self.stop = math.max(self.stop, if event.line >= 2 then 0.047 else 0.03)
+				self.audio:note("tone", position, 1.12 * 2^(math.min(event.line - 1, 4) * 0.33), 0.43, 0.34, -0.045)
+			end
 		end
 		self.audio:note("knock", position, 1.65, 0.47, 0.095, -0.4)
 		self.audio:note("glass", position, 1.42, 0.5, 0.22, -0.48)
@@ -694,6 +752,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.punch = math.max(0, self.punch - elapsed * 5.9)
 	self.grab = math.max(0, self.grab - elapsed * 4.9)
 	self.hit = math.max(0, self.hit - elapsed)
+	self.lineAge = math.max(0, self.lineAge - elapsed)
 	self.landing = math.min(1, self.landing + elapsed)
 	self.reaction *= math.exp(-elapsed * 24)
 	self.fold *= math.exp(-elapsed * 19)
@@ -725,6 +784,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	end
 	if self.time ~= renderTime or #events > 0 then
 		self.debris:render(renderTime, events[1] and events[1].kind == "reset")
+		expose(self, renderTime)
 		syncScene(self, sim)
 	end
 	self.time = renderTime
@@ -750,7 +810,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		-- Frame the first figure against the room. Portrait layouts put the title below the subject.
 		local entry, spawn = self.level.waves[1][1], self.level.spawn
 		local portrait = aspect < 0.92
-		local orbit = ({0.47, -0.36, 0.69, -0.53, 0.43})[run.index] + 0.075 * math.sin(run.age * 0.43)
+		local orbit = ({0.47, -0.36, 0.69, -0.53, 0.43, -0.55})[run.index] + 0.075 * math.sin(run.age * 0.43)
 		local toSpawn = math.atan2(spawn.x - entry.x, spawn.z - entry.z)
 		local radius = (if portrait then 5.2 else 4.29) + math.exp(-run.age * 2) * 0.5
 		local center = Vector3.new(entry.x, if portrait then 1.37 else 2.13, entry.z)
@@ -779,6 +839,15 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		gripView = if sim.aimYaw then CFrame.new(eye) * CFrame.Angles(0, -aimYaw, 0) * CFrame.Angles(aimPitch, 0, 0) * roll else view
 		camera.FieldOfView = 76 + self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 + self.lift * 1.8
 			- run.focus * 7 + self.fold * 6
+	end
+	if run.feature then
+		if not self.angle or self.angle.take ~= run.feature or self.angle.aspect ~= aspect then
+			self.angle = Angle.plan(run.sim, run.feature, aspect)
+		end
+		if self.angle then
+			view, camera.FieldOfView = Angle.sample(self.angle, run.tape.time)
+			eye, gripView = view.Position, CFrame.new(0, -30, 0)
+		end
 	end
 	camera.CFrame = view
 	camera.Focus = view * CFrame.new(0, 0, -12)
@@ -813,14 +882,17 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 	end
 	local hands = gripView * sway
-	self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift, sim.ammo == 0)
+	self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
+		sim.ammo == 0, sim.overprint)
 	self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
 	local aim = { x = dir.X, y = dir.Y, z = dir.Z }
 	bankGuide(self, if playing and sim.weapon == "bank" then sim:bankPath(aim) else nil)
 	local target = if playing then sim:grabTarget(aim) else nil
 	local counter = playing and sim:returnTarget(aim)
 	local strike = playing and sim.weapon == "fists" and sim.recovery == 0 and sim:strikeTarget(aim)
-	self.hud:update(sim, camera, device, run, self.hit, self.flash, target, counter, strike, self.coolHit, self.shots)
+	local count = if playing and sim.overprint then sim:lineCount(aim) else 0
+	self.hud:update(sim, camera, device, run, self.hit, self.flash, target, counter, strike, self.coolHit,
+		self.shots, count, if self.lineAge > 0 then self.lineCount else 0)
 end
 
 function Presentation:destroy()

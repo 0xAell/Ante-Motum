@@ -171,4 +171,39 @@ local flyleaf: Level = {
 	},
 }
 
-return { gallery, press, lightwell, eclipse, flyleaf }
+-- A freight lift on the outside of the printworks. From the brass
+-- diamond (4, 19), all three opening figures lie on the same diagonal.
+local skyline: Level = {
+	title = "Skyline",
+	scene = "skyline",
+	prompt = "Grab the first pickup. The center aisle stays open.",
+	bounds = { minX = -15, maxX = 15, minZ = -26, maxZ = 23 },
+	spawn = { x = 0, z = 19, yaw = 0 },
+	exit = { x = 0, z = -23.5 },
+	walls = {
+		{ x = -8, z = 12, w = 6, d = 2, h = 2.25, finish = "case" },
+		{ x = 9, z = 10, w = 4, d = 4, h = 5.25, finish = "case" },
+		{ x = -11, z = 1, w = 3.5, d = 5, h = 5.1, finish = "case" },
+		{ x = 5, z = -1, w = 6, d = 2, h = 2.2, finish = "case" },
+		{ x = 0, z = -9, w = 3.4, d = 4.6, h = 4.85, finish = "case" },
+		{ x = -7, z = -16, w = 7, d = 2, h = 2.35, finish = "case" },
+		{ x = 9.5, z = -14, w = 4, d = 4, h = 5.4, finish = "case" },
+	},
+	panes = {
+		{ x = -2, z = 5.5, w = 7.5, d = 0.08, h = 4.8 },
+		{ x = -6, z = -3.5, w = 7.2, d = 0.08, h = 4.8 },
+		{ x = 8.25, z = -6.7, w = 12.9, d = 0.08, h = 5.4 },
+	},
+	drops = {
+		{ x = 0, z = 17.4, gun = "pistol", ammo = 4 },
+		{ x = 8.6, z = -9, gun = "prism", ammo = 2 },
+	},
+	waves = {
+		{ { x = 0, z = 10, gun = "pistol" }, { x = -4, z = 1 }, { x = -8, z = -8, gun = "prism" } },
+		{ { x = 11.5, z = 4, gun = "prism" }, { x = 6, z = -11 }, { x = 0, z = 14 }, { x = -12, z = -9 } },
+		{ { x = -12.5, z = -21, gun = "pistol" }, { x = 12, z = -20, gun = "prism" },
+			{ x = 0, z = -17 }, { x = -13, z = 16 }, { x = 11, z = 18 } },
+	},
+}
+
+return { gallery, press, lightwell, eclipse, flyleaf, skyline }

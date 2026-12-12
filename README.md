@@ -18,11 +18,21 @@ Each pattern draws on the same eight cells. An empty emitter refills in 0.58 sec
 
 The four small bars beside the pattern name track consecutive hits. Every fourth hit refills the emitter and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
 
+### Overprint
+
+Intercept a red shot or land four consecutive hits to store one Overprint. The next Pulse fires it for one cell. Hold fire to spend it immediately, or release the trigger and look for a better angle. You can keep the charge while using Prism or Bank. Select that pattern again to return to Pulse.
+
+Two pale fins open around the mint light. When the sight says **3 IN LINE**, one shot can reach all three figures in their current poses. It passes through halos, glass, figures and incoming shots. Solid cover stops it. A long shot can hang between hits. Hold Flow or move to let it continue.
+
+In Night Shift the first figure in a line earns 200 points, the second 300, the third 400 and so on, before multipliers. The whole line counts as one hit toward the next charge. Extra charges do not stack. Skyline opens with one ready.
+
+**Try it in Skyline.** From the title press left once, then enter. Step right and turn left toward the nearest figure. When all three line up, tap fire once. Stand still after the first break, then hold Flow. After clearing the room, choose **Best Shot** to see the flight from the side.
+
 ## Night Shift
 
 Press **N** on the title screen for an endless run. Your first room is **Loom**. Press **F** to mark the floor, fire through the glass, jump toward the gold seal and press **F** again to return. Only you move back. Everything you set in motion stays in play. A figure standing on the mark blocks the return. Pressing F near the mark cancels it for free.
 
-Each chapter takes you through five different rooms drawn from six spaces. The layout, roles, cover heights and wave order depend on your route. Clear the floor, then walk into one of the two doors. The sign tells you the destination and rule. The amber door doubles points in the next room. Your selected pattern carries through a chapter and each room starts fully charged.
+Each chapter takes you through five different rooms drawn from seven spaces. The layout, roles, cover heights and wave order depend on your route. Clear the floor, then walk into one of the two doors. The sign tells you the destination and rule. The amber door doubles points in the next room. Your selected pattern carries through a chapter and each room starts with full energy.
 
 | Blue door | Amber door · double points |
 | --- | --- |
@@ -44,7 +54,7 @@ Pick a room with the arrows, then enter. Clear three waves and cross the illumin
 
 Watch for the **amber glint** and a short chime. The figure has fixed its aim. Step sideways, duck or shoot the incoming red projectile. Another red figure can intercept it too.
 
-Press **Z** on the title screen to switch the five individual rooms to **Classic**. These rooms start empty-handed and keep the original pickup, throw and melee mechanics. Best times are tracked separately. Night Shift always uses Pulse.
+Press **Z** on the title screen to switch the six individual rooms to **Classic**. These rooms start empty-handed and keep the original pickup, throw and melee mechanics. Best times are tracked separately. Night Shift always uses Pulse.
 
 **Duck** to get below a shot or behind a low bench. Changing height moves the clock. Stay still once you're low and time stops again. Duck at a run to slide, then keep holding to walk low. The next attack will adjust to your height.
 
@@ -56,6 +66,8 @@ A hit ends the attempt. Restart immediately or choose **Last Hit** to see the la
 
 During playback, jump between the diamonds on the timeline. White marks show hits, amber marks show crossfire, rebounds and halo breaks, and blue marks show returns, Folds and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
 
+Mint diamonds mark Overprint hits. **Best Shot** plays a short side view at quarter speed from a successful recording. The camera favors the longest line of figures, then rebounds and returns. Each diamond in this view marks one hit from that flight. Choose **Full** to restart the complete first-person replay, or use the arrows to leave the side view at a nearby impact.
+
 | Room | Opening move |
 | --- | --- |
 | Counterproof | Hold fire through the first halo, then turn left to continue the chain. |
@@ -63,6 +75,7 @@ During playback, jump between the diamonds on the timeline. White marks show hit
 | Lightwell | Pick Prism. Hold Flow until the center figure fires, then freeze the room and intercept the shot. |
 | Totality | Pick Bank and look at the inside of the right pillar. Find a cyan path through the glass to the center figure. |
 | Flyleaf | Run toward the first chevron and jump. Stop over the table to line up a shot, then move through the pane. Both side aisles are open if you stay on foot. |
+| Skyline | Step toward the brass diamond on your right. Aim back at the nearest figure for one Overprint through two windows and three figures. |
 
 ## Controls
 
@@ -87,6 +100,8 @@ During playback, jump between the diamonds on the timeline. White marks show hit
 | Restart | R | Y | Retry |
 | Room selection | M | B | Menu |
 | Review a loss or replay a clear | V | LB | Last Hit or Replay |
+| Best Shot after a clear or during replay | E | X | Best Shot or Best |
+| Return from Best Shot to the full replay | E | X | Full |
 | Pause or resume playback | Space | A | Pause or Play |
 | Jump to the previous or next impact | Left / right arrows | D-pad left / right | Prev / Next |
 | Toggle quarter speed | V | LB | 0.25x / Auto / 1x |
@@ -97,7 +112,7 @@ Download **Ante-Motum** from a successful [Build and test run](https://github.co
 
 For a headless build run `python3 tools/check.py` from the repository root. It checks the pinned downloads, compiles the scripts, analyzes shared code, runs the combat and campaign tests and verifies the scripts inside the place.
 
-The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all five rooms and play back each run. Other checks cover touch, gamepad, retries, effects, joints, wave entrances, audio cues and replay controls. Rendering, sound quality and performance still need a Roblox playtest.
+The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all six rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
 The normal suite also drives 16 consecutive Night Shift rooms with shooting alone. Run `luau tests/shift.luau -a endurance` for a longer test. It plays until successful rooms total at least 61 minutes on the simulation clock, checking routes, retries, perks and chapter codes along the way. Shot totals cover successful rooms only. This measures continuity. Human playtime will vary.
 
@@ -105,9 +120,10 @@ For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and 
 
 ## Source
 
-- `src/shared/Levels.luau` defines the five individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
+- `src/shared/Levels.luau` defines the six individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
 - `src/client/` builds the rooms, articulated figures and effects from Roblox primitives. The client runs its own encounter and shapes spatial audio and a movement-driven score from engine sounds.
 - `src/shared/Flight.luau` predicts where fragments will land. `src/client/Fragments.luau` reuses up to 320 wedges and samples each flight on the room clock, including during replay.
-- `tests/` covers combat, timing, controls and replay transitions. Scripted inputs clear all five rooms at 30, 60 and 144 Hz. Jump tests cover takeoff, suspension, passing shots, standing on cover and landing at 20–240 Hz.
+- `src/client/Angle.luau` checks potential replay camera positions against room bounds, cover and the recorded contact poses. `Skyline.luau` builds the freight lift and samples its scenery at the current room time.
+- `tests/` covers combat, timing, controls and replay transitions. Scripted inputs clear all six rooms in each mode at 30, 60 and 144 Hz. Jump tests cover takeoff, suspension, passing shots, standing on cover and landing at 20–240 Hz.
 
 For live editing, run `rojo serve` at the root and connect the Studio plugin.

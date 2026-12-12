@@ -1,0 +1,107 @@
+-- Frame a shot from beside its actual flight. Choose a short, continuous
+-- camera track once per playback. No raycasts against decorative geometry.
+local Angle = {}
+local V, up = Vector3.new, Vector3.yAxis
+
+local function inside(level, eye)
+	local b = level.bounds
+	if eye.X < b.minX + 0.85 or eye.X > b.maxX - 0.85
+		or eye.Z < b.minZ + 0.85 or eye.Z > b.maxZ - 0.85 then return false end
+	for _, wall in level.walls do
+		if eye.Y < wall.h + 0.48 and math.abs(eye.X - wall.x) < wall.w * 0.5 + 0.48
+			and math.abs(eye.Z - wall.z) < wall.d * 0.5 + 0.48 then return false end
+	end
+	return true
+end
+
+local function frame(shot)
+	local pose = shot.pose
+	return V(pose.x, 2.28, pose.z)
+end
+
+-- The most tightly framed track that sees the whole line wins. Head and
+-- torso visibility outweigh camera height, lens and preferred direction.
+function Angle.plan(sim, take, aspect)
+	local hits = take.hits
+	local first, last = frame(hits[1]), frame(hits[#hits])
+	local center = (first + last) * 0.5
+	local axis = last - first
+	local length = axis.Magnitude
+	if length < 0.05 then axis = V(hits[1].dx, 0, hits[1].dz) end
+	axis = if axis.Magnitude < 0.05 then -Vector3.zAxis else axis.Unit
+	local side = axis:Cross(up)
+	local track = math.clamp(length * 0.126, 1.15, 2.67)
+	local lead = math.min(0.66, length * 0.046)
+	local best, bestCost = nil, math.huge
+	local function try(radius, alpha, height, pan)
+		local normal = side * math.cos(alpha) + axis * math.sin(alpha)
+		local walk = (axis * math.cos(alpha) - side * math.sin(alpha)) * (pan * track)
+		local mid = center + normal * radius + up * height
+		local a, b = mid - walk * 0.5, mid + walk * 0.5
+		if not inside(sim.level, a) or not inside(sim.level, mid) or not inside(sim.level, b)
+			or not sim:clearView(a, b) then return end
+		local cost = math.abs(math.sin(alpha) + 0.21) * (if length > 1 then 7 else 3)
+			+ math.abs(height - 0.72) * 0.47 + (if pan == 0 then 5 else 0)
+		local tangent, separation = 0, math.huge
+		for _, delta in {-0.5, 0, 0.5} do
+			local eye = mid + walk * delta
+			local view = CFrame.lookAt(eye, center + axis * (delta * lead))
+			local lastX
+			for _, hit in hits do
+				local point = frame(hit)
+				if not sim:clearView(eye, point) then cost += 150 end
+				if not sim:clearView(eye, point + up * 1.22) then cost += 80 end
+				if not sim:clearView(eye, point - up * 1.4) then cost += 6 end
+				local p = view:PointToObjectSpace(point)
+				if p.Z >= -1 then return end
+				local x = p.X / -p.Z
+				if lastX then separation = math.min(separation, math.abs(x - lastX)) end
+				lastX = x
+				tangent = math.max(tangent, (math.abs(p.X) + 1.4) / (-p.Z * 0.86 * aspect),
+					(math.abs(p.Y) + 2.67) / (-p.Z * 0.76))
+			end
+		end
+		local angle = math.deg(2 * math.atan(tangent))
+		local fov = math.clamp(angle, 36, 89)
+		cost += math.abs(angle - fov) * 1.9 + math.abs(angle - 55) * 0.13
+		if #hits > 1 then cost += math.max(0, 0.42 - separation / tangent) * 32 end
+		if cost < bestCost then
+			bestCost = cost
+			best = {eye = mid, walk = walk, target = center, lead = axis * lead, fov = fov}
+		end
+	end
+	local ideal = math.max(6.6, (length/2 + 1.6) / (0.52 * aspect))
+	for _, radius in {ideal, ideal*0.77, ideal*1.24, 7.2, 4.8} do
+		for _, degree in {-16, 196, 0, 180, -38, 218, 34, 146, -62, 242, 62, 118} do
+			for _, rise in {0.94, 3.98, -0.59} do
+				try(radius, math.rad(degree), rise, 1)
+			end
+		end
+	end
+	-- On a phone the ideal broadside distance may be far outside the
+	-- building. Look along the flight from above and offset the lens to
+	-- keep the overlapping figures separated in depth.
+	if #hits > 1 and (aspect < 1 or bestCost > 24) then
+		for _, padding in {10.3, 7.2, 4.5, 14.1} do
+			for _, degree in {-71, 251, -80, 260, 71, 109, 80, 100, -58, 238, 58, 122} do
+				try(length * 0.5 + padding, math.rad(degree), 4.17, 0.58)
+			end
+		end
+	end
+	-- A narrow aisle may admit only a stationary camera.
+	if not best or bestCost >= 80 then
+		for n = 1, 12 do try(3.8, math.pi * n / 6, 4.19, 0) end
+	end
+	if not best then return nil end
+	best.take, best.aspect = take, aspect
+	return best
+end
+
+function Angle.sample(plan, time)
+	local take = plan.take
+	local t = math.clamp((time - take.start) / math.max(0.001, take.finish - take.start), 0, 1)
+	local u = t * t * (3 - 2 * t) - 0.5
+	return CFrame.lookAt(plan.eye + plan.walk * u, plan.target + plan.lead * u), plan.fov
+end
+
+return Angle

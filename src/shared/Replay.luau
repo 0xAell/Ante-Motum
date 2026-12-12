@@ -30,6 +30,7 @@ local function copyActors(actors, previous, kind)
 			actor.hostile, actor.dx, actor.dy, actor.dz = a.hostile, a.dx, a.dy, a.dz
 			actor.ox, actor.oy, actor.oz, actor.returned = a.ox, a.oy, a.oz, a.returned
 			actor.gun, actor.banked = a.gun, a.banked
+			actor.overprint, actor.line = a.overprint, a.line
 		else
 			actor.gun, actor.spin, actor.thrown, actor.moving = a.gun, a.spin, a.thrown, a.moving
 		end
@@ -71,6 +72,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		feet = sim.feet, vy = sim.vy, airborne = sim.airborne, crouch = sim.crouch,
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
+		overprint = sim.overprint,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
 		exitTime = sim.exitTime, sealed = sim.sealed, anchor = sim.anchor, cut = cut,
 		enemies = copyActors(sim.enemies, nil, "enemies"), shots = copyActors(sim.shots, nil, "shots"),
@@ -91,9 +93,35 @@ end
 -- Index the retained section only. A three-way hit from a single spread
 -- gets one stop on the timeline, even if it crosses a recording boundary.
 local marked = { kill = true, clash = true, ["return"] = true, dead = true, fold = true, bank = true, halo = true }
+
+-- Group actual contacts by flight ID, independently of how close the
+-- timeline diamonds are. Two rays in a fan are different flights.
+local function highlight(self, paths, event, time)
+	if event.kind ~= "kill" or not event.pose or not event.shotId then return end
+	local take = paths[event.shotId]
+	if not take then
+		take = { start = math.max(0, time - 0.23), hits = {}, marks = {} }
+		paths[event.shotId] = take
+	end
+	table.insert(take.hits, event)
+	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire})
+	take.finish = math.min(time + 0.50, self.duration)
+	take.rank = #take.hits * 10 + (if event.banked then 4 elseif event.returned then 3
+		elseif event.line then 2 elseif event.crossfire then 1 else 0)
+	if not self.feature or take.rank >= self.feature.rank then self.feature = take end
+end
+
+function Replay:highlight()
+	if not self.feature then return false end
+	self.selected = nil
+	seek(self, self.feature.start)
+	return true
+end
+
 function Replay:begin(window)
 	self.startTime = if window then math.max(0, self.duration - window) else 0
-	self.marks, self.selected = {}, nil
+	self.marks, self.selected, self.feature = {}, nil, nil
+	local paths = {}
 	local slot, zero = self.head, self.frames[self.head].t
 	while true do
 		local frame = self.frames[slot]
@@ -101,11 +129,14 @@ function Replay:begin(window)
 		if time >= self.startTime then
 			for _, event in frame.events do
 				if not marked[event.kind] then continue end
+				if not window then highlight(self, paths, event, time) end
 				local prior = self.marks[#self.marks]
 				if not prior or time - prior.time > 0.115 then
-					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire})
+					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line})
 				elseif event.kind == "dead" then
 					prior.time, prior.kind, prior.crossfire = time, event.kind, nil
+				elseif event.line then
+					prior.line = event.line
 				end
 			end
 		end

@@ -399,6 +399,7 @@ function Art.hands(parent)
 	-- Two floating leaves frame the light. The leaves ease apart on a
 	-- release and rotate into an open diamond in Bank mode.
 	local core, leaves, lamps = bone(), {}, {}
+	local wings = {}
 	local function light(group, name, size, cf)
 		local strip = add(group, name, size, cf, chalk)
 		strip.Material = Enum.Material.Neon
@@ -412,6 +413,13 @@ function Art.hands(parent)
 	for _, side in {-1, 1} do
 		local leaf = bone()
 		leaves[side] = leaf
+		-- A second, bright pair of vanes unfolds around the floating
+		-- center while the next Pulse is charged.
+		local wing = bone()
+		wings[side] = wing
+		add(wing, "Foil", V(0.046, 0.108, 0.61), C(), chalk, "WedgePart")
+		add(wing, "Spine", V(0.052, 0.027, 0.72), C(0, -0.049, -0.051), black)
+		light(wing, "Overprint", V(0.023, 0.033, 0.71), C(-side*0.028, -0.032, -0.055))
 		add(leaf, "Outer leaf", V(0.087, 0.237, 0.79), C(), ink)
 		add(leaf, "Shoulder", V(0.088, 0.092, 0.72), C(0, 0.128, -0.035), steel, "WedgePart")
 		add(leaf, "Facet", V(0.085, 0.225, 0.228), C(0, -0.005, -0.5) * A(math.pi, 0, 0), steel, "WedgePart")
@@ -443,7 +451,7 @@ function Art.hands(parent)
 		arms[side] = { forearm, palm }
 	end
 	local rig = { model = root }
-	function rig:pose(cameraCFrame, equipped, kick, punch, grab, time, offHand, width, lift, empty)
+	function rig:pose(cameraCFrame, equipped, kick, punch, grab, time, offHand, width, lift, empty, primed)
 		kick = math.clamp(kick or 0, 0, 1)
 		punch = math.clamp(punch or 0, 0, 1)
 		grab = math.clamp(grab or 0, 0, 1)
@@ -484,16 +492,21 @@ function Art.hands(parent)
 		place(fan, if equipped == "prism" then held else hidden)
 		local isBank = equipped == "bank"
 		local live = isBank or equipped == "pulse"
-		local color = if empty then steel elseif isBank then rgb(255, 166, 32) else rgb(70, 219, 251)
+		local charged = primed and equipped == "pulse"
+		local color = if empty then steel elseif charged then rgb(91, 255, 209)
+			elseif isBank then rgb(255, 166, 32) else rgb(70, 219, 251)
 		if live and self.tint ~= color then
 			self.tint = color
 			for _, strip in lamps do strip.Color = color end
 		end
 		place(core, if live then held else hidden)
 		for side, leaf in leaves do
-			local open = (if isBank then 0.20 else 0.142) + 0.033 * kick
+			local open = (if isBank then 0.20 elseif charged then 0.19 else 0.142) + 0.033 * kick
+			local angle = if isBank then 0.64 elseif charged then -0.43 else -0.15
 			place(leaf, if live then held * C(side * open, 0.23, -0.275 + 0.095 * kick)
-				* A(0, side * kick * 0.08, side * (if isBank then 0.64 else -0.15)) else hidden)
+				* A(0, side * kick * 0.08, side * angle) else hidden)
+			place(wings[side], if charged then held * C(side * 0.144, 0.4 + 0.012 * math.sin(t*7), -0.415)
+				* A(0.07, side * 0.13, side * 0.62) else hidden)
 		end
 		currentMuzzle = if live then tip elseif equipped == "prism" then prismTip else muzzle
 		commit()

@@ -164,9 +164,11 @@ local score = {
 	{ 0, 3, 7, 10, 12, 10, 7, 2 },
 	{ 12, 7, 0, 2, 3, 10, 7, -5 },
 	{ 0, 3, 7, 14, 10, 7, 15, 12 },
+	{ -5, 2, 7, 9, 0, 7, 14, 9 },
 }
 
 function Audio:score(position, time, room, wave)
+	if self.skyline then room = 7 end
 	local beat = math.floor(time * (1.65 + room * 0.14))
 	if beat == self.beat then return end
 	self.beat = beat

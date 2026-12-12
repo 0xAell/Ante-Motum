@@ -72,6 +72,11 @@ local function solidAt(level, x: number, y: number, z: number, vx: number, vy: n
 	return hit, 0, 0, -math.sign(vz)
 end
 
+-- The replay camera uses the same cover as a moving shot.
+function Combat:clearView(a, b)
+	return solidAt(self.level, a.X, a.Y, a.Z, b.X - a.X, b.Y - a.Y, b.Z - a.Z) == INF
+end
+
 local function bodyAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, cx: number, cz: number,
 	r: number, topY: number?, topChange: number?, baseY: number?, baseChange: number?): number
 	local ox, oz = x - cx, z - cz
@@ -399,6 +404,8 @@ function Combat:reset()
 	self.refill, self.refillLength, self.sustained = 0, 0, false
 	self.halos, self.banks, self.direct, self.refills = 0, 0, 0, 0
 	self.precision = {waiting = {}, first = 1, streak = 0, best = 0, landed = 0, flash = 0}
+	self.overprint = self.level.volley == true and self.level.scene == "skyline"
+	self.prints, self.longestLine = 0, 0
 	if self.level.volley then
 		self.weapon, self.ammo = if gear then gear.gun else "pulse", self.capacity
 	elseif gear then
@@ -457,6 +464,12 @@ end
 
 -- Settle trigger presses in launch order. A short shot can finish before
 -- an older rebound. Any one ray can earn the hit for a whole Prism fan.
+local function prime(self)
+	if not self.level.volley or self.overprint then return end
+	self.overprint = true
+	event(self, "prime", self.x, self.eye, self.z)
+end
+
 local function settle(self, shot, connected)
 	local group = shot.group
 	if not group or group.hit then return end
@@ -474,6 +487,7 @@ local function settle(self, shot, connected)
 			p.best = math.max(p.best, p.streak)
 			if p.streak % 4 == 0 then
 				restore(self, self.capacity)
+				prime(self)
 				p.flash = 0.36
 				event(self, "streak", self.x, self.eye, self.z, {count = p.streak})
 			end
@@ -506,7 +520,8 @@ local function kill(self, e, source)
 	event(self, "kill", source.x, source.y, source.z, {
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
 		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
-		gun = source.gun, banked = source.banked,
+		gun = source.gun, banked = source.banked, line = source.line, shotId = source.id,
+		wake = if source.line then source.wake else nil,
 	})
 	local first = next(self.enemies)
 	local early = self.level.overlap and first and next(self.enemies, first) == nil
@@ -535,6 +550,11 @@ end
 
 local function fire(self, x, y, z, dx, dy, dz, gun, enemyId)
 	local hostile = enemyId ~= nil
+	local overprint = not hostile and gun == "pulse" and self.overprint
+	if overprint then
+		self.overprint = false
+		self.prints += 1
+	end
 	local spread = if gun == "prism" then 1 else 0
 	local group
 	if self.level.volley and not hostile then
@@ -547,9 +567,11 @@ local function fire(self, x, y, z, dx, dy, dz, gun, enemyId)
 		local sx = dx * math.cos(angle) - dz * math.sin(angle)
 		local sz = dz * math.cos(angle) + dx * math.sin(angle)
 		self.shots[id] = {id = id, x = x, y = y, z = z, ox = x, oy = y, oz = z,
-			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId, gun = gun, group = group}
+			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId, gun = gun, group = group,
+			overprint = overprint}
 		event(self, "fire", x, y, z, {
 			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun,
+			overprint = overprint,
 		})
 	end
 end
@@ -574,6 +596,20 @@ local function figureAt(e, x, y, z, vx, vy, vz)
 		t = math.min(t, bodyAt(x, y, z, vx, vy, vz, cx, cz, 0.44, 4.09 - 0.12 * hit, 0, 3.2))
 	end
 	return t
+end
+
+-- Count only aligned silhouettes in the present pose. Glass is permeable.
+-- This readout never turns the shot or predicts future movement.
+function Combat:lineCount(dir)
+	if not self.overprint or self.weapon ~= "pulse" or self.phase ~= "play" then return 0 end
+	local x, y, z = self.x, self.eye, self.z
+	local vx, vy, vz = dir.x * 100, dir.y * 100, dir.z * 100
+	local limit = solidAt(self.level, x, y, z, vx, vy, vz)
+	local count = 0
+	for _, e in self.enemies do
+		if figureAt(e, x, y, z, vx, vy, vz) < limit then count += 1 end
+	end
+	return count
 end
 
 local function firstEnemy(self, x, y, z, vx, vy, vz, maxT, radius, owner, fraction, from)
@@ -616,7 +652,7 @@ end
 
 -- Solve relative motion over one step. At full speed opposing shots can
 -- pass through each other between two ticks even at 120 Hz.
-type Shot = { id: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, hostile: boolean, enemyId: number? }
+type Shot = { id: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, hostile: boolean, enemyId: number?, overprint: boolean? }
 type Contact = { a: Shot, b: Shot, t: number }
 local function meeting(a: Shot, b: Shot, outgoing: number, incoming: number): number?
 	local x, y, z = a.x - b.x, a.y - b.y, a.z - b.z
@@ -643,14 +679,18 @@ local function clash(self, a: Shot, b: Shot, da: number, db: number, fraction: n
 		or solidAt(self.level, b.x, b.y, b.z, bx, by, bz) < INF
 		or solidAt(self.level, x, y, z, dx, dy, dz) < INF
 		or playerAt(self, b, bx, by, bz, fraction, from) < INF
-		or firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, nil, nil, fraction, from) < INF
+		or (not a.overprint and firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, nil, nil, fraction, from) < INF)
 		or firstEnemy(self, b.x, b.y, b.z, bx, by, bz, INF, nil, b.enemyId, fraction, from) < INF then return end
-	cutGlass(self, a.x, a.y, a.z, ax, ay, az, 0)
+	if not a.overprint then
+		cutGlass(self, a.x, a.y, a.z, ax, ay, az, 0)
+		self.shots[a.id] = nil
+	end
 	cutGlass(self, b.x, b.y, b.z, bx, by, bz, 0)
-	self.shots[a.id], self.shots[b.id] = nil, nil
+	self.shots[b.id] = nil
 	self.clashes += 1
 	settle(self, a, true)
 	restore(self, self.capacity)
+	prime(self)
 	event(self, "clash", x + dx / 2, y + dy / 2, z + dz / 2, {dx = a.dx, dy = a.dy, dz = a.dz})
 end
 
@@ -681,6 +721,29 @@ local function intercept(self, dt: number, from: number, span: number)
 	end
 end
 
+-- Keep the same finite segment and time interval after each contact.
+-- Removing the nearest figure exposes the next one, even inside one tick.
+local function pierce(self, s, vx, vy, vz, wall, span, from)
+	while true do
+		local t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, wall, nil, nil, span, from)
+		if not enemy then return end
+		cutGlass(self, s.x, s.y, s.z, vx*t, vy*t, vz*t, 0)
+		settle(self, s, true)
+		s.line = (s.line or 0) + 1
+		self.longestLine = math.max(self.longestLine, s.line)
+		local hit = table.clone(s)
+		hit.x, hit.y, hit.z = s.x + vx*t, s.y + vy*t, s.z + vz*t
+		local traveled = distance3(hit.x - s.ox, hit.y - s.oy, hit.z - s.oz)
+		hit.wake = math.clamp(traveled - (s.lastContact or 3.8), 0, 15)
+		s.lastContact = traveled
+		event(self, "impact", hit.x, hit.y, hit.z, {
+			id = s.id, hostile = false, dx = s.dx, dy = s.dy, dz = s.dz,
+			surface = "figure", overprint = true,
+		})
+		kill(self, enemy, hit)
+	end
+end
+
 local function shotSegment(self, dt, from, span)
 	intercept(self, dt, from, span)
 	for id, s in self.shots do
@@ -690,7 +753,11 @@ local function shotSegment(self, dt, from, span)
 		-- A returned round can strike its original owner. An incoming
 		-- round can hit any other figure before it reaches the player.
 		local player, enemy
-		t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, t, nil, if s.hostile then s.enemyId else nil, span, from)
+		if s.overprint then
+			pierce(self, s, vx, vy, vz, t, span, from)
+		else
+			t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, t, nil, if s.hostile then s.enemyId else nil, span, from)
+		end
 		if s.hostile then
 			local u = playerAt(self, s, vx, vy, vz, span, from)
 			if u < t then t, player, enemy = u, true, nil end
@@ -729,6 +796,7 @@ local function shotSegment(self, dt, from, span)
 				event(self, "impact", s.x, s.y, s.z, {
 					id = s.id, hostile = s.hostile, dx = s.dx, dy = s.dy, dz = s.dz, nx = nx, ny = ny, nz = nz,
 					surface = if enemy then "figure" elseif player then "player" else "room",
+					overprint = s.overprint,
 				})
 				if enemy and enemy.halo and not s.banked then
 					enemy.halo, enemy.windup, enemy.lockYaw = false, 0, nil
@@ -1316,7 +1384,7 @@ function Combat:act(kind: string, dir: Aim?): boolean
 		self.ammo -= 1
 		self.refillLength = if self.ammo == 0 then 0.58 else 0.74
 		self.refill, self.recovery = self.refillLength, pattern.ticks * STEP
-		release(self, pattern.release)
+		release(self, if self.overprint and self.weapon == "pulse" then 28 else pattern.release)
 		fire(self, self.x, self.eye, self.z, dx, dy, dz, self.weapon, nil)
 		return true
 	end
