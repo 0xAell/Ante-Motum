@@ -1,6 +1,6 @@
 -- Run with the standalone Luau interpreter from the repository root.
 local Combat = require("../src/shared/Combat")
-local counterproof = require("../src/shared/Level")
+local counterproof = require("../src/shared/Levels")[1]
 
 local idle = {x = 0, z = 0}
 local forward = {x = 0, y = 0, z = -1}
@@ -15,16 +15,17 @@ local function level()
 	}
 end
 
-local function run(sim, seconds, move, fps)
+type Simulation = typeof(Combat.new(level()))
+local function run(sim: Simulation, seconds: number, move: {x: number, z: number}, fps: number?)
 	fps = fps or 60
 	for _ = 1, math.round(seconds * fps) do sim:advance(1 / fps, move) end
 end
 
-local function close(actual, expected, tolerance)
+local function close(actual: number, expected: number, tolerance: number?)
 	assert(math.abs(actual - expected) <= (tolerance or 1e-6), `expected {expected}, got {actual}`)
 end
 
-local function only(collection)
+local function only<T>(collection: {[number]: T}): T
 	local key, item = next(collection)
 	assert(item and next(collection, key) == nil, "expected exactly one item")
 	return item
@@ -38,7 +39,7 @@ local function has(events, kind)
 end
 
 local count = 0
-local function test(name, fn)
+local function test(name: string, fn: () -> ())
 	fn()
 	count += 1
 	print(`ok {count} - {name}`)
@@ -65,6 +66,32 @@ test("fixed-step movement and clock agree at 30, 60 and 144 Hz", function()
 		local previous = sim.renderX
 		sim:advance(1 / 144, east)
 		close(sim.renderX - previous, 15 / 144)
+	end
+end)
+
+test("a fast shot advances smoothly between fixed steps and stays put on release", function()
+	for _, hz in {144, 165, 240} do
+		local map = level()
+		map.drops = {{x = 0, z = -1, gun = "pistol", ammo = 1}}
+		local sim = Combat.new(map)
+		assert(sim:act("grab", forward))
+		run(sim, 0.2, idle)
+		assert(sim:act("primary", forward))
+		local shot = only(sim.shots)
+		local lastTime = nil
+		for _ = 1, math.floor(hz * 0.4) do
+			sim:advance(1 / hz, {x = 0, z = 0, flow = true})
+			if shot.lastZ then
+				local z = shot.lastZ + (shot.z - shot.lastZ) * sim.blend
+				close(z, -95 * sim.renderTime)
+				if lastTime then close(sim.renderTime - lastTime, 1 / hz) end
+				lastTime = sim.renderTime
+			end
+		end
+		assert(lastTime and lastTime > 0.38)
+		run(sim, 0.1, idle, hz)
+		close(sim.blend, 1)
+		close(shot.z, -95 * sim.renderTime)
 	end
 end)
 
@@ -109,6 +136,8 @@ end)
 test("Counterproof opens with a strike, disarm and frozen follow-up", function()
 	local sim = Combat.new(counterproof)
 	assert(sim.weapon == "fists" and sim.wave == 1)
+	assert(sim:strikeTarget(forward).gun == "pistol")
+	assert(sim:strikeTarget(east) == nil)
 	assert(sim:act("primary", forward))
 	local events = sim:drainEvents()
 	assert(has(events, "punch") and has(events, "stagger"))
@@ -239,10 +268,10 @@ test("hostile shots can be fatal and retry restores a fresh encounter", function
 	map.drops = {{x = 1, z = 0, gun = "pistol", ammo = 2}}
 	local sim = Combat.new(map)
 	run(sim, 3, forward)
-	assert(sim.phase == "dead" and sim.clock == 0)
+	assert(sim.phase == "dead" and sim.clock == 0 and sim.loss == "shot")
 	assert(has(sim:drainEvents(), "dead") and not sim:act("grab", forward))
 	assert(sim:act("retry"))
-	assert(sim.wave == 1 and sim.phase == "play" and sim.kills == 0)
+	assert(sim.wave == 1 and sim.phase == "play" and sim.kills == 0 and sim.loss == nil)
 	assert(sim.weapon == "fists" and sim.clock == 0 and sim.worldTime == 0)
 	assert(sim.x == map.spawn.x and sim.z == map.spawn.z and next(sim.shots) == nil)
 	assert(only(sim.drops).ammo == 2 and has(sim:drainEvents(), "reset"))
@@ -262,6 +291,7 @@ test("rushing enemies route around solid cover to reach the player", function()
 		if sim.phase == "dead" then break end
 	end
 	local enemy = only(sim.enemies)
+	assert(sim.loss == "strike")
 	assert(widest > 3.3 and sim.phase == "dead", `route width {widest}, end ({enemy.x}, {enemy.z}), world {sim.worldTime}, phase {sim.phase}`)
 end)
 

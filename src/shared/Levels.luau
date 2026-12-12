@@ -1,0 +1,139 @@
+type Point = { x: number, z: number }
+type Block = { x: number, z: number, w: number, d: number, h: number, finish: string? }
+type Spawn = { x: number, z: number, gun: string?, ammo: number? }
+export type Level = {
+	title: string, scene: string, prompt: string, spawn: { x: number, z: number, yaw: number },
+	bounds: { minX: number, minZ: number, maxX: number, maxZ: number }, exit: Point,
+	walls: {Block}, panes: {Block}, waves: {{Spawn}}, drops: {Spawn},
+}
+
+-- Counterproof. Positions are in studs, with the finished floor at y = 0.
+local gallery: Level = {
+	title = "Counterproof",
+	scene = "gallery",
+	prompt = "Strike the figure. Catch the pistol.",
+	panes = { { x = 4, z = -5.8, w = 5.4, d = 0.08, h = 5.6 }, { x = -5.5, z = -5.8, w = 3.6, d = 0.08, h = 5.6 } },
+	spawn = { x = 0, z = 15, yaw = 0 },
+	bounds = { minX = -16, maxX = 16, minZ = -23, maxZ = 21 },
+	walls = {
+		{ x = -7.6, z = 2.8, w = 4.4, d = 5, h = 5.45, finish = "folios" },
+		{ x = 8, z = 3, w = 4.2, d = 5, h = 2.65, finish = "stone" },
+		{ x = -1.2, z = -6, w = 4.8, d = 1.7, h = 3.95, finish = "cabinet" },
+		{ x = 9.5, z = -11, w = 3.6, d = 4, h = 5.7, finish = "folios" },
+		{ x = -9.5, z = -12, w = 4.2, d = 2.4, h = 2.4, finish = "stone" },
+	},
+	waves = {
+		{
+			{ x = 0, z = 9.8, gun = "pistol" },
+			{ x = -9.1, z = 8.4, gun = "fists" },
+		},
+		{
+			{ x = 9.8, z = -5.7, gun = "pistol" },
+			{ x = -6.1, z = -7.5, gun = "fists" },
+			{ x = 3.8, z = -14.9, gun = "fists" },
+		},
+		{
+			{ x = -11.9, z = -16.2, gun = "pistol" },
+			{ x = 11.8, z = 12.2, gun = "pistol" },
+			{ x = -5.7, z = 12.4, gun = "fists" },
+			{ x = 4.8, z = -13.1, gun = "fists" },
+		},
+	},
+	drops = {
+		{ x = 1.7, z = 9.65, gun = "pistol", ammo = 4 },
+	},
+	exit = { x = 0, z = -20.5 },
+}
+
+-- A long run between printing cylinders. Break the screens to cross the middle.
+local press: Level = {
+	title = "Roller Room",
+	scene = "press",
+	prompt = "A prism sends three shots. Catch one from its owner.",
+	bounds = { minX = -14, maxX = 14, minZ = -30, maxZ = 18 },
+	spawn = { x = -4, z = 13, yaw = 0.09 },
+	exit = { x = 4, z = -27.5 },
+	walls = {
+		{ x = -9.5, z = 4, w = 6, d = 4, h = 5.2, finish = "press" },
+		{ x = 4.9, z = 3.1, w = 5.5, d = 5, h = 2.3, finish = "press" },
+		{ x = -2.8, z = -5.1, w = 6.2, d = 4, h = 5.2, finish = "press" },
+		{ x = 9, z = -10, w = 6.2, d = 4, h = 5.2, finish = "press" },
+		{ x = -8.4, z = -16, w = 6.2, d = 4, h = 2.35, finish = "press" },
+		{ x = 2.0, z = -20, w = 5.6, d = 3, h = 4.9, finish = "folios" },
+	},
+	panes = {
+		{ x = -2, z = 4, w = 8.85, d = 0.08, h = 5.35 },
+		{ x = 3.1, z = -7, w = 5.5, d = 0.08, h = 5.35 },
+		{ x = -2.7, z = -17.8, w = 4.9, d = 0.08, h = 5.35 },
+	},
+	drops = { { x = -3.05, z = 7.9, gun = "pistol", ammo = 3 } },
+	waves = {
+		{ { x = -3.1, z = 0, gun = "prism" }, { x = 8, z = 8 }, { x = -11, z = -6 } },
+		{ { x = 3, z = -15, gun = "pistol" }, { x = -10, z = -11, gun = "prism" }, { x = -7, z = 11 } },
+		{ { x = 9, z = -24, gun = "prism" }, { x = -3, z = -25 }, { x = 11, z = -3 }, { x = -10, z = 12, gun = "pistol" } },
+	},
+}
+
+-- An exposed central crossing with a long, partially screened perimeter.
+local lightwell: Level = {
+	title = "Lightwell",
+	scene = "lightwell",
+	prompt = "Face a close red shot and strike to return it.",
+	bounds = { minX = -24, maxX = 24, minZ = -19, maxZ = 19 },
+	spawn = { x = 0, z = 14, yaw = 0 },
+	exit = { x = 0, z = -16.5 },
+	walls = {
+		{ x = -10, z = 8, w = 9, d = 2.2, h = 2.15, finish = "bench" },
+		{ x = 10, z = 8, w = 9, d = 2.2, h = 2.15, finish = "bench" },
+		{ x = -15.5, z = 0, w = 2.6, d = 5, h = 6, finish = "stone" },
+		{ x = 15.5, z = 0, w = 2.6, d = 5, h = 6, finish = "stone" },
+		{ x = -5.9, z = -2, w = 2.8, d = 5.2, h = 5.6, finish = "stone" },
+		{ x = 5.9, z = -2, w = 2.8, d = 5.2, h = 5.6, finish = "stone" },
+		{ x = -12.5, z = -10, w = 10, d = 2, h = 2.15, finish = "bench" },
+		{ x = 12.5, z = -10, w = 10, d = 2, h = 2.15, finish = "bench" },
+	},
+	panes = {
+		{ x = -5.9, z = 4.15, w = 0.09, d = 6.9, h = 5.6 },
+		{ x = 5.9, z = 4.15, w = 0.09, d = 6.9, h = 5.6 },
+		{ x = -5.9, z = -8.35, w = 0.09, d = 7.3, h = 5.6 },
+		{ x = 5.9, z = -8.35, w = 0.09, d = 7.3, h = 5.6 },
+	},
+	drops = { { x = 8.25, z = 12.25, gun = "prism", ammo = 2 } },
+	waves = {
+		{ { x = 0, z = -4, gun = "pistol" }, { x = -15, z = 13 }, { x = 20, z = 10 } },
+		{ { x = -20, z = -4, gun = "prism" }, { x = 20, z = -4, gun = "prism" }, { x = 0, z = -15 } },
+		{ { x = 0, z = 16, gun = "pistol" }, { x = -16, z = -14 }, { x = 16, z = -14 }, { x = -3, z = -14, gun = "pistol" } },
+	},
+}
+
+-- A broken ring of plinths underneath a moving orrery.
+local eclipse: Level = {
+	title = "Totality",
+	scene = "eclipse",
+	prompt = "Use the broken ring to split the crossfire.",
+	bounds = { minX = -20, maxX = 20, minZ = -24, maxZ = 22 },
+	spawn = { x = 0, z = 17, yaw = 0 },
+	exit = { x = 0, z = -21.5 },
+	walls = {
+		{ x = -5, z = 9, w = 4, d = 3, h = 4.5, finish = "obelisk" },
+		{ x = 5, z = 9, w = 4, d = 3, h = 4.5, finish = "obelisk" },
+		{ x = -12, z = -1, w = 3, d = 7.2, h = 5.8, finish = "obelisk" },
+		{ x = 12, z = -1, w = 3, d = 7.2, h = 5.8, finish = "obelisk" },
+		{ x = 0, z = -1, w = 5, d = 5, h = 2.3, finish = "stone" },
+		{ x = -5.8, z = -11.5, w = 5, d = 3.2, h = 3.9, finish = "obelisk" },
+		{ x = 5.8, z = -11.5, w = 5, d = 3.2, h = 3.9, finish = "obelisk" },
+	},
+	panes = {
+		{ x = 0, z = 9, w = 5.92, d = 0.08, h = 4.5 },
+		{ x = -12, z = -8.15, w = 0.08, d = 7, h = 5.8 },
+		{ x = 12, z = -8.15, w = 0.08, d = 7, h = 5.8 },
+	},
+	drops = { { x = -1.75, z = 12, gun = "prism", ammo = 2 } },
+	waves = {
+		{ { x = 0, z = 4, gun = "pistol" }, { x = -14.4, z = 12 }, { x = 14.4, z = 12 } },
+		{ { x = -8, z = -6, gun = "prism" }, { x = 8, z = -6, gun = "prism" }, { x = -17, z = 6 }, { x = 17, z = 6 } },
+		{ { x = 0, z = -19, gun = "prism" }, { x = 13, z = 15, gun = "pistol" }, { x = -13, z = 15, gun = "pistol" }, { x = -16, z = -17 }, { x = 16, z = -17 } },
+	},
+}
+
+return { gallery, press, lightwell, eclipse }

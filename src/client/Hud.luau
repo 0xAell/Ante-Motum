@@ -1,26 +1,25 @@
 local Hud = {}
 Hud.__index = Hud
 
-local ink = Color3.fromRGB(27, 29, 29)
-local paper = Color3.fromRGB(247, 245, 237)
-local muted = Color3.fromRGB(206, 205, 195)
-local red = Color3.fromRGB(255, 70, 54)
-local darkRed = Color3.fromRGB(184, 35, 26)
+local ink = Color3.fromRGB(19, 22, 27)
+local stock = Color3.fromRGB(246, 245, 239)
+local muted = Color3.fromRGB(178, 184, 193)
+local vermilion = Color3.fromRGB(237, 53, 42)
+local cyan = Color3.fromRGB(142, 230, 255)
 local mono = Enum.Font.Code
 local bold = Enum.Font.GothamBold
-local body = Enum.Font.GothamMedium
+local display = Enum.Font.GothamBlack
 local center = Vector2.new(0.5, 0.5)
 local fill = UDim2.fromScale(1, 1)
 local at = UDim2.fromOffset
 
-local function box(parent, name, color, position, size, opacity)
+local function box(parent, name, color, position, size, transparency)
 	local frame = Instance.new("Frame")
 	frame.Name = name
+	frame.Position, frame.Size = position, size
 	frame.BorderSizePixel = 0
 	frame.BackgroundColor3 = color
-	frame.BackgroundTransparency = 1 - (opacity or 1)
-	frame.Position = position
-	frame.Size = size
+	frame.BackgroundTransparency = transparency or 0
 	frame.Parent = parent
 	return frame
 end
@@ -29,25 +28,101 @@ local function label(parent, name, x, y, width, height, size, font, color)
 	local item = Instance.new("TextLabel")
 	item.Name = name
 	item.BackgroundTransparency = 1
-	item.Size = at(width, height)
-	item.Position = at(x, y)
-	item.Font = font
+	item.Position, item.Size = at(x, y), at(width, height)
+	item.Font, item.TextSize, item.Text = font, size, ""
 	item.TextColor3 = color
-	item.TextSize = size
-	item.Text = ""
 	item.TextXAlignment = Enum.TextXAlignment.Left
-	item.TextYAlignment = Enum.TextYAlignment.Center
 	item.Parent = parent
 	return item
 end
 
-local function centeredBox(parent, name, color, x, y, w, h)
-	local obj = box(parent, name, color, at(x, y), at(w, h))
-	obj.AnchorPoint = center
-	return obj
+local function action(parent, enqueue, kind, x, y, width, height, color, fontSize)
+	local button = Instance.new("TextButton")
+	button.Name = kind
+	button.Text = ""
+	button.TextColor3 = stock
+	button.Font = bold
+	button.TextSize = fontSize
+	button.BackgroundColor3 = color
+	button.BorderSizePixel = 0
+	button.Position = at(x, y)
+	button.Size = at(width, height)
+	button.Selectable = false
+	button.Activated:Connect(function() enqueue(kind) end)
+	button.Parent = parent
+	return button
 end
 
-function Hud.new(level, guiParent)
+local function mark(parent, name, color, x, y, width, height, angle)
+	local item = box(parent, name, color, at(x, y), at(width, height))
+	item.AnchorPoint = center
+	item.Rotation = angle or 0
+	return item
+end
+
+local function menu(self, gui, enqueue)
+	local page = box(gui, "Cover", ink, at(0, 0), fill, 1)
+	self.page = page
+	self.edge = box(page, "Edge", vermilion, at(0, 0), fill)
+	self.panel = box(page, "Ink", ink, at(0, 0), fill)
+	self.edge.AnchorPoint, self.panel.AnchorPoint = center, center
+	local typeArea = box(page, "Type", ink, at(0, 0), at(410, 472), 1)
+	typeArea.AnchorPoint = center
+	self.typeArea = typeArea
+	self.scale = Instance.new("UIScale")
+	self.scale.Parent = typeArea
+
+	self.blades = {}
+	for i = 0, 5 do
+		local blade = mark(typeArea, "Leaf", vermilion, 9 + i * 8, 16, 5, 28, 24)
+		table.insert(self.blades, blade)
+	end
+	self.edition = label(typeArea, "Edition", 73, 0, 333, 32, 17, mono, muted)
+	self.first = label(typeArea, "FirstLine", -5, 49, 417, 100, 100, display, stock)
+	self.second = label(typeArea, "SecondLine", -5, 138, 423, 100, 100, display, stock)
+	self.description = label(typeArea, "Prompt", 0, 251, 409, 52, 20, Enum.Font.GothamMedium, stock)
+	self.description.TextWrapped = true
+	box(typeArea, "Rule", Color3.fromRGB(78, 82, 89), at(0, 321), at(404, 1))
+	self.roomName = label(typeArea, "Room", 0, 333, 270, 48, 22, bold, stock)
+	self.left = action(typeArea, enqueue, "left", 294, 332, 51, 51, Color3.fromRGB(45, 49, 55), 26)
+	self.right = action(typeArea, enqueue, "right", 353, 332, 51, 51, Color3.fromRGB(45, 49, 55), 26)
+	self.left.Text, self.right.Text = "‹", "›"
+	self.enter = action(typeArea, enqueue, "primary", 0, 401, 404, 65, vermilion, 21)
+	self.watch = action(typeArea, enqueue, "watch", 231, 332, 173, 51, Color3.fromRGB(47, 51, 57), 16)
+	self.back = action(typeArea, enqueue, "menu", 0, 332, 207, 51, Color3.fromRGB(47, 51, 57), 16)
+end
+
+local function sights(self, gui)
+	self.sight = box(gui, "Sight", ink, UDim2.fromScale(0.5, 0.5), at(0, 0), 1)
+	mark(self.sight, "Edge", stock, 0, 0, 7, 7, 45)
+	self.point = mark(self.sight, "Dot", ink, 0, 0, 4, 4, 45)
+	self.hit = box(self.sight, "Contact", ink, at(0, 0), at(0, 0), 1)
+	self.ticks = {}
+	for i = 0, 3 do
+		local theta = math.rad(45 + i * 90)
+		mark(self.hit, "Hit", vermilion, math.cos(theta) * 10, math.sin(theta) * 10, 9, 3, math.deg(theta))
+		local tick = mark(self.sight, "Recovery", ink, 0, 0, 5, 2, 90 * i)
+		table.insert(self.ticks, tick)
+	end
+	self.inbound = box(gui, "Approach", ink, at(0, 0), at(0, 0), 1)
+	self.brackets = {}
+	for i = 1, 4 do
+		local theta = math.rad(i * 90 + 45)
+		local segment = mark(self.inbound, "Rim", vermilion, 0, 0, 11, 2, math.deg(theta) + 90)
+		table.insert(self.brackets, segment)
+	end
+	self.hint = box(self.sight, "Action", ink, at(-89, 30), at(178, 26), 0.12)
+	self.hintText = label(self.hint, "Binding", 0, 0, 178, 26, 14, mono, stock)
+	self.hintText.TextXAlignment = Enum.TextXAlignment.Center
+	self.danger = box(gui, "Incoming", ink, at(0, 0), at(20, 14), 1)
+	self.danger.AnchorPoint = center
+	for _, side in { -1, 1 } do
+		mark(self.danger, "Outline", ink, 10 + side * 4, 6, 13, 6, side * 39)
+		mark(self.danger, "Direction", vermilion, 10 + side * 4, 6, 12, 3, side * 39)
+	end
+end
+
+function Hud.new(level, guiParent, enqueue)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AnteMotumHUD"
 	gui.ResetOnSpawn = false
@@ -57,172 +132,250 @@ function Hud.new(level, guiParent)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = guiParent
 	local self = setmetatable({ gui = gui, level = level }, Hud)
-
-	self.flash = box(gui, "Exposure", paper, at(0, 0), fill, 0)
-	self.status = box(gui, "PressRegister", ink, at(24, 60), at(158, 59), 0.94)
-	box(self.status, "Rule", red, at(0, 0), at(3, 59))
-	self.wave = label(self.status, "Wave", 13, 4, 140, 21, 15, bold, paper)
-	label(self.status, "TimeLabel", 13, 24, 60, 19, 12, mono, muted).Text = "TIME"
-	self.rate = label(self.status, "Rate", 80, 24, 64, 19, 13, mono, paper)
-	self.rate.TextXAlignment = Enum.TextXAlignment.Right
-	local track = box(self.status, "Track", Color3.fromRGB(89, 88, 85), at(13, 46), at(131, 3))
-	self.gauge = box(track, "Elapsed", red, at(0, 0), fill)
-
-	self.weaponPanel = box(gui, "Equipment", ink, at(0, 0), at(125, 57), 0.94)
-	self.weaponPanel.AnchorPoint = Vector2.new(1, 1)
-	self.weapon = label(self.weaponPanel, "Equipped", 10, 3, 105, 22, 13, mono, muted)
-	self.weapon.TextXAlignment = Enum.TextXAlignment.Right
-	self.ammo = label(self.weaponPanel, "Ammo", 10, 23, 105, 28, 20, bold, paper)
-	self.ammo.TextXAlignment = Enum.TextXAlignment.Right
-
-	self.legend = box(gui, "Controls", ink, at(0, 0), at(340, 43), 0.90)
-	self.legend.AnchorPoint = Vector2.new(0, 1)
-	self.controls = label(self.legend, "Bindings", 10, 2, 320, 39, 13, mono, paper)
-
-	self.aim = box(gui, "Sight", ink, UDim2.fromScale(0.5, 0.5), at(0, 0), 0)
-	local outline = centeredBox(self.aim, "SightEdge", paper, 0, 0, 6, 6)
-	outline.Rotation = 45
-	local dot = centeredBox(self.aim, "Point", ink, 0, 0, 3, 3)
-	dot.Rotation = 45
-	self.hit = box(self.aim, "Hit", ink, at(0, 0), at(0, 0), 0)
-	for _, signX in ipairs({ -1, 1 }) do
-		for _, signY in ipairs({ -1, 1 }) do
-			local stroke = centeredBox(self.hit, "Stroke", darkRed, signX * 8, signY * 8, 8, 3)
-			stroke.Rotation = signX * signY * 45
-		end
+	self.flash = box(gui, "Exposure", stock, at(0, 0), fill, 1)
+	self.strip = box(gui, "Register", ink, UDim2.new(0.5, -114, 0, 19), at(228, 29), 0.12)
+	self.caption = label(self.strip, "Room", 0, 0, 228, 29, 14, mono, stock)
+	self.caption.TextXAlignment = Enum.TextXAlignment.Center
+	self.clock = box(self.strip, "Tempo", vermilion, at(0, 27), at(228, 2))
+	self.ammo = box(gui, "Equipment", ink, at(0, 0), at(118, 32), 0.12)
+	self.ammo.AnchorPoint = Vector2.new(1, 1)
+	self.weapon = label(self.ammo, "Held", 10, 0, 70, 32, 14, mono, stock)
+	self.pips = {}
+	for i = 1, 4 do
+		table.insert(self.pips, mark(self.ammo, "Charge", stock, 72 + i * 8, 16, 4, 12, 12))
 	end
-	self.danger = box(gui, "Incoming", ink, at(0, 0), at(20, 14), 0)
-	self.danger.AnchorPoint = center
-	for _, side in ipairs({ -1, 1 }) do
-		local stroke = centeredBox(self.danger, "ArrowEdge", ink, 10 + 4 * side, 6, 13, 5)
-		stroke.Rotation = side * 39
-		local bright = centeredBox(self.danger, "Arrow", red, 10 + 4 * side, 6, 12, 2)
-		bright.Rotation = side * 39
-	end
-
-	self.hint = box(gui, "Interaction", ink, UDim2.new(0.5, 0, 0.5, 28), at(174, 27), 0.94)
-	self.hint.AnchorPoint = Vector2.new(0.5, 0)
-	self.hintText = label(self.hint, "Prompt", 3, 0, 168, 27, 13, mono, paper)
-	self.hintText.TextXAlignment = Enum.TextXAlignment.Center
-
-	self.card = box(gui, "Caption", ink, at(0, 0), at(322, 145), 0.97)
-	self.card.AnchorPoint = Vector2.new(0, 0.5)
-	box(self.card, "RegisterMark", red, at(0, 0), at(48, 4))
-	self.kicker = label(self.card, "Level", 17, 12, 280, 19, 13, mono, muted)
-	self.headline = label(self.card, "Heading", 16, 32, 290, 43, 34, bold, paper)
-	self.detail = label(self.card, "Detail", 17, 78, 284, 31, 14, body, paper)
-	self.action = label(self.card, "Action", 17, 113, 284, 22, 13, mono, red)
+	self.lesson = box(gui, "Instruction", ink, UDim2.new(0.5, 0, 1, -26), at(450, 58), 0.1)
+	self.lesson.AnchorPoint = Vector2.new(0.5, 1)
+	self.help = label(self.lesson, "Controls", 10, 0, 430, 58, 15, mono, stock)
+	self.help.TextWrapped = true
+	self.help.TextXAlignment = Enum.TextXAlignment.Center
+	self.film = box(gui, "Playback", ink, at(0, 0), fill, 1)
+	box(self.film, "Top", ink, at(0, 0), UDim2.new(1, 0, 0, 48))
+	local foot = box(self.film, "Bottom", ink, UDim2.new(0, 0, 1, -44), UDim2.new(1, 0, 0, 44))
+	self.progress = box(foot, "Elapsed", vermilion, at(0, 0), at(0, 3))
+	self.filmTitle = label(foot, "Title", 16, 0, 240, 44, 14, mono, stock)
+	self.skip = label(foot, "Skip", 0, 0, 148, 44, 14, mono, muted)
+	self.skip.Position = UDim2.new(1, -164, 0, 0)
+	self.skip.TextXAlignment = Enum.TextXAlignment.Right
+	sights(self, gui)
+	menu(self, gui, enqueue)
 	return self
 end
 
--- The marker points toward the incoming trajectory, even when the source is behind the lens.
-local function incoming(shots, camera, player)
-	local bestDistance, closest = 30, nil
-	for _, shot in pairs(shots) do
-		if shot.hostile then
-			local relative = Vector3.new(shot.x, shot.y, shot.z) - player
-			local direction = Vector3.new(shot.dx, shot.dy, shot.dz)
-			local length = direction.Magnitude
-			if length > 0.001 then
-				direction /= length
-				local approach = -relative:Dot(direction)
-				local distance = relative.Magnitude
-				if approach > 0 and distance < bestDistance and (relative + direction * approach).Magnitude < 3 then
-					bestDistance, closest = distance, relative
-				end
-			end
+-- Ignore head-on threats before ranking. A shot in the sights must not hide a flanking strike.
+local function incoming(sim, camera, player)
+	local bestTime, alert = math.huge, nil
+	local function consider(delta, time)
+		if time >= bestTime then return end
+		local v = camera.CFrame:VectorToObjectSpace(delta)
+		if v.Z < -0.5 and math.abs(v.X) + math.abs(v.Y) <= -v.Z * 0.45 then return end
+		local axis = Vector2.new(v.X, -v.Y + math.max(0, v.Z))
+		if axis.Magnitude > 0.001 then bestTime, alert = time, axis.Unit end
+	end
+	for _, shot in sim.shots do
+		if not shot.hostile then continue end
+		local delta = Vector3.new(shot.x, shot.y, shot.z) - player
+		local direction = Vector3.new(shot.dx, shot.dy, shot.dz)
+		local along = -delta:Dot(direction)
+		if along > 0 and along < 30 and (delta + direction * along).Magnitude < 3 then
+			consider(delta, along / sim.incomingSpeed)
 		end
 	end
-	if closest then
-		local localDir = camera.CFrame:VectorToObjectSpace(closest)
-		-- Near the center the projectile itself already supplies the direction.
-		if localDir.Z > -0.5 or math.abs(localDir.X) + math.abs(localDir.Y) > -localDir.Z * 0.45 then
-			local dx, dy = localDir.X, -localDir.Y
-			if localDir.Z > 0 then
-				dy += localDir.Z
-			end
-			local direction = Vector2.new(dx, dy)
-			if direction.Magnitude > 0.001 then
-				return direction.Unit
-			end
-		end
+	for _, enemy in sim.enemies do
+		if enemy.windup <= 0.12 then continue end
+		local delta = Vector3.new(enemy.x, 3.35, enemy.z) - player
+		local armed = enemy.gun ~= "fists"
+		local windup = sim.windupTime[enemy.gun]
+		consider(delta, (1 - enemy.windup) * windup + (if armed then delta.Magnitude / sim.incomingSpeed else 0))
 	end
-	return nil
+	return alert
 end
 
-local enterText = {
-	keyboard = "CLICK TO ENTER",
-	touch = "TAP TO ENTER",
-	gamepad = "RT  /  ENTER",
-}
-local retryText = { keyboard = "R  /  RESTART", gamepad = "Y  /  RESTART", touch = "" }
-local grabText = { keyboard = "[E]  GRAB PISTOL", gamepad = "[X]  GRAB PISTOL", touch = "GRAB PISTOL" }
-local throwText = { keyboard = "[Q]  THROW PISTOL", gamepad = "[LT]  THROW PISTOL", touch = "THROW PISTOL" }
+local function showMenu(self, size, run, device)
+	local title, dead = run.mode == "title", run.mode == "dead"
+	local portrait = size.X / math.max(1, size.Y) < 0.92
+	local inset = 24 * math.exp(-10 * run.age)
+	if portrait then
+		self.panel.Position = UDim2.new(0.5, 0, 0.85, inset)
+		self.panel.Size = UDim2.fromScale(1.4, 0.84)
+		self.panel.Rotation = -3
+		self.edge.Position = UDim2.new(0.5, 0, 0.85, inset - 5)
+		self.scale.Scale = math.clamp(math.min((size.X - 52) / 410, (size.Y * 0.55 - 30) / 472), 0.34, 1.1)
+		self.typeArea.Position = UDim2.new(0.5, 0, 0.71, inset)
+	else
+		self.panel.Position = UDim2.new(0.13, -inset, 0.5, 0)
+		self.panel.Size = UDim2.fromScale(0.665, 1.5)
+		self.panel.Rotation = 5
+		self.edge.Position = UDim2.new(0.13, 5 - inset, 0.5, 0)
+		local scale = math.min(size.X * 0.36 / 410, (size.Y - 94) / 472)
+		self.scale.Scale = math.clamp(scale, 0.35, 1.5)
+		self.typeArea.Position = UDim2.new(0.226, -inset, 0.52, 10)
+	end
+	self.edge.Size, self.edge.Rotation = self.panel.Size, self.panel.Rotation
+	for i, blade in self.blades do
+		local y = 16 + math.sin(run.age * 2.4 - i * 0.45) * 3.5
+		blade.Position = at(9 + (i - 1) * 8, y)
+	end
+	local gamepad = device == "gamepad"
+	local trigger = if gamepad then "RT    " else ""
+	self.left.Visible, self.right.Visible = title, title
+	self.back.Visible = not title
+	self.watch.Visible = not title and not dead
+	self.roomName.Visible = title
+	self.back.Text = if gamepad then "B    ROOMS" else "ROOMS"
+	self.watch.Text = if gamepad then "LB    REPLAY" else "REPLAY"
+	self.first.TextSize, self.second.TextSize = 96, 90
+	local serial = string.format("%02d / %02d", run.index, #run.levels)
+	if title then
+		local best = run.best[run.index]
+		self.edition.Text = "ROOM  " .. serial .. (if best then string.format("    BEST  %.2fs", best) else "")
+		self.first.Text, self.second.Text = "ANTE", "MOTUM"
+		self.description.Text = "Move to run the clock.\nStand still to freeze the room."
+		self.roomName.Text = string.upper(run.level.title)
+		self.enter.Text = trigger .. "ENTER ROOM"
+	elseif dead then
+		self.edition.Text = string.upper(run.level.title) .. string.format("   /   TAKE %02d", run.attempts)
+		self.first.Text, self.second.Text = "TAKE", "LOST"
+		self.description.Text = string.format("Wave %d of %d     /     %d shattered\n%s", run.sim.wave, #run.level.waves, run.sim.kills,
+			if run.sim.loss == "strike" then "Caught up close. Watch the flanks." else "Hit by a shot. Stop to see its path.")
+		self.enter.Text = trigger .. "TRY AGAIN"
+	else
+		self.edition.Text = string.upper(run.level.title) .. "    /    " .. serial
+		self.first.Text, self.second.Text = "ROOM", "CLEAR"
+		self.description.Text = string.format("%.2fs in motion    /    %d shattered\n%d shots returned    /    Best %.2fs",
+			run.sim.worldTime, run.sim.kills, run.sim.returns, run.best[run.index])
+		self.enter.Text = trigger .. (if run.index == #run.levels then "FINISH" else "NEXT ROOM")
+	end
+end
 
-function Hud:update(sim, camera, device, started, hit, flash, grabbable)
+-- Project the nearest incoming shot so a head-on round is still visible against a red target.
+local function approach(self, sim, camera, counter)
+	local closest, range = nil, 23
+	for _, shot in sim.shots do
+		if not shot.hostile or (counter and shot ~= counter) then continue end
+		local position = Vector3.new(shot.x, shot.y, shot.z)
+		if shot.lastX then
+			position = Vector3.new(shot.lastX, shot.lastY, shot.lastZ):Lerp(position, sim.blend)
+		end
+		local delta = position - camera.CFrame.Position
+		local distance = delta.Magnitude
+		if distance > range or delta.X * shot.dx + delta.Z * shot.dz >= 0 then continue end
+		local localDir = camera.CFrame:VectorToObjectSpace(delta)
+		if localDir.Z < -0.25 then closest, range = localDir, distance end
+	end
+	if not closest then return end
+	local viewport = camera.ViewportSize
+	local scale = -viewport.Y / (2 * math.tan(math.rad(camera.FieldOfView / 2)) * closest.Z)
+	local cx = viewport.X / 2 + scale * closest.X
+	local cy = viewport.Y / 2 - scale * closest.Y
+	if cx < 0 or cy < 0 or cx > viewport.X or cy > viewport.Y then return end
+	self.inbound.Visible = true
+	self.inbound.Position = at(cx, cy)
+	local radius = math.clamp(scale * 0.18 + 8, 11, 38)
+	for i, arc in self.brackets do
+		local theta = math.rad(i * 90 + 45)
+		arc.Position = at(math.cos(theta) * radius, math.sin(theta) * radius)
+		arc.BackgroundColor3 = if counter then cyan else vermilion
+	end
+end
+
+local function hintText(sim, device, target, counter, strike)
+	local gamepad = device == "gamepad"
 	local touch = device == "touch"
+	if sim.phase == "exit" then return "REACH THE EXIT" end
+	if counter then return if touch then "ATTACK TO RETURN" elseif gamepad then "RT  RETURN" else "CLICK  RETURN" end
+	if strike and strike.gun ~= "fists" then
+		return if touch then "ATTACK TO DISARM" elseif gamepad then "RT  DISARM" else "CLICK  DISARM"
+	end
+	if target and (sim.weapon == "fists" or sim.ammo == 0 or (target.gun ~= sim.weapon and target.ammo > 0)) then
+		local key = if touch then "" elseif gamepad then "X  " else "E  "
+		local verb = if target.moving then "CATCH " else "GRAB "
+		return key .. verb .. string.upper(target.gun)
+	end
+	if sim.weapon ~= "fists" and sim.ammo <= 0 then
+		return if touch then "THROW" elseif gamepad then "LT  THROW" else "Q  THROW"
+	end
+	return ""
+end
+
+local function tutorial(run, device)
+	local pad = device == "gamepad"
+	if device == "touch" then
+		return if run.index == 1 then "Drag left to move. Drag right to look.\nHold Flow to run time in place." else run.level.prompt
+	end
+	local keys = if pad then "RT  Strike    X  Grab    LT  Throw    A  Flow" else "Click  Strike    E  Grab    Q  Throw    Space  Flow"
+	if run.index == 1 then
+		return (if pad then "Sticks  Move / Look     Y  Retry     B  Rooms" else "WASD  Move    Mouse  Look    R  Retry    M  Rooms") .. "\n" .. keys
+	end
+	return run.level.prompt .. "\n" .. keys
+end
+
+function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike)
 	local size = camera.ViewportSize
-	local margin = if size.X < 760 then 14 else 26
-	local short = size.Y < 490
-	local top = if short then 51 else 62
-	local live = sim.phase == "play" or sim.phase == "exit"
-	local active = started and live
+	local active, touch = run.mode == "play", device == "touch"
+	local result = run.mode == "results" or run.mode == "dead"
+	self.page.Visible = run.mode == "title" or result
+	if self.page.Visible then showMenu(self, size, run, device) end
 	self.flash.BackgroundTransparency = 1 - flash
-	self.status.Visible = active
-	self.status.Position = at(margin, top)
-	self.wave.Text = string.format("WAVE   %02d / %02d", sim.wave, #self.level.waves)
-	self.rate.Text = string.format("%d%%", math.floor(math.clamp(sim.clock, 0, 1) * 100 + 0.5))
-	self.gauge.Size = UDim2.new(math.clamp(sim.clock, 0, 1), 0, 1, 0)
-	self.weaponPanel.Visible = active
-	local bottom = if touch then 151 else margin
-	self.weaponPanel.Position = UDim2.new(1, -margin, 1, -bottom)
-	self.weapon.Text = if sim.weapon == "pistol" then "PISTOL" else "FISTS"
-	self.ammo.Text = if sim.weapon == "pistol" then string.format("%02d RDS", sim.ammo) else "MELEE"
-	self.ammo.TextColor3 = if sim.weapon == "pistol" and sim.ammo <= 0 then red else paper
-	self.legend.Visible = active and not touch and size.X > 550
-	self.legend.Position = UDim2.new(0, margin, 1, -margin)
-	self.controls.Text = if device == "gamepad" then "L  Move    R  Look    RT  Attack\nX  Grab    LT  Throw    Y  Restart"
-		else "WASD  Move    Mouse  Look / Attack\nE  Grab      Q  Throw      R  Restart"
-	self.aim.Visible = active
+	self.film.Visible = run.mode == "replay"
+	if self.film.Visible then
+		self.progress.Size = UDim2.new(run.tape.time / math.max(0.001, run.tape.duration), 0, 0, 3)
+		self.filmTitle.Text = if size.X < 410 then "REPLAY" else "REPLAY   /   " .. string.upper(self.level.title)
+		self.skip.Text = if touch then "TAP TO SKIP" elseif device == "gamepad" then "RT TO SKIP" else "CLICK TO SKIP"
+	end
+	self.sight.Visible = active
+	self.strip.Visible = active
+	self.ammo.Visible = active and sim.weapon ~= "fists"
+	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
+	if not active then return end
+	local narrow = size.X < 750
+	self.strip.Position = UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow then 58 else 20)
+	self.caption.Text = string.format("%s    /    %d OF %d", string.upper(self.level.title), sim.wave, #self.level.waves)
+	self.clock.Size = UDim2.new(sim.clock, 0, 0, 2)
+	self.ammo.Position = UDim2.new(1, -21, 1, if touch then -177 else -21)
+	self.weapon.Text = string.upper(sim.weapon)
+	for i, pip in self.pips do
+		pip.Visible = sim.weapon ~= "prism" or i <= 2
+		pip.BackgroundColor3 = if i > sim.ammo then Color3.fromRGB(82, 84, 90) elseif sim.weapon == "prism" then cyan else stock
+	end
 	self.hit.Visible = hit > 0
-	local aimDirection = if active then incoming(sim.shots, camera, camera.CFrame.Position) else nil
-	self.danger.Visible = aimDirection ~= nil
+	approach(self, sim, camera, counter)
+	self.point.BackgroundColor3 = if counter then cyan elseif strike then vermilion else ink
+	for i, tick in self.ticks do
+		local a = (i - 1) * math.pi / 2
+		local distance = 8 + math.min(14, sim.recovery * 40)
+		tick.Visible = sim.recovery > 0.005 or counter ~= nil
+		tick.BackgroundColor3 = if counter then cyan else ink
+		tick.Position = at(math.cos(a) * distance, math.sin(a) * distance)
+	end
+	local aimDirection = incoming(sim, camera, camera.CFrame.Position)
+	if sim.phase == "exit" and not aimDirection then
+		local exit = self.level.exit
+		local delta = camera.CFrame:PointToObjectSpace(Vector3.new(exit.x, 3.35, exit.z))
+		local axis = Vector2.new(delta.X, math.max(0, delta.Z))
+		if axis.Magnitude > 0.1 and (delta.Z >= 0 or math.abs(delta.X) > -delta.Z * 0.58) then aimDirection = axis.Unit end
+	end
 	if aimDirection then
+		self.danger.Visible = true
 		local radius = math.clamp(math.min(size.X, size.Y) * 0.20, 51, 118)
 		self.danger.Position = UDim2.new(0.5, aimDirection.X * radius, 0.5, aimDirection.Y * radius)
 		self.danger.Rotation = math.deg(math.atan2(aimDirection.X, -aimDirection.Y))
 	end
-	local hint = ""
-	if sim.phase == "exit" then
-		hint = "EXIT OPEN"
-	elseif grabbable then
-		hint = grabText[device] or grabText.keyboard
-	elseif sim.weapon == "pistol" and sim.ammo <= 0 then
-		hint = throwText[device] or throwText.keyboard
-	end
-	self.hint.Visible = active and hint ~= ""
+	local hint = hintText(sim, device, target, counter, strike)
+	self.hint.Visible = hint ~= ""
+	local lift = if counter then 0.145 else 0.235
+	local above = -math.max(53, math.floor(size.Y * lift))
+	self.hint.Position = at(-89, if size.Y < 410 and size.X < 750 then 54 else above)
 	self.hintText.Text = hint
-	self.card.Visible = not active
-	if not active then
-		self.card.Position = UDim2.new(0, margin, 0.55, 0)
-		self.card.Size = at(math.min(322, size.X - 2 * margin), 145)
-		self.kicker.Text = string.upper(self.level.title)
-		if sim.phase == "won" then
-			self.headline.Text = "Impression complete."
-			self.headline.TextSize = 26
-			self.detail.Text = string.format("%d targets shattered  /  %.1fs world time", sim.kills, sim.worldTime)
-			self.action.Text = retryText[device] or retryText.keyboard
-		elseif sim.phase == "dead" then
-			self.headline.Text = "Shattered."
-			self.headline.TextSize = 34
-			self.detail.Text = string.format("Wave %d of %d  /  %d targets shattered", sim.wave, #self.level.waves, sim.kills)
-			self.action.Text = retryText[device] or retryText.keyboard
-		else
-			self.headline.Text = "Ante Motum"
-			self.headline.TextSize = 34
-			self.detail.Text = "Move to advance time. Stand still to aim."
-			self.action.Text = enterText[device] or enterText.keyboard
-		end
+	local stacked = touch and size.X < 605 and size.Y >= 600
+	local width = math.min(500, size.X - (if touch and not stacked then 345 else 32))
+	if run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
+		self.lesson.Visible = true
+		self.lesson.Position = UDim2.new(0.5, 0, 1, if stacked then -225 else -26)
+		self.lesson.Size = at(width, 62)
+		self.help.Size = at(width - 16, 62)
+		self.help.TextSize = if width < 440 then 12 else 15
+		self.help.Text = tutorial(run, device)
 	end
 end
 

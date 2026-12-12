@@ -3,13 +3,30 @@ local Audio = {}
 Audio.__index = Audio
 
 local carriers = {
-	knock = { file = "action_jump_land.mp3", attack = 0.037, voices = 4 },
-	crack = { file = "impact_explosion_03.mp3", attack = 0.043, voices = 3 },
-	glass = { file = "volume_slider.ogg", attack = 0, voices = 5 },
+	knock = { file = "action_jump_land.mp3", attack = 0.037, voices = 4, gain = 2.6, bands = {5, 2, -5} },
+	crack = { file = "impact_explosion_03.mp3", attack = 0.043, voices = 3, gain = 0.72, bands = {0, -1, -3} },
+	glass = { file = "volume_slider.ogg", attack = 0, voices = 5, gain = 0.95, bands = {-12, -2, 3} },
+	air = { file = "action_falling.ogg", attack = 1.15, voices = 3, gain = 6.5, bands = {0, 6, 4} },
+	tone = { file = "volume_slider.ogg", attack = 0.015, voices = 3, gain = 1.1, bands = {2, -2, -14} },
 }
+
+local function filter(sound, bands)
+	local eq = Instance.new("EqualizerSoundEffect")
+	eq.LowGain, eq.MidGain, eq.HighGain = bands[1], bands[2], bands[3]
+	eq.Parent = sound
+end
 
 function Audio.new(parent)
 	local self = setmetatable({ banks = {}, cursor = {} }, Audio)
+	-- One continuous, non-spatial layer follows the room's clock, even during Flow.
+	local wind = Instance.new("Sound")
+	wind.Name = "ClockWind"
+	wind.Looped = true
+	wind.SoundId = "rbxasset://sounds/" .. carriers.air.file
+	wind.Volume = 0
+	filter(wind, {3, -1, -8})
+	wind.Parent = parent
+	self.wind, self.pressure = wind, 0
 	for kind, sample in pairs(carriers) do
 		local bank = {}
 		self.banks[kind] = bank
@@ -30,6 +47,7 @@ function Audio.new(parent)
 			sound.RollOffMode = Enum.RollOffMode.InverseTapered
 			sound.RollOffMinDistance = 7
 			sound.RollOffMaxDistance = 80
+			filter(sound, sample.bands)
 			sound.Parent = origin
 			table.insert(bank, { origin = origin, sound = sound, remaining = 0 })
 		end
@@ -38,6 +56,7 @@ function Audio.new(parent)
 end
 
 function Audio:note(kind, position, pitch, gain, duration, bend)
+	gain *= carriers[kind].gain
 	local bank = self.banks[kind]
 	local index = self.cursor[kind] % #bank + 1
 	self.cursor[kind] = index
@@ -55,7 +74,21 @@ function Audio:note(kind, position, pitch, gain, duration, bend)
 	voice.sound.TimePosition = carriers[kind].attack
 end
 
-function Audio:update(dt)
+function Audio:update(dt, clock)
+	if dt <= 0 then
+		self.wind.Volume = 0
+		return
+	end
+	local pressure = self.pressure + (clock - self.pressure) * (1 - math.exp(-dt * 15))
+	if pressure < 0.002 then
+		if self.pressure > 0 then self.wind:Stop() end
+		pressure = 0
+	elseif self.pressure == 0 then
+		self.wind:Play()
+	end
+	self.pressure = pressure
+	self.wind.Volume = pressure * 0.9
+	self.wind.PlaybackSpeed = 0.34 + pressure * 0.64
 	for _, bank in pairs(self.banks) do
 		for _, voice in ipairs(bank) do
 			if voice.remaining > 0 then
@@ -72,7 +105,34 @@ function Audio:update(dt)
 	end
 end
 
+-- The note progression lives on the simulation clock. Holding still lets the last note decay.
+local score = {
+	{ 0, 7, 12, 3, 0, 10, 7, 3 },
+	{ 0, 0, 3, 7, -5, 5, 3, 7 },
+	{ 12, 7, 3, 14, 7, 10, 5, 3 },
+	{ 0, 3, 7, 10, 12, 10, 7, 2 },
+}
+
+function Audio:score(position, time, room, wave)
+	local beat = math.floor(time * (1.65 + room * 0.14))
+	if beat == self.beat then return end
+	self.beat = beat
+	local notes = score[room]
+	local pitch = 0.36 * 2 ^ (notes[beat % #notes + 1] / 12)
+	local accent = beat % 4 == 0
+	if wave >= 2 or beat % 2 == 0 then
+		self:note("tone", position, pitch, if accent then 0.115 else 0.066, 0.72, -0.024)
+	end
+	if accent or wave == 3 then
+		self:note("knock", position, 0.43, if accent then 0.18 else 0.09, 0.24, -0.16)
+	end
+end
+
 function Audio:reset()
+	self.beat = nil
+	self.pressure = 0
+	self.wind:Stop()
+	self.wind.Volume = 0
 	for _, bank in pairs(self.banks) do
 		for _, voice in ipairs(bank) do
 			voice.remaining = 0

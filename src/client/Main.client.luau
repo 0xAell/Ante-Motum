@@ -4,53 +4,43 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 local shared = ReplicatedStorage:WaitForChild("AnteMotum")
 local Combat = require(shared:WaitForChild("Combat"))
-local Level = require(shared:WaitForChild("Level"))
+local Levels = require(shared:WaitForChild("Levels"))
+local Director = require(shared:WaitForChild("Director"))
+local Replay = require(shared:WaitForChild("Replay"))
 local Controls = require(script.Parent:WaitForChild("Controls"))
 local Presentation = require(script.Parent:WaitForChild("Presentation"))
 
 local gui = Players.LocalPlayer:WaitForChild("PlayerGui")
-local sim = Combat.new(Level)
-local view = Presentation.new(Level, gui)
-local started = false
-local yaw, pitch = Level.spawn.yaw, 0
+local run = Director.new(Levels, Combat, Replay)
 local actions = {}
-local controls = Controls.new(gui, function(action)
-	if not started then
-		if action == "primary" or action == "start" then started = true end
-		return
-	end
+local function enqueue(action)
 	table.insert(actions, action)
-end)
+end
+local controls = Controls.new(gui, enqueue)
+local view = Presentation.new(run.level, gui, enqueue)
+local stepName = "AnteMotumEncounter"
 
-local STEP = "AnteMotumEncounter"
-RunService:BindToRenderStep(STEP, Enum.RenderPriority.Camera.Value + 1, function(dt)
+RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, function(delta)
 	local camera = workspace.CurrentCamera
 	if not camera then return end
 	camera.CameraType = Enum.CameraType.Scriptable
-	local move, look = controls:sample(dt, started)
-	local canAdvance = started and controls:available()
-	if canAdvance then
-		yaw = (yaw + look.X) % (math.pi * 2)
-		pitch = math.clamp(pitch - look.Y, -1.43, 1.43)
-		local sine, cosine = math.sin(yaw), math.cos(yaw)
-		for _, action in actions do
-			if action == "retry" or (action == "primary" and (sim.phase == "won" or sim.phase == "dead")) then
-				sim:reset()
-				yaw, pitch = Level.spawn.yaw, 0
-				sine, cosine = math.sin(yaw), math.cos(yaw)
-				break
-			elseif action ~= "start" then
-				sim:act(action, { x = sine * math.cos(pitch), y = math.sin(pitch), z = -cosine * math.cos(pitch) })
-			end
-		end
-		local step = view:simulationDelta(dt)
-		sim:advance(step, { x = move.X * cosine - move.Y * sine, z = move.X * sine + move.Y * cosine })
-	end
+	local focused = controls:available()
+	local dt = if focused then math.min(delta, 0.20) else 0
+	local playing = run.mode == "play"
+	local move, look, flow = controls:sample(dt, playing)
+	if not focused then table.clear(actions) end
+	local oldLevel = run.level
+	local frame, events = run:step(dt, view:simulationDelta(dt), move.X, move.Y, look.X, look.Y, flow, actions)
 	table.clear(actions)
-	view:render(sim, camera, yaw, pitch, dt, sim:drainEvents(), controls.device, started)
+	-- Input can arrive between frames. Hand it to the new screen immediately.
+	if playing ~= (run.mode == "play") then controls:setActive(run.mode == "play") end
+	if oldLevel ~= run.level then
+		view:destroy()
+		view = Presentation.new(run.level, gui, enqueue)
+	end
+	view:render(frame, camera, frame.yaw or run.yaw, frame.pitch or run.pitch, dt, events, controls.device, run)
 end)
 
--- The Roblox menu remains available even while the encounter owns the camera.
 task.defer(function()
 	for _, element in { Enum.CoreGuiType.Backpack, Enum.CoreGuiType.PlayerList, Enum.CoreGuiType.Health, Enum.CoreGuiType.Chat } do
 		pcall(function() StarterGui:SetCoreGuiEnabled(element, false) end)
@@ -58,7 +48,7 @@ task.defer(function()
 end)
 
 script.Destroying:Connect(function()
-	RunService:UnbindFromRenderStep(STEP)
+	RunService:UnbindFromRenderStep(stepName)
 	controls:destroy()
 	view:destroy()
 end)

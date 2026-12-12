@@ -1,6 +1,4 @@
 -- All geometry is built from local Roblox primitives. No asset requests during play.
-local Lighting = game:GetService("Lighting")
-local TweenService = game:GetService("TweenService")
 local World = game:GetService("Workspace")
 
 local Art = {}
@@ -8,10 +6,10 @@ local V = Vector3.new
 local C = CFrame.new
 local A = CFrame.Angles
 local rgb = Color3.fromRGB
-local paper, chalk, plaster = rgb(245, 245, 240), rgb(223, 224, 220), rgb(197, 200, 197)
-local concrete, ash, ink = rgb(167, 172, 170), rgb(110, 115, 114), rgb(31, 33, 34)
+local chalk, plaster = rgb(223, 224, 220), rgb(197, 200, 197)
+local concrete, ink = rgb(167, 172, 170), rgb(31, 33, 34)
 local black, steel = rgb(17, 18, 19), rgb(69, 73, 74)
-local red, ruby, oxblood = rgb(229, 25, 33), rgb(190, 12, 26), rgb(147, 10, 24)
+local red, ruby, oxblood = rgb(250, 24, 28), rgb(212, 9, 29), rgb(142, 5, 28)
 local flare = rgb(251, 45, 48)
 
 local function model(parent, name)
@@ -36,191 +34,6 @@ local function part(parent, name, size, frame, color, className, material)
 	item.BottomSurface = Enum.SurfaceType.Smooth
 	item.Parent = parent
 	return item
-end
-
-local function surface(host, side)
-	local wall = Instance.new("SurfaceGui")
-	wall.Name = "Printed surface"
-	wall.Face = side
-	wall.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-	wall.PixelsPerStud = 48
-	wall.LightInfluence = 0.65
-	wall.MaxDistance = 100
-	wall.Parent = host
-	return wall
-end
-
-local function letter(host, text, color)
-	local sign = surface(host, Enum.NormalId.Back)
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.fromScale(1, 1)
-	label.BackgroundTransparency = 1
-	label.Text = text
-	label.TextColor3 = color
-	label.Font = Enum.Font.GothamBold
-	label.TextScaled = true
-	label.Parent = sign
-	return label
-end
-
-local function patch(sheet, x, y, w, h, color, rotation, round)
-	local shape = Instance.new("Frame")
-	shape.AnchorPoint = Vector2.new(0.5, 0.5)
-	shape.Position = UDim2.fromScale(x, y)
-	shape.Size = UDim2.fromScale(w, h)
-	shape.BorderSizePixel = 0
-	shape.BackgroundColor3 = color
-	shape.Rotation = rotation or 0
-	if round then
-		local curve = Instance.new("UICorner")
-		curve.CornerRadius = UDim.new(1, 0)
-		curve.Parent = shape
-	end
-	shape.Parent = sheet
-end
-
--- Two coordinated relief prints on opposite side walls. The unprinted stock is the mat.
-local function impression(room, wallX, z, variant)
-	local stock = part(room, "Relief print", V(4.75, 6.8, 0.10),
-		C(wallX, 5.75, z) * A(0, wallX > 0 and math.pi / 2 or -math.pi / 2, 0), paper)
-	local sheet = surface(stock, Enum.NormalId.Front)
-	if variant == 1 then
-		patch(sheet, 0.48, 0.41, 0.69, 0.48, ink, 0, true)
-		patch(sheet, 0.57, 0.37, 0.46, 0.32, paper, 0, true)
-		for i = 0, 4 do
-			patch(sheet, 0.48 + i * 0.025, 0.59 + i * 0.043, 0.57 - i * 0.065, 0.019, steel)
-		end
-	else
-		for i = 0, 5 do
-			patch(sheet, 0.34 + i * 0.062, 0.42 + i * 0.026, 0.075, 0.55 - i * 0.022, ink, -18)
-		end
-		patch(sheet, 0.49, 0.73, 0.58, 0.014, ash)
-	end
-end
-
-local function cover(room, wall)
-	local x, z, w, d, h = wall.x, wall.z, wall.w, wall.d, wall.h
-	part(room, "Recessed foot", V(w - 0.20, 0.22, d - 0.20), C(x, 0.11, z), steel)
-	if wall.finish == "folios" then
-		-- Monumental trimmed folios, with dark spacers caught between the signatures.
-		local layers = 5
-		local rise = (h - 0.22) / layers
-		part(room, "Binding", V(w - 0.24, h - 0.22, d - 0.24), C(x, (h + 0.22) / 2, z), ash)
-		for i = 1, layers do
-			local inset = (i % 3) * 0.055
-			part(room, "Cut stock", V(w - inset, rise - 0.057, d - inset),
-				C(x + inset / 2, 0.22 + rise * (i - 0.5), z - inset / 2),
-				i % 2 == 0 and chalk or paper)
-		end
-	elseif wall.finish == "cabinet" then
-		part(room, "Type cabinet", V(w, h - 0.22, d), C(x, (h + 0.22) / 2, z), concrete)
-		for i = 1, 4 do
-			local y = 0.35 + (i - 0.5) * (h - 0.5) / 4
-			part(room, "Type drawer", V(w - 0.18, (h - 0.65) / 4, 0.08),
-				C(x, y, z + d / 2), chalk)
-			part(room, "Drawer pull", V(0.65, 0.08, 0.09), C(x, y + 0.07, z + d / 2 + 0.05), steel)
-		end
-	else
-		part(room, "Cast plinth", V(w - 0.10, h - 0.34, d - 0.10), C(x, (h - 0.34) / 2 + 0.22, z), plaster)
-		part(room, "Honed cap", V(w, 0.12, d), C(x, h - 0.06, z), paper)
-	end
-end
-
-function Art.build(level, parent)
-	local room = model(parent, level.title)
-	local b = level.bounds
-	local width, depth = b.maxX - b.minX, b.maxZ - b.minZ
-	local cx, cz = (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2
-	local roof = 11.2
-	local old = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient,
-		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness,
-		ExposureCompensation = Lighting.ExposureCompensation }
-	Lighting.Ambient = rgb(135, 133, 134)
-	Lighting.OutdoorAmbient = rgb(175, 178, 179)
-	Lighting.ClockTime = 13.6
-	Lighting.Brightness = 1.75
-	Lighting.ExposureCompensation = 0.02
-
-	part(room, "Ground", V(width + 2, 0.4, depth + 2), C(cx, -0.21, cz), chalk)
-	for x = b.minX + 4, b.maxX - 1, 8 do
-		part(room, "Stone joint", V(0.035, 0.015, depth), C(x, -0.007, cz), concrete)
-	end
-	for z = b.minZ + 4, b.maxZ - 1, 8 do
-		part(room, "Stone joint", V(width, 0.015, 0.035), C(cx, -0.007, z), concrete)
-	end
-	for _, side in ipairs({ -1, 1 }) do
-		local wallX = cx + side * (width + 0.55) / 2
-		part(room, "Gallery wall", V(0.55, roof, depth + 1), C(wallX, roof / 2, cz), chalk)
-		part(room, "Skirting", V(0.08, 0.28, depth), C(wallX - side * 0.29, 0.14, cz), concrete)
-		for z = b.minZ + 4, b.maxZ - 1, 8 do
-			part(room, "Wall return", V(0.48, roof, 0.36),
-				C(wallX - side * 0.18, roof / 2, z), plaster)
-		end
-		impression(room, wallX - side * 0.34, side < 0 and 8.8 or -3.0, side < 0 and 1 or 2)
-	end
-	part(room, "Intake wall", V(width, roof, 0.55), C(cx, roof / 2, b.maxZ + 0.28), plaster)
-	part(room, "North wall", V(width, roof, 0.55), C(cx, roof / 2, b.minZ - 0.28), paper)
-	for _, side in ipairs({ -1, 1 }) do
-		-- A high band of clerestory glass behind shallow mullions.
-		local wingX = cx + side * (width * 0.33)
-		part(room, "Clerestory frame", V(8.1, 2.3, 0.15), C(wingX, 8.45, b.minZ + 0.08), concrete)
-		local glass = part(room, "Frosted clerestory", V(7.9, 2.12, 0.17),
-			C(wingX, 8.45, b.minZ + 0.10), paper, nil, Enum.Material.Neon)
-		glass.CastShadow = false
-		for i = -1, 1 do
-			part(room, "Glazing bar", V(0.12, 2.15, 0.12), C(wingX + i * 1.97, 8.45, b.minZ + 0.2), plaster)
-		end
-	end
-	-- The open strip throws daylight between the opaque roof bays.
-	for _, side in ipairs({ -1, 1 }) do
-		local bay = (width - 6.0) / 2
-		part(room, "Roof bay", V(bay, 0.4, depth),
-			C(cx + side * (3 + bay / 2), roof + 0.22, cz), plaster)
-	end
-	for z = b.minZ + 2, b.maxZ, 7 do
-		part(room, "Concrete crossbeam", V(width, 0.54, 0.24), C(cx, roof - 0.23, z), plaster)
-	end
-	for _, wall in ipairs(level.walls) do cover(room, wall) end
-
-	local gateX, gateZ = level.exit.x, b.minZ + 0.12
-	part(room, "Airlock reveal", V(6.25, 6.75, 0.25), C(gateX, 3.375, gateZ), ink)
-	local leaves = {}
-	local centers = {}
-	for idx, side in ipairs({ -1, 1 }) do
-		local center = C(gateX + side * 1.41, 3.19, gateZ + 0.18)
-		centers[idx] = center
-		leaves[idx] = part(room, "Sliding leaf", V(2.79, 6.38, 0.2), center, concrete)
-	end
-	local titlePanel = part(room, "Gallery lettering", V(10.0, 0.98, 0.1), C(gateX, 8.3, gateZ), paper)
-	letter(titlePanel, string.upper(level.title), ink)
-	local exitPanel = part(room, "Exit signal", V(2.3, 0.56, 0.15), C(gateX, 7.02, gateZ + 0.12), ink)
-	local exitLabel = letter(exitPanel, "EXIT", paper)
-	local apron = part(room, "Exit threshold", V(5.8, 0.02, 1.1), C(gateX, 0.005, level.exit.z), plaster)
-	local env = { model = room }
-	local active = false
-	local motions = {}
-	function env:exit(open)
-		if active == open then return end
-		active = open
-		for _, motion in ipairs(motions) do motion:Cancel() end
-		table.clear(motions)
-		for idx, side in ipairs({ -1, 1 }) do
-			local offset = open and side * 2.86 or 0
-			local motion = TweenService:Create(leaves[idx], TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ CFrame = centers[idx] * C(offset, 0, 0) })
-			motion:Play()
-			table.insert(motions, motion)
-		end
-		apron.Color = open and red or plaster
-		exitPanel.Color = open and ruby or ink
-		exitLabel.TextColor3 = paper
-	end
-	function env:destroy()
-		for _, motion in ipairs(motions) do motion:Cancel() end
-		room:Destroy()
-		for property, value in pairs(old) do Lighting[property] = value end
-	end
-	return env
 end
 
 -- Bone-local geometry is cached once. All visible pieces of an actor move in one engine call.
@@ -248,7 +61,7 @@ local function puppet(parent, name, castsShadow)
 end
 
 -- Split along the altitude of the longest edge. Two native solid wedges make a flat triangular facet.
-local function facet(add, group, a, b, c, color)
+function Art.triangle(a, b, c, emit)
 	local ab, bc, ca = (a - b).Magnitude, (b - c).Magnitude, (c - a).Magnitude
 	if ab >= bc and ab >= ca then
 		a, b, c = c, a, b
@@ -265,9 +78,15 @@ local function facet(add, group, a, b, c, color)
 		if run.Magnitude > 0.012 then
 			local back = run.Unit
 			local edge = CFrame.fromMatrix((tip + a) / 2, up:Cross(back), up, back)
-			add(group, "Cut plane", V(0.016, rise.Magnitude, run.Magnitude), edge, color, "WedgePart")
+			emit(V(0.016, rise.Magnitude, run.Magnitude), edge)
 		end
 	end
+end
+
+local function facet(add, group, a, b, c, color)
+	Art.triangle(a, b, c, function(size, cf)
+		add(group, "Cut plane", size, cf, color, "WedgePart")
+	end)
 end
 
 local function ring(rx, y, front, back)
@@ -308,6 +127,14 @@ local function firearm(add, group)
 	add(group, "Receiver", V(0.245, 0.16, 0.71), C(0, 0.196, -0.205), ink)
 	add(group, "Slide", V(0.24, 0.17, 0.83), C(0, 0.325, -0.232), steel)
 	add(group, "Top rib", V(0.19, 0.035, 0.73), C(0, 0.417, -0.233), ink)
+	add(group, "Heel plate", V(0.224, 0.134, 0.025), C(0, 0.324, 0.192), black)
+	for _, side in { -1, 1 } do
+		add(group, "Index", V(0.024, 0.021, 0.025), C(side * 0.065, 0.455, 0.116), chalk)
+		add(group, "Bevel", V(0.043, 0.045, 0.81), C(side * 0.095, 0.399, -0.233) * A(0, 0, 0.785), steel)
+		for i = 1, 4 do
+			add(group, "Cut", V(0.012, 0.104, 0.021), C(side * 0.12, 0.32, 0.153 - i * 0.045) * A(-0.27, 0, 0), ink)
+		end
+	end
 	local muzzle = add(group, "Barrel face", V(0.13, 0.10, 0.024), C(0, 0.322, -0.654), black)
 	add(group, "Blade sight", V(0.055, 0.065, 0.062), C(0, 0.454, -0.57), black)
 	add(group, "Rear sight", V(0.14, 0.055, 0.05), C(0, 0.455, 0.07), black)
@@ -316,10 +143,26 @@ local function firearm(add, group)
 	return muzzle
 end
 
-function Art.gun(parent)
-	local root = model(parent, "Sidearm")
-	firearm(function(_, name, size, frame, color)
-		return part(root, name, size, frame, color)
+-- A hovering triangular fan, shared by the pickup, an armed figure and the player's hands.
+local function prism(add, group)
+	local center
+	for side = -1, 1 do
+		local base = C(side * 0.19, 0.23, -0.24) * A(0, -side * 0.16, math.pi / 4)
+		add(group, "Facet", V(0.15, 0.15, 0.78), base, black)
+		add(group, "Silvered point", V(0.15, 0.14, 0.23), base * C(0, 0, -0.48) * A(math.pi, 0, 0), steel, "WedgePart")
+		local light = add(group, "Split light", V(0.156, 0.156, 0.067), base * C(0, 0, -0.33), rgb(134, 225, 255))
+		light.Material = Enum.Material.Neon
+		if side == 0 then center = light end
+	end
+	add(group, "Socket", V(0.35, 0.31, 0.33), C(0, 0.075, 0), ink)
+	return center
+end
+
+function Art.gun(parent, kind)
+	local root = model(parent, if kind == "prism" then "Prism" else "Sidearm")
+	local build = if kind == "prism" then prism else firearm
+	build(function(_, name, size, frame, color, className)
+		return part(root, name, size, frame, color, className)
 	end, nil)
 	root.WorldPivot = CFrame.identity
 	return root
@@ -333,49 +176,73 @@ local function segment(a, b)
 	return CFrame.fromMatrix((a + b) / 2, right, up, right:Cross(up))
 end
 
-function Art.enemy(parent)
+function Art.enemy(parent, kind)
 	local root, bone, add, place, commit = puppet(parent, "Impression", true)
 	local pelvis, chest, head, neck, weapon = bone(), bone(), bone(), bone(), bone()
 	limb(add, pelvis, "Hips", 0.44, 0.70, 0.55, 0.43, ruby, oxblood)
+	add(pelvis, "Waist", V(0.52, 0.31, 0.36), C(0, 0.23, 0.005) * A(0, 0.09, -0.04), oxblood)
+	add(pelvis, "Front fold", V(0.46, 0.32, 0.22), C(0, 0.12, -0.12) * A(0.21, 0, 0.19), ruby, "WedgePart")
 	crystal(add, chest, ring(0.56, 0.32, 0.255, 0.21), ring(0.305, -0.54, 0.17, 0.17),
 		V(0, 0.53, -0.015), V(0, -0.67, 0))
-	add(neck, "Neck", V(0.20, 0.26, 0.21), C(), ruby)
+	add(neck, "Neck", V(0.25, 0.28, 0.26), C() * A(0.06, 0.11, 0), ruby)
+	add(neck, "Collar", V(0.4, 0.17, 0.31), C(0, -0.104, 0.01), oxblood, "WedgePart")
 	crystal(add, head, ring(0.307, 0.15, 0.275, 0.19), ring(0.226, -0.19, 0.24, 0.16),
 		V(-0.04, 0.33, 0.03), V(0, -0.31, -0.105))
+	-- An offset porcelain seam and pronounced cheek planes keep the head legible in silhouette.
+	add(head, "Seam", V(0.39, 0.036, 0.046), C(0, 0.05, -0.266) * A(0, 0, -0.14), oxblood)
+	add(head, "Catchlight", V(0.18, 0.025, 0.05), C(0.065, 0.04, -0.271) * A(0, 0, -0.14), chalk)
+	for _, side in { -1, 1 } do
+		add(chest, "Clavicle", V(0.52, 0.16, 0.3), C(side * 0.35, 0.31, -0.115) * A(0.3, side * 0.12, side * 0.18), red, "WedgePart")
+		add(chest, "Shoulder", V(0.3, 0.29, 0.35), C(side * 0.495, 0.3, 0.005) * A(0.14, 0, -side * 0.38), ruby)
+	end
 	local arms, legs = {}, {}
 	for _, side in ipairs({ -1, 1 }) do
 		local upper, lower, hand = bone(), bone(), bone()
-		limb(add, upper, "Upper arm", 0.60, 0.335, 0.205, 0.30, red, ruby)
-		limb(add, lower, "Forearm", 0.60, 0.255, 0.160, 0.245, red, ruby)
+		limb(add, upper, "Upper arm", 0.64, 0.335, 0.205, 0.30, red, ruby)
+		add(upper, "Deltoid", V(0.27, 0.36, 0.29), C(0, 0.12, -0.054) * A(0.21, 0.06, side * 0.18), flare, "WedgePart")
+		limb(add, lower, "Forearm", 0.65, 0.255, 0.160, 0.245, red, ruby)
+		add(lower, "Elbow", V(0.24, 0.22, 0.23), C(0, 0.24, 0.018) * A(0.76, 0.12, 0), ruby)
 		add(hand, "Palm", V(0.215, 0.245, 0.25), A(-0.16, 0, -side * 0.16), ruby)
 		arms[side] = { upper, lower, hand }
 		local thigh, shin, foot = bone(), bone(), bone()
 		limb(add, thigh, "Thigh", 0.93, 0.43, 0.27, 0.40, ruby, oxblood)
 		limb(add, shin, "Shin", 0.85, 0.285, 0.19, 0.29, red, ruby)
+		add(thigh, "Thigh fold", V(0.24, 0.69, 0.17), C(side * 0.047, 0.055, -0.146) * A(0, side * 0.27, -side * 0.16), red, "WedgePart")
+		add(shin, "Knee", V(0.274, 0.29, 0.23), C(0, 0.36, -0.075) * A(-0.66, -side * 0.17, 0), oxblood)
+		add(shin, "Greave", V(0.155, 0.67, 0.13), C(side * 0.03, -0.04, -0.12) * A(-0.06, 0, -side * 0.06), ruby, "WedgePart")
 		add(foot, "Heel", V(0.255, 0.255, 0.38), C(0, 0, -0.09), ruby)
 		add(foot, "Toe", V(0.25, 0.18, 0.25), C(0, -0.032, -0.28) * A(-0.10, 0, 0), oxblood)
 		legs[side] = { thigh, shin, foot }
 	end
-	local muzzle = firearm(add, weapon)
+	local muzzle = if kind == "prism" then prism(add, weapon) else firearm(add, weapon)
+	local signal = bone()
+	local glint = add(signal, "Charge", V(0.08, 0.08, 0.08), C(), rgb(255, 207, 124))
+	glint.Material = Enum.Material.Neon
+	glint.CastShadow = false
 	local actor = { model = root }
 	function actor:pose(x, z, yaw, stride, windup, stagger, gun)
 		local walk = math.sin(stride or 0)
 		local tell, hit = math.clamp(windup or 0, 0, 1), math.clamp(stagger or 0, 0, 1)
-		local armed = gun == "pistol"
+		local armed = gun ~= "fists"
 		local floor = C(x, 0, z) * A(0, -yaw, 0)
-		local bob = -0.065 * walk * walk
-		local lean = A(-0.05 - 0.08 * tell + 0.28 * hit, 0, 0.07 * hit)
+		local charge = math.max(0, (tell - 0.28) / 0.72)
+		glint.Transparency = 1 - charge
+		local radius = 0.045 + charge * 0.16
+		glint.Size = V(radius * 1.1, radius, radius)
+		local bob = -0.065 * walk * walk - 0.08 * tell
+		local twist = if armed then -0.18 else 0.24 * walk - 0.27 * tell
+		local lean = A(-0.08 - 0.12 * tell + 0.32 * hit, twist, 0.12 * hit)
 		local body = floor * C(0, 1.94 + bob, 0) * lean * C(0, -1.94, 0)
 		place(pelvis, body * C(0, 1.93, 0))
 		place(chest, body * C(0, 2.76, 0))
 		place(neck, body * C(0, 3.32, -0.008))
-		place(head, body * C(0, 3.69, -0.055) * A(0.06 - hit * 0.28, 0.03 * walk, hit * 0.18))
+		place(head, body * C(0, 3.69, -0.055) * A(0.075 - hit * 0.28, -twist + 0.03 * walk, hit * 0.18))
 
 		for _, side in ipairs({ -1, 1 }) do
-			local step = side * walk
+			local step = side * math.clamp(walk + 0.42 * (1 - math.abs(walk)), -1, 1)
 			local hip = V(side * 0.23, 1.85 + bob, 0)
 			local knee = V(side * 0.265, 0.97 - math.max(step, 0) * 0.09, -0.12 - step * 0.255)
-			local ankle = V(side * 0.29, 0.18 + math.max(step, 0) * 0.12, 0.065 - step * 0.31)
+			local ankle = V(side * 0.335, 0.18 + math.max(side * walk, 0) * 0.12, 0.07 - step * 0.43)
 			local leg = legs[side]
 			place(leg[1], floor * segment(hip, knee))
 			place(leg[2], floor * segment(knee, ankle))
@@ -384,8 +251,8 @@ function Art.enemy(parent)
 			local shoulder = V(side * 0.48, 3.08, 0)
 			local elbow, wrist
 			if armed then
-				elbow = V(side * (side == 1 and 0.52 or 0.39), 2.72 + tell * 0.11, -0.35)
-				wrist = V(side == 1 and 0.23 or 0.045, 2.81 + tell * 0.25, -0.81)
+				elbow = V(if side == 1 then 0.52 else -0.49, 2.67 + tell * 0.16, -0.35)
+				wrist = V(if side == 1 then 0.11 else -0.065, 2.77 + tell * 0.27, -0.78)
 			else
 				local lead = side == 1 and tell or -0.22 * tell
 				elbow = V(side * 0.61, 2.58 + 0.20 * lead, -0.18 - 0.21 * lead + step * 0.08)
@@ -397,10 +264,25 @@ function Art.enemy(parent)
 			place(arm[3], body * C(wrist))
 			if side == 1 then
 				-- Fists and disarmed actors keep the cached mesh below the floor.
-				place(weapon, armed and body * C(wrist + V(0, 0.045, -0.08)) or floor * C(0, -12, 0))
+				local held = body * C(wrist + V(0, 0.045, -0.08)) * A(0.09 + tell * 0.11, -twist, 0)
+				place(weapon, armed and held or floor * C(0, -12, 0))
+				local tip = if armed then V(0, 0.315, -0.71) else V(0, 0, -0.12)
+				place(signal, held * C(tip) * A(0, 0, charge * math.pi))
 			end
 		end
 		commit()
+	end
+	function actor:breakPoints()
+		local points, cut = {}, 0
+		for _, item in root:GetChildren() do
+			if item.Color.G > 0.25 or item.Position.Y < 0 then continue end
+			if item.Name == "Cut plane" then
+				cut += 1
+				if cut % 4 ~= 1 then continue end
+			end
+			if item.Color.R > 0.48 then table.insert(points, item) end
+		end
+		return points
 	end
 	function actor:muzzle() return muzzle.Position end
 	function actor:destroy() root:Destroy() end
@@ -409,58 +291,70 @@ end
 
 function Art.hands(parent)
 	local root, bone, add, place, commit = puppet(parent, "First person", false)
-	local weapon = bone()
-	local muzzle = firearm(add, weapon)
+	local weapon, fan = bone(), bone()
+	local muzzle, prismTip = firearm(add, weapon), prism(add, fan)
+	local currentMuzzle = muzzle
 	local arms = {}
-	local glove = rgb(209, 211, 207)
+	local glove = rgb(48, 55, 64)
 	for _, side in ipairs({ -1, 1 }) do
 		local forearm, palm = bone(), bone()
-		limb(add, forearm, "Sleeve", 0.68, 0.285, 0.185, 0.25, plaster, concrete)
-		add(palm, "Cuff", V(0.25, 0.21, 0.19), C(0, -0.015, 0.17), ink)
-		add(palm, "Hand", V(0.245, 0.225, 0.28), C(), glove)
-		add(palm, "Knuckles", V(0.242, 0.16, 0.135), C(0, 0.024, -0.126) * A(-0.28, 0, 0), chalk)
-		add(palm, "Thumb", V(0.087, 0.12, 0.19),
-			C(-side * 0.119, -0.012, -0.025) * A(-0.18, side * 0.27, 0), plaster)
+		limb(add, forearm, "Sleeve", 1.05, 0.33, 0.192, 0.235, plaster, concrete)
+		add(palm, "Cuff", V(0.213, 0.181, 0.147), C(0, -0.015, 0.17) * A(0.15, 0, 0), ink)
+		add(palm, "Ribbon", V(0.215, 0.187, 0.023), C(0, -0.021, 0.21) * A(0.15, 0, 0), red)
+		add(palm, "Palm", V(0.24, 0.194, 0.267), C(), glove)
+		add(palm, "Plate", V(0.198, 0.039, 0.222), C(0.008 * side, 0.093, -0.007) * A(-0.08, 0, 0), steel, "WedgePart")
+		for i = 1, 3 do
+			add(palm, "Stitch", V(0.015, 0.012, 0.08), C(side * (0.055 - i * 0.036), 0.103, 0.01) * A(0.11, side * 0.25, 0), concrete)
+		end
+		for finger = 1, 4 do
+			local offset = (finger - 2.5) * 0.061
+			local length = 0.11 - math.abs(finger - 2) * 0.012
+			add(palm, "Knuckle", V(0.058, 0.169, length), C(side * offset, 0.014, -0.131) * A(-0.30, 0, -side * 0.07), ink)
+		end
+		add(palm, "Thumb", V(0.088, 0.119, 0.181),
+			C(-side * 0.115, -0.009, -0.05) * A(-0.35, side * 0.27, 0), black)
 		arms[side] = { forearm, palm }
 	end
 	local rig = { model = root }
-	function rig:pose(cameraCFrame, equipped, kick, punch, grab, time)
+	function rig:pose(cameraCFrame, equipped, kick, punch, grab, time, offHand, width)
 		kick = math.clamp(kick or 0, 0, 1)
 		punch = math.clamp(punch or 0, 0, 1)
 		grab = math.clamp(grab or 0, 0, 1)
 		local t = time or 0
-		local armed = equipped == "pistol"
+		local armed = equipped ~= "fists"
 		local drift = V(0.006 * math.sin(t * 1.25), 0.008 * math.cos(t * 1.46), 0)
 		local camera = cameraCFrame * C(drift)
 		for _, side in ipairs({ -1, 1 }) do
 			local wrist
 			if side == 1 and armed then
 				wrist = V(0.49, -0.60 + kick * 0.12, -0.91 + kick * 0.17)
-			elseif side == 1 then
-				wrist = V(0.45 - punch * 0.35, -0.50 + punch * 0.32, -0.82 - punch * 0.70)
 			else
-				local rest = armed and V(-0.18, -0.76, -0.74) or V(-0.44, -0.52, -0.83)
-				wrist = rest:Lerp(V(-0.13, -0.27, -1.42), grab) + V(0, -0.04 * punch, 0)
+				local lead = if offHand then -1 else 1
+				local extension = if lead == side then punch else 0
+				local rest = if armed then V(-0.42, -0.86, -0.7) else V(side * 0.495, -0.51 + 0.022 * side, -0.89 + side * 0.038)
+				wrist = rest:Lerp(V(side * 0.07, -0.10, -1.54), extension)
+				if side < 0 then wrist = wrist:Lerp(V(-0.13, -0.27, -1.42), grab) end
 			end
-			local elbow = V(side * 0.67, -1.01 + (side == 1 and kick * 0.05 or 0), -0.15)
-			local hand = camera * C(wrist) * A(-0.10 + (side == 1 and kick * 0.34 or 0),
-				side * 0.14, side * (armed and -0.12 or -0.22))
+			wrist = V(wrist.X * width, wrist.Y, wrist.Z)
+			local elbow = V(side * 0.67 * width, -1.01 + (side == 1 and kick * 0.05 or 0), -0.15)
+			local hand = camera * C(wrist) * A((if armed then -0.10 else 0.32) + (if side == 1 then kick * 0.34 else 0),
+				side * (if armed then 0.14 else 0.38), side * (if armed then -0.12 else -0.68))
 			local arm = arms[side]
 			-- Forearms meet the cuff even at the end of a full extension.
-			local cuff = wrist + V(0, -0.016, 0.14)
-			local base = cuff + (elbow - cuff).Unit * 0.63
+			local cuff = camera:PointToObjectSpace(hand:PointToWorldSpace(V(0, -0.016, 0.14)))
+			local base = cuff + (elbow - cuff).Unit * 1.02
 			place(arm[1], camera * segment(base, cuff))
 			place(arm[2], hand)
 		end
-		if armed then
-			place(weapon, camera * C(0.49, -0.61 + kick * 0.12, -0.90 + kick * 0.17)
-				* A(0.015 + kick * 0.36, 0.125, -0.045))
-		else
-			place(weapon, camera * C(0, -20, 1))
-		end
+		local held = camera * C(0.49 * width, -0.61 + kick * 0.12, -0.90 + kick * 0.17)
+			* A(0.015 + kick * 0.36, 0.125 * width, -0.045)
+		local hidden = C(0, -25, 0)
+		place(weapon, if equipped == "pistol" then held else hidden)
+		place(fan, if equipped == "prism" then held else hidden)
+		currentMuzzle = if equipped == "prism" then prismTip else muzzle
 		commit()
 	end
-	function rig:muzzle() return muzzle.Position end
+	function rig:muzzle() return currentMuzzle.Position end
 	function rig:destroy() root:Destroy() end
 	return rig
 end

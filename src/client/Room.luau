@@ -1,0 +1,412 @@
+-- All geometry is built from local Roblox primitives. No asset requests during play.
+local Lighting = game:GetService("Lighting")
+local TweenService = game:GetService("TweenService")
+local World = game:GetService("Workspace")
+
+local Room = {}
+local V = Vector3.new
+local C = CFrame.new
+local A = CFrame.Angles
+local rgb = Color3.fromRGB
+local paper, chalk, plaster = rgb(245, 245, 240), rgb(223, 224, 220), rgb(197, 200, 197)
+local concrete, ash, ink = rgb(167, 172, 170), rgb(110, 115, 114), rgb(31, 33, 34)
+local steel = rgb(69, 73, 74)
+local red, ruby = rgb(229, 25, 33), rgb(190, 12, 26)
+
+local function model(parent, name)
+	local item = Instance.new("Model")
+	item.Name = name
+	item.Parent = parent
+	return item
+end
+
+local function part(parent, name, size, frame, color, className, material)
+	local item = Instance.new(className or "Part")
+	item.Name = name
+	item.Size = size
+	item.CFrame = frame
+	item.Color = color
+	item.Material = material or Enum.Material.SmoothPlastic
+	item.Anchored = true
+	item.CanCollide = false
+	item.CanTouch = false
+	item.CanQuery = false
+	item.TopSurface = Enum.SurfaceType.Smooth
+	item.BottomSurface = Enum.SurfaceType.Smooth
+	item.Parent = parent
+	return item
+end
+
+local function surface(host, side)
+	local wall = Instance.new("SurfaceGui")
+	wall.Name = "Printed surface"
+	wall.Face = side
+	wall.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	wall.PixelsPerStud = 48
+	wall.LightInfluence = 0.65
+	wall.MaxDistance = 100
+	wall.Parent = host
+	return wall
+end
+
+local function letter(host, text, color)
+	local sign = surface(host, Enum.NormalId.Back)
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.fromScale(1, 1)
+	label.BackgroundTransparency = 1
+	label.Text = text
+	label.TextColor3 = color
+	label.Font = Enum.Font.GothamBold
+	label.TextScaled = true
+	label.Parent = sign
+	return label
+end
+
+local function patch(sheet, x, y, w, h, color, rotation, round)
+	local shape = Instance.new("Frame")
+	shape.AnchorPoint = Vector2.new(0.5, 0.5)
+	shape.Position = UDim2.fromScale(x, y)
+	shape.Size = UDim2.fromScale(w, h)
+	shape.BorderSizePixel = 0
+	shape.BackgroundColor3 = color
+	shape.Rotation = rotation or 0
+	if round then
+		local curve = Instance.new("UICorner")
+		curve.CornerRadius = UDim.new(1, 0)
+		curve.Parent = shape
+	end
+	shape.Parent = sheet
+end
+
+-- Two coordinated relief prints on opposite side walls. The unprinted stock is the mat.
+local function impression(room, wallX, z, variant)
+	local stock = part(room, "Relief print", V(4.75, 6.8, 0.10),
+		C(wallX, 5.75, z) * A(0, wallX > 0 and math.pi / 2 or -math.pi / 2, 0), paper)
+	local sheet = surface(stock, Enum.NormalId.Front)
+	if variant == 1 then
+		patch(sheet, 0.48, 0.41, 0.69, 0.48, ink, 0, true)
+		patch(sheet, 0.57, 0.37, 0.46, 0.32, paper, 0, true)
+		for i = 0, 4 do
+			patch(sheet, 0.48 + i * 0.025, 0.59 + i * 0.043, 0.57 - i * 0.065, 0.019, steel)
+		end
+	else
+		for i = 0, 5 do
+			patch(sheet, 0.34 + i * 0.062, 0.42 + i * 0.026, 0.075, 0.55 - i * 0.022, ink, -18)
+		end
+		patch(sheet, 0.49, 0.73, 0.58, 0.014, ash)
+	end
+end
+
+local function cylinder(parent, name, diameter, depth, frame, color, material)
+	local item = part(parent, name, V(depth, diameter, diameter), frame * A(0, math.pi / 2, 0), color, "Part", material)
+	item.Shape = Enum.PartType.Cylinder
+	return item
+end
+
+local function press(room, x, z, w, d, h)
+	part(room, "Inking bed", V(w, h * 0.28, d), C(x, h * 0.14, z), plaster)
+	local diameter = math.min(h * 0.67, d * 0.94)
+	local axle = C(x, h * 0.3 + diameter / 2, z) * A(0, math.pi / 2, 0)
+	cylinder(room, "Porcelain drum", diameter, w - 0.24, axle, paper)
+	for _, sign in { -1, 1 } do
+		local pivot = axle * C(0, 0, sign * (w / 2 - 0.065))
+		cylinder(room, "Rim", diameter, 0.13, pivot, steel)
+		cylinder(room, "Recess", diameter * 0.89, 0.145, pivot, plaster)
+		cylinder(room, "Spindle", diameter * 0.34, 0.17, pivot, ink)
+	end
+	part(room, "Paper feed", V(w, 0.12, d), C(x, h - 0.06, z), paper)
+	part(room, "Feed slot", V(w * 0.86, 0.06, 0.14), C(x, h, z + 0.4), ash)
+end
+
+local function relief(room, b)
+	-- Suspended concertina folds in the opening gallery.
+	for i = 0, 10 do
+		local side = if i % 2 == 0 then 1 else -1
+		local angle = side * 0.55
+		local y = 8.9 + math.sin(i * 0.6) * 0.48
+		local cf = C((i - 5) * 1.83, y, -1.5 + (i - 5) * 0.36) * A(0, -0.19, angle)
+		part(room, "Signature", V(2.22, 0.085, 4.5), cf, if side == 1 then paper else plaster)
+		part(room, "Fold", V(2.22, 0.088, 0.09), cf * C(0, 0, 2.22), steel)
+		part(room, "Suspension", V(0.025, 4.3, 0.025), cf * C(0, 0, -1.4) * A(0, 0, -angle) * C(0, 2.15, 0), ash)
+	end
+	for _, x in { b.minX + 0.5, b.maxX - 0.5 } do
+		for z = b.minZ + 5, b.maxZ - 3, 8 do
+			part(room, "Track", V(0.045, 0.08, 5.8), C(x, 7.8, z), paper, nil, Enum.Material.Neon)
+		end
+	end
+end
+
+local function mill(room, b, roof, motions)
+	for _, side in { -1, 1 } do
+		local x = side * (b.maxX - 0.53)
+		part(room, "Belt rail", V(0.75, 0.47, b.maxZ - b.minZ), C(x, 6, -6), steel)
+		for z = -23, 13, 12 do
+			local center = C(x, 8.6, z) * A(0, math.pi / 2, 0)
+			cylinder(room, "Wheel", 4.7, 0.5, center, concrete)
+			cylinder(room, "Rim", 4.24, 0.54, center, ink)
+			local rotor = model(room, "Feed wheel")
+			rotor.WorldPivot = center
+			for i = 0, 3 do
+				part(rotor, "Spoke", V(0.18, 4.22, 0.62), center * A(0, 0, i * math.pi / 4), chalk)
+			end
+			cylinder(rotor, "Hub", 1.13, 0.78, center, paper)
+			table.insert(motions, { model = rotor, frame = center, speed = side * 1.2 })
+		end
+	end
+	for i = 1, 5 do
+		local x = -10.8 + (i - 1) * 5.4
+		for j = 1, 8 do
+			local sign = if (i + j) % 2 == 1 then 1 else -1
+			local cf = C(x, roof - 2.3, b.minZ + j * 6 - 3) * A(sign * 0.29, 0, 0)
+			part(room, "Uncut web", V(3.3, 0.05, 6.26), cf, if sign == 1 then paper else concrete)
+			part(room, "Registration stripe", V(0.1, 0.06, 6.24), cf * C(1.53, 0, 0), ash)
+		end
+	end
+end
+
+local function atrium(room, b, roof)
+	for _, side in { -1, 1 } do
+		local x = side * (b.maxX - 0.32)
+		for z = b.minZ + 1, b.maxZ - 1, 3.1 do
+			part(room, "Daylight", V(0.12, roof - 2.4, 2.8), C(x, roof / 2 + 0.6, z),
+				rgb(217, 240, 255), nil, Enum.Material.Neon)
+			part(room, "Fin", V(0.64, roof, 0.24), C(x - side * 0.29, roof / 2, z + 1.36) * A(0, side * 0.43, 0), plaster)
+		end
+	end
+	for z = b.minZ + 2, b.maxZ - 1, 5.8 do
+		for _, side in { -1, 1 } do
+			local cf = C(side * 11.8, roof - 1.9, z) * A(0, 0, -side * 0.20)
+			part(room, "Truss", V(24.25, 0.48, 0.52), cf, paper)
+			part(room, "Reveal", V(24.25, 0.035, 0.35), cf * C(0, -0.24, 0), ash)
+		end
+	end
+	for _, x in { -18.9, -9, 9, 18.9 } do
+		part(room, "Window strip", V(0.19, 0.01, 37.95), C(x, -0.004, 0), paper, nil, Enum.Material.Neon)
+	end
+end
+
+local function orrery(room, b, roof, motions)
+	local gold = rgb(230, 187, 114)
+	local center = C(0, 9.2, -3)
+	local core = part(room, "Umbra", V(4.1, 4.1, 4.1), center, ink)
+	core.Shape = Enum.PartType.Ball
+	for i, radius in { 3.1, 4.4, 5.8 } do
+		local ring = model(room, "Orbit")
+		local frame = center * A(0.93 + 0.16 * i, i * 0.68, 0)
+		ring.WorldPivot = frame
+		local count = 40
+		for j = 0, count - 2 do
+			local cf = frame * A(0, 0, j * 2 * math.pi / count) * C(0, radius, 0)
+			local material = if j <= 4 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			local color = if j <= 4 then gold elseif i == 2 then steel else concrete
+			part(ring, "Arc", V(2 * radius * math.tan(math.pi / count) + 0.01, 0.135, 0.14), cf, color, nil, material)
+		end
+		local bead = part(ring, "Satellite", V(0.6, 0.6, 0.6), frame * C(0, radius, 0), paper)
+		bead.Shape = Enum.PartType.Ball
+		table.insert(motions, { model = ring, frame = frame, speed = if i == 2 then -0.65 else 1.2 / i })
+	end
+	for side = -1, 1, 2 do
+		for z = b.minZ + 2, b.maxZ, 4 do
+			local cf = C(side * (b.maxX - 0.4), roof / 2, z)
+			part(room, "Basalt", V(0.7, roof, 3.9), cf, if z % 8 == 2 then ink else steel)
+			part(room, "Light joint", V(0.15, roof * 0.68, 0.09), cf * C(-side * 0.33, 0.5, 1.84), gold, nil, Enum.Material.Neon)
+		end
+	end
+	for i = 0, 47 do
+		local cf = C(0, 0, -1) * A(0, i * math.pi / 24, 0) * C(0, -0.002, 7.95)
+		part(room, "Inlay", V(0.065, 0.014, if i % 4 == 0 then 1.5 else 0.48), cf, steel)
+	end
+end
+
+local function paneModel(parent, pane)
+	local root = model(parent, "Safety glass")
+	local face = C(pane.x, pane.h / 2, pane.z) * A(0, if pane.d > pane.w then math.pi / 2 else 0, 0)
+	local width = math.max(pane.w, pane.d)
+	local glass = part(root, "Pane", V(width, pane.h, 0.055), face, rgb(151, 213, 229))
+	glass.Transparency = 0.79
+	glass.CastShadow = false
+	for _, side in { -1, 1 } do
+		part(root, "Bevel", V(0.045, pane.h, 0.065), face * C(side * (width / 2 - 0.02), 0, 0), concrete)
+		part(root, "Etching", V(width, 0.026, 0.067), face * C(0, 0.22 + side * 0.08, 0), paper)
+	end
+	for i = 1, math.floor(width / 0.45) - 1 do
+		part(root, "Frit", V(0.12, 0.1, 0.068), face * C(-width / 2 + i * 0.45, 0.22, 0), paper)
+	end
+	return root
+end
+
+local function cover(room, wall)
+	local x, z, w, d, h = wall.x, wall.z, wall.w, wall.d, wall.h
+	part(room, "Recessed foot", V(w - 0.20, 0.22, d - 0.20), C(x, 0.11, z), steel)
+	if wall.finish == "press" then
+		press(room, x, z, w, d, h)
+	elseif wall.finish == "bench" then
+		part(room, "Seat", V(w, 0.35, d), C(x, h - 0.175, z), paper)
+		part(room, "Slab", V(w - 0.45, h - 0.53, d - 0.45), C(x, h / 2 - 0.09, z), concrete)
+		for n = 1, 9 do
+			part(room, "Slat", V(0.028, 0.36, d + 0.01), C(x - w / 2 + w * n / 10, h - 0.175, z), ash)
+		end
+	elseif wall.finish == "obelisk" then
+		part(room, "Basalt block", V(w, h - 0.18, d), C(x, h / 2 + 0.09, z), steel)
+		part(room, "Gilt line", V(w + 0.01, 0.045, d + 0.01), C(x, h - 0.3, z), rgb(235, 195, 120), nil, Enum.Material.Neon)
+		part(room, "Top", V(w, 0.2, d), C(x, h - 0.1, z), ink)
+	elseif wall.finish == "folios" then
+		-- Monumental trimmed folios, with dark spacers caught between the signatures.
+		local layers = 5
+		local rise = (h - 0.22) / layers
+		part(room, "Binding", V(w - 0.24, h - 0.22, d - 0.24), C(x, (h + 0.22) / 2, z), ash)
+		for i = 1, layers do
+			local inset = (i % 3) * 0.055
+			part(room, "Cut stock", V(w - inset, rise - 0.057, d - inset),
+				C(x + inset / 2, 0.22 + rise * (i - 0.5), z - inset / 2),
+				i % 2 == 0 and chalk or paper)
+		end
+	elseif wall.finish == "cabinet" then
+		part(room, "Type cabinet", V(w, h - 0.22, d), C(x, (h + 0.22) / 2, z), concrete)
+		for i = 1, 4 do
+			local y = 0.35 + (i - 0.5) * (h - 0.5) / 4
+			part(room, "Type drawer", V(w - 0.18, (h - 0.65) / 4, 0.08),
+				C(x, y, z + d / 2), chalk)
+			part(room, "Drawer pull", V(0.65, 0.08, 0.09), C(x, y + 0.07, z + d / 2 + 0.05), steel)
+		end
+	else
+		part(room, "Cast plinth", V(w - 0.10, h - 0.34, d - 0.10), C(x, (h - 0.34) / 2 + 0.22, z), plaster)
+		part(room, "Honed cap", V(w, 0.12, d), C(x, h - 0.06, z), paper)
+	end
+end
+
+function Room.build(level, parent)
+	local room = model(parent, level.title)
+	local b = level.bounds
+	local width, depth = b.maxX - b.minX, b.maxZ - b.minZ
+	local cx, cz = (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2
+	local scene = level.scene
+	local roof = ({ gallery = 11.2, press = 13.5, lightwell = 15, eclipse = 15.4 })[scene]
+	local motions = {}
+	local old = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient,
+		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness,
+		ExposureCompensation = Lighting.ExposureCompensation }
+	Lighting.Ambient = if scene == "eclipse" then rgb(134, 139, 153) else rgb(163, 168, 175)
+	Lighting.OutdoorAmbient = rgb(187, 190, 199)
+	Lighting.ClockTime = if scene == "lightwell" then 14.3 else 12.6
+	Lighting.Brightness = 1.75
+	Lighting.ExposureCompensation = if scene == "eclipse" then 0.02 else 0.18
+	local bloom = Instance.new("BloomEffect")
+	bloom.Name = "Skylight"
+	bloom.Intensity, bloom.Size, bloom.Threshold = 0.18, 18, 0.93
+	bloom.Parent = Lighting
+	local grade = Instance.new("ColorCorrectionEffect")
+	grade.Name = "Print stock"
+	grade.Contrast = 0.075
+	grade.Saturation = 0.06
+	grade.TintColor = if scene == "press" then rgb(255, 247, 232) else rgb(248, 251, 255)
+	grade.Parent = Lighting
+
+	part(room, "Ground", V(width + 2, 0.4, depth + 2), C(cx, -0.21, cz), chalk)
+	for x = b.minX + 4, b.maxX - 1, 8 do
+		part(room, "Stone joint", V(0.035, 0.015, depth), C(x, -0.007, cz), concrete)
+	end
+	for z = b.minZ + 4, b.maxZ - 1, 8 do
+		part(room, "Stone joint", V(width, 0.015, 0.035), C(cx, -0.007, z), concrete)
+	end
+	for _, side in ipairs({ -1, 1 }) do
+		local wallX = cx + side * (width + 0.55) / 2
+		part(room, "Gallery wall", V(0.55, roof, depth + 1), C(wallX, roof / 2, cz), chalk)
+		part(room, "Skirting", V(0.08, 0.28, depth), C(wallX - side * 0.29, 0.14, cz), concrete)
+		for z = b.minZ + 4, b.maxZ - 1, 8 do
+			part(room, "Wall return", V(0.48, roof, 0.36),
+				C(wallX - side * 0.18, roof / 2, z), plaster)
+		end
+		if scene == "gallery" then
+			impression(room, wallX - side * 0.34, side < 0 and 8.8 or -3.0, side < 0 and 1 or 2)
+		end
+	end
+	part(room, "Intake wall", V(width, roof, 0.55), C(cx, roof / 2, b.maxZ + 0.28), plaster)
+	part(room, "North wall", V(width, roof, 0.55), C(cx, roof / 2, b.minZ - 0.28), paper)
+	for _, side in ipairs({ -1, 1 }) do
+		-- A high band of clerestory glass behind shallow mullions.
+		local wingX = cx + side * (width * 0.33)
+		part(room, "Clerestory frame", V(8.1, 2.3, 0.15), C(wingX, 8.45, b.minZ + 0.08), concrete)
+		local glass = part(room, "Frosted clerestory", V(7.9, 2.12, 0.17),
+			C(wingX, 8.45, b.minZ + 0.10), paper, nil, Enum.Material.Neon)
+		glass.CastShadow = false
+		for i = -1, 1 do
+			part(room, "Glazing bar", V(0.12, 2.15, 0.12), C(wingX + i * 1.97, 8.45, b.minZ + 0.2), plaster)
+		end
+	end
+	-- The open strip throws daylight between the opaque roof bays.
+	for _, side in ipairs({ -1, 1 }) do
+		local bay = (width - 6.0) / 2
+		part(room, "Roof bay", V(bay, 0.4, depth),
+			C(cx + side * (3 + bay / 2), roof + 0.22, cz), plaster)
+	end
+	for z = b.minZ + 2, b.maxZ, 7 do
+		part(room, "Concrete crossbeam", V(width, 0.54, 0.24), C(cx, roof - 0.23, z), plaster)
+	end
+	for _, wall in ipairs(level.walls) do cover(room, wall) end
+	if scene == "gallery" then
+		relief(room, b)
+	elseif scene == "press" then
+		mill(room, b, roof, motions)
+	elseif scene == "lightwell" then
+		atrium(room, b, roof)
+	elseif scene == "eclipse" then
+		orrery(room, b, roof, motions)
+	end
+
+	local gateX, gateZ = level.exit.x, b.minZ + 0.12
+	part(room, "Airlock reveal", V(6.25, 6.75, 0.25), C(gateX, 3.375, gateZ), ink)
+	local leaves = {}
+	local centers = {}
+	for idx, side in ipairs({ -1, 1 }) do
+		local center = C(gateX + side * 1.41, 3.19, gateZ + 0.18)
+		centers[idx] = center
+		leaves[idx] = part(room, "Sliding leaf", V(2.79, 6.38, 0.2), center, concrete)
+	end
+	local titlePanel = part(room, "Gallery lettering", V(10.0, 0.98, 0.1), C(gateX, 8.3, gateZ), paper)
+	letter(titlePanel, string.upper(level.title), ink)
+	local exitPanel = part(room, "Exit signal", V(2.3, 0.56, 0.15), C(gateX, 7.02, gateZ + 0.12), ink)
+	local exitLabel = letter(exitPanel, "EXIT", paper)
+	local apron = part(room, "Exit threshold", V(5.8, 0.02, 1.1), C(gateX, 0.005, level.exit.z), plaster)
+	local env = { model = room }
+	local panes, slides = {}, {}
+	local active = false
+	function env:sync(sim)
+		for _, motion in motions do
+			motion.model:PivotTo(motion.frame * A(0, 0, motion.speed * (sim.renderTime or sim.worldTime)))
+		end
+		for id, pane in panes do
+			if not sim.panes[id] then pane:Destroy() panes[id] = nil end
+		end
+		for id, pane in sim.panes do
+			if not panes[id] then panes[id] = paneModel(room, pane) end
+		end
+	end
+	function env:exit(open)
+		if active == open then return end
+		active = open
+		for _, motion in ipairs(slides) do motion:Cancel() end
+		table.clear(slides)
+		for idx, side in ipairs({ -1, 1 }) do
+			local offset = open and side * 2.86 or 0
+			local motion = TweenService:Create(leaves[idx], TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+				{ CFrame = centers[idx] * C(offset, 0, 0) })
+			motion:Play()
+			table.insert(slides, motion)
+		end
+		apron.Color = open and red or plaster
+		exitPanel.Color = open and ruby or ink
+		exitLabel.TextColor3 = paper
+	end
+	function env:destroy()
+		for _, motion in ipairs(slides) do motion:Cancel() end
+		room:Destroy()
+		bloom:Destroy()
+		grade:Destroy()
+		for property, value in pairs(old) do Lighting[property] = value end
+	end
+	return env
+end
+
+
+return Room

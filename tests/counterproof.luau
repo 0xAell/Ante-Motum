@@ -1,6 +1,6 @@
 -- Exercise the shipped encounter from spawn to exit using only player actions.
 local Combat = require("../src/shared/Combat")
-local Level = require("../src/shared/Level")
+local Level = require("../src/shared/Levels")[1]
 
 local function direction(x, z)
 	local n = math.max(0.001, math.sqrt(x * x + z * z))

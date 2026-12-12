@@ -8,7 +8,11 @@ local buttons = {
 	[Enum.KeyCode.E] = "grab", [Enum.KeyCode.Q] = "throw", [Enum.KeyCode.R] = "retry",
 	[Enum.KeyCode.ButtonR2] = "primary", [Enum.KeyCode.ButtonX] = "grab",
 	[Enum.KeyCode.ButtonL2] = "throw", [Enum.KeyCode.ButtonY] = "retry",
-	[Enum.KeyCode.Space] = "start",
+	[Enum.KeyCode.Space] = "start", [Enum.KeyCode.ButtonA] = "start",
+	[Enum.KeyCode.Left] = "left", [Enum.KeyCode.Right] = "right",
+	[Enum.KeyCode.DPadLeft] = "left", [Enum.KeyCode.DPadRight] = "right",
+	[Enum.KeyCode.V] = "watch", [Enum.KeyCode.ButtonL1] = "watch",
+	[Enum.KeyCode.M] = "menu", [Enum.KeyCode.ButtonB] = "menu",
 }
 
 local function deviceFor(inputType, fallback)
@@ -40,7 +44,7 @@ local function disc(parent, name, text, size, position, interactive)
 end
 
 local function clearTouches(self)
-	self.moveTouch, self.lookTouch = nil, nil
+	self.moveTouch, self.lookTouch, self.flowTouch = nil, nil, nil
 	self.stick, self.aimDelta = Vector2.zero, Vector2.zero
 	self.knob.Position = UDim2.fromScale(0.5, 0.5)
 end
@@ -71,12 +75,17 @@ function Controls.new(guiParent, onAction)
 	end
 	for _, spec in {
 		{ "primary", "ATTACK", 70, -60, -63 }, { "grab", "GRAB", 50, -132, -62 },
-		{ "throw", "THROW", 50, -65, -136 }, { "retry", "RETRY", 42, -125, -124 },
+		{ "throw", "THROW", 50, -65, -136 }, { "flow", "FLOW", 46, -125, -124 },
 	} do
 		local button = disc(layout, spec[1], spec[2], spec[3], UDim2.new(1, spec[4], 1, spec[5]), true)
 		bind(button.InputBegan, function(input)
-			if input.UserInputType == Enum.UserInputType.Touch and self:available() then onAction(spec[1]) end
+			if input.UserInputType ~= Enum.UserInputType.Touch or not self:available() then return end
+			if spec[1] == "flow" then self.flowTouch = input else onAction(spec[1]) end
 		end)
+	end
+	for i, name in { "menu", "retry" } do
+		local button = disc(layout, name, string.upper(name), 43, UDim2.new(1, -35 - 54 * (i - 1), 0, 30), true)
+		bind(button.Activated, function() if self:available() then onAction(name) end end)
 	end
 	bind(Input.LastInputTypeChanged, function(kind)
 		local device = deviceFor(kind, self.device)
@@ -93,7 +102,7 @@ function Controls.new(guiParent, onAction)
 		if handled or not self:available() then return end
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.Touch then
-			if not self.captured then onAction("start") end
+			if not self.captured then onAction("start") return end
 			local pos = Vector2.new(input.Position.X, input.Position.Y)
 			local camera = workspace.CurrentCamera
 			if not camera then return end
@@ -106,6 +115,8 @@ function Controls.new(guiParent, onAction)
 			end
 		elseif kind == Enum.UserInputType.MouseButton1 then
 			onAction("primary")
+		elseif kind == Enum.UserInputType.MouseButton2 then
+			onAction("throw")
 		elseif buttons[input.KeyCode] then
 			onAction(buttons[input.KeyCode])
 		end
@@ -123,7 +134,9 @@ function Controls.new(guiParent, onAction)
 		end
 	end)
 	bind(Input.TouchEnded, function(input)
-		if input == self.moveTouch then
+		if input == self.flowTouch then
+			self.flowTouch = nil
+		elseif input == self.moveTouch then
 			self.moveTouch, self.stick = nil, Vector2.zero
 			knob.Position = UDim2.fromScale(0.5, 0.5)
 		elseif input == self.lookTouch then
@@ -154,21 +167,25 @@ local function stickValue(pos)
 	return pos.Unit * math.clamp((radius - 0.15) / 0.85, 0, 1)
 end
 
-function Controls:sample(dt, active)
+function Controls:setActive(active)
 	active = active and self:available()
 	self.layout.Visible = active and self.device == "touch"
 	if not active then
 		if self.captured then self:release() end
-		return Vector2.zero, Vector2.zero
+		return
 	end
 	self.captured = true
 	Input.MouseBehavior = if self.device == "keyboard" then Enum.MouseBehavior.LockCenter else Enum.MouseBehavior.Default
 	Input.MouseIconEnabled = false
+end
 
+function Controls:sample(dt, active)
+	self:setActive(active)
+	if not self.captured then return Vector2.zero, Vector2.zero, false end
 	if self.device == "touch" then
 		local look = self.aimDelta * 0.0048
 		self.aimDelta = Vector2.zero
-		return self.stick, look
+		return self.stick, look, self.flowTouch ~= nil
 	elseif self.device == "gamepad" then
 		local move, look = Vector2.zero, Vector2.zero
 		local pad = Input:GetLastInputType()
@@ -182,7 +199,7 @@ function Controls:sample(dt, active)
 				look = axis * axis.Magnitude * math.min(dt, 0.1) * 3.5
 			end
 		end
-		return move, look
+		return move, look, Input:IsGamepadButtonDown(pad, Enum.KeyCode.ButtonA)
 	end
 	local function key(a, b)
 		return if Input:IsKeyDown(a) or Input:IsKeyDown(b) then 1 else 0
@@ -190,7 +207,7 @@ function Controls:sample(dt, active)
 	local move = Vector2.new(key(Enum.KeyCode.D, Enum.KeyCode.Right) - key(Enum.KeyCode.A, Enum.KeyCode.Left),
 		key(Enum.KeyCode.S, Enum.KeyCode.Down) - key(Enum.KeyCode.W, Enum.KeyCode.Up))
 	if move.Magnitude > 1 then move = move.Unit end
-	return move, Input:GetMouseDelta() * 0.0027
+	return move, Input:GetMouseDelta() * 0.0027, Input:IsKeyDown(Enum.KeyCode.Space)
 end
 
 function Controls:destroy()
