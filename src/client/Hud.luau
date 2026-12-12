@@ -89,8 +89,30 @@ local function menu(self, gui, enqueue)
 	self.right = action(typeArea, enqueue, "right", 353, 332, 51, 51, Color3.fromRGB(45, 49, 55), 26)
 	self.left.Text, self.right.Text = "‹", "›"
 	self.enter = action(typeArea, enqueue, "primary", 0, 401, 404, 65, vermilion, 21)
+	self.night = action(typeArea, enqueue, "night", 0, 274, 300, 43, cyan, 15)
+	self.night.TextColor3 = ink
+	self.ticket = action(typeArea, enqueue, "watch", 306, 274, 98, 43, Color3.fromRGB(47, 51, 57), 14)
+	self.ticket.Name = "Ticket"
 	self.watch = action(typeArea, enqueue, "watch", 231, 332, 173, 51, Color3.fromRGB(47, 51, 57), 16)
 	self.back = action(typeArea, enqueue, "menu", 0, 332, 207, 51, Color3.fromRGB(47, 51, 57), 16)
+	self.keypad = box(typeArea, "Keypad", ink, at(-4, 0), at(412, 472))
+	self.keypad.ZIndex = 2
+	self.keypad.Active = true
+	self.keypad.Visible = false
+	label(self.keypad, "Title", 4, 0, 404, 58, 36, display, stock).Text = "NIGHT SHIFT"
+	self.explain = label(self.keypad, "Instructions", 5, 55, 400, 53, 16, mono, muted)
+	self.input = label(self.keypad, "Code", 4, 111, 404, 67, 41, mono, cyan)
+	self.input.TextXAlignment = Enum.TextXAlignment.Center
+	self.digits = {}
+	for n = 0, 9 do
+		self.digits[n] = action(self.keypad, enqueue, tostring(n), 4 + n % 5 * 82, 195 + math.floor(n/5)*64,
+			76, 58, ink, 23)
+		self.digits[n].Text = tostring(n)
+	end
+	self.cancel = action(self.keypad, enqueue, "menu", 4, 329, 197, 51, muted, 16)
+	self.cancel.Name = "Cancel"
+	self.erase = action(self.keypad, enqueue, "erase", 210, 329, 198, 51, muted, 16)
+	self.load = action(self.keypad, enqueue, "load", 4, 400, 404, 65, vermilion, 20)
 end
 
 local function film(self, gui, enqueue)
@@ -136,7 +158,8 @@ local function showFilm(self, size, device, run)
 		for _, pip in self.cuts do pip:Destroy() end
 		table.clear(self.cuts)
 		for _, cut in tape.marks do
-			local color = if cut.crossfire then amber elseif cut.kind == "clash" or cut.kind == "return" then cyan else stock
+			local color = if cut.crossfire then amber
+				elseif cut.kind == "clash" or cut.kind == "return" or cut.kind == "fold" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
 			local fraction = (cut.time - tape.startTime) / length
 			pip.Position = UDim2.new(fraction, 5 - fraction * 10, 0, 1)
@@ -197,6 +220,80 @@ local function sights(self, gui)
 	end
 end
 
+local function nightHud(self, gui, enqueue)
+	local score = box(gui, "Night score", ink, at(20, 64), at(190, 50), 0.09)
+	self.score = score
+	self.total = label(score, "Total", 10, 1, 175, 25, 16, mono, stock)
+	self.chain = label(score, "Chain", 10, 24, 174, 22, 13, mono, cyan)
+	self.fuse = box(score, "Time left", cyan, at(0, 47), at(190, 3))
+	self.fold = action(gui, enqueue, "fold", 0, 0, 126, 40, ink, 14)
+	self.fold.TextColor3 = cyan
+	self.routes = {}
+	for i, color in {cyan, amber} do
+		local route = box(gui, "Destination", ink, at(0, 0), at(210, 58), 0.06)
+		route.AnchorPoint = Vector2.new(if i == 1 then 1 else 0, 1)
+		local name = label(route, "Place", 0, 5, 210, 23, 16, bold, stock)
+		local rule = label(route, "Rule", 0, 29, 210, 24, 14, mono, color)
+		name.TextXAlignment, rule.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
+		box(route, "Route", color, at(0, 0), UDim2.new(1, 0, 0, 3))
+		self.routes[i] = {frame = route, title = name, rule = rule}
+	end
+	self.turn = box(gui, "Page turn", ink, at(0, 0), fill)
+	self.turnTitle = label(self.turn, "Next", 0, 0, 400, 80, 24, display, stock)
+	self.turnTitle.TextXAlignment = Enum.TextXAlignment.Center
+	self.turnTitle.Size = fill
+end
+
+local function showNight(self, size, run, device)
+	local shift = run.shift
+	local active = shift ~= nil and run.mode == "play"
+	local small, touch = size.X < 750, device == "touch"
+	self.turn.Visible = run.mode == "turn"
+	if self.turn.Visible then
+		local u = math.clamp(run.age / 0.18, 0, 1)
+		self.turn.BackgroundTransparency = 1 - u
+		self.turnTitle.TextTransparency = 1 - u
+		self.turnTitle.TextColor3 = if shift.next.risk then amber else cyan
+		self.turnTitle.Text = string.format("%02d    /    %s", shift.number + 1, string.upper(shift.next.title))
+	end
+	self.score.Visible = active
+	self.fold.Visible = active and run.sim.folds > 0
+	for _, panel in self.routes do panel.frame.Visible = active and run.sim.phase == "exit" end
+	if not active then return end
+	local sim = run.sim
+	local life = math.clamp(1 - (sim.worldTime - shift.chainTime) / shift.window, 0, 1)
+	local color = if shift.ticket.risk then amber else cyan
+	self.score.Position = if touch then at(12, if size.X < 480 then 50 elseif small then 92 else 68)
+		else UDim2.new(0, 20, 1, -71)
+	self.total.Text = string.format("%07d  PTS", shift.score + shift.points)
+	self.chain.TextColor3, self.fuse.BackgroundColor3 = color, color
+	self.chain.Text = if life > 0 then string.format("x%d   %s  +%d", shift.multiplier, shift.last, shift.lastGain)
+		else string.upper(run.level.contract) .. (if shift.ticket.risk then "   /   2X" else "")
+	self.fuse.Size = UDim2.new(life, 0, 0, 3)
+	local key = if touch then "" elseif device == "gamepad" then "D-PAD ↓   " else "F   "
+	local fold = sim:foldAction()
+	self.fold.Text = key .. (fold or "") .. (if fold == "MARK" then "  " .. sim.folds else "")
+	self.fold.TextColor3 = if fold == "BLOCKED" then amber elseif fold == "LAND" then muted else cyan
+	self.fold.Position = if touch then UDim2.new(1, -148, 1, -258)
+		else UDim2.new(0, 20, 1, -116)
+	if sim.phase ~= "exit" then return end
+	local landscape = touch and size.Y < 600
+	local width = math.min(210, (size.X - (if landscape and size.X >= 640 then 360 else 32)) / 2)
+	local offset = if landscape and size.X >= 640 then -45 else 0
+	for i, gate in run.level.gates do
+		local panel = self.routes[i]
+		panel.frame.Position = UDim2.new(0.5, offset + (if i == 1 then -5 else 5),
+			1, if touch and not landscape then -268 elseif landscape and size.X < 640 then -165 else -20)
+		panel.frame.Size = at(width, 58)
+		panel.title.Size, panel.rule.Size = at(width, 23), at(width, 24)
+		panel.title.TextSize = if width < 192 then 13 else 16
+		local name = string.upper(gate.title)
+		panel.title.Text = if i == 1 then "‹   " .. name else name .. "   ›"
+		panel.rule.Text = string.upper(gate.label) .. (if gate.risk then "   2X" else "")
+	end
+	if size.X < 880 then self.score.Visible, self.fold.Visible, self.ammo.Visible = false, false, false end
+end
+
 function Hud.new(level, guiParent, enqueue)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AnteMotumHUD"
@@ -224,6 +321,7 @@ function Hud.new(level, guiParent, enqueue)
 	self.help = label(self.lesson, "Controls", 10, 0, 430, 58, 15, mono, stock)
 	self.help.TextWrapped = true
 	self.help.TextXAlignment = Enum.TextXAlignment.Center
+	if level.night then nightHud(self, gui, enqueue) end
 	film(self, gui, enqueue)
 	sights(self, gui)
 	menu(self, gui, enqueue)
@@ -283,10 +381,37 @@ local function showMenu(self, size, run, device)
 	end
 	local gamepad = device == "gamepad"
 	local trigger = if gamepad then "RT    " else ""
-	self.left.Visible, self.right.Visible = title, title
+	self.keypad.Visible = run.codeInput ~= nil
+	if self.keypad.Visible then
+		self.explain.Text = if run.invalid then "Check the ten digits and try again."
+			elseif gamepad then "D-pad moves. A adds a digit.\nLoads a new run with a fresh score."
+			else "Enter a ten-digit chapter code.\nLoading replaces this run and its score."
+		local code = run.codeInput .. string.rep("_", 10 - #run.codeInput)
+		self.input.Text = code:sub(1, 5) .. "  " .. code:sub(6)
+		self.input.TextColor3 = if run.invalid then vermilion else cyan
+		for n, button in self.digits do
+			local selected = gamepad and run.digit == n
+			button.BackgroundColor3 = if selected then cyan else Color3.fromRGB(47, 51, 57)
+			button.TextColor3 = if selected then ink else stock
+		end
+		self.cancel.Text = if gamepad then "B    BACK" elseif device == "touch" then "BACK" else "M   BACK"
+		self.erase.Text = if gamepad then "X    ERASE" else "ERASE"
+		self.cancel.TextColor3, self.erase.TextColor3 = ink, ink
+		local loadKey = if gamepad then "LB    " elseif device == "touch" then "" else "ENTER    "
+		self.load.Text = loadKey .. (if run.codeInput == "" then "GET DAILY CODE" else "LOAD")
+	end
+	local choosing = run.shift ~= nil and run.mode == "results"
+	self.left.Visible, self.right.Visible = title or choosing, title or choosing
 	self.back.Visible = not title
 	self.watch.Visible = not title
-	self.roomName.Visible = title
+	self.roomName.Visible = title or choosing
+	self.roomName.TextSize = if choosing then 17 else 22
+	self.second.Position = at(-5, if choosing then 118 else 138)
+	self.back.Position, self.watch.Position = at(0, if choosing then 263 else 332), at(231, if choosing then 263 else 332)
+	self.night.Visible = title and run.night ~= nil
+	self.ticket.Visible = self.night.Visible
+	self.ticket.Text = if gamepad then "LB CODE" elseif device == "touch" then "CODE" else "V CODE"
+	self.description.Position = at(0, if choosing then 199 elseif self.night.Visible then 222 else 251)
 	self.back.Text = if gamepad then "B    ROOMS" else "ROOMS"
 	local watchKey = if gamepad then "LB  " elseif device == "touch" then "" else "V  "
 	self.watch.Text = watchKey .. (if dead then "LAST HIT" else "REPLAY")
@@ -294,9 +419,15 @@ local function showMenu(self, size, run, device)
 	local serial = string.format("%02d / %02d", run.index, #run.levels)
 	if title then
 		local best = run.best[run.index]
+		local nightKey = if gamepad then "D-PAD ↑    " elseif device == "touch" then "" else "N    "
+		self.night.Text = nightKey .. (if run.savedShift then string.format("RESUME   /   ROOM %02d",
+			run.savedShift.number + (if run.savedShift.done then 1 else 0)) else "NIGHT SHIFT    /    ENDLESS")
 		self.edition.Text = "ROOM  " .. serial .. (if best then string.format("    BEST  %.2fs", best) else "")
+		if run.savedShift and run.savedShift.code then
+			self.edition.Text = "CHAPTER CODE    " .. (run.savedShift:nextCode() or run.savedShift.code)
+		end
 		self.first.Text, self.second.Text = "ANTE", "MOTUM"
-		self.description.Text = "Move to run the clock. Stop to aim.\nEach attack ticks it forward."
+		self.description.Text = "Move to run the clock. Stop to aim."
 		self.roomName.Text = string.upper(run.level.title)
 		self.enter.Text = trigger .. "ENTER ROOM"
 	elseif dead then
@@ -305,6 +436,21 @@ local function showMenu(self, size, run, device)
 		self.description.Text = string.format("Wave %d of %d     /     %d shattered\n%s", run.sim.wave, #run.level.waves, run.sim.kills,
 			if run.sim.loss == "strike" then "Caught up close. Watch the flanks." else "Hit by a shot. Stop to see its path.")
 		self.enter.Text = trigger .. "TRY AGAIN"
+		if run.shift then
+			self.edition.Text = string.format("NIGHT SHIFT   /   %02d   %s", run.shift.number, string.upper(run.level.title))
+			self.description.Text = string.format("%d points kept   /   Wave %d of %d\nChapter code   %s",
+				run.shift.score, run.sim.wave, #run.level.waves, run.shift.code or "–")
+		end
+	elseif run.shift then
+		local shift = run.shift
+		self.edition.Text = "NEXT CODE    " .. (shift:nextCode() or "–")
+		self.first.TextSize, self.second.TextSize = 65, 26
+		self.first.Text = string.format("VOL. %02d", shift:chapterNumber())
+		self.second.Text = string.format("CHOOSE A PERK    %d / %d", shift.choice, #shift.options)
+		self.description.Text = string.format("%d points    /    %d seals    /    x%d best\nNext     %s   /   %s",
+			shift.score, shift.seals, shift.peak, shift.next.title, shift.next.label)
+		self.roomName.Text = string.upper(shift:plateName())
+		self.enter.Text = trigger .. "NEXT CHAPTER"
 	else
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
@@ -353,7 +499,7 @@ local function hintText(sim, device, target, counter, strike)
 	if sim.airborne and sim.clock == 0 then
 		return if touch then "HOLD FLOW TO LAND" elseif gamepad then "HOLD A TO LAND" else "HOLD SPACE TO LAND"
 	end
-	if sim.phase == "exit" then return "REACH THE EXIT" end
+	if sim.phase == "exit" then return if sim.level.gates then "WALK INTO A DOOR" else "REACH THE EXIT" end
 	if strike and strike.gun ~= "fists" then
 		return if touch then "ATTACK TO DISARM" elseif gamepad then "RT  DISARM" else "CLICK  DISARM"
 	end
@@ -372,6 +518,16 @@ local function hintText(sim, device, target, counter, strike)
 end
 
 local function tutorial(run, device)
+	if run.shift then
+		local key = if device == "touch" then "Mark" elseif device == "gamepad" then "D-pad down" else "F"
+		if run.shift.number == 1 then
+			return key .. " sets a mark. Press again to fold back.\nJump to the gold seal for an extra Fold."
+		end
+		if run.shift.number % 5 == 2 then
+			return run.level.prompt .. "\n3 seals unlock a third perk choice."
+		end
+		return run.level.contract .. (if run.level.risk then "    /    DOUBLE POINTS" else "") .. "\n" .. run.level.prompt
+	end
 	local pad = device == "gamepad"
 	if device == "touch" then
 		return if run.index == 1 then "Drag left to move. Drag right to look.\nHold Duck while running to slide." else run.level.prompt
@@ -398,11 +554,19 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.strip.Visible = active
 	self.ammo.Visible = active and sim.weapon ~= "fists"
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
+	if self.score then showNight(self, size, run, device) end
 	if not active then return end
 	local narrow = size.X < 750
 	self.strip.Position = UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow then 58 else 20)
 	self.caption.Text = if sim.arrivals then string.format("NEXT    /    WAVE %02d", sim.wave + 1)
 		else string.format("%s    /    %d OF %d", string.upper(self.level.title), sim.wave, #self.level.waves)
+	if run.shift and not sim.arrivals then
+		self.caption.Text = string.format("%02d   %s   %d/%d", run.shift.number, string.upper(self.level.title), sim.wave, #self.level.waves)
+		if sim.phase == "exit" then
+			local seals = run.shift.chapterSeals + (if sim.sealed then 1 else 0)
+			self.caption.Text = if seals >= 3 then "3 PERK CHOICES UNLOCKED" else string.format("SEALS   %d / 3", seals)
+		end
+	end
 	self.clock.Size = UDim2.new(sim.clock, 0, 0, 2)
 	self.ammo.Position = UDim2.new(1, -21, 1, if touch then -177 else -21)
 	self.weapon.Text = string.upper(sim.weapon)
@@ -433,6 +597,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	local aimDirection = incoming(sim, camera, camera.CFrame.Position)
 	if sim.phase == "exit" and not aimDirection then
 		local exit = self.level.exit
+		if self.level.gates then exit = self.level.gates[if sim.x < 0 then 1 else 2] end
 		local delta = camera.CFrame:PointToObjectSpace(Vector3.new(exit.x, 3.35, exit.z))
 		local axis = Vector2.new(delta.X, math.max(0, delta.Z))
 		if axis.Magnitude > 0.1 and (delta.Z >= 0 or math.abs(delta.X) > -delta.Z * 0.58) then aimDirection = axis.Unit end
@@ -456,9 +621,11 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	local stacked = touch and size.X < 605 and size.Y >= 600
 	local offset = if touch and not stacked then -45 else 0
 	local width = math.min(500, size.X - (if touch and not stacked then 350 else 32))
+	if run.shift and not touch and size.X >= 720 then width = math.min(width, size.X - 448) end
 	if sim.kills == 0 and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
 		self.lesson.Visible = true
-		self.lesson.Position = UDim2.new(0.5, offset, 1, if stacked then -225 else -26)
+		local y = if stacked then -268 elseif run.shift and not touch and size.X < 720 then -126 else -26
+		self.lesson.Position = UDim2.new(0.5, offset, 1, y)
 		self.lesson.Size = at(width, 62)
 		self.help.Size = at(width - 16, 62)
 		self.help.TextSize = if width < 440 then 12 else 15

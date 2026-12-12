@@ -7,11 +7,12 @@ local Combat = require(shared:WaitForChild("Combat"))
 local Levels = require(shared:WaitForChild("Levels"))
 local Director = require(shared:WaitForChild("Director"))
 local Replay = require(shared:WaitForChild("Replay"))
+local NightShift = require(shared:WaitForChild("NightShift"))
 local Controls = require(script.Parent:WaitForChild("Controls"))
 local Presentation = require(script.Parent:WaitForChild("Presentation"))
 
 local gui = Players.LocalPlayer:WaitForChild("PlayerGui")
-local run = Director.new(Levels, Combat, Replay)
+local run = Director.new(Levels, Combat, Replay, NightShift, os.time())
 local actions = {}
 local function enqueue(action)
 	table.insert(actions, action)

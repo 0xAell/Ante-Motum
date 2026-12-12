@@ -1,0 +1,318 @@
+-- Night Shift owns a route and banked totals. A room is a pure function
+-- of its entry ticket, so trying again never rerolls a bad opening.
+local Shift = {}
+Shift.__index = Shift
+Shift.chapter = 5
+Shift.window = 1.65
+
+-- A weaving floor. Lateral lanes run the length of the hall. The low
+-- tension beds are also springboards to the next aisle.
+local loom = {
+	title = "Loom", scene = "loom",
+	spawn = {x = 0, z = 16, yaw = 0},
+	bounds = {minX = -19, maxX = 19, minZ = -25, maxZ = 21},
+	exit = {x = 0, z = -22.5},
+	walls = {
+		{x = -7, z = 7, w = 6.5, d = 2.2, h = 2.15, finish = "bed"},
+		{x = 7, z = 7, w = 6.5, d = 2.2, h = 2.15, finish = "bed"},
+		{x = -11, z = -1.1, w = 3, d = 6, h = 5.2, finish = "spool"},
+		{x = 11, z = -1.1, w = 3, d = 6, h = 5.2, finish = "spool"},
+		{x = 0, z = -3, w = 4.8, d = 3, h = 2.4, finish = "bed"},
+		{x = -6.8, z = -12, w = 4, d = 4, h = 4.8, finish = "spool"},
+		{x = 6.8, z = -12, w = 4, d = 4, h = 4.8, finish = "spool"},
+	},
+	panes = {
+		{x = 0, z = 7, w = 7.5, d = 0.08, h = 4.85},
+		{x = -6, z = -3, w = 7.1, d = 0.08, h = 5.1},
+		{x = 6, z = -3, w = 7.1, d = 0.08, h = 5.1},
+	},
+	drops = {
+		{x = -1.25, z = 11.9, gun = "pistol", ammo = 3},
+		{x = 13.6, z = 5.2, gun = "prism", ammo = 2},
+	},
+	waves = {
+		{{x = 0, z = 2, gun = "pistol"}, {x = -12, z = 13}, {x = 13, z = 8}},
+		{{x = 3.4, z = -11, gun = "prism"}, {x = -8, z = -8}, {x = -15, z = 6}},
+		{{x = -3, z = -18, gun = "pistol"}, {x = 15, z = -12, gun = "pistol"},
+			{x = -15, z = -14}, {x = 5, z = 15}},
+	},
+}
+
+local contracts = {
+	relay = {name = "Relay", hint = "Carry your remaining charges through the doors."},
+	rush = {name = "Rush", hint = "One distant figure. The rest close in."},
+	glass = {name = "Glass", hint = "Extra panes divide the floor. Break through."},
+	split = {name = "Prisms", hint = "Every ranged attack splits into three."},
+	dry = {name = "One shot", hint = "Each pickup has one charge. Throw the empty shell."},
+	swift = {name = "Overlap", hint = "The next wave arrives before the last figure falls."},
+}
+
+local function random(seed)
+	local state = seed % 2147483646 + 1
+	return function(n)
+		state = (state * 48271) % 2147483647
+		return state % n + 1
+	end
+end
+
+local function room(levels, index)
+	return levels[index] or loom
+end
+
+local function copy(list, sign)
+	local result = {}
+	for i, item in list do
+		local clone = table.clone(item)
+		clone.x *= sign
+		result[i] = clone
+	end
+	return result
+end
+
+-- A chapter ticket contains the first room, rule, layout seed and perk.
+-- It is a route shortcut, never a claim on a score or a saved inventory.
+local names = {"relay", "rush", "glass", "dry", "split", "swift"}
+local plates = {"Two Folds per room", "Longer chains", "Grab 50% farther", "Full catches"}
+local function checkDigit(value)
+	local sum = 0
+	for i = 1, 9 do
+		sum += (value % 10) * (if i % 2 == 0 then 1 else 3)
+		value = math.floor(value / 10)
+	end
+	return sum % 10
+end
+
+local function encode(chapter, ticket, plate)
+	if chapter > 1000 then return nil end
+	local n = (chapter - 1) * 4096 + ticket.seed % 4096
+	n = (n * 6 + ticket.index - 1) * 6 + table.find(names, ticket.rule) - 1
+	n = n * 5 + plate
+	return string.format("%09d%d", n, checkDigit(n))
+end
+
+function Shift.load(code)
+	if #code ~= 10 or not string.match(code, "^%d+$") then return nil end
+	local n = tonumber(string.sub(code, 1, 9))
+	if checkDigit(n) ~= tonumber(string.sub(code, 10)) then return nil end
+	local plate = n % 5
+	n = math.floor(n / 5)
+	local rule = n % 6 + 1
+	n = math.floor(n / 6)
+	local index = n % 6 + 1
+	n = math.floor(n / 6)
+	local chapter = math.floor(n / 4096) + 1
+	if chapter > 1000 then return nil end
+	if chapter == 1 and (index ~= 6 or rule ~= 1 or plate ~= 0) then return nil end
+	if chapter > 1 and plate == 0 then return nil end
+	local shift = Shift.new(n % 4096)
+	shift.ticket.index, shift.ticket.rule, shift.ticket.risk = index, names[rule], rule > 3
+	shift.number, shift.plate, shift.code = 1 + (chapter - 1) * Shift.chapter, plate, code
+	return shift
+end
+
+function Shift:nextCode()
+	if not self.options then return nil end
+	return encode(self:chapterNumber() + 1, self.next, self.options[self.choice])
+end
+
+function Shift:plateName()
+	return plates[if self.options then self.options[self.choice] else self.plate]
+end
+
+function Shift.new(seed)
+	local ticket = {index = 6, seed = seed % 4096, rule = "relay", risk = false}
+	return setmetatable({
+		number = 1, score = 0, seals = 0, chapterSeals = 0, peak = 1, clears = 0, losses = 0,
+		ticket = ticket, plate = 0, code = encode(1, ticket, 0),
+		seen = {}, gear = nil,
+	}, Shift)
+end
+
+-- The same chapter can be compared across clients without a server or
+-- account. Milliseconds, timezone and session start never enter the ticket.
+function Shift.daily(unix)
+	return Shift.new(math.floor(unix / 86400) * 1723 + 907).code
+end
+
+function Shift:chapterNumber()
+	return math.ceil(self.number / Shift.chapter)
+end
+
+-- Both doors offer a room we have not seen this chapter. At the
+-- chapter boundary exclude the room the player has just left.
+local function gates(self, levels, level, roll)
+	local pool = {}
+	for i = 1, #levels + 1 do
+		if i ~= self.ticket.index and (self.number % Shift.chapter == 0 or not self.seen[i]) then
+			table.insert(pool, i)
+		end
+	end
+	local pair = {}
+	for side, rules in {{"relay", "rush", "glass"}, {"dry", "split", "swift"}} do
+		local index = table.remove(pool, roll(#pool))
+		local rule = rules[roll(#rules)]
+		if rule == self.ticket.rule then rule = rules[table.find(rules, rule) % #rules + 1] end
+		local x = (if side == 1 then -1 else 1) * math.min(8, level.bounds.maxX - 5)
+		pair[side] = {
+			x = x, z = level.exit.z, index = index, seed = roll(2147483645),
+			title = room(levels, index).title, rule = rule, label = contracts[rule].name, risk = side == 2,
+		}
+	end
+	return pair
+end
+
+local function waves(source, sign, roll, ticket, number)
+	local result = {}
+	local closer = number % Shift.chapter == 0
+	local count = if closer or number > 5 then 3 else 2
+	local order = {1, 2, 3}
+	if roll(2) == 2 then order[2], order[3] = 3, 2 end
+	for i = 1, count do
+		local wave = copy(source.waves[order[i]], sign)
+		-- Hand-authored entrances stay clear of cover. The role that
+		-- takes each entrance changes independently from the geometry.
+		local offset = if i == 1 and number == 1 then 0 else roll(#wave) - 1
+		local armed = 0
+		for j, e in wave do
+			local gun = source.waves[order[i]][(j + offset - 1) % #wave + 1].gun or "fists"
+			if ticket.rule == "rush" and gun ~= "fists" and armed > 0 then gun = "fists" end
+			if gun ~= "fists" then
+				armed += 1
+				if ticket.rule == "split" then gun = "prism" end
+				if number >= 11 and gun == "pistol" and roll(3) == 1 then gun = "prism" end
+			end
+			e.gun = gun
+			e.ammo = if ticket.rule == "dry" and gun ~= "fists" then 1 else nil
+		end
+		result[i] = wave
+	end
+	if closer then
+		-- A reverse entrance with a new lead role forms the coda.
+		local coda = copy(source.waves[1], sign)
+		for j, e in coda do
+			e.gun = if j == #coda then "prism" else "fists"
+			e.ammo = if ticket.rule == "dry" and e.gun ~= "fists" then 1 else nil
+		end
+		table.insert(result, coda)
+	end
+	return result
+end
+
+function Shift:build(levels)
+	local ticket = self.ticket
+	local roll = random(ticket.seed)
+	local source = room(levels, ticket.index)
+	local level = table.clone(source)
+	local sign = if roll(2) == 1 then -1 else 1
+	level.spawn = {x = source.spawn.x * sign, z = source.spawn.z, yaw = source.spawn.yaw * sign}
+	level.walls = copy(source.walls, sign)
+	level.panes = copy(source.panes, sign)
+	level.drops = copy(source.drops, sign)
+	level.waves = waves(source, sign, roll, ticket, self.number)
+	level.gates = gates(self, levels, level, roll)
+	level.night, level.risk, level.overlap = self.number, ticket.risk, ticket.rule == "swift"
+	level.contract, level.prompt = contracts[ticket.rule].name, contracts[ticket.rule].hint
+	level.gear, level.plate = self.gear, self.plate
+	if ticket.rule == "dry" then
+		for _, item in level.drops do item.ammo = 1 end
+		if level.gear then level.gear = {gun = self.gear.gun, ammo = 1} end
+	elseif ticket.rule == "glass" then
+		for _, side in {-1, 1} do
+			table.insert(level.panes, {x = side * 4.2, z = level.bounds.minZ + 4.7, w = 8.4, d = 0.08, h = 4.6})
+		end
+	end
+	-- Vary sightlines without moving the support footprint or making
+	-- the movement graph narrower. Every room has a reachable low piece.
+	local tall, low = {}, {}
+	for _, w in level.walls do
+		if w.h > 3.6 then table.insert(tall, w)
+		else table.insert(low, w) end
+	end
+	if self.number > 1 and #tall > 0 then
+		local w = tall[roll(#tall)]
+		w.h, w.finish = 2.3, "bed"
+		table.insert(low, w)
+	end
+	local seat = low[roll(#low)]
+	level.seal = {x = seat.x, y = seat.h, z = seat.z}
+	return level
+end
+
+local awards = { BREAK = 100, STRIKE = 125, RETURN = 160, CLASH = 150, DISARM = 75,
+	CROSS = 180, CATCH = 75, VAULT = 100, DUCK = 100, SEAL = 300, REFLECT = 175 }
+function Shift:resetRoom()
+	self.window = if self.plate == 2 then 2.8 else Shift.window
+	self.points, self.multiplier, self.chainTime, self.last = 0, 1, -10, nil
+	self.high, self.done, self.lastGain = 1, false, 0
+end
+
+local function kind(e)
+	if e.kind == "kill" then
+		if e.crossfire then return "CROSS" end
+		if e.returned then return "REFLECT" end
+		return if e.melee then "STRIKE" else "BREAK"
+	elseif e.kind == "return" then return "RETURN"
+	elseif e.kind == "clash" then return "CLASH"
+	elseif e.kind == "stagger" and e.disarmed then return "DISARM"
+	elseif e.kind == "grab" and e.caught then return "CATCH"
+	elseif e.kind == "seal" then return "SEAL"
+	elseif e.kind == "whizz" and e.underfoot then return "VAULT"
+	elseif e.kind == "whizz" and e.overhead then return "DUCK" end
+	return nil
+end
+
+function Shift:record(events)
+	if self.done then return end
+	for _, e in events do
+		local action = kind(e)
+		if action then
+			if e.time - self.chainTime > self.window then self.multiplier = 1
+			elseif action ~= self.last then self.multiplier = math.min(5, self.multiplier + 1) end
+			self.last, self.chainTime = action, e.time
+			self.high = math.max(self.high, self.multiplier)
+			self.lastGain = awards[action] * self.multiplier * (if self.ticket.risk then 2 else 1)
+			self.points += self.lastGain
+		end
+	end
+end
+
+function Shift:bank(sim)
+	if self.done then return end
+	self.done = true
+	self.score += self.points
+	if sim.sealed then
+		self.seals += 1
+		self.chapterSeals += 1
+	end
+	self.peak = math.max(self.peak, self.high)
+	self.clears += 1
+	self.next = table.clone(sim.level.gates[sim.exitChoice])
+	if self.number % Shift.chapter == 0 then
+		self.next.seed %= 4096
+		local roll = random(self.next.seed)
+		local pool = {1, 2, 3, 4}
+		if self.plate > 0 then table.remove(pool, self.plate) end
+		self.options, self.choice = {}, 1
+		for _ = 1, if self.chapterSeals >= 3 then 3 else 2 do
+			table.insert(self.options, table.remove(pool, roll(#pool)))
+		end
+	end
+	self.gear = if sim.ammo > 0 then {gun = sim.weapon, ammo = sim.ammo} else nil
+end
+
+function Shift:advance()
+	assert(self.done and self.next)
+	if self.options then
+		table.clear(self.seen)
+		self.chapterSeals = 0
+		self.code, self.plate = self:nextCode(), self.options[self.choice]
+		self.options, self.choice, self.gear = nil, nil, nil
+	else
+		self.seen[self.ticket.index] = true
+	end
+	self.number += 1
+	self.ticket, self.next = self.next, nil
+	self:resetRoom()
+end
+
+return Shift

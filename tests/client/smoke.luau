@@ -143,8 +143,8 @@ end
 -- All changes to the session still go through the packed input handlers.
 local director = loadModule(game:GetService("ReplicatedStorage").AnteMotum.Director)
 local createSession, session = director.new, nil
-director.new = function(...)
-	session = createSession(...)
+director.new = function(levels, combat, replay, night)
+	session = createSession(levels, combat, replay, night, 845)
 	return session
 end
 loadModule(scripts.Main)
@@ -619,6 +619,91 @@ for index, curve in {4.45, 1, 0, 0, 0} do
 	tap("primary")
 end
 assert(session.mode == "title" and session.index == 1 and hud("Cover").Visible)
+-- The packed place receives the same ten key presses a player would use.
+assert(hud("night").Visible and hud("Ticket").Visible)
+switch(device.Keyboard)
+press(key.N)
+tick()
+assert(session.shift and session.level.title == "Loom")
+local ticket = session.shift.code
+local loom = workspace.AnteMotumScene.Loom
+local shuttle = loom.Shuttle
+local startX = shuttle.Position.X
+local anchorX, anchorZ = session.sim.x, session.sim.z
+press(key.F)
+tick()
+assert(session.sim.anchor and hud("fold").Text:find("CANCEL"))
+keys[key.W] = true
+tick(16)
+keys[key.W] = nil
+tick(10)
+assert(shuttle.Position.X ~= startX and session.sim.z < anchorZ - 2)
+local foldTime, still = session.sim.worldTime, shuttle.CFrame
+tick(6)
+assert(session.sim.worldTime == foldTime and shuttle.CFrame == still)
+press(key.F)
+tick()
+assert(session.sim.x == anchorX and session.sim.z == anchorZ and session.sim.folds == 0)
+assert(camera.FieldOfView > 79 and not hud("fold").Visible)
+press(key.M)
+tick()
+assert(session.mode == "title" and hud("night").Text:find("RESUME"))
+switch(device.Gamepad1)
+press(key.DPadUp)
+tick()
+assert(session.shift.code == ticket and session.sim.folds == 1)
+press(key.DPadDown)
+tick()
+assert(session.sim.anchor)
+press(key.ButtonB)
+tick()
+press(key.ButtonL1)
+tick()
+assert(hud("Keypad").Visible)
+press(key.DPadRight)
+press(key.ButtonA)
+tick()
+assert(session.codeInput == "1")
+press(key.ButtonX)
+tick()
+assert(session.codeInput == "")
+switch(device.Touch)
+assert(hud("load").Text:find("DAILY"))
+tap("load")
+assert(#session.codeInput == 10 and session.savedShift.code == ticket)
+tap("erase")
+tap("load")
+assert(session.invalid and session.savedShift.code == ticket)
+for _ = 1, 9 do tap("erase") end
+for digit in ticket:gmatch(".") do tap(digit) end
+tap("load")
+assert(session.shift and session.shift.code == ticket and session.mode == "play")
+tap("fold")
+assert(session.sim.anchor)
+switch(device.Keyboard)
+press(key.R)
+tick()
+assert(not session.sim.anchor and session.sim.folds == 1)
+print("Night Shift title, retry, code entry, Loom motion and Fold work through keyboard, touch and gamepad")
+
+for frame = 0, 60 * 20 do
+	keyboardFrame(pilot(session, frame, 60, 0, 2))
+	if session.mode ~= "play" then break end
+end
+table.clear(keys)
+assert(session.mode == "turn" and session.sim.exitChoice == 2 and session.shift.score > 0, session.mode .. " " .. session.sim.phase)
+local bank, nextRoom = session.shift.score, session.shift.next.title
+tick(16)
+assert(session.mode == "play" and session.level.title == nextRoom and session.level.risk)
+assert(session.shift.number == 2 and session.shift.score == bank and session.shift.points == 0)
+assert(not workspace.AnteMotumScene:FindFirstChild("Loom") and hud("Chain").Text:find("2X"))
+press(key.M)
+tick()
+press(key.N)
+tick()
+assert(session.shift.number == 2 and session.shift.score == bank and session.level.title == nextRoom)
+print("Both destinations opened and the gold door carried the run into the risk room. Leaving and resuming kept the score")
+
 signalFor(scripts.Main):fire()
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
 print("Frontal return, simultaneous flank warning and client cleanup passed")

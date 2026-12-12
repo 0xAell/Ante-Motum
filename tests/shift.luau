@@ -1,0 +1,88 @@
+-- Drive multiple chapters via the same inputs as a player. Optional endurance:
+-- luau tests/shift.luau -a endurance
+local Combat = require("../src/shared/Combat")
+local Levels = require("../src/shared/Levels")
+local Night = require("../src/shared/NightShift")
+local Director = require("../src/shared/Director")
+local Replay = require("../src/shared/Replay")
+local pilot = require("./support/Pilot")
+
+local marathon = ... == "endurance"
+local hz = 60
+local run = Director.new(Levels, Combat, Replay, Night, 845)
+local function input(dt, x, z, yaw, actions)
+	local a, b = math.sin(yaw), math.cos(yaw)
+	return run:step(dt, dt, x*b + z*a, -x*a + z*b, yaw-run.yaw, 0, false, actions)
+end
+local function tap(k)
+	input(0, 0, 0, 0, {k})
+end
+tap("night")
+local doors = {2, 1, 2, 1, 1, 2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 1}
+local total, kills, attempts, pages = 0, 0, 0, 0
+local rules, visited = {}, {}
+local shift = run.shift
+while pages < #doors or (marathon and total < 3660) do
+	local page = pages + 1
+	local door = doors[pages % #doors + 1]
+	assert(shift.number == page and run.mode == "play" and not visited[run.index])
+	visited[run.index] = true
+	rules[shift.ticket.rule] = true
+	assert(run.level.gates[1].index ~= run.level.gates[2].index)
+	local success, bank, ticket = false, shift.score, shift.ticket
+	for i = 0, 31 do
+		local curve = i * 0.2
+		if i > 0 then tap("retry") end
+		assert(shift.score == bank and not shift.done and shift.points == 0 and shift.ticket == ticket)
+		if run.sim.weapon == "fists" then input(0, pilot(run, 0, hz, curve, door)) end
+		attempts += 1
+		for frame = 1, 30 * hz do
+			input(1/hz, pilot(run, frame, hz, curve, door))
+			if run.mode ~= "play" then break end
+		end
+		if run.mode ~= "turn" and run.mode ~= "clear" then continue end
+		success = true
+		assert(run.sim.exitChoice == door, string.format(
+			"%s %d wanted %d took %d at %.1f %.1f, delta %.3f", run.level.title,
+			page, door, run.sim.exitChoice, run.sim.x, run.sim.z, run.sim.worldTime - run.sim.exitTime))
+		assert(shift.score == bank + shift.points and shift.score > bank)
+		local room, nextIndex = run.sim, run.level.gates[door].index
+		kills += room.kills
+		total += room.worldTime
+		local score = shift.score
+		tap("retry")
+		assert(shift.done and shift.score == score and run.sim == room)
+		if page % 5 == 0 then
+			assert(run.mode == "clear" and #run.level.waves == 4)
+			input(0.5, 0, 0, 0, {})
+			assert(run.mode == "replay")
+			tap("primary")
+			assert(run.mode == "results")
+			local code = shift:nextCode()
+			tap("right")
+			assert(shift:nextCode() ~= code)
+			if page <= 15 or page % 10 == 0 then tap("left") end
+			local saved = Night.load(shift:nextCode())
+			tap("primary")
+			assert(saved and saved.ticket.seed == shift.ticket.seed and saved.plate == shift.plate)
+			assert(saved.number == shift.number and saved.score == 0 and saved.code == shift.code)
+			local clone = saved:build(Levels)
+			assert(clone.title == run.level.title and clone.contract == run.level.contract)
+			assert(clone.seal.x == run.level.seal.x and clone.gates[1].seed == run.level.gates[1].seed)
+			table.clear(visited)
+		else
+			assert(run.mode == "turn")
+			input(0.25, 0, 0, 0, {})
+		end
+		assert(run.index == nextIndex and run.mode == "play" and run.sim ~= room)
+		assert(run.level.risk == (door == 2) and shift.score == score and shift.clears == page)
+		break
+	end
+	assert(success, string.format("No clear on page %d (%s %s) at %.1f, %.1f",
+		page, run.level.title, run.level.contract, run.sim.x, run.sim.z))
+	pages += 1
+	if marathon and pages % 50 == 0 then print("Clears", pages, "world seconds", total) end
+end
+for _, rule in {"relay", "glass", "rush", "swift", "dry", "split"} do assert(rules[rule]) end
+print(string.format("Night Shift | %d rooms | %d attempts | %d figures | %.2f cleared world seconds | %d points",
+	pages, attempts, kills, total, shift.score))

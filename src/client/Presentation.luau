@@ -77,6 +77,7 @@ local function reset(self)
 	self.punch, self.grab, self.hit, self.flash, self.stop = 0, 0, 0, 0, 0
 	self.time = -1
 	self.walk = 0
+	self.fold = 0
 	self.gait = 0
 	self.slide = 0
 	self.lift, self.landing, self.weight = 0, 1, 0
@@ -144,6 +145,7 @@ local function shatter(self, event)
 	-- Local randomness makes a replay jump independent of earlier breaks.
 	local rng = Random.new(3151 + event.id * 97)
 	local power = if event.returned then 1.32 elseif event.melee then 1.13 else 1
+	local face = 0
 	rig:fracture(function(cf, size, color, mate, otherSize)
 		local offset = (if mate then cf.Position:Lerp(mate.Position, 0.5) else cf.Position) - center
 		local distance = offset.Magnitude
@@ -156,6 +158,10 @@ local function shatter(self, event)
 		debris.born = event.time - 0.009 - charge * 0.031
 		local fragment = debris:add(cf, size, color, velocity, spin, rng:NextNumber(1.45, 2.2))
 		if mate then debris:join(fragment, mate, otherSize, color) end
+		face += 1
+		if charge > 0.46 and face % 4 == 1 then
+			fragment.tint, fragment.hot = color, if event.returned then ice else amber
+		end
 	end)
 	if not self.actors[event.id] then releaseRig(self, actor) end
 	-- A short fan of sharp splinters reads even when the clock stops on contact.
@@ -437,6 +443,18 @@ local function process(self, event)
 		self.audio:note("ring", position, 2.95, 0.21, 0.115, -0.35)
 	elseif kind == "spent" then
 		self.audio:note("grit", position, 1.92, 0.24, 0.13, -0.56)
+	elseif kind == "seal" then
+		burst(self, position, Vector3.yAxis, amber, 0.88, 0.13, ivory)
+		self.audio:note("ring", position, 1.5, 0.38, 0.28, 0.14)
+		self.audio:note("ring", position, 2.25, 0.29, 0.36, 0.22, 0.074)
+	elseif kind == "mark" or kind == "unmark" then
+		self.audio:note("ring", position, if kind == "mark" then 1.62 else 1.17, 0.24, 0.18, 0.16)
+	elseif kind == "fold" then
+		self.fold, self.landing, self.lastPitch, self.lastYaw = 1, 1, nil, nil
+		local origin = Vector3.new(event.from.x, event.from.y, event.from.z)
+		burst(self, origin, (position - origin).Unit, ice, 1.2, 0.20, ivory)
+		self.audio:note("air", position, 1.7, 0.48, 0.19, -1.06)
+		self.audio:note("ring", position, 2.4, 0.21, 0.26, -0.4, 0.04)
 	elseif kind == "whizz" then
 		self.audio:note("air", position, if event.overhead then 2.45 else 1.86, 0.41, 0.25, -1.1)
 		if event.overhead then self.audio:note("ring", position, 2.64, 0.17, 0.19, -1.6) end
@@ -611,6 +629,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.hit = math.max(0, self.hit - elapsed)
 	self.landing = math.min(1, self.landing + elapsed)
 	self.reaction *= math.exp(-elapsed * 24)
+	self.fold *= math.exp(-elapsed * 19)
 	self.flash *= math.exp(-elapsed * 20)
 	-- Closed-form critical spring, stable when a display frame is late.
 	local frequency = 26
@@ -691,7 +710,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		local roll = CFrame.Angles(0, 0, -self.kick * 0.012 - self.roll + fall * 0.19)
 		view = look(eye, dir) * roll
 		gripView = if sim.aimYaw then CFrame.new(eye) * CFrame.Angles(0, -aimYaw, 0) * CFrame.Angles(aimPitch, 0, 0) * roll else view
-		camera.FieldOfView = 76 + self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 + self.lift * 1.8 - run.focus * 7
+		camera.FieldOfView = 76 + self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 + self.lift * 1.8
+			- run.focus * 7 + self.fold * 6
 	end
 	camera.CFrame = view
 	camera.Focus = view * CFrame.new(0, 0, -12)

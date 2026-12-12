@@ -14,7 +14,13 @@ local buttons = {
 	[Enum.KeyCode.DPadLeft] = "left", [Enum.KeyCode.DPadRight] = "right",
 	[Enum.KeyCode.V] = "watch", [Enum.KeyCode.ButtonL1] = "watch",
 	[Enum.KeyCode.M] = "menu", [Enum.KeyCode.ButtonB] = "menu",
+	[Enum.KeyCode.N] = "night", [Enum.KeyCode.DPadUp] = "night",
+	[Enum.KeyCode.F] = "fold", [Enum.KeyCode.DPadDown] = "fold",
+	[Enum.KeyCode.Backspace] = "erase", [Enum.KeyCode.Return] = "load",
 }
+for i, key in {"Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"} do
+	buttons[Enum.KeyCode[key]] = tostring(i - 1)
+end
 
 local function deviceFor(inputType, fallback)
 	if inputType == Enum.UserInputType.Touch then return "touch" end

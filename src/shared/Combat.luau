@@ -317,11 +317,14 @@ end
 -- Mark the next entrances while the last figure is breaking up. Replace the
 -- list only when a player enters a marked spot so replay can share old lists.
 type Arrival = { x: number, z: number, gun: string?, ammo: number? }
-local function planWave(level, px: number, pz: number, pending: {Arrival}): {Arrival}
+local function planWave(level, px: number, pz: number, pending: {Arrival}, active): {Arrival}
 	local planned: {Arrival} = pending
 	local b = level.bounds
 	for i, member in pending do
 		local distance = length(px - member.x, pz - member.z)
+		for _, e in active do
+			if length(member.x - e.x, member.z - e.z) < SPACING + 0.25 then distance = 0 end
+		end
 		if distance >= 5.8 then continue end
 		local best, alternate = distance, nil
 		for _, x in { b.minX + 2, b.maxX - 2 } do
@@ -330,6 +333,7 @@ local function planWave(level, px: number, pz: number, pending: {Arrival}): {Arr
 				for j, other in planned do
 					if j ~= i then clearance = math.min(clearance, length(other.x - x, other.z - z)) end
 				end
+				for _, e in active do clearance = math.min(clearance, length(e.x - x, e.z - z)) end
 				if clearance > best and clearPath(level, x, z, x, z) then
 					best, alternate = clearance, {x = x, z = z, gun = member.gun, ammo = member.ammo}
 				end
@@ -380,6 +384,10 @@ function Combat:reset()
 	self.phase, self.wave, self.kills = "play", 0, 0
 	self.loss, self.fatal, self.exitTime = nil, nil, nil
 	self.weapon, self.ammo, self.recovery = "fists", 0, 0
+	local gear = self.level.gear
+	if gear then self.weapon, self.ammo = gear.gun, gear.ammo end
+	self.exitChoice, self.anchor, self.sealed = nil, nil, false
+	self.folds = if self.level.plate == 1 then 2 elseif self.level.night then 1 else 0
 	self.enemies, self.shots, self.drops, self.events = {}, {}, {}, {}
 	self.lastId, self.waveDelay, self.arrivals = 0, nil, nil
 	self.panes = table.clone(self.level.panes or {})
@@ -407,7 +415,8 @@ local function disarm(self, e)
 		-- Toss toward the player's feet so a successful strike can chain into a catch.
 		local dx, dz = self.x - e.x, self.z - e.z
 		local n = math.max(length(dx, dz), EPS)
-		drop(self, e.x, 2.85, e.z, e.gun, e.ammo, dx / n * 5, 3, dz / n * 5)
+		local item = drop(self, e.x, 2.85, e.z, e.gun, e.ammo, dx / n * 5, 3, dz / n * 5)
+		item.loose = true
 		e.gun = "fists"
 		e.lockYaw, e.relocate, e.shift = nil, false, nil
 		e.shuffle, e.ammo = 0, 0
@@ -415,9 +424,10 @@ local function disarm(self, e)
 end
 
 local function stagger(self, e)
+	local disarmed = e.gun ~= "fists"
 	disarm(self, e)
 	e.stagger, e.windup, e.cooldown, e.recoil = 1.35, 0, 0.4, 0
-	event(self, "stagger", e.x, 2.8, e.z, {id = e.id})
+	event(self, "stagger", e.x, 2.8, e.z, {id = e.id, disarmed = disarmed})
 end
 
 local function kill(self, e, source)
@@ -435,16 +445,17 @@ local function kill(self, e, source)
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
 		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
 	})
-	if next(self.enemies) == nil then
-		if self.wave < #self.level.waves then
-			self.waveDelay = 1
-			self.arrivals = planWave(self.level, self.x, self.z, self.level.waves[self.wave + 1])
-		else
-			self.phase = "exit"
-			self.exitTime = self.worldTime
-			local door = self.level.exit
-			event(self, "exit", door.x, 1, door.z)
-		end
+	local first = next(self.enemies)
+	local early = self.level.overlap and first and next(self.enemies, first) == nil
+	if self.waveDelay then return end
+	if self.wave < #self.level.waves and (not first or early) then
+		self.waveDelay = 1
+		self.arrivals = planWave(self.level, self.x, self.z, self.level.waves[self.wave + 1], self.enemies)
+	elseif not first then
+		self.phase = "exit"
+		self.exitTime = self.worldTime
+		local door = self.level.exit
+		event(self, "exit", door.x, 1, door.z)
 	end
 end
 
@@ -916,9 +927,15 @@ local function step(self, dt, ix, iz, flow, low)
 	if worldDt > 0 then
 		self.worldTime += worldDt
 		stepHeight(self, worldDt)
+		local seal = self.level.seal
+		if seal and not self.sealed and self.phase == "play" and self.feet >= seal.y - 0.1
+			and length(seal.x - self.x, seal.z - self.z) <= 1.65 then
+			self.sealed, self.folds = true, self.folds + 1
+			event(self, "seal", seal.x, seal.y + 1.1, seal.z)
+		end
 		if self.waveDelay then
 			self.waveDelay -= worldDt / WAVE_LEAD
-			local planned = planWave(self.level, self.x, self.z, self.arrivals)
+			local planned = planWave(self.level, self.x, self.z, self.arrivals, self.enemies)
 			if planned ~= self.arrivals then
 				self.arrivals = planned
 				self.waveDelay = math.max(self.waveDelay, 0.2 / WAVE_LEAD)
@@ -933,10 +950,16 @@ local function step(self, dt, ix, iz, flow, low)
 		if self.phase == "dead" then return end
 		stepDrops(self, worldDt)
 	end
-	local exit = self.level.exit
-	if self.phase == "exit" and not self.airborne and length(self.x - exit.x, self.z - exit.z) <= 2.2 then
-		self.phase, self.clock, self.speed = "won", 0, 0
-		event(self, "won", self.x, self.eye, self.z)
+	if self.phase == "exit" and not self.airborne then
+		-- A player can cross one threshold sideways to reach the other.
+		-- Take a route only on a deliberate step into the far wall.
+		if self.level.gates and (self.worldTime == self.exitTime or iz > -0.35) then return end
+		for i, exit in self.level.gates or {self.level.exit} do
+			if length(self.x - exit.x, self.z - exit.z) > 2.2 then continue end
+			self.phase, self.clock, self.speed, self.exitChoice = "won", 0, 0, i
+			event(self, "won", self.x, self.eye, self.z, {door = i})
+			break
+		end
 	end
 end
 
@@ -974,7 +997,8 @@ function Combat:grabTarget(dir)
 		local ox, oz = d.x - self.x, d.z - self.z
 		local depth = length(ox, oz)
 		local facing = (ox * dir.x + oz * dir.z) / math.max(depth, EPS)
-		if depth <= 6.6 and math.abs(self.eye - d.y) <= 5 and (depth <= 2.8 or facing >= 0.45)
+		local reach = if self.level.plate == 3 then 9.9 else 6.6
+		if depth <= reach and math.abs(self.eye - d.y) <= 5 and (depth <= 2.8 or facing >= 0.45)
 			and solidAt(self.level, self.x, self.eye, self.z, ox, d.y - self.eye, oz) == INF then
 			local score = depth - 1.45 * facing + (if d.ammo == 0 then 6 else 0)
 			if score < bestScore then best, bestScore = d, score end
@@ -995,7 +1019,10 @@ local function grab(self, dir)
 		end
 	end
 	self.weapon, self.ammo, self.recovery = best.gun, best.ammo, 0.08
-	event(self, "grab", best.x, best.y, best.z, {id = best.id})
+	if self.level.plate == 4 and best.moving and best.loose and best.ammo > 0 then
+		self.ammo = if best.gun == "prism" then 2 else 4
+	end
+	event(self, "grab", best.x, best.y, best.z, {id = best.id, caught = best.moving and best.loose})
 	return true
 end
 
@@ -1055,12 +1082,50 @@ function Combat:strikeTarget(dir)
 	return e, vx * fraction, vy * fraction, vz * fraction
 end
 
+-- Fold only moves the player. The clock, projectiles, equipment and
+-- enemies stay where they are. Never sweep a body across the gap.
+function Combat:foldAction()
+	if self.folds == 0 then return nil end
+	local mark = self.anchor
+	if not mark then return if self.airborne then "LAND" else "MARK" end
+	if distance3(mark.x - self.x, mark.y - self.feet, mark.z - self.z) < 1 then return "CANCEL" end
+	for _, e in self.enemies do
+		if length(mark.x - e.x, mark.z - e.z) < SPACING then return "BLOCKED" end
+	end
+	return "FOLD"
+end
+
+local function fold(self)
+	local action = self:foldAction()
+	if action == "MARK" then
+		self.anchor = {x = self.x, y = self.feet, z = self.z}
+		event(self, "mark", self.x, self.feet, self.z)
+	elseif action == "CANCEL" then
+		self.anchor = nil
+		event(self, "unmark", self.x, self.feet, self.z)
+	elseif action == "FOLD" then
+		local mark = self.anchor
+		local from = {x = self.x, y = self.eye, z = self.z}
+		self.anchor, self.folds = nil, self.folds - 1
+		self.eye = self.eye - self.feet + mark.y
+		self.x, self.z, self.feet = mark.x, mark.z, mark.y
+		self.previousX, self.previousZ, self.previousFeet, self.previousEye = self.x, self.z, self.feet, self.eye
+		self.renderX, self.renderZ, self.renderEye = self.x, self.z, self.eye
+		self.speed, self.vx, self.vz, self.vy, self.slide, self.airborne = 0, 0, 0, 0, 0, false
+		event(self, "fold", self.x, self.eye, self.z, {from = from})
+	else
+		return false
+	end
+	return true
+end
+
 function Combat:act(kind: string, dir: Aim?): boolean
 	if kind == "retry" then
 		self:reset()
 		return true
 	end
 	if self.phase == "won" or self.phase == "dead" then return false end
+	if kind == "fold" then return fold(self) end
 	if kind == "jump" then
 		if self.airborne or self.feet >= APEX then return false end
 		-- One absolute ceiling keeps every launch clear of the suspended art.

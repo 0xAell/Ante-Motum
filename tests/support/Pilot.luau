@@ -4,14 +4,20 @@ local function unit(x, z)
 	return x / n, z / n
 end
 
-return function(run, frame, hz, curve)
+return function(run, frame, hz, curve, door)
 	local level, sim = run.level, run.sim
 	local function aim(target)
 		local x, z = unit(target.x - sim.x, target.z - sim.z)
 		return math.atan2(x, -z)
 	end
 	if frame == 0 then return 0, 0, aim(level.drops[1]), {"grab"} end
-	local target, distanceSquared = level.exit, math.huge
+	local target = if level.gates then level.gates[door or 1] else level.exit
+	if level.gates and sim.phase == "exit" and sim.z < level.bounds.minZ + 4.6 then
+		local dx = target.x - sim.x
+		if math.abs(dx) > 1 then return math.sign(dx), 0, 0, {} end
+		return 0, -1, 0, {}
+	end
+	local distanceSquared = math.huge
 	for _, enemy in sim.enemies do
 		local distance = (enemy.x - sim.x) ^ 2 + (enemy.z - sim.z) ^ 2
 		if distance < distanceSquared then target, distanceSquared = enemy, distance end

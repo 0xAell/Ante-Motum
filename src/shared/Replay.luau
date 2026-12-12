@@ -54,6 +54,10 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	-- This changes only playback, never the original aim or the scored time.
 	local pause = if #events > 0 then math.min(self.idle, 0.085) else 0
 	local duration = math.max(elapsed + pause, turn / 8)
+	local cut = false
+	for _, e in events do
+		if e.kind == "fold" then cut = true end
+	end
 	self.idle = 0
 	local slot = nextSlot(self.tail)
 	if self.frames[slot] then self.head = nextSlot(self.head) end
@@ -66,7 +70,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
-		exitTime = sim.exitTime,
+		exitTime = sim.exitTime, sealed = sim.sealed, anchor = sim.anchor, cut = cut,
 		enemies = copyActors(sim.enemies, nil, "enemies"), shots = copyActors(sim.shots, nil, "shots"),
 		drops = copyActors(sim.drops, prev and prev.drops, "drops"),
 		panes = table.clone(sim.panes), events = events,
@@ -84,7 +88,7 @@ end
 
 -- Index the retained section only. A three-way hit from a single spread
 -- gets one stop on the timeline, even if it crosses a recording boundary.
-local marked = { kill = true, clash = true, ["return"] = true, dead = true }
+local marked = { kill = true, clash = true, ["return"] = true, dead = true, fold = true }
 function Replay:begin(window)
 	self.startTime = if window then math.max(0, self.duration - window) else 0
 	self.marks, self.selected = {}, nil
@@ -206,10 +210,11 @@ function Replay:sample(dt)
 	local b = self.frames[nextSlot(self.slot)]
 	local t = math.clamp((target - a.t) / (b.t - a.t), 0, 1)
 	local frame = table.clone(a)
-	frame.renderX = interpolate(a.x, b.x, t)
-	frame.renderZ = interpolate(a.z, b.z, t)
-	frame.renderEye = interpolate(a.eye, b.eye, t)
-	frame.feet = interpolate(a.feet, b.feet, t)
+	local playerT = if b.cut then 0 else t
+	frame.renderX = interpolate(a.x, b.x, playerT)
+	frame.renderZ = interpolate(a.z, b.z, playerT)
+	frame.renderEye = interpolate(a.eye, b.eye, playerT)
+	frame.feet = interpolate(a.feet, b.feet, playerT)
 	frame.vy = interpolate(a.vy, b.vy, t)
 	frame.slide = interpolate(a.slide, b.slide, t)
 	frame.vx, frame.vz = interpolate(a.vx, b.vx, t), interpolate(a.vz, b.vz, t)

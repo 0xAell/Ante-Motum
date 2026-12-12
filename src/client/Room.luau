@@ -335,7 +335,20 @@ end
 local function cover(room, wall)
 	local x, z, w, d, h = wall.x, wall.z, wall.w, wall.d, wall.h
 	part(room, "Recessed foot", V(w - 0.20, 0.22, d - 0.20), C(x, 0.11, z), steel)
-	if wall.finish == "binding" then
+	if wall.finish == "bed" then
+		part(room, "Tension bed", V(w - 0.16, h - 0.4, d - 0.16), C(x, h / 2, z), concrete)
+		part(room, "Worktop", V(w, 0.2, d), C(x, h - 0.10, z), paper)
+		for side = -1, 1, 2 do
+			part(room, "Tension bar", V(0.1, h - 0.36, d), C(x + side * (w / 2 - 0.19), h/2, z), steel)
+			part(room, "Bed line", V(w - 0.7, 0.045, 0.03), C(x, h - 0.25, z + side * (d / 2 - 0.08)), rgb(222, 159, 64))
+		end
+	elseif wall.finish == "spool" then
+		part(room, "Heddle frame", V(w, h - 0.22, d), C(x, (h + 0.22) / 2, z), ash)
+		for i = 0, 9 do
+			local edge = C(x, 0.34 + i * (h - 0.42) / 9, z)
+			part(room, "Thread", V(w + 0.035, 0.18, d + 0.035), edge, if i == 6 then rgb(246, 176, 67) else plaster)
+		end
+	elseif wall.finish == "binding" then
 		bindingTable(room, x, z, w, d, h)
 	elseif wall.finish == "press" then
 		press(room, x, z, w, d, h)
@@ -400,13 +413,152 @@ local function arrival(room)
 	return mark
 end
 
+local gold, frost = rgb(255, 168, 37), rgb(86, 219, 249)
+local neon = Enum.Material.Neon
+
+-- In the Loom, an overhead shuttle passes between two sets of heddles.
+-- The rising and falling threads always meet at the ends of each span.
+local function loom(room, b)
+	local moving, frames, ribbons = {}, {}, {}
+	local function mobile(item)
+		table.insert(moving, item)
+		return #moving
+	end
+	for _, x in {-18.65, 18.65} do
+		for i = -4, 4 do
+			local base = C(x, 7.6, -2 + i * 5)
+			part(room, "Loom bay", V(0.3, 13.7, 4.65), base, if i % 2 == 0 then paper else plaster)
+			part(room, "Light well", V(0.42, 11.4, 0.35), base * C(0, 0, 2.1), paper, nil, neon)
+		end
+	end
+	for _, z in {-21, -10, 1, 12} do
+		part(room, "Lintel", V(37.5, 0.48, 0.48), C(0, 12.15, z), steel)
+		for _, x in {-13, -7, 7, 13} do
+			part(room, "Suspension", V(0.09, 3.6, 0.09), C(x, 13.85, z), ash)
+		end
+	end
+	for i = -6, 6 do
+		local x = i * 2.75
+		local color = if i == 0 then gold elseif math.abs(i) == 1 then steel elseif i % 2 == 0 then paper else concrete
+		for j = 0, 2 do
+			local z = -21 + j * 11
+			local wide = if i == 0 then 0.5 else 1.58
+			local size = V(wide, 0.092, math.sqrt(5.5^2 + 2.45^2))
+			local pair = {}
+			for side = 1, 2 do
+				pair[side] = mobile(part(room, "Ribbon", size, C(), color, nil, if i == 0 then neon else nil))
+			end
+			table.insert(ribbons, {x = x, z = z, side = if (i + j) % 2 == 0 then 1 else -1, pair = pair})
+		end
+	end
+	local shuttle = mobile(part(room, "Shuttle", V(5.4, 0.38, 0.52), C(), ink))
+	local light = mobile(part(room, "Shuttle thread", V(4.8, 0.055, 0.54), C(), gold, nil, neon))
+	local previous
+	return function(t)
+		if previous == t then return end
+		previous = t
+		local lift = 2.45 * math.sin(t * 1.8 + 0.9)
+		local span = math.sqrt(5.5^2 + lift^2)
+		local angle = math.atan2(lift, 5.5)
+		for _, strip in ribbons do
+			local y = 12.15 + strip.side * lift * 0.5
+			for j, index in strip.pair do
+				local p = moving[index]
+				p.Size = V(p.Size.X, p.Size.Y, span)
+				local sign = if j == 1 then -1 else 1
+				frames[index] = C(strip.x, y, strip.z + 5.5 + sign * 2.75) * A(sign * angle * strip.side, 0, 0)
+			end
+		end
+		frames[shuttle] = C(14 * math.sin(t * 1.8), 9.2, -4.5)
+		frames[light] = frames[shuttle] * C(0, -0.191, 0)
+		World:BulkMoveTo(moving, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+-- A levitating faceted seal and a low, hollow mark leave the sightline open.
+local function tokens(room, seat)
+	local seal, mark = model(room, "Seal"), model(room, "Fold mark")
+	seal.WorldPivot, mark.WorldPivot = C(), C()
+	for i = 0, 3 do
+		local facing = A(0, i * math.pi / 2, 0)
+		for _, side in {-1, 1} do
+			local color = if (side == 1) == (i % 2 == 0) then gold else rgb(171, 81, 17)
+			Art.triangle(facing * V(-0.38, 0, 0.38), facing * V(0.38, 0, 0.38), V(0, side * 0.76, 0),
+				function(size, frame) part(seal, "Seal facet", size, frame, color, "WedgePart") end)
+			part(mark, "Fold corner", V(0.5, 0.055, 0.092), facing * C(side * 0.59, 0.05, 0.81), frost, nil, neon)
+		end
+		part(seal, "Gold seam", V(0.81, 0.08, 0.08), facing * C(0, 0, 0.38), rgb(255, 224, 127), nil, neon)
+		part(mark, "Return vane", V(0.062, 0.83, 0.062), facing * C(0.8, 0.41, 0.8), frost, nil, neon)
+		part(mark, "Return tip", V(0.13, 0.13, 0.13), facing * C(0.8, 0.9, 0.8) * A(0, 0, math.pi/4), ink)
+	end
+	for i = 0, 11 do
+		local slot = C(seat.x, seat.y + 0.023, seat.z) * A(0, math.pi * i / 6, 0) * C(0, 0, 0.78)
+		part(room, "Seal setting", V(0.32, 0.024, 0.07), slot, steel)
+	end
+	local hidden = C(0, -24, 0)
+	return function(sim)
+		local t = sim.renderTime or sim.worldTime
+		local frame = C(seat.x, seat.y + 1.32 + math.sin(3 * t) * 0.11, seat.z) * A(0, 2.1 * t, 0)
+		seal:PivotTo(if sim.sealed or sim.exitTime then hidden else frame)
+		local a = sim.anchor
+		mark:PivotTo(if a then C(a.x, a.y, a.z) * A(0, math.pi / 4, 0) else hidden)
+	end
+end
+
+local function gate(room, b, exit, title)
+	local gateX, gateZ = exit.x, b.minZ + 0.12
+	local stripe = if exit.risk then gold else frost
+	local reveal = C(gateX, 3.375, gateZ)
+	part(room, "Airlock reveal", V(6.25, 6.75, 0.25), reveal, ink)
+	local leaves, centers = {}, {}
+	for idx, side in {-1, 1} do
+		local center = C(gateX + side * 1.41, 3.19, gateZ + 0.18)
+		centers[idx] = center
+		leaves[idx] = part(room, "Sliding leaf", V(2.79, 6.38, 0.2), center, concrete)
+		if exit.label then
+			part(room, "Route rail", V(0.10, 6.65, 0.14), reveal * C(side * 3.1, 0, 0.13), stripe, nil, neon)
+			for i = 1, 3 do
+				part(room, "Inlay", V(1.1, 0.022, 0.12), C(gateX + side * 0.49, 0.01, exit.z + i * 0.55)
+					* A(0, -side * 0.47, 0), stripe, nil, neon)
+			end
+		end
+	end
+	local titlePanel = part(room, "Gallery lettering", V(10, 0.98, 0.1), C(gateX, 8.3, gateZ), paper)
+	local nameLabel = letter(titlePanel, string.upper(exit.title or title), ink)
+	local exitPanel = part(room, "Exit signal", V(if exit.label then 6.3 else 2.3, 0.56, 0.15), C(gateX, 7.02, gateZ + 0.12), ink)
+	local caption = if exit.label then string.upper(exit.label) .. (if exit.risk then "   2X" else "") else "EXIT"
+	local exitLabel = letter(exitPanel, caption, if exit.label then stripe else paper)
+	local apron = part(room, "Exit threshold", V(5.8, 0.02, 1.1), C(gateX, 0.005, exit.z), plaster)
+	local active, aperture = false, 0
+	return {
+		signs = function(visible)
+			nameLabel.Visible, exitLabel.Visible = visible, visible
+			titlePanel.Transparency = if visible then 0 else 1
+			exitPanel.Transparency = titlePanel.Transparency
+		end,
+		sync = function(open, t)
+			if t ~= aperture then
+				aperture = t
+				local distance = 2.86 * t * (2 - t)
+				leaves[1].CFrame = centers[1] * C(-distance, 0, 0)
+				leaves[2].CFrame = centers[2] * C(distance, 0, 0)
+			end
+			if active ~= open then
+				active = open
+				apron.Color = if open then (if exit.label then stripe else red) else plaster
+				exitPanel.Color = if open and not exit.label then ruby else ink
+			end
+		end,
+	}
+end
+
 function Room.build(level, parent)
 	local room = model(parent, level.title)
 	local b = level.bounds
 	local width, depth = b.maxX - b.minX, b.maxZ - b.minZ
 	local cx, cz = (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2
 	local scene = level.scene
-	local roof = ({ gallery = 11.2, press = 13.5, lightwell = 15, eclipse = 15.4, bindery = 15.8 })[scene]
+	local roof = ({ gallery = 11.2, press = 13.5, lightwell = 15, eclipse = 15.4, bindery = 15.8, loom = 15.8 })[scene]
 	local motions = {}
 	local old = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient,
 		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness,
@@ -480,29 +632,17 @@ function Room.build(level, parent)
 		orrery(room, b, roof, motions)
 	elseif scene == "bindery" then
 		fly = bindery(room, b)
+	elseif scene == "loom" then
+		fly = loom(room, b)
 	end
 
-	local gateX, gateZ = level.exit.x, b.minZ + 0.12
-	part(room, "Airlock reveal", V(6.25, 6.75, 0.25), C(gateX, 3.375, gateZ), ink)
-	local leaves = {}
-	local centers = {}
-	for idx, side in ipairs({ -1, 1 }) do
-		local center = C(gateX + side * 1.41, 3.19, gateZ + 0.18)
-		centers[idx] = center
-		leaves[idx] = part(room, "Sliding leaf", V(2.79, 6.38, 0.2), center, concrete)
-	end
-	local titlePanel = part(room, "Gallery lettering", V(10.0, 0.98, 0.1), C(gateX, 8.3, gateZ), paper)
-	local nameLabel = letter(titlePanel, string.upper(level.title), ink)
-	local exitPanel = part(room, "Exit signal", V(2.3, 0.56, 0.15), C(gateX, 7.02, gateZ + 0.12), ink)
-	local exitLabel = letter(exitPanel, "EXIT", paper)
-	local apron = part(room, "Exit threshold", V(5.8, 0.02, 1.1), C(gateX, 0.005, level.exit.z), plaster)
+	local gates = {}
+	for _, exit in level.gates or {level.exit} do table.insert(gates, gate(room, b, exit, level.title)) end
+	local syncTokens = level.seal and tokens(room, level.seal)
 	local env = { model = room }
 	local panes, marks = {}, {}
-	local active, aperture = false, 0
 	function env:signs(visible)
-		nameLabel.Visible, exitLabel.Visible = visible, visible
-		titlePanel.Transparency = if visible then 0 else 1
-		exitPanel.Transparency = titlePanel.Transparency
+		for _, door in gates do door.signs(visible) end
 	end
 	function env:sync(sim)
 		if fly then fly(sim.renderTime or sim.worldTime) end
@@ -511,17 +651,8 @@ function Room.build(level, parent)
 		local open = sim.exitTime ~= nil
 		local t = if open then math.clamp(((sim.renderTime or sim.worldTime) - sim.exitTime) / 0.38, 0, 1) else 0
 		if sim.phase == "won" then t = 1 end
-		if t ~= aperture then
-			aperture = t
-			local distance = 2.86 * t * (2 - t)
-			leaves[1].CFrame = centers[1] * C(-distance, 0, 0)
-			leaves[2].CFrame = centers[2] * C(distance, 0, 0)
-		end
-		if active ~= open then
-			active = open
-			apron.Color = if open then red else plaster
-			exitPanel.Color = if open then ruby else ink
-		end
+		for _, door in gates do door.sync(open, t) end
+		if syncTokens then syncTokens(sim) end
 		-- Seeking can go directly from one wave warning to a shorter one.
 		local count = if sim.arrivals then #sim.arrivals else 0
 		for i = #marks, count + 1, -1 do

@@ -8,9 +8,9 @@ local function setMode(self, mode)
 	self.paused, self.slow, self.playbackDelta = false, false, 0
 end
 
-local function loadRoom(self, index, mode)
+local function loadRoom(self, index, mode, level)
 	self.index = index
-	self.level = self.levels[index]
+	self.level = level or self.levels[index]
 	self.sim = self.combat.new(self.level)
 	self.tape = self.replay.new()
 	self.yaw, self.pitch = self.level.spawn.yaw, 0
@@ -18,15 +18,24 @@ local function loadRoom(self, index, mode)
 	setMode(self, mode)
 end
 
-function Director.new(levels, combat, replay)
+function Director.new(levels, combat, replay, night, seed)
 	local self = setmetatable({
 		levels = levels, combat = combat, replay = replay, best = {}, attempts = 0,
+		night = night, seed = seed or 1,
 	}, Director)
 	loadRoom(self, 1, "title")
 	return self
 end
 
+local function nextPage(self)
+	local shift = self.shift
+	if shift.done then shift:advance() else shift:resetRoom() end
+	self.attempts = 1
+	loadRoom(self, shift.ticket.index, "play", shift:build(self.levels))
+end
+
 local function start(self, index)
+	if self.shift then self.shift:resetRoom() end
 	if index == self.index then
 		self.sim:reset()
 		self.tape = self.replay.new()
@@ -89,7 +98,39 @@ local function navigate(self, action)
 	local mode = self.mode
 	local enter = action == "primary" or action == "start"
 	if mode == "title" then
-		if enter then
+		if self.codeInput then
+			if action == "menu" then
+				self.codeInput = nil
+			elseif action == "erase" or action == "grab" then
+				self.codeInput, self.invalid = self.codeInput:sub(1, -2), false
+			elseif action == "left" or action == "right" or action == "night" or action == "fold" then
+				local delta = if action == "left" then -1 elseif action == "right" then 1 else 5
+				self.digit = (self.digit + delta) % 10
+			elseif action == "watch" or action == "load" then
+				if self.codeInput == "" then
+					self.codeInput, self.invalid = self.night.daily(os.time()), false
+					return
+				end
+				local saved = self.night.load(self.codeInput)
+				if not saved then
+					self.invalid = true
+					return
+				end
+				self.codeInput, self.shift, self.savedShift, self.bookmark = nil, saved, nil, self.index
+				nextPage(self)
+			elseif action == "start" or string.match(action, "^%d$") then
+				if #self.codeInput < 10 then
+					self.codeInput ..= if action == "start" then tostring(self.digit) else action
+					self.invalid = false
+				end
+			end
+		elseif action == "watch" and self.night then
+			self.codeInput, self.digit, self.invalid = "", 0, false
+		elseif action == "night" and self.night then
+			self.shift = self.savedShift or self.night.new(self.seed)
+			self.savedShift, self.bookmark = nil, self.index
+			nextPage(self)
+		elseif enter then
 			self.attempts = 0
 			start(self, self.index)
 		elseif action == "left" or action == "right" then
@@ -97,7 +138,15 @@ local function navigate(self, action)
 			loadRoom(self, (self.index - 1 + step) % #self.levels + 1, "title")
 		end
 	elseif action == "menu" then
-		loadRoom(self, self.index, "title")
+		if self.shift then
+			self.savedShift, self.shift = self.shift, nil
+			loadRoom(self, self.bookmark, "title")
+		else
+			loadRoom(self, self.index, "title")
+		end
+	elseif self.shift and self.shift.done and action == "retry" then
+		-- A completed page has already paid out. Never restart it for credit.
+		return
 	elseif action == "retry" or (mode == "dead" and enter and self.age >= 0.18) then
 		start(self, self.index)
 	elseif mode == "replay" then
@@ -116,8 +165,13 @@ local function navigate(self, action)
 	elseif mode == "dead" and action == "watch" then
 		playBack(self)
 	elseif mode == "results" then
-		if action == "watch" then
+		if self.shift and (action == "left" or action == "right") then
+			local step = if action == "left" then -1 else 1
+			self.shift.choice = (self.shift.choice - 1 + step) % #self.shift.options + 1
+		elseif action == "watch" then
 			playBack(self)
+		elseif enter and self.shift then
+			nextPage(self)
 		elseif enter and self.index < #self.levels then
 			self.attempts = 0
 			start(self, self.index + 1)
@@ -136,7 +190,9 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low)
 	-- Execute presses in order. A quick strike followed by a grab can disarm
 	-- and catch within one frame, even when the display stalls.
 	for _, action in actions do
-		if action == "jump" then
+		if action == "fold" then
+			sim:act("fold")
+		elseif action == "jump" then
 			sim:act("jump")
 		elseif action == "primary" then
 			self.pending = not sim:act(action, dir) and sim.recovery <= 0.105
@@ -148,10 +204,17 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low)
 	self.pending = sim:advance(dt, intent, if self.pending then dir else nil)
 	local events = sim:drainEvents()
 	self.tape:record(sim, self.yaw, self.pitch, dt, events)
+	if self.shift then self.shift:record(events) end
 	if sim.phase == "won" then
-		self.best[self.index] = math.min(self.best[self.index] or math.huge, sim.worldTime)
-		setMode(self, "clear")
+		if self.shift then
+			self.shift:bank(sim)
+			setMode(self, if self.shift.number % self.night.chapter == 0 then "clear" else "turn")
+		else
+			self.best[self.index] = math.min(self.best[self.index] or math.huge, sim.worldTime)
+			setMode(self, "clear")
+		end
 	elseif sim.phase == "dead" then
+		if self.shift then self.shift.losses += 1 end
 		setMode(self, "dead")
 	end
 	return sim, events
@@ -177,6 +240,12 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low)
 	end
 	if self.mode == "play" then
 		return liveStep(self, simulationDt, x, z, lookX, lookY, flow, actions, low)
+	end
+	if self.mode == "turn" and self.age >= 0.24 then
+		nextPage(self)
+		local events = self.sim:drainEvents()
+		self.tape:record(self.sim, self.yaw, self.pitch, 0, events)
+		return self.sim, events
 	end
 	if self.mode == "clear" and self.age > 0.42 then playBack(self) end
 	if self.mode == "replay" then

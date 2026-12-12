@@ -138,6 +138,13 @@ function Fragments:render(time, silent)
 			release(self, i)
 			continue
 		end
+		-- Both halves of a hot edge cool together, even after a replay seek.
+		if f.hot then
+			local t = math.clamp((age - 0.03) / 0.135, 0, 1)
+			f.part.Color = f.hot:Lerp(f.tint, t)
+			if f.mate then f.mate.Color = f.part.Color end
+			if t == 1 then f.hot = nil end
+		end
 		if not f.fixed then
 			while age >= f.start + f.contact do
 				bounce(self, f, age)
