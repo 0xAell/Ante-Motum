@@ -1,6 +1,5 @@
 -- All geometry is built from local Roblox primitives. No asset requests during play.
 local Lighting = game:GetService("Lighting")
-local TweenService = game:GetService("TweenService")
 local World = game:GetService("Workspace")
 
 local Room = {}
@@ -395,22 +394,41 @@ function Room.build(level, parent)
 	local exitLabel = letter(exitPanel, "EXIT", paper)
 	local apron = part(room, "Exit threshold", V(5.8, 0.02, 1.1), C(gateX, 0.005, level.exit.z), plaster)
 	local env = { model = room }
-	local panes, slides, marks = {}, {}, {}
-	local active = false
+	local panes, marks = {}, {}
+	local active, aperture = false, 0
 	function env:signs(visible)
 		nameLabel.Visible, exitLabel.Visible = visible, visible
 		titlePanel.Transparency = if visible then 0 else 1
 		exitPanel.Transparency = titlePanel.Transparency
 	end
 	function env:sync(sim)
+		-- Derive the opening from the same clock as the figures and glass.
+		-- Seeking a recording, pausing and retrying restore the exact door pose.
+		local open = sim.exitTime ~= nil
+		local t = if open then math.clamp(((sim.renderTime or sim.worldTime) - sim.exitTime) / 0.38, 0, 1) else 0
+		if sim.phase == "won" then t = 1 end
+		if t ~= aperture then
+			aperture = t
+			local distance = 2.86 * t * (2 - t)
+			leaves[1].CFrame = centers[1] * C(-distance, 0, 0)
+			leaves[2].CFrame = centers[2] * C(distance, 0, 0)
+		end
+		if active ~= open then
+			active = open
+			apron.Color = if open then red else plaster
+			exitPanel.Color = if open then ruby else ink
+		end
+		-- Seeking can go directly from one wave warning to a shorter one.
+		local count = if sim.arrivals then #sim.arrivals else 0
+		for i = #marks, count + 1, -1 do
+			marks[i].model:Destroy()
+			marks[i] = nil
+		end
 		if sim.arrivals then
 			for i, entry in sim.arrivals do
 				if not marks[i] then marks[i] = arrival(room) end
 				marks[i]:pose(entry.x, entry.z, sim.waveDelay)
 			end
-		elseif #marks > 0 then
-			for _, mark in marks do mark.model:Destroy() end
-			table.clear(marks)
 		end
 		for _, motion in motions do
 			motion.model:PivotTo(motion.frame * A(0, 0, motion.speed * (sim.renderTime or sim.worldTime)))
@@ -422,24 +440,7 @@ function Room.build(level, parent)
 			if not panes[id] then panes[id] = paneModel(room, pane) end
 		end
 	end
-	function env:exit(open)
-		if active == open then return end
-		active = open
-		for _, motion in ipairs(slides) do motion:Cancel() end
-		table.clear(slides)
-		for idx, side in ipairs({ -1, 1 }) do
-			local offset = open and side * 2.86 or 0
-			local motion = TweenService:Create(leaves[idx], TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-				{ CFrame = centers[idx] * C(offset, 0, 0) })
-			motion:Play()
-			table.insert(slides, motion)
-		end
-		apron.Color = open and red or plaster
-		exitPanel.Color = open and ruby or ink
-		exitLabel.TextColor3 = paper
-	end
 	function env:destroy()
-		for _, motion in ipairs(slides) do motion:Cancel() end
 		room:Destroy()
 		bloom:Destroy()
 		grade:Destroy()

@@ -194,15 +194,18 @@ local function hipLimit(ankle, side)
 	return ankle.Y + math.sqrt(reach^2 - ankle.Z^2 - (ankle.X - side * 0.23)^2)
 end
 
--- Solve the knee on the forward side of the hip-ankle line. Fixed bone
--- lengths keep the shin and thigh joined through a stop, a hit or a turn.
-local function bendKnee(hip, ankle)
-	local span = ankle - hip
-	local along = (thighLength^2 - shinLength^2 + span:Dot(span)) / (2 * span.Magnitude)
+-- Project the bend direction onto the plane perpendicular to the limb.
+-- Both bone lengths stay constant while the hands and feet follow a pose.
+local function joint(base, tip, upper, lower, bend)
+	local span = tip - base
+	local along = (upper^2 - lower^2 + span:Dot(span)) / (2 * span.Magnitude)
 	local axis = span.Unit
-	local forward = (axis * axis.Z - Vector3.zAxis).Unit
-	return hip + axis * along + forward * math.sqrt(math.max(0, thighLength^2 - along^2))
+	local pole = bend - axis * axis:Dot(bend)
+	if pole.Magnitude < 0.001 then pole = axis:Cross(Vector3.zAxis) end
+	return base + axis * along + pole.Unit * math.sqrt(math.max(0, upper^2 - along^2))
 end
+
+local upperLength, lowerLength = 0.64, 0.65
 
 function Art.enemy(parent, kind)
 	local root, bone, add, place, commit = puppet(parent, "Impression", true)
@@ -226,11 +229,13 @@ function Art.enemy(parent, kind)
 	local arms, legs = {}, {}
 	for _, side in ipairs({ -1, 1 }) do
 		local upper, lower, hand = bone(), bone(), bone()
-		limb(add, upper, "Upper arm", 0.64, 0.335, 0.205, 0.30, red, ruby)
+		limb(add, upper, "Upper arm", upperLength, 0.335, 0.205, 0.30, red, ruby)
 		add(upper, "Deltoid", V(0.27, 0.36, 0.29), C(0, 0.12, -0.054) * A(0.21, 0.06, side * 0.18), flare, "WedgePart")
-		limb(add, lower, "Forearm", 0.65, 0.255, 0.160, 0.245, red, ruby)
+		limb(add, lower, "Forearm", lowerLength, 0.255, 0.160, 0.245, red, ruby)
 		add(lower, "Elbow", V(0.24, 0.22, 0.23), C(0, 0.24, 0.018) * A(0.76, 0.12, 0), ruby)
 		add(hand, "Palm", V(0.215, 0.245, 0.25), A(-0.16, 0, -side * 0.16), ruby)
+		add(hand, "Knuckles", V(0.23, 0.145, 0.13), C(0, 0.035, -0.104) * A(-0.25, 0, -side * 0.16), flare)
+		add(hand, "Fold", V(0.095, 0.14, 0.14), C(-side * 0.089, -0.014, -0.05) * A(0.37, 0, -side * 0.28), oxblood)
 		arms[side] = { upper, lower, hand }
 		local thigh, shin, foot = bone(), bone(), bone()
 		limb(add, thigh, "Thigh", thighLength, 0.43, 0.27, 0.40, ruby, oxblood)
@@ -261,12 +266,18 @@ function Art.enemy(parent, kind)
 		local aim = if armed then aimPitch * tell else 0
 		local floor = C(x, 0, z) * A(0, -yaw, 0)
 		local charge = math.max(0, (windup - 0.28) / 0.72)
+		if not armed then charge *= math.clamp((1 - windup) / 0.24, 0, 1) end
 		glint.Transparency = 1 - charge
 		local radius = 0.045 + charge * 0.16
 		glint.Size = V(radius * 1.1, radius, radius)
 		local bob = -0.065 * walk * walk - 0.08 * tell - 0.12 * hit + 0.06 * flinch
 		bob = math.min(bob, hipLimit(left, -1) - 1.85, hipLimit(right, 1) - 1.85)
-		local twist = if armed then -0.18 else 0.24 * walk - 0.27 * tell
+		-- The shoulder pulls back before the hand comes through. Drive both
+		-- from charge so stopping time holds the whole figure in one pose.
+		local reach = math.max(0, 2 * tell - 1)
+		reach = reach * reach * (3 - 2 * reach)
+		local draw = math.sin(math.pi * math.min(tell, 0.5))^2 * (1 - reach)
+		local twist = if armed then -0.18 else 0.24 * walk - 0.52 * draw + 0.39 * reach
 		local lean = A(-0.08 - 0.12 * tell + 0.16 * hit + 0.19 * flinch + 0.08 * kick, twist + flinch * 0.19, 0.12 * hit)
 		local body = floor * C(0, 1.94 + bob, 0) * lean * C(0, -1.94, 0)
 		place(pelvis, body * C(0, 1.93, 0))
@@ -279,27 +290,25 @@ function Art.enemy(parent, kind)
 			local hip = V(side * 0.23, 1.85 + bob, 0)
 			local ankle = if side == 1 then right else left
 			local lift = if side == 1 then liftRight else liftLeft
-			local knee = bendKnee(hip, ankle)
+			local knee = joint(hip, ankle, thighLength, shinLength, -Vector3.zAxis)
 			local leg = legs[side]
 			place(leg[1], floor * segment(hip, knee))
 			place(leg[2], floor * segment(knee, ankle))
 			place(leg[3], floor * C(ankle) * A(-0.31 * lift, -side * 0.10, 0))
 
 			local shoulder = V(side * 0.48, 3.08, 0)
-			local elbow, wrist
+			local wrist
 			if armed then
-				elbow = V(if side == 1 then 0.52 else -0.49, 2.67 + tell * 0.16 + kick * 0.07, -0.35 + kick * 0.11)
 				wrist = V(if side == 1 then 0.11 else -0.065, 2.77 + tell * 0.27 + kick * 0.12, -0.78 + kick * 0.14)
 				local tilt = A(aim, 0, 0)
-				elbow = shoulder + tilt * (elbow - shoulder)
 				wrist = shoulder + tilt * (wrist - shoulder)
 			else
-				local draw = math.sin(math.pi * tell)
-				local lead = if side == 1 then tell^3 - 0.28 * draw else -0.22 * tell
-				elbow = V(side * (0.61 + 0.18 * hit), 2.58 + 0.20 * lead, -0.18 - 0.21 * lead + step * 0.08 + 0.27 * hit)
-				wrist = V(side * (0.43 - 0.17 * lead + 0.39 * hit), 2.87 + 0.15 * lead - 0.62 * hit + 0.20 * flinch,
-					-0.61 - 0.41 * lead + step * 0.10 + 0.51 * hit)
+				local rest = V(side * (0.43 + 0.39 * hit), 2.87 - 0.62 * hit + 0.20 * flinch, -0.61 + step * 0.10 + 0.51 * hit)
+				local guard = if side == 1 then V(0.76, 3.30, -0.27) else V(-0.19, 3.29, -0.8)
+				local finish = if side == 1 then V(0.54, 3.62, -1.14) else V(-0.48, 3.36, -0.49)
+				wrist = rest * (1 - draw - reach) + guard * draw + finish * reach
 			end
+			local elbow = joint(shoulder, wrist, upperLength, lowerLength, V(side * 0.64, -1, 0.38))
 			local arm = arms[side]
 			place(arm[1], body * segment(shoulder, elbow))
 			place(arm[2], body * segment(elbow, wrist))

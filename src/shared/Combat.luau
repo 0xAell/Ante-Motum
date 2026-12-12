@@ -130,12 +130,43 @@ local function clipBodies(a, b, target, enemies, alongX)
 	return target
 end
 
+local function axisStep(level, a, b, delta, r, horizontal, enemies)
+	local target = moveAxis(level, a, b, delta, r, horizontal)
+	return if enemies then clipBodies(a, b, target, enemies, horizontal) else target
+end
+
+-- At a rounded corner, clipping X and Z independently can cancel both
+-- components. Find the point of contact, keep the tangent part of the
+-- remaining step and move the outward axis first to clear the corner.
 local function move(level, x, z, dx, dz, r, enemies)
-	local nextX = moveAxis(level, x, z, dx, r, true)
-	if enemies then nextX = clipBodies(x, z, nextX, enemies, true) end
-	local nextZ = moveAxis(level, z, nextX, dz, r, false)
-	if enemies then nextZ = clipBodies(z, nextX, nextZ, enemies, false) end
-	return nextX, nextZ
+	local distance2 = dx * dx + dz * dz
+	if distance2 < EPS^2 then return x, z end
+	for _, wall in level.walls do
+		local sx, sz = x - wall.x, z - wall.z
+		local gx, gz = math.abs(sx) - wall.w / 2, math.abs(sz) - wall.d / 2
+		if gx <= 0 or gz <= 0 or gx > r + math.abs(dx) or gz > r + math.abs(dz) then continue end
+		gx, gz = math.sign(sx) * gx, math.sign(sz) * gz
+		local dot = gx * dx + gz * dz
+		if dot < 0 then
+			local gap = gx * gx + gz * gz - r * r
+			local disc = dot * dot - distance2 * gap
+			if disc > 0 then
+				local t = math.max(0, gap / (math.sqrt(disc) - dot))
+				if t < 1 then
+					local nx, nz = (gx + dx * t) / r, (gz + dz * t) / r
+					local inward = (1 - t) * (nx * dx + nz * dz)
+					dx, dz = dx - inward * nx, dz - inward * nz
+				end
+			end
+		end
+		if gx * dx < 0 and gz * dz > 0 then
+			local nextZ = axisStep(level, z, x, dz, r, false, enemies)
+			return axisStep(level, x, nextZ, dx, r, true, enemies), nextZ
+		end
+		break
+	end
+	local nextX = axisStep(level, x, z, dx, r, true, enemies)
+	return nextX, axisStep(level, z, nextX, dz, r, false, enemies)
 end
 
 -- Navigation uses the same cover as collision. Corners form a small static graph.
@@ -321,7 +352,7 @@ function Combat:reset()
 	self.pulse, self.pulseLength = 0, 0
 	self.previousTime, self.renderTime, self.blend = 0, 0, 1
 	self.phase, self.wave, self.kills = "play", 0, 0
-	self.loss, self.fatal = nil, nil
+	self.loss, self.fatal, self.exitTime = nil, nil, nil
 	self.weapon, self.ammo, self.recovery = "fists", 0, 0
 	self.enemies, self.shots, self.drops, self.events = {}, {}, {}, {}
 	self.lastId, self.waveDelay, self.arrivals = 0, nil, nil
@@ -335,6 +366,7 @@ function Combat:reset()
 		startWave(self)
 	else
 		self.phase = "exit"
+		self.exitTime = 0
 	end
 end
 
@@ -374,6 +406,7 @@ local function kill(self, e, source)
 			self.arrivals = planWave(self.level, self.x, self.z, self.level.waves[self.wave + 1])
 		else
 			self.phase = "exit"
+			self.exitTime = self.worldTime
 			local door = self.level.exit
 			event(self, "exit", door.x, 1, door.z)
 		end
@@ -399,7 +432,8 @@ local function fire(self, x, y, z, dx, dy, dz, gun, enemyId)
 		local angle = i * (if hostile then 0.21 else 0.145)
 		local sx = dx * math.cos(angle) - dz * math.sin(angle)
 		local sz = dz * math.cos(angle) + dx * math.sin(angle)
-		self.shots[id] = {id = id, x = x, y = y, z = z, dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId}
+		self.shots[id] = {id = id, x = x, y = y, z = z, ox = x, oy = y, oz = z,
+			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId}
 		event(self, "fire", x, y, z, {
 			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun,
 		})
@@ -628,39 +662,38 @@ local function stepEnemy(self, e, dt)
 	local interval = Combat.windupTime[e.gun]
 	e.windup = math.min(1, e.windup + dt / interval)
 	if e.windup < 1 then return end
-	e.windup, e.cooldown = 0, if armed then 1.52 else 0.8
 	if armed then
+		e.windup, e.cooldown = 0, 1.52
 		e.recoil = 1
 		local n = math.max(distance, EPS)
 		local horizontal = math.cos(e.aimPitch) / n
 		fire(self, e.x, EYES, e.z, dx * horizontal, math.sin(e.aimPitch), dz * horizontal, e.gun, e.id)
 	else
+		-- Keep the contact pose in the final live frame and on the tape.
 		die(self, "strike", e)
 	end
 end
 
--- Committing an action at rest buys a short, finite interval of world time.
+-- Every action gets a short, finite interval of world time, even when
+-- movement ends in the same tick the action is taken.
 -- Sample a smoothstep at fixed-step midpoints. Its integral is exactly half
 -- the window. A shot clears the hand, then hangs about six studs away.
 local function release(self, ticks)
-	if self.speed < EPS then
-		self.pulse = math.max(self.pulse, ticks)
-		self.pulseLength = self.pulse
-	end
+	self.pulse = math.max(self.pulse, ticks)
+	self.pulseLength = self.pulse
 end
 
 local function rate(self, dt, flow)
-	local speed = math.max(self.speed, math.abs(self.eye - self.previousEye) / dt)
-	-- A held key against a wall must not swallow the pulse of a shot at rest.
-	if flow or speed >= 0.0001 then
+	if flow then
 		self.pulse = 0
-		if flow then return 1 end
-		return math.min(1, speed / SPEED)
+		return 1
 	end
-	if self.pulse == 0 then return 0 end
+	local speed = math.max(self.speed, math.abs(self.eye - self.previousEye) / dt)
+	local movement = if speed < 0.0001 then 0 else math.min(1, speed / SPEED)
+	if self.pulse == 0 then return movement end
 	local t = (self.pulse - 0.5) / self.pulseLength
 	self.pulse -= 1
-	return t * t * (3 - 2 * t)
+	return math.max(movement, t * t * (3 - 2 * t))
 end
 
 local function stance(self, dt, ix, iz, low)
@@ -728,7 +761,8 @@ local function step(self, dt, ix, iz, flow, low)
 	end
 end
 
-function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolean?, low: boolean? }): ()
+type Aim = { x: number, y: number, z: number }
+function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolean?, low: boolean? }, queued: Aim?): boolean
 	local ix, iz = intent.x or 0, intent.z or 0
 	local mag = length(ix, iz)
 	if mag > 1 then ix, iz = ix / mag, iz / mag end
@@ -739,6 +773,11 @@ function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolea
 		self.previousEye = self.eye
 		self.previousTime = self.worldTime
 		step(self, STEP, ix, iz, intent.flow, intent.low)
+		-- Resolve on the first legal tick, even during a long display frame.
+		if queued and self.recovery <= EPS then
+			self:act("primary", queued)
+			queued = nil
+		end
 	end
 	local alpha = self.accumulator / STEP
 	self.blend = if self.clock == 0 then 1 else alpha
@@ -746,6 +785,7 @@ function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolea
 	self.renderX = self.previousX + (self.x - self.previousX) * alpha
 	self.renderZ = self.previousZ + (self.z - self.previousZ) * alpha
 	self.renderEye = self.previousEye + (self.eye - self.previousEye) * alpha
+	return queued ~= nil
 end
 
 function Combat:grabTarget(dir)
@@ -810,7 +850,7 @@ function Combat:strikeTarget(dir)
 	return e, vx * fraction, vy * fraction, vz * fraction
 end
 
-function Combat:act(kind: string, dir: { x: number, y: number, z: number }?): boolean
+function Combat:act(kind: string, dir: Aim?): boolean
 	if kind == "retry" then
 		self:reset()
 		return true
@@ -849,6 +889,7 @@ function Combat:act(kind: string, dir: { x: number, y: number, z: number }?): bo
 		if shot then
 			release(self, 16)
 			shot.hostile, shot.returned = false, true
+			shot.ox, shot.oy, shot.oz = shot.x, shot.y, shot.z
 			shot.dx, shot.dy, shot.dz = dx, dy, dz
 			self.recovery, self.returns = 0.16, self.returns + 1
 			event(self, "return", shot.x, shot.y, shot.z, {id = shot.id, dx = dx, dy = dy, dz = dz})

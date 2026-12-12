@@ -92,6 +92,79 @@ local function menu(self, gui, enqueue)
 	self.back = action(typeArea, enqueue, "menu", 0, 332, 207, 51, Color3.fromRGB(47, 51, 57), 16)
 end
 
+local function film(self, gui, enqueue)
+	local screen = box(gui, "Playback", ink, at(0, 0), fill, 1)
+	self.film = screen
+	local top = box(screen, "Top", ink, at(0, 0), UDim2.new(1, 0, 0, 46))
+	self.filmTitle = label(top, "Title", 0, 0, 224, 46, 15, mono, stock)
+	self.filmTitle.TextXAlignment = Enum.TextXAlignment.Center
+	self.timecode = label(top, "Timecode", 0, 0, 206, 46, 14, mono, muted)
+	self.timecode.TextXAlignment = Enum.TextXAlignment.Right
+	self.timecode.Position = UDim2.new(1, -226, 0, 0)
+	self.foot = box(screen, "Bottom", ink, at(0, 0), fill)
+	self.foot.AnchorPoint = Vector2.new(0, 1)
+	self.foot.Position = UDim2.fromScale(0, 1)
+	self.track = box(self.foot, "Track", Color3.fromRGB(75, 81, 88), at(0, 0), UDim2.new(1, 0, 0, 3))
+	self.progress = box(self.track, "Elapsed", vermilion, at(0, 0), at(0, 3))
+	self.buttons, self.cuts = {}, {}
+	for _, name in {"previous", "pause", "next", "speed", "skip"} do
+		local button = action(self.foot, enqueue, name, 0, 0, 72, 40, ink, 14)
+		button.Font = mono
+		table.insert(self.buttons, button)
+	end
+end
+
+local function showFilm(self, size, device, run)
+	local tape = run.tape
+	local length = math.max(0.001, tape.duration - tape.startTime)
+	local compact = size.X < 720
+	local touch, pad = device == "touch", device == "gamepad"
+	local title = if run.review then "LAST HIT" else "REPLAY"
+	local detail = if run.review then string.upper(run.sim.loss) else string.upper(self.level.title)
+	self.filmTitle.Text = if size.X < 485 then title else title .. "   /   " .. detail
+	self.filmTitle.Position = UDim2.new(if size.X < 485 then 0.65 else 0.5, -112, 0, 0)
+	self.timecode.Visible = not compact
+	if not compact then
+		local rate = if run.paused then "PAUSED" elseif run.slow then "0.25x"
+			elseif run.review and run.focus > 0 then "0.28x" else "1x"
+		self.timecode.Text = string.format("%s    %05.2f / %05.2f", rate, tape.time - tape.startTime, length)
+	end
+	self.progress.Size = UDim2.new(tape:progress(), 0, 0, 3)
+	if self.lastMarks ~= tape.marks then
+		self.lastMarks = tape.marks
+		for _, pip in self.cuts do pip:Destroy() end
+		table.clear(self.cuts)
+		for _, cut in tape.marks do
+			local color = if cut.kind == "clash" or cut.kind == "return" then cyan else stock
+			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
+			local fraction = (cut.time - tape.startTime) / length
+			pip.Position = UDim2.new(fraction, 5 - fraction * 10, 0, 1)
+			table.insert(self.cuts, pip)
+		end
+	end
+	local width = math.min(774, size.X - (if compact then 18 else 62))
+	local play = if run.paused then "PLAY" else "PAUSE"
+	local speed = if run.slow then (if run.review then "AUTO" else "1x") else "0.25x"
+	local texts
+	if touch or compact then
+		texts = {"PREV", play, "NEXT", speed, "SKIP"}
+	elseif pad then
+		texts = {"‹  PREV", "A  " .. play, "NEXT  ›", "LB  " .. speed, "RT  SKIP"}
+	else
+		texts = {"‹  PREV", "SPACE  " .. play, "NEXT  ›", "V  " .. speed, "CLICK  SKIP"}
+	end
+	local height = if touch then 44 else 35
+	self.foot.Size = UDim2.new(1, 0, 0, height + (if touch then 34 else 22))
+	for i, button in self.buttons do
+		local highlighted = (i == 2 and run.paused) or (i == 4 and run.slow)
+		button.Text, button.TextSize = texts[i], if size.X < 400 then 12 else 14
+		button.TextColor3 = if highlighted then ink else stock
+		button.BackgroundColor3 = if highlighted then stock else Color3.fromRGB(36, 40, 46)
+		button.Position = UDim2.new(0.5, (i - 3.5) * width / 5 + 2, 0, 12)
+		button.Size = at(width / 5 - 4, height)
+	end
+end
+
 local function sights(self, gui)
 	self.sight = box(gui, "Sight", ink, UDim2.fromScale(0.5, 0.5), at(0, 0), 1)
 	mark(self.sight, "Edge", stock, 0, 0, 7, 7, 45)
@@ -149,14 +222,7 @@ function Hud.new(level, guiParent, enqueue)
 	self.help = label(self.lesson, "Controls", 10, 0, 430, 58, 15, mono, stock)
 	self.help.TextWrapped = true
 	self.help.TextXAlignment = Enum.TextXAlignment.Center
-	self.film = box(gui, "Playback", ink, at(0, 0), fill, 1)
-	box(self.film, "Top", ink, at(0, 0), UDim2.new(1, 0, 0, 48))
-	local foot = box(self.film, "Bottom", ink, UDim2.new(0, 0, 1, -44), UDim2.new(1, 0, 0, 44))
-	self.progress = box(foot, "Elapsed", vermilion, at(0, 0), at(0, 3))
-	self.filmTitle = label(foot, "Title", 16, 0, 240, 44, 14, mono, stock)
-	self.skip = label(foot, "Skip", 0, 0, 148, 44, 14, mono, muted)
-	self.skip.Position = UDim2.new(1, -164, 0, 0)
-	self.skip.TextXAlignment = Enum.TextXAlignment.Right
+	film(self, gui, enqueue)
 	sights(self, gui)
 	menu(self, gui, enqueue)
 	return self
@@ -320,13 +386,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	if self.page.Visible then showMenu(self, size, run, device) end
 	self.flash.BackgroundTransparency = 1 - flash
 	self.film.Visible = run.mode == "replay"
-	if self.film.Visible then
-		self.progress.Size = UDim2.new(run.tape:progress(), 0, 0, 3)
-		local title = if run.review then "LAST HIT" else "REPLAY"
-		local detail = if run.review then string.upper(run.sim.loss) else string.upper(self.level.title)
-		self.filmTitle.Text = if size.X < 410 then title else title .. "   /   " .. detail
-		self.skip.Text = if touch then "TAP TO SKIP" elseif device == "gamepad" then "RT TO SKIP" else "CLICK TO SKIP"
-	end
+	if self.film.Visible then showFilm(self, size, device, run) end
 	self.sight.Visible = active
 	self.strip.Visible = active
 	self.ammo.Visible = active and sim.weapon ~= "fists"

@@ -8,7 +8,9 @@ Pick a room with the arrows, then enter. Clear three waves and cross the illumin
 
 **Duck** to get below a shot or behind a low bench. Changing height moves the clock. Stay still once you're low and time stops again. Duck at a run to slide, then keep holding to walk low. A figure commits to an aim height in the last quarter of its charge and adjusts on the next attack.
 
-A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat. A successful run plays back at full speed with idle pauses compressed. Best times last for the session.
+A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat while your hands keep their original aim. A successful run plays back with idle pauses shortened and quick turns smoothed out. Best times use the room clock and last for the session.
+
+During playback, jump between the diamonds on the timeline. White marks show hits. Blue marks show returns and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
 
 | Room | Opening move |
 | --- | --- |
@@ -30,12 +32,17 @@ A hit ends the attempt. Restart immediately or choose **Last Hit** to see the la
 | Restart | R | Y | Retry |
 | Room selection | M | B | Menu |
 | Review a loss or replay a clear | V | LB | Last Hit or Replay |
+| Pause or resume playback | Space | A | Pause or Play |
+| Jump to the previous or next impact | Left / right arrows | D-pad left / right | Prev / Next |
+| Toggle quarter speed | V | LB | 0.25x / Auto / 1x |
 
 ## Test a build
 
 Download **Ante-Motum** from a successful [Build and test run](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml). Extract `Ante-Motum.rbxl`, open it in Roblox Studio and use **Play** for the local client.
 
-For a headless build run `python3 tools/check.py` from the repository root. It checks the pinned downloads, compiles the scripts, analyzes shared code, runs the combat and campaign tests and verifies the scripts inside the place. It then builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. The client test covers input, retries, effects, foot placement, wave entrances and replay controls. It does not render pixels or play sound.
+For a headless build run `python3 tools/check.py` from the repository root. It checks the pinned downloads, compiles the scripts, analyzes shared code, runs the combat and campaign tests and verifies the scripts inside the place.
+
+The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all four rooms and play back each run. Other checks cover touch, gamepad, retries, effects, joints, wave entrances, audio cues and replay controls. Rendering, sound quality and performance still need a Roblox playtest.
 
 For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and its compiler and analyzer. Set `ROJO` and `LUNE` to the Rojo 7.7.1 and Lune 0.11.2 executables. To repeat the client test alone, run `lune run tests/client/smoke.luau`.
 

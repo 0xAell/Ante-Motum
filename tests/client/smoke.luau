@@ -57,11 +57,26 @@ roblox.implementMethod("Model", "PivotTo", function(model, frame)
 	model.WorldPivot = frame
 end)
 roblox.implementMethod("Model", "GetPivot", function(model) return model.WorldPivot end)
-roblox.implementMethod("TweenService", "Create", function(_, part, _, goal)
-	return { Play = function() part.CFrame = goal.CFrame end, Cancel = noop }
+local playing, paused, serial = {}, {}, 0
+roblox.implementMethod("Sound", "Play", function(sound)
+	serial += 1
+	sound.Playing = true
+	playing[sound], paused[sound] = serial, nil
 end)
-roblox.implementMethod("Sound", "Play", noop)
-roblox.implementMethod("Sound", "Stop", noop)
+roblox.implementMethod("Sound", "Stop", function(sound)
+	sound.Playing = false
+	playing[sound], paused[sound] = nil, nil
+end)
+roblox.implementMethod("Sound", "Pause", function(sound)
+	assert(playing[sound])
+	sound.Playing = false
+	playing[sound], paused[sound] = nil, playing[sound]
+end)
+roblox.implementMethod("Sound", "Resume", function(sound)
+	assert(paused[sound])
+	sound.Playing = true
+	playing[sound], paused[sound] = paused[sound], nil
+end)
 
 local active, keys, pad, mouse = device.Keyboard, {}, {}, V2.zero
 local input = { TouchEnabled = false }
@@ -94,7 +109,6 @@ local function loadModule(module)
 	env.game = { GetService = function(_, name) return services[name] or game:GetService(name) end }
 	env.workspace, env.script, env.require = workspace, module, loadModule
 	env.task = { defer = function(fn) fn() end }
-	env.TweenInfo = { new = noop }
 	env.Random = { new = function(seed)
 		math.randomseed(seed)
 		return {
@@ -125,7 +139,16 @@ local function tap(name)
 	tick()
 end
 
+-- Observe the live session so the campaign driver can choose movement.
+-- All changes to the session still go through the packed input handlers.
+local director = loadModule(game:GetService("ReplicatedStorage").AnteMotum.Director)
+local createSession, session = director.new, nil
+director.new = function(...)
+	session = createSession(...)
+	return session
+end
 loadModule(scripts.Main)
+director.new = createSession
 tick()
 assert(hud("Cover").Visible)
 tap("right")
@@ -148,9 +171,9 @@ keys[key.C] = nil
 keys[key.S] = nil
 assert((camera.CFrame.Position - origin).Magnitude > 0.1)
 input.WindowFocusReleased:fire()
-local paused = camera.CFrame.Position
+local pausedCamera = camera.CFrame.Position
 tick(20)
-assert(paused == camera.CFrame.Position and input.MouseBehavior == Enum.MouseBehavior.Default)
+assert(pausedCamera == camera.CFrame.Position and input.MouseBehavior == Enum.MouseBehavior.Default)
 assert(workspace.AnteMotumScene.ClockWind.Volume == 0)
 input.WindowFocused:fire()
 press(key.R)
@@ -380,7 +403,24 @@ input.TouchEnded:fire(flow)
 assert(hud("Cover").Visible and hud("watch").Text == "LAST HIT")
 tap("watch")
 assert(hud("Playback").Visible and not overlay.Visible)
-tick(140)
+assert(#hud("Track"):GetChildren() >= 3)
+tick(12)
+local wind = workspace.AnteMotumScene.ClockWind
+local voice = assert(playing[wind])
+local progress = hud("Elapsed").Size.X.Scale
+local pose, fov = camera.CFrame, camera.FieldOfView
+tap("pause")
+assert(paused[wind] == voice and not playing[wind] and hud("pause").Text == "PLAY")
+tap("speed")
+tick(10)
+assert(hud("Elapsed").Size.X.Scale == progress and hud("speed").Text == "AUTO")
+assert(camera.CFrame == pose and camera.FieldOfView == fov and paused[wind] == voice)
+tap("pause")
+assert(playing[wind] == voice and not paused[wind])
+tick(3)
+assert(math.abs(hud("Elapsed").Size.X.Scale - progress * 13 / 12) < 0.0001)
+tap("speed")
+tick(126)
 assert(hud("Playback").Visible)
 for _ = 1, 160 do
 	if not hud("Playback").Visible then break end
@@ -388,10 +428,81 @@ for _ = 1, 160 do
 end
 assert(hud("Cover").Visible and hud("watch").Visible)
 tap("watch")
+tap("next")
+local seekTime = hud("Elapsed").Size.X.Scale
+assert(seekTime > 0 and seekTime < 1 and workspace:FindFirstChild("IncomingRound", true))
+tap("next")
+assert(hud("Elapsed").Size.X.Scale > seekTime)
+tap("previous")
+assert(math.abs(hud("Elapsed").Size.X.Scale - seekTime) < 0.001)
+switch(device.Gamepad1)
+press(key.ButtonA)
+tick()
+assert(hud("pause").Text == "A  PLAY")
+press(key.ButtonL1)
+tick()
+assert(hud("speed").Text == "LB  AUTO")
+press(key.DPadRight)
+tick()
+assert(hud("pause").Text == "A  PAUSE" and hud("Elapsed").Size.X.Scale > seekTime)
+press(key.ButtonR2)
+tick()
+assert(hud("Cover").Visible)
+switch(device.Touch)
+tap("watch")
 touch(300, 100)
 tick()
 assert(hud("Cover").Visible and not hud("Playback").Visible)
-print("Failed take review and skip passed")
+print("Touch and gamepad replay, pause, audio resume, quarter speed, impact steps and skip passed")
+
+-- Use eight keyboard directions, mouse deltas and real hit pauses. The
+-- continuous stick input used in the simulation can miss snags on cover.
+local pilot = require("../support/Pilot")
+local function keyboardFrame(x, z, yaw, actions)
+	local a, b = math.sin(yaw), math.cos(yaw)
+	local dx, dz = x * b + z * a, -x * a + z * b
+	local threshold = math.sin(math.pi / 8)
+	switch(device.Keyboard)
+	keys[key.W], keys[key.S] = dz < -threshold, dz > threshold
+	keys[key.A], keys[key.D] = dx < -threshold, dx > threshold
+	mouse = V2.new(((yaw - session.yaw + math.pi) % (2 * math.pi) - math.pi) / 0.0027, 0)
+	for _, action in actions do
+		if action == "grab" then press(key.E)
+		elseif action == "throw" then press(key.Q)
+		elseif action == "primary" then switch(device.MouseButton1) press(nil) end
+	end
+	tick()
+end
+camera.ViewportSize = V2.new(1366, 768)
+switch(device.Keyboard)
+press(key.M)
+tick()
+tap("left")
+tap("left")
+tap("primary")
+for index, curve in {4.45, 1, 0, 0} do
+	assert(session.index == index and session.mode == "play")
+	local door = workspace.AnteMotumScene:FindFirstChild("Sliding leaf", true)
+	local closed = door.CFrame
+	for frame = if index == 3 then 1 else 0, 35 * 60 do
+		keyboardFrame(pilot(session, frame, 60, curve))
+		if session.mode ~= "play" then break end
+	end
+	table.clear(keys)
+	assert(session.mode == "clear", session.level.title .. " did not reach the exit")
+	local open = door.CFrame
+	assert(open ~= closed)
+	tick(28)
+	assert(hud("Playback").Visible and door.CFrame == closed)
+	for _ = 1, 35 * 60 do
+		if session.mode ~= "replay" then break end
+		tick()
+	end
+	assert(session.mode == "results" and door.CFrame == open and hud("SecondLine").Text == "CLEAR")
+	print(session.level.title .. " cleared on keyboard, full replay and exit verified")
+	tap("primary")
+end
+assert(session.mode == "title" and session.index == 1 and hud("Cover").Visible)
 signalFor(scripts.Main):fire()
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
 print("Frontal return, simultaneous flank warning and client cleanup passed")
@@ -434,5 +545,37 @@ for i = 0, 160 do
 	assert(planted > 0)
 end
 assert(support[heels[1]] > 70 and support[heels[2]] > 70)
-actor:destroy()
 print("Both feet plant without slipping and knees stay connected across two full strides")
+
+local upper, lower, palms = {}, {}, {}
+for _, part in actor.model:GetChildren() do
+	if part.ClassName ~= "Part" then continue end
+	if part.Name == "Upper arm" then table.insert(upper, part) end
+	if part.Name == "Forearm" then table.insert(lower, part) end
+	if part.Name == "Palm" then table.insert(palms, part) end
+end
+assert(#upper == 2 and #lower == 2 and #palms == 2)
+local function joints()
+	for j, arm in upper do
+		local forearm = lower[j]
+		local below = arm.Position - arm.CFrame.UpVector * (arm.Size.Y / 2)
+		local above = forearm.Position + forearm.CFrame.UpVector * (forearm.Size.Y / 2)
+		assert((below - above).Magnitude < 0.001, "open elbow joint")
+		local wrist = forearm.Position - forearm.CFrame.UpVector * (forearm.Size.Y / 2)
+		assert((wrist - palms[j].Position).Magnitude < 0.001, "open wrist joint")
+	end
+end
+local guard
+for i = 0, 120 do
+	local t = i / 120
+	actor:pose(0, 0, 0, 0, t, 0, "pistol", 0, -0.65, 0)
+	joints()
+	actor:pose(0, 0, 0, 0, 0, 1.35 * t, "fists", 0, 0, 0)
+	joints()
+	actor:pose(0, 0, 0, 0, t, 0, "fists", 0, 0, 0)
+	joints()
+	if i == 60 then guard = palms[2].Position end
+end
+assert(guard.Z - palms[2].Position.Z > 1 and math.abs(palms[2].Position.X) < 0.2)
+actor:destroy()
+print("Shoulder turn and hand follow-through keep both elbow and wrist joints connected")

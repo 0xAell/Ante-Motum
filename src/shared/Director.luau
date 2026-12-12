@@ -5,6 +5,7 @@ Director.__index = Director
 local function setMode(self, mode)
 	self.mode, self.age = mode, 0
 	self.review, self.focus, self.turn = false, 0, nil
+	self.paused, self.slow, self.playbackDelta = false, false, 0
 end
 
 local function loadRoom(self, index, mode)
@@ -13,7 +14,7 @@ local function loadRoom(self, index, mode)
 	self.sim = self.combat.new(self.level)
 	self.tape = self.replay.new()
 	self.yaw, self.pitch = self.level.spawn.yaw, 0
-	self.pending = 0
+	self.pending = false
 	setMode(self, mode)
 end
 
@@ -30,7 +31,7 @@ local function start(self, index)
 		self.sim:reset()
 		self.tape = self.replay.new()
 		self.yaw, self.pitch = self.level.spawn.yaw, 0
-		self.pending = 0
+		self.pending = false
 		setMode(self, "play")
 	else
 		loadRoom(self, index, "play")
@@ -49,14 +50,19 @@ end
 local function playbackStep(self, dt)
 	local tape = self.tape
 	local window = 0.62
-	if self.review then
+	if self.paused then
+		dt = 0
+	elseif self.slow then
+		dt *= 0.25
+	elseif self.review then
 		local full = math.clamp(tape.duration - tape.time - window, 0, dt)
 		dt = full + (dt - full) * 0.28
 	end
+	self.playbackDelta = dt
 	local frame, events, done = tape:sample(dt)
 	if self.review and tape.duration - tape.time <= window then
 		local fatal = self.sim.fatal
-		local subject = frame.shots[fatal.id] or frame.enemies[fatal.id] or frame.enemies[fatal.owner]
+		local subject = if done then nil else frame.shots[fatal.id] or frame.enemies[fatal.id] or frame.enemies[fatal.owner]
 		local angle = if subject then math.atan2(subject.x - frame.renderX, frame.renderZ - subject.z) else fatal.yaw
 		local elevation = fatal.pitch
 		if subject then
@@ -70,6 +76,7 @@ local function playbackStep(self, dt)
 		self.focus = t * t * (3 - 2 * t)
 		-- The final sample can be a reference into the tape. Never write review angles back.
 		if done then frame = table.clone(frame) end
+		frame.aimYaw, frame.aimPitch = frame.yaw, frame.pitch
 		frame.yaw = turn.yaw + (turn.angle - turn.yaw) * self.focus
 		frame.pitch = turn.pitch + (elevation - turn.pitch) * self.focus
 		if done then self.yaw, self.pitch = frame.yaw, frame.pitch end
@@ -93,8 +100,19 @@ local function navigate(self, action)
 		loadRoom(self, self.index, "title")
 	elseif action == "retry" or (mode == "dead" and enter and self.age >= 0.18) then
 		start(self, self.index)
-	elseif mode == "replay" and enter then
-		setMode(self, if self.review then "dead" else "results")
+	elseif mode == "replay" then
+		if action == "primary" or action == "skip" then
+			setMode(self, if self.review then "dead" else "results")
+		elseif action == "start" or action == "pause" then
+			self.paused = not self.paused
+		elseif action == "watch" or action == "speed" then
+			self.slow = not self.slow
+		elseif action == "left" or action == "right" or action == "previous" or action == "next" then
+			local previous = action == "left" or action == "previous"
+			if self.tape:jump(if previous then -1 else 1) then
+				self.paused, self.turn, self.focus = false, nil, 0
+			end
+		end
 	elseif mode == "dead" and action == "watch" then
 		playBack(self)
 	elseif mode == "results" then
@@ -115,18 +133,17 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low)
 	local sine, cosine = math.sin(self.yaw), math.cos(self.yaw)
 	local dir = { x = sine * math.cos(self.pitch), y = math.sin(self.pitch), z = -cosine * math.cos(self.pitch) }
 	local sim = self.sim
-	-- Carry an early press across the final few frames of an attack's recovery.
+	-- Execute presses in order. A quick strike followed by a grab can disarm
+	-- and catch within one frame, even when the display stalls.
 	for _, action in actions do
 		if action == "primary" then
-			self.pending = 0.105
+			self.pending = not sim:act(action, dir) and sim.recovery <= 0.105
 		elseif action == "throw" or action == "grab" then
-			if sim:act(action, dir) then self.pending = 0 end
+			if sim:act(action, dir) then self.pending = false end
 		end
 	end
-	if self.pending > 0 then
-		self.pending = if sim:act("primary", dir) then 0 else self.pending - dt
-	end
-	sim:advance(dt, { x = x * cosine - z * sine, z = x * sine + z * cosine, flow = flow, low = low })
+	local intent = { x = x * cosine - z * sine, z = x * sine + z * cosine, flow = flow, low = low }
+	self.pending = sim:advance(dt, intent, if self.pending then dir else nil)
 	local events = sim:drainEvents()
 	self.tape:record(sim, self.yaw, self.pitch, dt, events)
 	if sim.phase == "won" then

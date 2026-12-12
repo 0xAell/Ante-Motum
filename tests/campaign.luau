@@ -4,10 +4,7 @@ local Levels = require("../src/shared/Levels")
 local Director = require("../src/shared/Director")
 local Replay = require("../src/shared/Replay")
 
-local function unit(x, z)
-	local n = math.max(0.001, math.sqrt(x * x + z * z))
-	return x / n, z / n
-end
+local pilot = require("./support/Pilot")
 
 local function clear(index, hz, curve)
 	local run = Director.new(Levels, Combat, Replay)
@@ -18,53 +15,10 @@ local function clear(index, hz, curve)
 	for _ = 2, index do input(0, 0, 0, 0, { "right" }) end
 	input(0, 0, 0, 0, { "primary" })
 	local level, sim = run.level, run.sim
-	local function aim(target)
-		local x, z = unit(target.x - sim.x, target.z - sim.z)
-		return math.atan2(x, -z)
-	end
-	if index ~= 3 then input(0, 0, 0, aim(level.drops[1]), { "grab" }) end
+	if index ~= 3 then input(0, pilot(run, 0, hz, curve)) end
 	local eventsSeen = {}
 	for frame = 1, 35 * hz do
-		local target, distanceSquared = level.exit, math.huge
-		for _, enemy in sim.enemies do
-			local distance = (enemy.x - sim.x) ^ 2 + (enemy.z - sim.z) ^ 2
-			if distance < distanceSquared then target, distanceSquared = enemy, distance end
-		end
-		local yaw = aim(target)
-		local x, z = math.sin(yaw), -math.cos(yaw)
-		local actions = {}
-		if next(sim.enemies) then
-			local strafe = if distanceSquared < 25 then 0 else math.sin((frame - 1) / hz * 2 + curve) * 1.15
-			x, z = unit(x + z * strafe, z - x * strafe)
-			if sim.weapon ~= "fists" then
-				if sim.shotsFired == 0 then
-					actions = { "primary" }
-				elseif sim.kills >= 1 or sim.worldTime > 0.35 then
-					actions = { "throw" }
-				end
-			elseif distanceSquared < 29 then
-				actions = { "primary" }
-			end
-		end
-		local tx, tz = sim:waypoint(sim, target)
-		if (tx ~= target.x or tz ~= target.z) and (tx ~= sim.x or tz ~= sim.z) and distanceSquared > 25 then
-			x, z = unit(tx - sim.x, tz - sim.z)
-		end
-		if not next(sim.enemies) and sim.phase == "play" and sim.clock == 0 then x, z = 1, 0 end
-		-- Turn toward a close incoming shot for a return, keeping our current footwork.
-		if sim.weapon == "fists" and sim.recovery <= 0 then
-			for _, shot in sim.shots do
-				if not shot.hostile then continue end
-				local ox, oz = shot.x - sim.x, shot.z - sim.z
-				if ox * ox + oz * oz > 25 then continue end
-				local ax, az = unit(ox, oz)
-				if sim:returnTarget({x = ax, y = 0, z = az}) == shot then
-					yaw, actions = aim(shot), { "primary" }
-					break
-				end
-			end
-		end
-		local _, events = input(1 / hz, x, z, yaw, actions)
+		local _, events = input(1 / hz, pilot(run, frame, hz, curve))
 		for _, event in events do table.insert(eventsSeen, event.kind) end
 		if run.mode ~= "play" then break end
 	end
@@ -88,10 +42,36 @@ local function clear(index, hz, curve)
 	assert(playback[1] == "wave")
 	table.remove(playback, 1)
 	assert(table.concat(playback, ",") == table.concat(eventsSeen, ","), "Replay dropped or duplicated events")
+	local tape, best, attempts = run.tape, run.best[index], run.attempts
+	local function review(dt, action)
+		return input(dt, 0, 0, 0, if action then {action} else {})
+	end
 	input(0, 0, 0, 0, { "watch" })
-	assert(run.mode == "replay")
+	assert(run.mode == "replay" and #tape.marks >= 2)
+	review(0.1, "start")
+	local _, quiet = review(0.15)
+	assert(run.paused and tape.time == 0 and #quiet == 0)
+	review(0.1, "watch")
+	assert(run.slow and run.paused and tape.time == 0)
+	review(0.1, "start")
+	assert(not run.paused and math.abs(tape.time - 0.025) < 1e-6)
+	local _, reset = review(0, "right")
+	local first = tape.selected
+	assert(reset[1].kind == "reset" and first)
+	review(0, "right")
+	assert(tape.selected == first % #tape.marks + 1)
+	review(0, "left")
+	local mark = tape.marks[first]
+	assert(tape.selected == first and tape.time == math.max(0, mark.time - 0.34))
+	review(0, "watch")
+	local _, impact = review(mark.time - tape.time + 0.001)
+	local reached = false
+	for _, event in impact do
+		if event.kind == mark.kind then reached = true end
+	end
+	assert(reached and run.sim == sim and run.attempts == attempts and run.best[index] == best)
 	input(0, 0, 0, 0, { "primary" })
-	assert(run.mode == "results")
+	assert(run.mode == "results" and not run.slow and not run.paused)
 	input(0, 0, 0, 0, { "primary" })
 	assert(run.index == index % #Levels + 1)
 	assert(run.mode == (if index == #Levels then "title" else "play"))

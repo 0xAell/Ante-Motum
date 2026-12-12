@@ -105,7 +105,7 @@ function Controls.new(guiParent, onAction)
 		if handled or not self:available() then return end
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.Touch then
-			if not self.captured then onAction("start") return end
+			if not self.captured then onAction("primary") return end
 			local pos = Vector2.new(input.Position.X, input.Position.Y)
 			local camera = workspace.CurrentCamera
 			if not camera then return end

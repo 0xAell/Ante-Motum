@@ -19,7 +19,7 @@ local function filter(sound, bands)
 end
 
 function Audio.new(parent)
-	local self = setmetatable({ banks = {}, cursor = {} }, Audio)
+	local self = setmetatable({ banks = {}, cursor = {}, rate = 1, paused = {} }, Audio)
 	-- One continuous, non-spatial layer follows the room's clock, even during Flow.
 	local wind = Instance.new("Sound")
 	wind.Name = "ClockWind"
@@ -57,12 +57,12 @@ function Audio.new(parent)
 	return self
 end
 
-local function soundVoice(voice, offset)
+local function soundVoice(voice, offset, rate)
 	local envelope = math.max(0, 1 - offset / voice.duration)
 	voice.remaining = voice.duration * envelope
 	if envelope == 0 then return end
 	local sound = voice.sound
-	sound.PlaybackSpeed = voice.pitch + voice.bend * (1 - envelope)
+	sound.PlaybackSpeed = (voice.pitch + voice.bend * (1 - envelope)) * rate
 	sound.Volume = voice.gain * envelope * envelope
 	sound:Play()
 	sound.TimePosition = voice.start + offset * voice.pitch
@@ -82,7 +82,7 @@ function Audio:note(kind, position, pitch, gain, duration, bend, delay)
 	voice.bend = bend
 	voice.gain = gain
 	voice.sound:Stop()
-	if voice.delay == 0 then soundVoice(voice, 0) end
+	if voice.delay == 0 then soundVoice(voice, 0, self.rate) end
 end
 
 -- Start with a broad crackle, then separate the small falling pieces in space and time.
@@ -96,11 +96,30 @@ function Audio:fracture(position, pane)
 	if pane then self:note("ring", position, 1.92, 0.13, 0.19, -0.22, 0.24) end
 end
 
-function Audio:update(dt, clock)
+local function suspend(self, sound)
+	if not sound.Playing then return end
+	sound:Pause()
+	table.insert(self.paused, sound)
+end
+
+function Audio:update(dt, clock, rate)
 	if dt <= 0 then
+		if not self.frozen then
+			suspend(self, self.wind)
+			for _, bank in self.banks do
+				for _, voice in bank do suspend(self, voice.sound) end
+			end
+			self.frozen = true
+		end
 		self.wind.Volume = 0
 		return
 	end
+	if self.frozen then
+		for _, sound in self.paused do sound:Resume() end
+		table.clear(self.paused)
+		self.frozen = false
+	end
+	self.rate = rate
 	local pressure = self.pressure + (clock - self.pressure) * (1 - math.exp(-dt * 15))
 	if pressure < 0.002 then
 		if self.pressure > 0 then self.wind:Stop() end
@@ -110,12 +129,12 @@ function Audio:update(dt, clock)
 	end
 	self.pressure = pressure
 	self.wind.Volume = pressure * 0.9
-	self.wind.PlaybackSpeed = 0.34 + pressure * 0.64
+	self.wind.PlaybackSpeed = (0.34 + pressure * 0.64) * rate
 	for _, bank in pairs(self.banks) do
 		for _, voice in ipairs(bank) do
 			if voice.delay and voice.delay > 0 then
 				voice.delay -= dt
-				if voice.delay <= 0 then soundVoice(voice, -voice.delay) end
+				if voice.delay <= 0 then soundVoice(voice, -voice.delay, rate) end
 			elseif voice.remaining > 0 then
 				voice.remaining = math.max(0, voice.remaining - dt)
 				local envelope = voice.remaining / voice.duration
@@ -123,7 +142,7 @@ function Audio:update(dt, clock)
 					voice.sound:Stop()
 				else
 					voice.sound.Volume = voice.gain * envelope * envelope
-					voice.sound.PlaybackSpeed = voice.pitch + voice.bend * (1 - envelope)
+					voice.sound.PlaybackSpeed = (voice.pitch + voice.bend * (1 - envelope)) * rate
 				end
 			end
 		end
@@ -155,6 +174,8 @@ end
 
 function Audio:reset()
 	self.beat = nil
+	table.clear(self.paused)
+	self.frozen = false
 	self.pressure = 0
 	self.wind:Stop()
 	self.wind.Volume = 0

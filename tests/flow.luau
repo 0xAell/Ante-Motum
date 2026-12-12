@@ -81,7 +81,9 @@ local tape = Replay.new()
 local frozen = Combat.new(Levels[1])
 for i = 1, 3100 do
 	local yaw = if i % 2 == 0 then 0.02 else math.pi * 2 - 0.02
-	tape:record(frozen, yaw, 1 / 60, 1 / 60, { { kind = "frame", index = i } })
+	local events = { { kind = "frame", index = i } }
+	if i % 100 == 0 then table.insert(events, {kind = "kill"}) end
+	tape:record(frozen, yaw, 1 / 60, 1 / 60, events)
 end
 assert(#tape.frames < 3100 and tape.head ~= 1)
 local previous = 3100 - #tape.frames
@@ -98,6 +100,12 @@ for _ = 1, 2000 do
 	if done then break end
 end
 assert(previous == 3100)
+assert(#tape.marks == 27)
+tape:begin(3.25)
+assert(#tape.marks == 2 and tape:jump(-1) and tape.selected == 2)
+assert(tape:jump(1) and tape.selected == 1 and tape.time >= tape.startTime)
+local _, seekEvents = tape:sample(0)
+assert(#seekEvents == 1 and seekEvents[1].kind == "reset")
 print("Bounded playback, angle wrap and ordered event delivery confirmed")
 
 -- A view that travels all the way around and stops at the original direction
@@ -143,9 +151,14 @@ local function reviewLoss(kind, hz)
 	assert(session.mode == "dead" and record.duration > 3.25)
 	assert(session.sim.loss == (if kind == "fists" then "strike" else "shot"))
 	assert(session.best[1] == nil and session.sim.fatal.id)
+	if kind == "fists" then
+		local id = session.sim.fatal.id
+		assert(session.sim.enemies[id].windup == 1 and record.frames[record.tail].enemies[id].windup == 1)
+	end
 	local _, events = step("watch")
 	assert(session.review and #events == 1 and events[1].kind == "reset")
 	assert(record:progress() == 0 and record.time > 0)
+	assert(#record.marks == 1 and record.marks[1].kind == "dead" and record.marks[1].time == record.duration)
 	assert(math.abs(record.duration - record.time - 3.25) < 1e-5)
 	local elapsed, tracked, deaths, last = 0, false, 0, 0
 	while session.mode == "replay" do
@@ -157,6 +170,7 @@ local function reviewLoss(kind, hz)
 		if session.focus == 1 then
 			tracked = true
 			assert(math.cos(frame.yaw) < -0.999)
+			assert(frame.aimYaw == 0 and frame.aimPitch == 0)
 		end
 		assert(record:progress() >= last)
 		last = record:progress()

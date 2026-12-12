@@ -71,8 +71,6 @@ local function reset(self)
 	table.clear(self.frames)
 	table.clear(self.flares)
 	self.audio:reset()
-	self.world:exit(false)
-	self.exitOpen = false
 	self.kick, self.kickVelocity = 0, 0
 	self.reaction, self.coolHit = 0, false
 	self.punch, self.grab, self.hit, self.flash, self.stop = 0, 0, 0, 0, 0
@@ -535,7 +533,9 @@ local function syncScene(self, sim)
 		local actual = position(round)
 		if not shot then
 			shot = newShot(self, round.hostile)
-			shot.start, shot.offset = actual, Vector3.zero
+			shot.start = if round.ox then Vector3.new(round.ox, round.oy, round.oz) else actual
+			shot.offset = Vector3.zero
+			if round.returned then shot.trail.Color = Color3.fromRGB(64, 197, 229) end
 			self.shots[id] = shot
 		end
 		local distance = (actual - shot.start).Magnitude
@@ -551,18 +551,14 @@ local function syncScene(self, sim)
 		shot.tail.Size = Vector3.new(0.045, 0.045, fine)
 		shot.tail.CFrame = cf * CFrame.new(0, 0, 0.28 + length + fine / 2)
 	end
-	local open = sim.phase == "exit" or sim.phase == "won"
-	if open ~= self.exitOpen then
-		self.exitOpen = open
-		self.world:exit(open)
-	end
 end
 
 function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
-	local elapsed = math.clamp(dt, 0, 0.25)
 	local playing = run.mode == "play"
 	local replaying = run.mode == "replay"
-	self.audio:update(elapsed, if playing then sim.clock elseif replaying then 1 else 0)
+	local elapsed = math.clamp(if replaying then run.playbackDelta else dt, 0, 0.25)
+	local speed = if replaying and dt > 0 then elapsed / dt else 1
+	self.audio:update(elapsed, if playing then sim.clock elseif replaying then 1 else 0, speed)
 	self.punch = math.max(0, self.punch - elapsed * 5.9)
 	self.grab = math.max(0, self.grab - elapsed * 4.9)
 	self.hit = math.max(0, self.hit - elapsed)
@@ -598,12 +594,14 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local dir = Vector3.new(math.sin(yaw) * horizontal, math.sin(pitch), -math.cos(yaw) * horizontal)
 	local aspect = camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
 	local handWidth = math.clamp(aspect, 0.49, 1)
+	local stride = if sim.slide > 0 then 0 else math.clamp(sim.speed / 15, 0, 1)
+	self.gait += (stride - self.gait) * (1 - math.exp(-elapsed * 14))
 	local title = run.mode == "title"
 	if self.wasTitle ~= title then
 		self.world:signs(not title)
 		self.wasTitle = title
 	end
-	local view
+	local view, gripView
 	if title then
 		-- Frame the first figure against the room. Portrait layouts put the title below the subject.
 		local entry, spawn = self.level.waves[1][1], self.level.spawn
@@ -617,24 +615,29 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		if not portrait then view *= CFrame.Angles(0, math.atan(math.min(2.8, aspect) * 0.23), 0) end
 		camera.FieldOfView = 64
 	else
-		local turn = if self.lastYaw then (yaw - self.lastYaw + math.pi) % (2 * math.pi) - math.pi else 0
-		local tilt = if self.lastPitch then pitch - self.lastPitch else 0
+		-- Last Hit can look over the player's shoulder. Keep the recorded
+		-- hands pointing at the original target as the camera turns away.
+		local aimYaw, aimPitch = sim.aimYaw or yaw, sim.aimPitch or pitch
+		local turn = if self.lastYaw then (aimYaw - self.lastYaw + math.pi) % (2 * math.pi) - math.pi else 0
+		local tilt = if self.lastPitch then aimPitch - self.lastPitch else 0
 		local decayLag = math.exp(-elapsed * 16)
 		self.lagX = math.clamp(self.lagX * decayLag + turn * 0.16, -0.05, 0.05)
 		self.lagY = math.clamp(self.lagY * decayLag + tilt * 0.14, -0.035, 0.035)
-		self.lastYaw, self.lastPitch = yaw, pitch
+		self.lastYaw, self.lastPitch = aimYaw, aimPitch
 		local strafe = ((sim.vx or 0) * math.cos(yaw) + (sim.vz or 0) * math.sin(yaw)) / 15
 		self.slide += (sim.slide - self.slide) * (1 - math.exp(-elapsed * 21))
 		local bank = strafe * 0.014 + self.slide * 0.052
 		self.roll += (bank - self.roll) * (1 - math.exp(-elapsed * 13))
 		local fall = if run.mode == "dead" then 1 - math.exp(-run.age * 6) else 0
 		eye += dir * self.reaction - Vector3.new(0, 1.12 * fall, 0)
-		view = look(eye, dir) * CFrame.Angles(0, 0, -self.kick * 0.012 - self.roll + fall * 0.19)
+		local roll = CFrame.Angles(0, 0, -self.kick * 0.012 - self.roll + fall * 0.19)
+		view = look(eye, dir) * roll
+		gripView = if sim.aimYaw then CFrame.new(eye) * CFrame.Angles(0, -aimYaw, 0) * CFrame.Angles(aimPitch, 0, 0) * roll else view
 		camera.FieldOfView = 76 + self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 - run.focus * 7
 	end
 	camera.CFrame = view
 	camera.Focus = view * CFrame.new(0, 0, -12)
-	if playing or replaying then
+	if (playing or replaying) and elapsed > 0 then
 		self.audio:score(eye, sim.worldTime, run.index, sim.wave)
 		if sim.slide <= 0 then self.walk += sim.speed * elapsed * 0.90 end
 		if math.floor(self.walk / math.pi) > self.stride then
@@ -642,17 +645,16 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			self.audio:note("knock", eye, 0.83 + (self.stride % 2) * 0.09, 0.12, 0.115, -0.21)
 		end
 	end
-	local stride = if sim.slide > 0 then 0 else math.clamp(sim.speed / 15, 0, 1)
-	self.gait += (stride - self.gait) * (1 - math.exp(-elapsed * 14))
 	local sway = CFrame.new(math.sin(self.walk) * 0.028 * self.gait - self.lagX, math.cos(self.walk * 2) * 0.018 * self.gait - self.lagY, 0)
 	local punch = math.sin(self.punch * math.pi * 0.83)
 	local grab = math.sin(self.grab * math.pi * 0.78)
 	local held = sim.weapon
+	if title or run.mode == "dead" then gripView = CFrame.new(0, -30, 0) end
 	if self.pickup then
 		local pickup = self.pickup
 		pickup.age += elapsed
 		local t = math.min(1, pickup.age / 0.11)
-		local target = view * CFrame.new(0.45 * handWidth, -0.54, -0.89)
+		local target = gripView * CFrame.new(0.45 * handWidth, -0.54, -0.89)
 		pickup.model:PivotTo(pickup.start:Lerp(target, 1 - (1 - t)^2))
 		if t == 1 or sim.weapon == "fists" or self.kick > 0.25 then
 			pickup.model:Destroy()
@@ -661,9 +663,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			held = "fists"
 		end
 	end
-	local hands = if title then CFrame.new(0, -30, 0) else view * sway
+	local hands = gripView * sway
 	self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth)
-	self.muzzleLocal = if held ~= "fists" then view:PointToObjectSpace(self.hands:muzzle()) else nil
+	self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
 	local aim = { x = dir.X, y = dir.Y, z = dir.Z }
 	local target = if playing then sim:grabTarget(aim) else nil
 	local counter = playing and sim:returnTarget(aim)

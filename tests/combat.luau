@@ -267,13 +267,42 @@ test("a player flush against a face or a rounded corner is reachable around cove
 	local map = level()
 	map.walls = {{x = 0, z = -6, w = 6, d = 4, h = 5}}
 	map.waves = {{{x = 0, z = -14, gun = "fists"}}}
-	for _, offset in {0, 3.5, -3.5} do
-		map.spawn.x = offset
+	for side = -1, 1 do
+		-- Walk along the surface normal. A glancing approach slides past.
+		local nx = side * 0.5 / 0.93
+		local nz = math.sqrt(1 - nx^2)
+		map.spawn.x, map.spawn.z = side * 3 + 4 * nx, -4 + 4 * nz
 		local sim = Combat.new(map)
-		run(sim, 0.5, forward)
-		close(sim.z, -4 + math.sqrt(0.93^2 - math.max(0, math.abs(offset) - 3)^2))
+		run(sim, 0.5, {x = -nx, z = -nz})
+		close(sim.x, side * 3 + 0.93 * nx)
+		close(sim.z, -4 + 0.93 * nz)
+		assert(sim.clock == 0)
 		run(sim, 5, {x = 0, z = 0, flow = true})
 		assert(sim.phase == "dead" and sim.loss == "strike")
+	end
+end)
+
+test("a grazing pass slides around any corner without entering cover or stopping the clock", function()
+	local map = level()
+	map.walls = {{x = 0, z = 0, w = 4, d = 4, h = 5}}
+	for _, hz in {30, 60, 144, 240} do
+		for _, side in {-1, 1} do
+			for _, endSign in {-1, 1} do
+				for _, across in {false, true} do
+					local x, z = 2.35 * side, 5 * endSign
+					map.spawn.x, map.spawn.z = if across then z else x, if across then x else z
+					local intent = if across then {x = -endSign, z = 0} else {x = 0, z = -endSign}
+					local sim = Combat.new(map)
+					for _ = 1, hz do
+						sim:advance(1 / hz, intent)
+						local gapX, gapZ = math.max(0, math.abs(sim.x) - 2), math.max(0, math.abs(sim.z) - 2)
+						assert(gapX^2 + gapZ^2 >= 0.93^2 - 1e-6)
+						if sim.worldTime > 0 then assert(sim.clock > 0 and sim.speed <= 15.001) end
+					end
+					assert((if across then sim.x else sim.z) * endSign < -6)
+				end
+			end
+		end
 	end
 end)
 

@@ -27,6 +27,7 @@ local function copyActors(actors, previous, kind)
 			actor.aimPitch, actor.motion = a.aimPitch, a.motion
 		elseif kind == "shots" then
 			actor.hostile, actor.dx, actor.dy, actor.dz = a.hostile, a.dx, a.dy, a.dz
+			actor.ox, actor.oy, actor.oz, actor.returned = a.ox, a.oy, a.oz, a.returned
 		else
 			actor.gun, actor.spin, actor.thrown, actor.moving = a.gun, a.spin, a.thrown, a.moving
 		end
@@ -44,15 +45,14 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	local elapsed = if prev then sim.worldTime - prev.worldTime else 0
 	self.idle += math.max(0, dt * (1 - sim.clock))
 	-- Preserve the route through a stationary turn, even if it ends at its starting angle.
-	local turn = if prev then math.abs(angleDelta(prev.yaw, yaw)) + math.abs(prev.pitch - pitch) else 0
+	local turn = if prev then math.sqrt(angleDelta(prev.yaw, yaw)^2 + (prev.pitch - pitch)^2) else 0
 	local settled = prev and sim.eye ~= prev.eye and (sim.crouch == 0 or sim.crouch == 1)
 	if prev and not settled and #events == 0 and elapsed < 1 / 60 - 1e-6 and turn < 0.105 then return end
 
-	local duration = elapsed
-	if prev and self.idle > 0 then
-		local pause = if #events > 0 then 0.085 else 0
-		duration += math.min(self.idle, math.max(pause, turn / 8))
-	end
+	-- Give a fast turn enough screen time even when the player was running.
+	-- This changes only playback, never the original aim or the scored time.
+	local pause = if #events > 0 then math.min(self.idle, 0.085) else 0
+	local duration = math.max(elapsed + pause, turn / 8)
 	self.idle = 0
 	local slot = nextSlot(self.tail)
 	if self.frames[slot] then self.head = nextSlot(self.head) end
@@ -64,6 +64,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
+		exitTime = sim.exitTime,
 		enemies = copyActors(sim.enemies, nil, "enemies"), shots = copyActors(sim.shots, nil, "shots"),
 		drops = copyActors(sim.drops, prev and prev.drops, "drops"),
 		panes = table.clone(sim.panes), events = events,
@@ -71,13 +72,59 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	self.duration = self.frames[slot].t - self.frames[self.head].t
 end
 
-function Replay:begin(window)
-	self.startTime = if window then math.max(0, self.duration - window) else 0
-	self.time, self.slot, self.first = self.startTime, self.head, true
-	local target = self.startTime + self.frames[self.head].t
+local function seek(self, time)
+	self.time, self.slot, self.first = time, self.head, true
+	local target = time + self.frames[self.head].t
 	while self.slot ~= self.tail and self.frames[nextSlot(self.slot)].t <= target do
 		self.slot = nextSlot(self.slot)
 	end
+end
+
+-- Index the retained section only. A three-way hit from a single spread
+-- gets one stop on the timeline, even if it crosses a recording boundary.
+local marked = { kill = true, clash = true, ["return"] = true, dead = true }
+function Replay:begin(window)
+	self.startTime = if window then math.max(0, self.duration - window) else 0
+	self.marks, self.selected = {}, nil
+	local slot, zero = self.head, self.frames[self.head].t
+	while true do
+		local frame = self.frames[slot]
+		local time = frame.t - zero
+		if time >= self.startTime then
+			for _, event in frame.events do
+				if not marked[event.kind] then continue end
+				local prior = self.marks[#self.marks]
+				if not prior or time - prior.time > 0.115 then
+					table.insert(self.marks, {time = time, kind = event.kind})
+				elseif event.kind == "dead" then
+					prior.time, prior.kind = time, event.kind
+				end
+			end
+		end
+		if slot == self.tail then break end
+		slot = nextSlot(slot)
+	end
+	seek(self, self.startTime)
+end
+
+-- A short lead-in makes the cause of the impact visible. Repeated presses
+-- can step through the list before the first lead-in has finished.
+function Replay:jump(direction)
+	local n = #self.marks
+	if n == 0 then return false end
+	local index = self.selected
+	if not index or self.time > self.marks[index].time + 0.12 then
+		index = 0
+		for i, mark in self.marks do
+			if mark.time > self.time + 1e-6 then break end
+			index = i
+		end
+		if direction < 0 and (index == 0 or self.time - self.marks[index].time > 0.12) then index += 1 end
+	end
+	index = (index - 1 + direction) % n + 1
+	self.selected = index
+	seek(self, math.max(self.startTime, self.marks[index].time - 0.34))
+	return true
 end
 
 function Replay:progress()
@@ -133,7 +180,7 @@ function Replay:sample(dt)
 	local a = self.frames[self.slot]
 	if self.slot == self.tail then return a, events, true end
 	local b = self.frames[nextSlot(self.slot)]
-	local t = (target - a.t) / (b.t - a.t)
+	local t = math.clamp((target - a.t) / (b.t - a.t), 0, 1)
 	local frame = table.clone(a)
 	frame.renderX = interpolate(a.x, b.x, t)
 	frame.renderZ = interpolate(a.z, b.z, t)
