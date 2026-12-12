@@ -4,6 +4,7 @@ Director.__index = Director
 
 local function setMode(self, mode)
 	self.mode, self.age = mode, 0
+	self.review, self.focus, self.turn = false, 0, nil
 end
 
 local function loadRoom(self, index, mode)
@@ -38,8 +39,38 @@ local function start(self, index)
 end
 
 local function playBack(self)
-	self.tape:begin()
 	setMode(self, "replay")
+	self.review = self.sim.phase == "dead"
+	self.tape:begin(if self.review then 3.25 else nil)
+end
+
+-- A failed attempt is opt-in. Keep the original view until the last fraction
+-- of a second, then follow the actual source of the hit in slow motion.
+local function playbackStep(self, dt)
+	local tape = self.tape
+	local window = 0.62
+	if self.review then
+		local full = math.clamp(tape.duration - tape.time - window, 0, dt)
+		dt = full + (dt - full) * 0.28
+	end
+	local frame, events, done = tape:sample(dt)
+	if self.review and tape.duration - tape.time <= window then
+		local fatal = self.sim.fatal
+		local subject = frame.shots[fatal.id] or frame.enemies[fatal.id] or frame.enemies[fatal.owner]
+		local angle = if subject then math.atan2(subject.x - frame.renderX, frame.renderZ - subject.z) else fatal.yaw
+		if not self.turn then self.turn = { yaw = frame.yaw, pitch = frame.pitch, angle = frame.yaw } end
+		local turn = self.turn
+		turn.angle += (angle - turn.angle + math.pi) % (2 * math.pi) - math.pi
+		local t = math.clamp((window - (tape.duration - tape.time)) / 0.38, 0, 1)
+		self.focus = t * t * (3 - 2 * t)
+		-- The final sample can be a reference into the tape. Never write review angles back.
+		if done then frame = table.clone(frame) end
+		frame.yaw = turn.yaw + (turn.angle - turn.yaw) * self.focus
+		frame.pitch = turn.pitch * (1 - self.focus)
+		if done then self.yaw, self.pitch = frame.yaw, frame.pitch end
+	end
+	if done then setMode(self, if self.review then "dead" else "results") end
+	return frame, events
 end
 
 local function navigate(self, action)
@@ -58,7 +89,9 @@ local function navigate(self, action)
 	elseif action == "retry" or (mode == "dead" and enter and self.age >= 0.18) then
 		start(self, self.index)
 	elseif mode == "replay" and enter then
-		setMode(self, "results")
+		setMode(self, if self.review then "dead" else "results")
+	elseif mode == "dead" and action == "watch" then
+		playBack(self)
 	elseif mode == "results" then
 		if action == "watch" then
 			playBack(self)
@@ -108,10 +141,12 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions)
 			navigate(self, action)
 			if previous ~= self.mode or self.age == 0 then
 				-- A navigation press must never also trigger the first attack.
-				if self.mode == "replay" then return self.tape:sample(0) end
+				if self.mode == "replay" then return playbackStep(self, 0) end
 				local events = self.sim:drainEvents()
 				if self.mode == "play" then self.tape:record(self.sim, self.yaw, self.pitch, 0, events) end
-				if previous == "replay" and self.mode == "results" then table.insert(events, { kind = "reset" }) end
+				if previous == "replay" and (self.mode == "results" or self.mode == "dead") then
+					table.insert(events, { kind = "reset" })
+				end
 				return self.sim, events
 			end
 		end
@@ -121,9 +156,7 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions)
 	end
 	if self.mode == "clear" and self.age > 0.42 then playBack(self) end
 	if self.mode == "replay" then
-		local frame, events, done = self.tape:sample(dt)
-		if done then setMode(self, "results") end
-		return frame, events
+		return playbackStep(self, dt)
 	end
 	return self.sim, self.sim:drainEvents()
 end

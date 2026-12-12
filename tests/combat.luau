@@ -149,7 +149,11 @@ test("Counterproof opens with a strike, disarm and frozen follow-up", function()
 	assert(stunned and stunned.gun == "fists")
 	local duration = stunned.stagger
 	run(sim, 1, idle)
-	assert(sim.worldTime == 0 and duration == stunned.stagger)
+	close(sim.worldTime, 0.05)
+	close(stunned.stagger, duration - 0.05)
+	run(sim, 2, idle)
+	close(stunned.stagger, duration - 0.05)
+	assert(sim.clock == 0)
 	assert(sim:act("primary", forward) and sim.kills == 1)
 	assert(has(sim:drainEvents(), "kill"))
 end)
@@ -165,12 +169,16 @@ test("an airborne toss can be caught while stopped and retains its rounds", func
 	local shot = only(sim.shots)
 	assert(not shot.hostile)
 	run(sim, 2, idle)
-	close(shot.z, 0)
+	close(shot.z, -95 / 15)
+	close(sim.worldTime, 1 / 15)
+	assert(sim.clock == 0)
 	assert(sim:act("throw", forward))
 	local tossed = only(sim.drops)
 	assert(tossed.thrown and tossed.moving)
 	run(sim, 1, idle)
-	close(tossed.z, 0)
+	close(tossed.z, -3.75)
+	close(sim.worldTime, 1 / 15 + 1 / 12)
+	assert(sim.clock == 0)
 	assert(sim:grabTarget(forward) == tossed)
 	assert(sim:act("grab", forward) and sim.ammo == 2)
 	assert(sim.clock == 0 and next(sim.drops) == nil)
@@ -187,6 +195,30 @@ test("an empty pistol clicks once without creating a round", function()
 	assert(sim:act("primary", forward) and next(sim.shots) == nil)
 	assert(not sim:act("primary", forward))
 	assert(has(sim:drainEvents(), "dry"))
+	run(sim, 0.4, idle)
+	assert(sim.worldTime == 0)
+end)
+
+test("stationary trigger, pulse cancellation and retry are consistent across displays", function()
+	for _, hz in {30, 60, 144, 240} do
+		local sim = Combat.new(counterproof)
+		assert(sim:act("grab", forward))
+		run(sim, 0.2, idle, hz)
+		assert(sim:act("primary", forward))
+		run(sim, 0.1, idle, hz)
+		assert(sim.kills == 1)
+		run(sim, 1, idle, hz)
+		close(sim.worldTime, 1 / 15)
+		assert(sim.clock == 0 and sim.z == counterproof.spawn.z)
+		assert(sim:act("primary", forward))
+		sim:advance(1 / 60, {x = 0, z = 0, flow = true})
+		run(sim, 0.5, idle, hz)
+		close(sim.worldTime, 1 / 15 + 1 / 60)
+		assert(sim:act("primary", forward))
+		sim:reset()
+		run(sim, 0.4, idle, hz)
+		assert(sim.worldTime == 0)
+	end
 end)
 
 test("melee, pickup and bullets respect solid cover, including thin walls", function()
@@ -262,6 +294,52 @@ test("stationary enemies and hostile bullets freeze exactly on release", functio
 	assert(shot.x == x and shot.z == z and sim.phase == "play")
 end)
 
+test("a shot through a suspended incoming round cancels both, once, across frame rates", function()
+	for _, hz in {30, 60, 144, 240} do
+		local map = level()
+		map.waves = {{{x = 0, z = -22, gun = "pistol"}}}
+		map.drops = {{x = 0, z = -1, gun = "pistol", ammo = 3}}
+		local sim = Combat.new(map)
+		assert(sim:act("grab", forward))
+		run(sim, 1.6, {x = 0, z = 0, flow = true}, hz)
+		run(sim, 0.2, idle, hz)
+		assert(only(sim.shots).hostile)
+		assert(sim:act("primary", forward))
+		run(sim, 0.4, idle, hz)
+		assert(sim.phase == "play" and sim.clashes == 1 and next(sim.shots) == nil)
+		assert(sim.kills == 0 and sim.ammo == 2 and sim.clock == 0)
+		local events = sim:drainEvents()
+		assert(has(events, "clash") and not has(events, "dead"))
+		sim:reset()
+		assert(sim.clashes == 0)
+	end
+end)
+
+test("crossing paths respect height, cover and the first contact in a crowded tick", function()
+	local function scene(wall, height)
+		local map = level()
+		if wall then map.walls = {{x = 0, z = -5, w = 1, d = 0.02, h = 5}} end
+		local sim = Combat.new(map)
+		sim.shots = {
+			[1] = {id = 1, x = 0, y = 3.35, z = -4.2, dx = 0, dy = 0, dz = -1, hostile = false},
+			[2] = {id = 2, x = 0, y = height, z = -5.35, dx = 0, dy = 0, dz = 1, hostile = true},
+		}
+		return sim
+	end
+	local flow = {x = 0, z = 0, flow = true}
+	local shielded = scene(true, 3.35)
+	shielded:advance(1/60, flow)
+	assert(shielded.clashes == 0 and next(shielded.shots) == nil)
+	local miss = scene(false, 3.66)
+	miss:advance(1/60, flow)
+	assert(miss.clashes == 0 and miss.shots[1] and miss.shots[2])
+	local pair = scene(false, 3.35)
+	pair.shots[3] = table.clone(pair.shots[2])
+	pair.shots[3].id, pair.shots[3].z = 3, -5.1
+	pair:advance(1/120, flow)
+	assert(pair.clashes == 1 and only(pair.shots).id == 2)
+end)
+
 test("hostile shots can be fatal and retry restores a fresh encounter", function()
 	local map = level()
 	map.waves = {{{x = 0, z = -29, gun = "pistol"}}}
@@ -293,6 +371,20 @@ test("rushing enemies route around solid cover to reach the player", function()
 	local enemy = only(sim.enemies)
 	assert(sim.loss == "strike")
 	assert(widest > 3.3 and sim.phase == "dead", `route width {widest}, end ({enemy.x}, {enemy.z}), world {sim.worldTime}, phase {sim.phase}`)
+end)
+
+test("a player flush against a face or a rounded corner is reachable around cover", function()
+	local map = level()
+	map.walls = {{x = 0, z = -6, w = 6, d = 4, h = 5}}
+	map.waves = {{{x = 0, z = -14, gun = "fists"}}}
+	for _, offset in {0, 3.5, -3.5} do
+		map.spawn.x = offset
+		local sim = Combat.new(map)
+		run(sim, 0.5, forward)
+		close(sim.z, -4 + math.sqrt(0.93^2 - math.max(0, math.abs(offset) - 3)^2))
+		run(sim, 5, {x = 0, z = 0, flow = true})
+		assert(sim.phase == "dead" and sim.loss == "strike")
+	end
 end)
 
 test("a second wave and the final exit can be cleared through normal inputs", function()

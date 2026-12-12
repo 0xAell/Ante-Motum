@@ -99,3 +99,81 @@ for _ = 1, 2000 do
 end
 assert(previous == 3100)
 print("Bounded playback, angle wrap and ordered event delivery confirmed")
+
+-- A view that travels all the way around and stops at the original direction
+-- must retain the turn, without retaining the long pause that follows it.
+for _, hz in {30, 60, 144, 240} do
+	local turn = Replay.new()
+	turn:record(frozen, 0, 0, 0, {})
+	for i = 1, hz * 2 do
+		turn:record(frozen, math.pi * i / hz, 0, 1 / hz, {})
+	end
+	for _ = 1, 5 * hz do turn:record(frozen, 0, 0, 1 / hz, {}) end
+	turn:record(frozen, 0, 0, 0, {{ kind = "end" }})
+	assert(turn.duration < 0.90 and turn.duration > 0.72)
+	turn:begin()
+	local traveled, last = 0, 0
+	while true do
+		local frame, _, done = turn:sample(1 / hz)
+		local step = (frame.yaw - last + math.pi) % (2 * math.pi) - math.pi
+		assert(step >= -1e-6 and step <= 8 / hz + 1e-5)
+		traveled += step
+		last = frame.yaw
+		if done then break end
+	end
+	assert(math.abs(traveled - math.pi * 2) < 1e-5)
+end
+print("Full turn retained through stationary pauses from 30 to 240 Hz")
+
+local function reviewLoss(kind, hz)
+	local level = {
+		spawn = {x = 0, z = 0, yaw = 0}, bounds = {minX = -64, maxX = 64, minZ = -64, maxZ = 64},
+		walls = {}, drops = {}, waves = {{{x = 0, z = 48, gun = kind}}}, exit = {x = 0, z = -20},
+	}
+	local session = Director.new({level}, Combat, Replay)
+	local function step(action)
+		return session:step(1/hz, 1/hz, 0, 0, 0, 0, true, if action then {action} else {})
+	end
+	step("primary")
+	for _ = 1, hz * 8 do
+		step(nil)
+		if session.mode == "dead" then break end
+	end
+	local record = session.tape
+	assert(session.mode == "dead" and record.duration > 3.25)
+	assert(session.sim.loss == (if kind == "fists" then "strike" else "shot"))
+	assert(session.best[1] == nil and session.sim.fatal.id)
+	local _, events = step("watch")
+	assert(session.review and #events == 1 and events[1].kind == "reset")
+	assert(record:progress() == 0 and record.time > 0)
+	assert(math.abs(record.duration - record.time - 3.25) < 1e-5)
+	local elapsed, tracked, deaths, last = 0, false, 0, 0
+	while session.mode == "replay" do
+		local frame, these = step(nil)
+		for _, event in these do
+			if event.kind == "dead" then deaths += 1 end
+			assert(event.kind ~= "reset" and event.kind ~= "wave")
+		end
+		if session.focus == 1 then
+			tracked = true
+			assert(math.cos(frame.yaw) < -0.999)
+		end
+		assert(record:progress() >= last)
+		last = record:progress()
+		elapsed += 1 / hz
+		assert(elapsed < 5.0)
+	end
+	assert(tracked and deaths == 1 and elapsed >= 4.8 and session.mode == "dead")
+	assert(record.frames[record.tail].yaw == 0 and record:progress() == 1)
+	step("watch")
+	step("primary")
+	assert(session.mode == "dead" and session.attempts == 1)
+	step("watch")
+	step("retry")
+	assert(session.mode == "play" and session.attempts == 2 and session.yaw == 0 and not session.sim.fatal)
+end
+for _, hz in {30, 60, 144} do
+	reviewLoss("fists", hz)
+	reviewLoss("pistol", hz)
+end
+print("Last Hit tracks the unseen attack, keeps the original tape and never awards a clear")

@@ -10,19 +10,20 @@ local SPEED = 15
 local EYES = 3.35
 local BODY = 0.93
 local GUN_FLOOR = 0.32
+local OUTGOING_SPEED = 95
 local EPS = 1e-7
 local INF = math.huge
 
-local function length(x, z)
+local function length(x: number, z: number): number
 	return math.sqrt(x * x + z * z)
 end
 
-local function distance3(x, y, z)
+local function distance3(x: number, y: number, z: number): number
 	return math.sqrt(x * x + y * y + z * z)
 end
 
 -- Intervals on a finite segment. The nearest solid always wins a tie with a body.
-local function slab(origin, delta, low, high)
+local function slab(origin: number, delta: number, low: number, high: number): (number, number)
 	if math.abs(delta) < EPS then
 		if origin < low or origin > high then return INF, -INF end
 		return -INF, INF
@@ -31,7 +32,7 @@ local function slab(origin, delta, low, high)
 	return math.min(a, b), math.max(a, b)
 end
 
-local function solidAt(level, x, y, z, vx, vy, vz)
+local function solidAt(level, x: number, y: number, z: number, vx: number, vy: number, vz: number): number
 	local b = level.bounds
 	local _, endX = slab(x, vx, b.minX, b.maxX)
 	local _, endZ = slab(z, vz, b.minZ, b.maxZ)
@@ -47,7 +48,7 @@ local function solidAt(level, x, y, z, vx, vy, vz)
 	return if hit >= 0 and hit <= 1 then hit else INF
 end
 
-local function bodyAt(x, y, z, vx, vy, vz, cx, cz, r)
+local function bodyAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, cx: number, cz: number, r: number): number
 	local ox, oz = x - cx, z - cz
 	local a = vx * vx + vz * vz
 	local b = ox * vx + oz * vz
@@ -115,12 +116,28 @@ local function move(level, x, z, dx, dz, r, enemies)
 end
 
 -- Navigation uses the same cover as collision. Corners form a small static graph.
-local function clearPath(level, x, z, tx, tz)
+local function clearPath(level, x: number, z: number, tx: number, tz: number): boolean
+	local dx, dz = tx - x, tz - z
+	local lengthSquared = dx * dx + dz * dz
+	-- Touching a surface is valid. The swept body is a rounded rectangle
+	-- around the block, so a player against a face or corner is still reachable.
+	local r = BODY - 1e-5
 	for _, w in level.walls do
-		local hw, hd = w.w / 2 + BODY, w.d / 2 + BODY
-		local a, b = slab(x, tx - x, w.x - hw, w.x + hw)
-		local c, d = slab(z, tz - z, w.z - hd, w.z + hd)
-		if math.max(0, a, c) <= math.min(1, b, d) then return false end
+		local hw, hd = w.w / 2, w.d / 2
+		local lowX, highX, lowZ, highZ = w.x - hw, w.x + hw, w.z - hd, w.z + hd
+		local a, b = slab(x, dx, lowX - r, highX + r)
+		local c, d = slab(z, dz, lowZ - r, highZ + r)
+		local enter, leave = math.max(0, a, c), math.min(1, b, d)
+		if enter > leave then continue end
+		local startX, startZ = x + dx * enter, z + dz * enter
+		local endX, endZ = x + dx * leave, z + dz * leave
+		-- A clear segment inside the expanded box can pass through only one corner.
+		local cx = if startX < lowX then lowX else highX
+		local cz = if startZ < lowZ then lowZ else highZ
+		if math.abs(startX - w.x) <= hw or math.abs(startZ - w.z) <= hd then return false end
+		if (startX - cx) * (endX - cx) <= 0 or (startZ - cz) * (endZ - cz) <= 0 then return false end
+		local t = if lengthSquared == 0 then 0 else math.clamp(((cx - x) * dx + (cz - z) * dz) / lengthSquared, enter, leave)
+		if (x + t * dx - cx)^2 + (z + t * dz - cz)^2 < r * r then return false end
 	end
 	return true
 end
@@ -247,7 +264,7 @@ local function startWave(self)
 		if self.wave > 1 then x, z = spawnPoint(self, entry) end
 		self.enemies[id] = {id = id, x = x, z = z, gun = gun,
 			yaw = math.atan2(self.x - x, z - self.z),
-			stride = 0, windup = 0, stagger = 0, cooldown = 0.42 + (i - 1) * 0.2,
+			stride = 0, windup = 0, stagger = 0, recoil = 0, cooldown = 0.42 + (i - 1) * 0.2,
 			routeTimer = 0, ammo = entry.ammo or (if gun == "prism" then 2 else 4)}
 	end
 	event(self, "wave", self.x, EYES, self.z, {wave = self.wave})
@@ -265,14 +282,15 @@ function Combat:reset()
 	self.renderX, self.renderZ = self.x, self.z
 	self.vx, self.vz, self.speed = 0, 0, 0
 	self.clock, self.worldTime, self.accumulator = 0, 0, 0
+	self.pulse, self.pulseLength = 0, 0
 	self.previousTime, self.renderTime, self.blend = 0, 0, 1
 	self.phase, self.wave, self.kills = "play", 0, 0
-	self.loss = nil
+	self.loss, self.fatal = nil, nil
 	self.weapon, self.ammo, self.recovery = "fists", 0, 0
 	self.enemies, self.shots, self.drops, self.events = {}, {}, {}, {}
 	self.lastId, self.waveDelay = 0, nil
 	self.panes = table.clone(self.level.panes or {})
-	self.returns, self.shotsFired = 0, 0
+	self.returns, self.shotsFired, self.clashes = 0, 0, 0
 	event(self, "reset", self.x, EYES, self.z)
 	for _, item in self.level.drops do
 		drop(self, item.x, GUN_FLOOR, item.z, item.gun or "pistol", item.ammo or 4)
@@ -302,7 +320,7 @@ end
 
 local function stagger(self, e)
 	disarm(self, e)
-	e.stagger, e.windup, e.cooldown = 1.35, 0, 0.4
+	e.stagger, e.windup, e.cooldown, e.recoil = 1.35, 0, 0.4, 0
 	event(self, "stagger", e.x, 2.8, e.z, {id = e.id})
 end
 
@@ -325,9 +343,13 @@ local function kill(self, e, source)
 	end
 end
 
-local function die(self, cause)
+local function die(self, cause, source)
 	self.phase, self.clock, self.speed = "dead", 0, 0
 	self.loss = cause
+	self.fatal = {
+		id = source.id, owner = source.enemyId,
+		yaw = math.atan2(source.x - self.x, self.z - source.z),
+	}
 	event(self, "dead", self.x, EYES, self.z)
 end
 
@@ -339,7 +361,7 @@ local function fire(self, x, y, z, dx, dy, dz, gun, enemyId)
 		local angle = i * (if hostile then 0.21 else 0.145)
 		local sx = dx * math.cos(angle) - dz * math.sin(angle)
 		local sz = dz * math.cos(angle) + dx * math.sin(angle)
-		self.shots[id] = {id = id, x = x, y = y, z = z, dx = sx, dy = dy, dz = sz, hostile = hostile}
+		self.shots[id] = {id = id, x = x, y = y, z = z, dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId}
 		event(self, "fire", x, y, z, {
 			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun,
 		})
@@ -355,10 +377,75 @@ local function firstEnemy(self, x, y, z, vx, vy, vz, maxT, radius)
 	return maxT, selected
 end
 
+-- Solve relative motion over one step. At full speed opposing shots can
+-- pass through each other between two ticks even at 120 Hz.
+type Shot = { id: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, hostile: boolean }
+type Contact = { a: Shot, b: Shot, t: number }
+local function meeting(a: Shot, b: Shot, outgoing: number, incoming: number): number?
+	local x, y, z = a.x - b.x, a.y - b.y, a.z - b.z
+	local vx = a.dx * outgoing - b.dx * incoming
+	local vy = a.dy * outgoing - b.dy * incoming
+	local vz = a.dz * outgoing - b.dz * incoming
+	local approach = -(x * vx + y * vy + z * vz)
+	if approach <= 0 then return nil end
+	local gap = x*x + y*y + z*z - 0.27^2
+	if gap <= 0 then return 0 end
+	local discriminant = approach^2 - (vx*vx + vy*vy + vz*vz) * gap
+	if discriminant < 0 then return nil end
+	local t = gap / (approach + math.sqrt(discriminant))
+	return if t <= 1 then t else nil
+end
+
+local function clash(self, a: Shot, b: Shot, da: number, db: number)
+	local ax, ay, az = a.dx * da, a.dy * da, a.dz * da
+	local bx, by, bz = b.dx * db, b.dy * db, b.dz * db
+	local x, y, z = a.x + ax, a.y + ay, a.z + az
+	local dx, dy, dz = b.x + bx - x, b.y + by - y, b.z + bz - z
+	-- A body or wall reached first owns the impact. Also reject contact across thin cover.
+	if solidAt(self.level, a.x, a.y, a.z, ax, ay, az) < INF
+		or solidAt(self.level, b.x, b.y, b.z, bx, by, bz) < INF
+		or solidAt(self.level, x, y, z, dx, dy, dz) < INF
+		or bodyAt(b.x, b.y, b.z, bx, by, bz, self.x, self.z, BODY) < INF
+		or firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, 1.05) < INF then return end
+	cutGlass(self, a.x, a.y, a.z, ax, ay, az, 0)
+	cutGlass(self, b.x, b.y, b.z, bx, by, bz, 0)
+	self.shots[a.id], self.shots[b.id] = nil, nil
+	self.clashes += 1
+	event(self, "clash", x + dx / 2, y + dy / 2, z + dz / 2, {dx = a.dx, dy = a.dy, dz = a.dz})
+end
+
+local function intercept(self, dt: number)
+	local outgoing, incoming = OUTGOING_SPEED * dt, Combat.incomingSpeed * dt
+	local contacts: {Contact}? = nil
+	for _, a in self.shots do
+		if a.hostile then continue end
+		for _, b in self.shots do
+			if not b.hostile then continue end
+			local t = meeting(a, b, outgoing, incoming)
+			if t then
+				contacts = contacts or {}
+				table.insert(contacts, {a = a, b = b, t = t})
+			end
+		end
+	end
+	if not contacts then return end
+	table.sort(contacts, function(a, b)
+		if a.t ~= b.t then return a.t < b.t end
+		if a.a.id ~= b.a.id then return a.a.id < b.a.id end
+		return a.b.id < b.b.id
+	end)
+	for _, pair in contacts do
+		if self.shots[pair.a.id] and self.shots[pair.b.id] then
+			clash(self, pair.a, pair.b, outgoing * pair.t, incoming * pair.t)
+		end
+	end
+end
+
 local function stepShots(self, dt)
+	intercept(self, dt)
 	for id, s in self.shots do
 		s.lastX, s.lastY, s.lastZ = s.x, s.y, s.z
-		local units = dt * (if s.hostile then Combat.incomingSpeed else 95)
+		local units = dt * (if s.hostile then Combat.incomingSpeed else OUTGOING_SPEED)
 		local vx, vy, vz = s.dx * units, s.dy * units, s.dz * units
 		local t = solidAt(self.level, s.x, s.y, s.z, vx, vy, vz)
 		local enemy, player
@@ -385,7 +472,7 @@ local function stepShots(self, dt)
 				event(self, "impact", s.x, s.y, s.z, {hostile = s.hostile, dx = s.dx, dy = s.dy, dz = s.dz})
 				if enemy then kill(self, enemy, s) end
 				if player then
-					die(self, "shot")
+					die(self, "shot", s)
 					return
 				end
 			end
@@ -427,6 +514,7 @@ end
 
 local function stepEnemy(self, e, dt)
 	e.lastX, e.lastZ, e.lastStride = e.x, e.z, e.stride
+	e.recoil = math.max(0, e.recoil - dt * 4.4)
 	e.stagger = math.max(0, e.stagger - dt)
 	if e.stagger > 0 then return end
 	local dx, dz = self.x - e.x, self.z - e.z
@@ -461,11 +549,34 @@ local function stepEnemy(self, e, dt)
 	if e.windup < 1 then return end
 	e.windup, e.cooldown = 0, if armed then 1.52 else 0.8
 	if armed then
+		e.recoil = 1
 		local n = math.max(distance, EPS)
 		fire(self, e.x, EYES, e.z, dx / n, 0, dz / n, e.gun, e.id)
 	else
-		die(self, "strike")
+		die(self, "strike", e)
 	end
+end
+
+-- Committing an action at rest buys a short, finite interval of world time.
+-- Sample a smoothstep at fixed-step midpoints. Its integral is exactly half
+-- the window. A shot clears the hand, then hangs about six studs away.
+local function release(self, ticks)
+	if self.speed < EPS then
+		self.pulse = math.max(self.pulse, ticks)
+		self.pulseLength = self.pulse
+	end
+end
+
+local function rate(self, ix, iz, flow)
+	if flow or ix ~= 0 or iz ~= 0 or self.speed >= 0.0001 then
+		self.pulse = 0
+		if flow then return 1 end
+		return if self.speed < 0.0001 then 0 else math.min(1, self.speed / SPEED)
+	end
+	if self.pulse == 0 then return 0 end
+	local t = (self.pulse - 0.5) / self.pulseLength
+	self.pulse -= 1
+	return t * t * (3 - 2 * t)
 end
 
 local function step(self, dt, ix, iz, flow)
@@ -480,7 +591,7 @@ local function step(self, dt, ix, iz, flow)
 	local x, z = move(self.level, self.x, self.z, self.vx * dt, self.vz * dt, BODY, self.enemies)
 	self.vx, self.vz = (x - self.x) / dt, (z - self.z) / dt
 	self.speed = length(self.vx, self.vz)
-	self.clock = if flow then 1 elseif self.speed < 0.0001 then 0 else math.min(1, self.speed / SPEED)
+	self.clock = rate(self, ix, iz, flow)
 	if self.speed > 0 then cutGlass(self, self.x, 2.9, self.z, x - self.x, 0, z - self.z, 0.55) end
 	self.x, self.z = x, z
 	local worldDt = dt * self.clock
@@ -591,6 +702,7 @@ function Combat:act(kind: string, dir: { x: number, y: number, z: number }?)
 		if self.weapon == "fists" then return false end
 		local d = drop(self, self.x, EYES, self.z, self.weapon, self.ammo, dx * 45, dy * 45 + 3, dz * 45)
 		d.thrown = true
+		release(self, 20)
 		self.weapon, self.ammo, self.recovery = "fists", 0, 0.1
 		event(self, "throw", d.x, d.y, d.z, {id = d.id, dx = dx, dy = dy, dz = dz})
 		return true
@@ -604,12 +716,14 @@ function Combat:act(kind: string, dir: { x: number, y: number, z: number }?)
 		end
 		self.ammo -= 1
 		self.shotsFired += 1
+		release(self, 16)
 		self.recovery = if self.weapon == "prism" then 0.44 else 0.24
 		fire(self, self.x, EYES, self.z, dx, dy, dz, self.weapon, nil)
 	else
 		local aim = {x = dx, y = dy, z = dz}
 		local shot = self:returnTarget(aim)
 		if shot then
+			release(self, 16)
 			shot.hostile, shot.returned = false, true
 			shot.dx, shot.dy, shot.dz = dx, dy, dz
 			self.recovery, self.returns = 0.16, self.returns + 1
@@ -621,6 +735,7 @@ function Combat:act(kind: string, dir: { x: number, y: number, z: number }?)
 		self.recovery = 0.25
 		event(self, "punch", self.x, EYES, self.z, {hit = e ~= nil, dx = dx, dy = dy, dz = dz})
 		if e then
+			release(self, 12)
 			if e.gun ~= "fists" then
 				stagger(self, e)
 			else

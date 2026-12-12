@@ -51,6 +51,19 @@ local function clear(index, hz, curve)
 			x, z = unit(tx - sim.x, tz - sim.z)
 		end
 		if not next(sim.enemies) and sim.phase == "play" and sim.clock == 0 then x, z = 1, 0 end
+		-- Turn toward a close incoming shot for a return, keeping our current footwork.
+		if sim.weapon == "fists" and sim.recovery <= 0 then
+			for _, shot in sim.shots do
+				if not shot.hostile then continue end
+				local ox, oz = shot.x - sim.x, shot.z - sim.z
+				if ox * ox + oz * oz > 25 then continue end
+				local ax, az = unit(ox, oz)
+				if sim:returnTarget({x = ax, y = 0, z = az}) == shot then
+					yaw, actions = aim(shot), { "primary" }
+					break
+				end
+			end
+		end
 		local _, events = input(1 / hz, x, z, yaw, actions)
 		for _, event in events do table.insert(eventsSeen, event.kind) end
 		if run.mode ~= "play" then break end
@@ -85,10 +98,10 @@ local function clear(index, hz, curve)
 	print(`{level.title} | {hz} Hz | {total} opponents | replay and advance verified`)
 end
 
--- Strafe phases for each recorded route. Lightwell uses a different turn per input rate.
+-- Play the same route at all three input rates.
 for _, hz in { 30, 60, 144 } do
 	clear(1, hz, 4.45)
-	clear(2, hz, 0.2)
-	clear(3, hz, ({ [30] = 0.10, [60] = 0.80, [144] = 0.35 })[hz])
+	clear(2, hz, 1)
+	clear(3, hz, 0.35)
 	clear(4, hz, 0)
 end

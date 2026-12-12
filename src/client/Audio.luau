@@ -6,6 +6,8 @@ local carriers = {
 	knock = { file = "action_jump_land.mp3", attack = 0.037, voices = 4, gain = 2.6, bands = {5, 2, -5} },
 	crack = { file = "impact_explosion_03.mp3", attack = 0.043, voices = 3, gain = 0.72, bands = {0, -1, -3} },
 	glass = { file = "volume_slider.ogg", attack = 0, voices = 5, gain = 0.95, bands = {-12, -2, 3} },
+	grit = { file = "impact_water.mp3", attack = 0.073, voices = 3, gain = 0.76, bands = {-22, -6, 2} },
+	ring = { file = "volume_slider.ogg", attack = 0.025, voices = 8, gain = 1.1, bands = {-20, 0, 3} },
 	air = { file = "action_falling.ogg", attack = 1.15, voices = 3, gain = 6.5, bands = {0, 6, 4} },
 	tone = { file = "volume_slider.ogg", attack = 0.015, voices = 3, gain = 1.1, bands = {2, -2, -14} },
 }
@@ -55,23 +57,43 @@ function Audio.new(parent)
 	return self
 end
 
-function Audio:note(kind, position, pitch, gain, duration, bend)
+local function soundVoice(voice, offset)
+	local envelope = math.max(0, 1 - offset / voice.duration)
+	voice.remaining = voice.duration * envelope
+	if envelope == 0 then return end
+	local sound = voice.sound
+	sound.PlaybackSpeed = voice.pitch + voice.bend * (1 - envelope)
+	sound.Volume = voice.gain * envelope * envelope
+	sound:Play()
+	sound.TimePosition = voice.start + offset * voice.pitch
+end
+
+function Audio:note(kind, position, pitch, gain, duration, bend, delay)
 	gain *= carriers[kind].gain
 	local bank = self.banks[kind]
 	local index = self.cursor[kind] % #bank + 1
 	self.cursor[kind] = index
 	local voice = bank[index]
 	voice.origin.Position = position
-	voice.remaining = duration
+	voice.remaining, voice.delay = 0, delay or 0
 	voice.duration = duration
+	voice.start = carriers[kind].attack
 	voice.pitch = pitch
 	voice.bend = bend
 	voice.gain = gain
 	voice.sound:Stop()
-	voice.sound.PlaybackSpeed = pitch
-	voice.sound.Volume = gain
-	voice.sound:Play()
-	voice.sound.TimePosition = carriers[kind].attack
+	if voice.delay == 0 then soundVoice(voice, 0) end
+end
+
+-- Start with a broad crackle, then separate the small falling pieces in space and time.
+-- The pool owns the delayed notes so none can spill into the next attempt.
+function Audio:fracture(position, pane)
+	local scale = if pane then 1 else 0.65
+	self:note("grit", position, if pane then 1.4 else 1.88, 0.52 * scale, 0.26, -0.65)
+	self:note("ring", position + Vector3.new(0.42, 0, 0), 3.75, 0.27 * scale, 0.15, -0.36, 0.045)
+	self:note("ring", position - Vector3.new(0.83, 0.3, 0), 2.55, 0.24 * scale, 0.16, -0.12, 0.082)
+	self:note("ring", position + Vector3.new(1.1, -0.6, 0), 3.12, 0.16 * scale, 0.15, 0.20, 0.148)
+	if pane then self:note("ring", position, 1.92, 0.13, 0.19, -0.22, 0.24) end
 end
 
 function Audio:update(dt, clock)
@@ -91,7 +113,10 @@ function Audio:update(dt, clock)
 	self.wind.PlaybackSpeed = 0.34 + pressure * 0.64
 	for _, bank in pairs(self.banks) do
 		for _, voice in ipairs(bank) do
-			if voice.remaining > 0 then
+			if voice.delay and voice.delay > 0 then
+				voice.delay -= dt
+				if voice.delay <= 0 then soundVoice(voice, -voice.delay) end
+			elseif voice.remaining > 0 then
 				voice.remaining = math.max(0, voice.remaining - dt)
 				local envelope = voice.remaining / voice.duration
 				if envelope == 0 then
@@ -121,7 +146,7 @@ function Audio:score(position, time, room, wave)
 	local pitch = 0.36 * 2 ^ (notes[beat % #notes + 1] / 12)
 	local accent = beat % 4 == 0
 	if wave >= 2 or beat % 2 == 0 then
-		self:note("tone", position, pitch, if accent then 0.115 else 0.066, 0.72, -0.024)
+		self:note("tone", position, pitch, if accent then 0.22 else 0.105, 0.81, -0.024)
 	end
 	if accent or wave == 3 then
 		self:note("knock", position, 0.43, if accent then 0.18 else 0.09, 0.24, -0.16)
@@ -135,7 +160,7 @@ function Audio:reset()
 	self.wind.Volume = 0
 	for _, bank in pairs(self.banks) do
 		for _, voice in ipairs(bank) do
-			voice.remaining = 0
+			voice.remaining, voice.delay = 0, 0
 			voice.sound:Stop()
 		end
 	end

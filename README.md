@@ -1,17 +1,17 @@
 # Ante Motum
 
-A first-person, single-player Roblox game set in a printworks. Moving runs the clock. Stop, turn and line up a shot while red figures, flying glass and projectiles hang in the air. Hold **Flow** to let the room move while you stand still.
+A first-person, single-player Roblox game set in a printworks. Move to run the clock. Stop to line up a shot while red figures, flying glass and projectiles hang in the air. Firing, throwing, returning a shot or landing a strike at rest briefly advances the whole room. Hold **Flow** to keep time moving in place.
 
 ## Play
 
-Pick a room with the arrows, then enter. Clear three waves and cross the illuminated exit. A hit ends that attempt. Restarting puts you straight back at the entrance. A clear plays back at full speed with long pauses compressed. Skip to the results to watch again or enter the next room. Best times last for the session.
+Pick a room with the arrows, then enter. Clear three waves and cross the illuminated exit. A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat. A successful run plays back at full speed with idle pauses compressed. Best times last for the session.
 
 | Room | Opening move |
 | --- | --- |
-| Counterproof | Strike the figure ahead, catch the loose pistol and step aside to send the shot through. |
-| Roller Room | Break through the glass between the presses. A Prism sends three shots in a fan. |
+| Counterproof | Strike the figure ahead, catch the loose pistol and fire. A close shot can connect while you stand still. |
+| Roller Room | Intercept an incoming shot in midair. The blue flash confirms both rounds broke apart. |
 | Lightwell | With empty hands, face an incoming shot. When the brackets turn blue, strike to send it back. |
-| Totality | Pick up the Prism and use the gaps in the ring to break lines of sight. |
+| Totality | Grab the Prism and fire a three-shot fan through the glass. Use the gaps in the ring to break lines of sight. |
 
 | Action | Keyboard and mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
@@ -24,15 +24,15 @@ Pick a room with the arrows, then enter. Clear three waves and cross the illumin
 | Flow | Hold Space | Hold A | Hold Flow |
 | Restart | R | Y | Retry |
 | Room selection | M | B | Menu |
-| Watch again from results | V | LB | Replay |
+| Review a loss or replay a clear | V | LB | Last Hit or Replay |
 
 ## Test a build
 
 Download **Ante-Motum** from a successful [Build and test run](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml). Extract `Ante-Motum.rbxl`, open it in Roblox Studio and use **Play** for the local client.
 
-For a headless build run `python3 tools/check.py` from the repository root. The command checks the pinned tool downloads, compiles all scripts, analyzes shared code, runs the combat and campaign tests and verifies the scripts inside the place. It writes `dist/Ante-Motum.rbxl`. For offline use, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and its compiler and analyzer, and `ROJO` to the Rojo 7.7.1 executable.
+For a headless build run `python3 tools/check.py` from the repository root. It checks the pinned downloads, compiles the scripts, analyzes shared code, runs the combat and campaign tests and verifies the scripts inside the place. It then builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. The client test covers input, retries, effects and replay controls. It does not render pixels or play sound.
 
-An optional client check runs with Lune 0.11.2 after the build. Run `lune run tests/client/smoke.luau` to exercise the packaged client with simulated services, input and frame timing. It checks focus, menu transitions, touch layout and concurrent threats. It does not render pixels or play sound.
+For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and its compiler and analyzer. Set `ROJO` and `LUNE` to the Rojo 7.7.1 and Lune 0.11.2 executables. To repeat the client test alone, run `lune run tests/client/smoke.luau`.
 
 ## Source
 

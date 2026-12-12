@@ -97,10 +97,10 @@ local function sights(self, gui)
 	mark(self.sight, "Edge", stock, 0, 0, 7, 7, 45)
 	self.point = mark(self.sight, "Dot", ink, 0, 0, 4, 4, 45)
 	self.hit = box(self.sight, "Contact", ink, at(0, 0), at(0, 0), 1)
-	self.ticks = {}
+	self.ticks, self.contacts = {}, {}
 	for i = 0, 3 do
 		local theta = math.rad(45 + i * 90)
-		mark(self.hit, "Hit", vermilion, math.cos(theta) * 10, math.sin(theta) * 10, 9, 3, math.deg(theta))
+		table.insert(self.contacts, mark(self.hit, "Hit", vermilion, 0, 0, 9, 3, math.deg(theta)))
 		local tick = mark(self.sight, "Recovery", ink, 0, 0, 5, 2, 90 * i)
 		table.insert(self.ticks, tick)
 	end
@@ -220,17 +220,18 @@ local function showMenu(self, size, run, device)
 	local trigger = if gamepad then "RT    " else ""
 	self.left.Visible, self.right.Visible = title, title
 	self.back.Visible = not title
-	self.watch.Visible = not title and not dead
+	self.watch.Visible = not title
 	self.roomName.Visible = title
 	self.back.Text = if gamepad then "B    ROOMS" else "ROOMS"
-	self.watch.Text = if gamepad then "LB    REPLAY" else "REPLAY"
+	local watchKey = if gamepad then "LB  " elseif device == "touch" then "" else "V  "
+	self.watch.Text = watchKey .. (if dead then "LAST HIT" else "REPLAY")
 	self.first.TextSize, self.second.TextSize = 96, 90
 	local serial = string.format("%02d / %02d", run.index, #run.levels)
 	if title then
 		local best = run.best[run.index]
 		self.edition.Text = "ROOM  " .. serial .. (if best then string.format("    BEST  %.2fs", best) else "")
 		self.first.Text, self.second.Text = "ANTE", "MOTUM"
-		self.description.Text = "Move to run the clock.\nStand still to freeze the room."
+		self.description.Text = "Move to run the clock. Stop to aim.\nEach attack ticks it forward."
 		self.roomName.Text = string.upper(run.level.title)
 		self.enter.Text = trigger .. "ENTER ROOM"
 	elseif dead then
@@ -242,8 +243,8 @@ local function showMenu(self, size, run, device)
 	else
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. serial
 		self.first.Text, self.second.Text = "ROOM", "CLEAR"
-		self.description.Text = string.format("%.2fs in motion    /    %d shattered\n%d shots returned    /    Best %.2fs",
-			run.sim.worldTime, run.sim.kills, run.sim.returns, run.best[run.index])
+		self.description.Text = string.format("%.2fs    /    Best %.2fs\n%d shattered   /   %d returned   /   %d blocked",
+			run.sim.worldTime, run.best[run.index], run.sim.kills, run.sim.returns, run.sim.clashes)
 		self.enter.Text = trigger .. (if run.index == #run.levels then "FINISH" else "NEXT ROOM")
 	end
 end
@@ -310,7 +311,7 @@ local function tutorial(run, device)
 	return run.level.prompt .. "\n" .. keys
 end
 
-function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike)
+function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit)
 	local size = camera.ViewportSize
 	local active, touch = run.mode == "play", device == "touch"
 	local result = run.mode == "results" or run.mode == "dead"
@@ -319,8 +320,10 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.flash.BackgroundTransparency = 1 - flash
 	self.film.Visible = run.mode == "replay"
 	if self.film.Visible then
-		self.progress.Size = UDim2.new(run.tape.time / math.max(0.001, run.tape.duration), 0, 0, 3)
-		self.filmTitle.Text = if size.X < 410 then "REPLAY" else "REPLAY   /   " .. string.upper(self.level.title)
+		self.progress.Size = UDim2.new(run.tape:progress(), 0, 0, 3)
+		local title = if run.review then "LAST HIT" else "REPLAY"
+		local detail = if run.review then string.upper(run.sim.loss) else string.upper(self.level.title)
+		self.filmTitle.Text = if size.X < 410 then title else title .. "   /   " .. detail
 		self.skip.Text = if touch then "TAP TO SKIP" elseif device == "gamepad" then "RT TO SKIP" else "CLICK TO SKIP"
 	end
 	self.sight.Visible = active
@@ -339,6 +342,16 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		pip.BackgroundColor3 = if i > sim.ammo then Color3.fromRGB(82, 84, 90) elseif sim.weapon == "prism" then cyan else stock
 	end
 	self.hit.Visible = hit > 0
+	if self.hit.Visible then
+		local amplitude = math.min(1, hit / 0.14)
+		local radius = 17 - 9 * amplitude * amplitude
+		for i, petal in self.contacts do
+			local theta = math.rad(45 + (i - 1) * 90)
+			petal.Position = at(math.cos(theta) * radius, math.sin(theta) * radius)
+			petal.BackgroundTransparency = 1 - math.min(1, amplitude * 2)
+			petal.BackgroundColor3 = if coolHit then cyan else vermilion
+		end
+	end
 	approach(self, sim, camera, counter)
 	self.point.BackgroundColor3 = if counter then cyan elseif strike then vermilion else ink
 	for i, tick in self.ticks do

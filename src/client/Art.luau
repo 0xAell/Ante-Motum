@@ -220,18 +220,22 @@ function Art.enemy(parent, kind)
 	glint.Material = Enum.Material.Neon
 	glint.CastShadow = false
 	local actor = { model = root }
-	function actor:pose(x, z, yaw, stride, windup, stagger, gun)
+	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil)
 		local walk = math.sin(stride or 0)
-		local tell, hit = math.clamp(windup or 0, 0, 1), math.clamp(stagger or 0, 0, 1)
+		-- Follow through in world time so a figure can hang halfway through a flinch.
+		local kick = recoil * recoil
+		local tell = math.max(windup, recoil)
+		local hit = math.clamp(stagger / 0.55, 0, 1)
+		local flinch = math.clamp((stagger - 1.03) / 0.32, 0, 1)
 		local armed = gun ~= "fists"
 		local floor = C(x, 0, z) * A(0, -yaw, 0)
-		local charge = math.max(0, (tell - 0.28) / 0.72)
+		local charge = math.max(0, (windup - 0.28) / 0.72)
 		glint.Transparency = 1 - charge
 		local radius = 0.045 + charge * 0.16
 		glint.Size = V(radius * 1.1, radius, radius)
-		local bob = -0.065 * walk * walk - 0.08 * tell
+		local bob = -0.065 * walk * walk - 0.08 * tell - 0.12 * hit + 0.06 * flinch
 		local twist = if armed then -0.18 else 0.24 * walk - 0.27 * tell
-		local lean = A(-0.08 - 0.12 * tell + 0.32 * hit, twist, 0.12 * hit)
+		local lean = A(-0.08 - 0.12 * tell + 0.16 * hit + 0.19 * flinch + 0.08 * kick, twist + flinch * 0.19, 0.12 * hit)
 		local body = floor * C(0, 1.94 + bob, 0) * lean * C(0, -1.94, 0)
 		place(pelvis, body * C(0, 1.93, 0))
 		place(chest, body * C(0, 2.76, 0))
@@ -251,12 +255,14 @@ function Art.enemy(parent, kind)
 			local shoulder = V(side * 0.48, 3.08, 0)
 			local elbow, wrist
 			if armed then
-				elbow = V(if side == 1 then 0.52 else -0.49, 2.67 + tell * 0.16, -0.35)
-				wrist = V(if side == 1 then 0.11 else -0.065, 2.77 + tell * 0.27, -0.78)
+				elbow = V(if side == 1 then 0.52 else -0.49, 2.67 + tell * 0.16 + kick * 0.07, -0.35 + kick * 0.11)
+				wrist = V(if side == 1 then 0.11 else -0.065, 2.77 + tell * 0.27 + kick * 0.12, -0.78 + kick * 0.14)
 			else
-				local lead = side == 1 and tell or -0.22 * tell
-				elbow = V(side * 0.61, 2.58 + 0.20 * lead, -0.18 - 0.21 * lead + step * 0.08)
-				wrist = V(side * (0.43 - 0.17 * lead), 2.87 + 0.15 * lead, -0.61 - 0.41 * lead + step * 0.10)
+				local draw = math.sin(math.pi * tell)
+				local lead = if side == 1 then tell^3 - 0.28 * draw else -0.22 * tell
+				elbow = V(side * (0.61 + 0.18 * hit), 2.58 + 0.20 * lead, -0.18 - 0.21 * lead + step * 0.08 + 0.27 * hit)
+				wrist = V(side * (0.43 - 0.17 * lead + 0.39 * hit), 2.87 + 0.15 * lead - 0.62 * hit + 0.20 * flinch,
+					-0.61 - 0.41 * lead + step * 0.10 + 0.51 * hit)
 			end
 			local arm = arms[side]
 			place(arm[1], body * segment(shoulder, elbow))
@@ -264,7 +270,7 @@ function Art.enemy(parent, kind)
 			place(arm[3], body * C(wrist))
 			if side == 1 then
 				-- Fists and disarmed actors keep the cached mesh below the floor.
-				local held = body * C(wrist + V(0, 0.045, -0.08)) * A(0.09 + tell * 0.11, -twist, 0)
+				local held = body * C(wrist + V(0, 0.045, -0.08)) * A(0.09 + tell * 0.11 + 0.27 * kick, -twist, 0)
 				place(weapon, armed and held or floor * C(0, -12, 0))
 				local tip = if armed then V(0, 0.315, -0.71) else V(0, 0, -0.12)
 				place(signal, held * C(tip) * A(0, 0, charge * math.pi))
@@ -353,6 +359,7 @@ function Art.hands(parent)
 		place(fan, if equipped == "prism" then held else hidden)
 		currentMuzzle = if equipped == "prism" then prismTip else muzzle
 		commit()
+		return if armed then held else nil
 	end
 	function rig:muzzle() return currentMuzzle.Position end
 	function rig:destroy() root:Destroy() end

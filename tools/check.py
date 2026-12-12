@@ -14,6 +14,15 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 LUAU = "0.749"
 ROJO = "7.7.1"
+LUNE = "0.11.2"
+LUNE_HASH = {
+    "linux-aarch64": "54cddb21812ef229769036b63ddd69ab1fecdc66f72ee1559f5c7874bf2ec33a",
+    "linux-x86_64": "319d7ffaca3a0c18ce3bea918f05a9c4d92baec66b9dde4b497d528bdead6b7e",
+    "macos-aarch64": "36f4fddf552d1f18d33dfde431085a57a849f4f76b400dcaeca4d81a95557593",
+    "macos-x86_64": "6cc504d9910ec77f0c5b06bfe3d0a3bbf0d68220115eb8a84418ec0d0f71988a",
+    "windows-aarch64": "bf152ed4070405864abc5a92f36655ef6a2d4d92e36f32151869ec55fdb4553e",
+    "windows-x86_64": "6d57c0becb358e5865abc60a5b8c442f4a48e3882439c6e7c39f24216b623790",
+}
 LUAU_HASH = {
     "macos": "3049e9e32e15d88dbc2b585f1666b6963220382baa72f1a3be0a61e84e3038fc",
     "ubuntu": "f568cabf32f3ab69ce164de023cc0a089027092395b03ac66ec7093570f11bc4",
@@ -75,20 +84,25 @@ def main():
         temp = Path(temporary)
         luau_dir = Path(os.environ.get("LUAU_BIN_DIR", temp)).resolve()
         rojo = Path(os.environ.get("ROJO", temp / ("rojo" + suffix))).resolve()
+        lune = Path(os.environ.get("LUNE", temp / ("lune" + suffix))).resolve()
         if "LUAU_BIN_DIR" not in os.environ:
             target = "ubuntu" if system == "linux" else system
             if system == "linux" and arch != "x86_64":
                 raise SystemExit("Set LUAU_BIN_DIR and ROJO to native tool paths on this architecture")
             fetch_tools(temp, f"https://github.com/luau-lang/luau/releases/download/{LUAU}/luau-{target}.zip",
                         LUAU_HASH[target], luau_names)
+        target = f"{system}-{arch}"
         if "ROJO" not in os.environ:
-            target = f"{system}-{arch}"
             fetch_tools(temp, f"https://github.com/rojo-rbx/rojo/releases/download/v{ROJO}/rojo-{ROJO}-{target}.zip",
                         ROJO_HASH[target], [rojo.name])
+        if "LUNE" not in os.environ:
+            fetch_tools(temp, f"https://github.com/lune-org/lune/releases/download/v{LUNE}/lune-{LUNE}-{target}.zip",
+                        LUNE_HASH[target], [lune.name])
 
         sources = sorted(Path("src").rglob("*.luau"))
         tests = sorted(Path("tests").glob("*.luau"))
-        subprocess.run([luau_dir / luau_names[1], "--null", *sources, *tests], check=True)
+        client = Path("tests/client/smoke.luau")
+        subprocess.run([luau_dir / luau_names[1], "--null", *sources, *tests, client], check=True)
         subprocess.run([luau_dir / luau_names[2], *sorted(Path("src/shared").glob("*.luau")), *tests], check=True)
         for suite in tests:
             subprocess.run([luau_dir / luau_names[0], suite], check=True)
@@ -98,6 +112,7 @@ def main():
         output = Path("dist/Ante-Motum.rbxl")
         output.parent.mkdir(exist_ok=True)
         subprocess.run([rojo, "build", "-o", output], check=True)
+        subprocess.run([lune, "run", client], check=True)
 
 
 if __name__ == "__main__":

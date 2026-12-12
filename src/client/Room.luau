@@ -247,7 +247,8 @@ local function cover(room, wall)
 			part(room, "Slat", V(0.028, 0.36, d + 0.01), C(x - w / 2 + w * n / 10, h - 0.175, z), ash)
 		end
 	elseif wall.finish == "obelisk" then
-		part(room, "Basalt block", V(w, h - 0.18, d), C(x, h / 2 + 0.09, z), steel)
+		-- Meet the cap at its underside. Overlapping side faces flicker during strafes.
+		part(room, "Basalt block", V(w, h - 0.42, d), C(x, h / 2 + 0.01, z), steel)
 		part(room, "Gilt line", V(w + 0.01, 0.045, d + 0.01), C(x, h - 0.3, z), rgb(235, 195, 120), nil, Enum.Material.Neon)
 		part(room, "Top", V(w, 0.2, d), C(x, h - 0.1, z), ink)
 	elseif wall.finish == "folios" then
@@ -364,13 +365,18 @@ function Room.build(level, parent)
 		leaves[idx] = part(room, "Sliding leaf", V(2.79, 6.38, 0.2), center, concrete)
 	end
 	local titlePanel = part(room, "Gallery lettering", V(10.0, 0.98, 0.1), C(gateX, 8.3, gateZ), paper)
-	letter(titlePanel, string.upper(level.title), ink)
+	local nameLabel = letter(titlePanel, string.upper(level.title), ink)
 	local exitPanel = part(room, "Exit signal", V(2.3, 0.56, 0.15), C(gateX, 7.02, gateZ + 0.12), ink)
 	local exitLabel = letter(exitPanel, "EXIT", paper)
 	local apron = part(room, "Exit threshold", V(5.8, 0.02, 1.1), C(gateX, 0.005, level.exit.z), plaster)
 	local env = { model = room }
 	local panes, slides = {}, {}
 	local active = false
+	function env:signs(visible)
+		nameLabel.Visible, exitLabel.Visible = visible, visible
+		titlePanel.Transparency = if visible then 0 else 1
+		exitPanel.Transparency = titlePanel.Transparency
+	end
 	function env:sync(sim)
 		for _, motion in motions do
 			motion.model:PivotTo(motion.frame * A(0, 0, motion.speed * (sim.renderTime or sim.worldTime)))

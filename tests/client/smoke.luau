@@ -1,4 +1,4 @@
--- Optional local integration check. Run from the repo root on a place you built yourself.
+-- Integration check for a place built from this checkout. Run from the repo root.
 -- Lune supplies the real object tree and Roblox data types. The adapter below supplies
 -- signals, input and a deterministic render loop. There is no GPU or sound playback.
 local fs = require("@lune/fs")
@@ -159,6 +159,52 @@ assert(not workspace:FindFirstChild("Round", true))
 assert(workspace.AnteMotumScene.ClockWind.Volume > 0)
 print("Client startup, focus pause, movement, mouse action and Flow passed")
 
+-- Restart under load. Check that no extra figures or fragments accumulate.
+local scene = workspace.AnteMotumScene
+local function figures()
+	local count = 0
+	for _, item in scene:GetChildren() do
+		if item.Name == "Impression" then count += 1 end
+	end
+	return count
+end
+local baseline, splinter
+for _ = 1, 6 do
+	switch(device.Keyboard)
+	press(key.R)
+	tick()
+	baseline = baseline or #scene:GetDescendants()
+	assert(#scene:GetDescendants() == baseline and figures() == 2)
+	assert(#scene.Fragments:GetChildren() == 0 and not hud("Contact").Visible)
+	press(key.E)
+	tick(8)
+	switch(device.MouseButton1)
+	press(nil)
+	tick(10)
+	assert(figures() == 1 and #scene.Fragments:GetChildren() > 15)
+	splinter = splinter or scene.Fragments:FindFirstChild("Splinter")
+	assert(splinter and splinter.Parent == scene.Fragments)
+end
+print("Six repeated impacts reused the same fragments and restored the initial scene size")
+
+-- Meet a frontal shot in the opening lane with a second shot.
+switch(device.Keyboard)
+press(key.R)
+tick()
+press(key.E)
+keys[key.Space] = true
+tick(68)
+keys[key.Space] = nil
+tick()
+assert(scene:FindFirstChild("IncomingRound"))
+switch(device.MouseButton1)
+press(nil)
+tick(4)
+assert(not scene:FindFirstChild("IncomingRound") and not scene:FindFirstChild("Round"))
+assert(figures() == 2 and hud("Contact").Visible and hud("Hit").BackgroundColor3.B > 0.8)
+assert(scene.Fragments:FindFirstChildWhichIsA("PointLight", true))
+print("Midair collision rendered with both actors intact")
+
 switch(device.Keyboard)
 press(key.M)
 tick(2)
@@ -234,6 +280,24 @@ assert(hud("Incoming").Visible and hud("Incoming").Position.X.Offset < 0)
 signalFor(overlay.primary):fire({ UserInputType = active })
 tick()
 assert(workspace:FindFirstChild("Round", true) and not hud("Approach").Visible)
+signalFor(overlay.flow):fire(flow)
+tick(55)
+input.TouchEnded:fire(flow)
+assert(hud("Cover").Visible and hud("watch").Text == "LAST HIT")
+tap("watch")
+assert(hud("Playback").Visible and not overlay.Visible)
+tick(140)
+assert(hud("Playback").Visible)
+for _ = 1, 160 do
+	if not hud("Playback").Visible then break end
+	tick()
+end
+assert(hud("Cover").Visible and hud("watch").Visible)
+tap("watch")
+touch(300, 100)
+tick()
+assert(hud("Cover").Visible and not hud("Playback").Visible)
+print("Failed take review and skip passed")
 signalFor(scripts.Main):fire()
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
 print("Frontal return, simultaneous flank warning and client cleanup passed")

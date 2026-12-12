@@ -49,7 +49,7 @@ local gallery: Level = {
 local press: Level = {
 	title = "Roller Room",
 	scene = "press",
-	prompt = "A prism sends three shots. Catch one from its owner.",
+	prompt = "Shoot an incoming round to break it in midair.",
 	bounds = { minX = -14, maxX = 14, minZ = -30, maxZ = 18 },
 	spawn = { x = -4, z = 13, yaw = 0.09 },
 	exit = { x = 4, z = -27.5 },
