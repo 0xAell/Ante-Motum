@@ -96,6 +96,13 @@ function Audio:fracture(position, pane)
 	if pane then self:note("ring", position, 1.92, 0.13, 0.19, -0.22, 0.24) end
 end
 
+-- One spatial accent for the loudest landing in a short cluster.
+function Audio:land(position, speed)
+	local gain = math.min(0.15, 0.008 * speed)
+	self:note("ring", position, 2.95 - 0.032 * speed, gain, 0.13, -0.32)
+	self:note("knock", position, 1.84, gain * 0.45, 0.082, -0.23)
+end
+
 local function suspend(self, sound)
 	if not sound.Playing then return end
 	sound:Pause()

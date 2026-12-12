@@ -181,8 +181,9 @@ local function sights(self, gui)
 	self.brackets = {}
 	for i = 1, 4 do
 		local theta = math.rad(i * 90 + 45)
-		local segment = mark(self.inbound, "Rim", vermilion, 0, 0, 11, 2, math.deg(theta) + 90)
-		table.insert(self.brackets, segment)
+		local rim = mark(self.inbound, "Rim", ink, 0, 0, 13, 4, math.deg(theta) + 90)
+		local inner = mark(self.inbound, "Light", vermilion, 0, 0, 11, 2, math.deg(theta) + 90)
+		table.insert(self.brackets, {rim = rim, inner = inner})
 	end
 	self.hint = box(self.sight, "Action", ink, at(-89, 30), at(178, 26), 0.12)
 	self.hintText = label(self.hint, "Binding", 0, 0, 178, 26, 14, mono, stock)
@@ -333,11 +334,12 @@ local function approach(self, sim, camera, counter, shots)
 	if cx < 0 or cy < 0 or cx > viewport.X or cy > viewport.Y then return end
 	self.inbound.Visible = true
 	self.inbound.Position = at(cx, cy)
-	local radius = math.clamp(scale * 0.18 + 8, 11, 38)
+	local radius = math.clamp(scale * 0.195 + 8, 12, 52)
 	for i, arc in self.brackets do
 		local theta = math.rad(i * 90 + 45)
-		arc.Position = at(math.cos(theta) * radius, math.sin(theta) * radius)
-		arc.BackgroundColor3 = if counter then cyan else vermilion
+		arc.rim.Position = at(math.cos(theta) * radius, math.sin(theta) * radius)
+		arc.inner.Position = arc.rim.Position
+		arc.inner.BackgroundColor3 = if counter then cyan else vermilion
 	end
 	return cx - viewport.X / 2, cy - viewport.Y / 2, radius
 end

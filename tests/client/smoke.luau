@@ -186,9 +186,14 @@ assert(hud("Instruction").Visible and hud("Controls").Text:find("Click Shoot"))
 switch(device.MouseButton1)
 press(nil)
 tick()
-assert(workspace:FindFirstChild("Round", true))
+local first = assert(workspace:FindFirstChild("Round", true))
+assert(first.Trace.Transparency < 1 and first.Thread.Transparency == 1)
+assert(workspace.AnteMotumScene.Fragments:FindFirstChild("Flare"))
+assert(camera.FieldOfView == 76, "kick preceded the flash")
 keys[key.Space] = true
-tick(9)
+tick()
+assert(camera.FieldOfView > 76.4 and first.FineTrace.Transparency < 1)
+tick(8)
 keys[key.Space] = nil
 assert(not workspace:FindFirstChild("Round", true))
 assert(not hud("Instruction").Visible)
@@ -204,8 +209,22 @@ local function figures()
 	end
 	return count
 end
-local baseline, splinter
-for _ = 1, 6 do
+local function pieces()
+	local fragments = {}
+	for _, item in workspace.AnteMotumScene.Fragments:GetChildren() do
+		if item.Name == "Splinter" then table.insert(fragments, item.CFrame) end
+	end
+	return fragments
+end
+local function samePieces(a, b)
+	assert(#a == #b)
+	for i, cf in a do
+		assert((cf.Position - b[i].Position).Magnitude < 0.0001)
+		assert((cf.UpVector - b[i].UpVector).Magnitude < 0.0001)
+	end
+end
+local baseline, splinter, frozen
+for _, hz in {20, 30, 60, 144, 240, 60} do
 	switch(device.Keyboard)
 	press(key.R)
 	tick()
@@ -216,12 +235,15 @@ for _ = 1, 6 do
 	tick(8)
 	switch(device.MouseButton1)
 	press(nil)
-	tick(10)
-	assert(figures() == 1 and #scene.Fragments:GetChildren() > 15)
+	for _ = 1, math.ceil(hz * 0.3) do run.callback(1 / hz) end
+	assert(figures() == 1 and session.sim.clock == 0)
+	frozen = frozen or pieces()
+	assert(#frozen >= 120 and #frozen <= 160)
+	samePieces(frozen, pieces())
 	splinter = splinter or scene.Fragments:FindFirstChild("Splinter")
 	assert(splinter and splinter.Parent == scene.Fragments)
 end
-print("Six repeated impacts reused the same fragments and restored the initial scene size")
+print("A close impact held the same fragments at 20–240 Hz and reused the pool across retries")
 
 -- Finish the second figure and stop the clock between waves.
 tick(9)
@@ -499,6 +521,24 @@ for index, curve in {4.45, 1, 0, 0} do
 		tick()
 	end
 	assert(session.mode == "results" and door.CFrame == open and hud("SecondLine").Text == "CLEAR")
+	if index == 1 then
+		tap("watch")
+		tap("next")
+		tap("next")
+		local cut = pieces()
+		assert(#cut > 0, "the previous break was missing after a jump")
+		tap("previous")
+		tap("next")
+		samePieces(cut, pieces())
+		for sound in playing do
+			if sound:IsDescendantOf(workspace.AnteMotumScene) then
+				assert(sound.Name ~= "glass" and sound.Name ~= "crack" and sound.Name ~= "ring")
+			end
+		end
+		tap("skip")
+		assert(session.mode == "results")
+		print("Revisiting an impact restores prior debris without repeating the sound")
+	end
 	print(session.level.title .. " cleared on keyboard, full replay and exit verified")
 	tap("primary")
 end
@@ -579,3 +619,40 @@ end
 assert(guard.Z - palms[2].Position.Z > 1 and math.abs(palms[2].Position.X) < 0.2)
 actor:destroy()
 print("Shoulder turn and hand follow-through keep both elbow and wrist joints connected")
+
+-- Drop a two-piece face on a bench, then jump directly to the same moment.
+local fragments = loadModule(scripts.Fragments)
+local host = roblox.Instance.new("Folder")
+host.Parent = workspace
+local taps = 0
+local fx = fragments.new({
+	bounds = {minX = -10, maxX = 10, minZ = -10, maxZ = 10},
+	walls = {{x = 0, z = 0, w = 4, d = 4, h = 2}},
+}, host, { land = function() taps += 1 end })
+local cf = roblox.CFrame.new(0, 5, 0)
+local size, color = V3.new(0.08, 0.5, 0.5), roblox.Color3.new(1, 0, 0)
+local function drop()
+	fx.born = 0
+	local face = fx:add(cf, size, color, V3.zero, V3.new(5, 2, 1), 3)
+	fx:join(face, cf * roblox.CFrame.new(0, 0.3, 0), size, color)
+	return face
+end
+local face = drop()
+fx:render(0.2)
+assert(math.abs((face.mate.Position - face.part.Position).Magnitude - 0.3) < 0.0001)
+for i = 13, 84 do fx:render(i / 60) end
+local flat = face.part.CFrame
+assert(taps == 1 and face.fixed and math.abs(flat.Position.Y - 2.04) < 0.001)
+assert(math.abs(flat.RightVector.Y) > 0.999)
+fx:reset()
+local cut = drop()
+fx:render(1.4, true)
+assert(taps == 1 and cut.part.CFrame == flat)
+for _ = 1, 190 do drop() end
+fx:render(0.1)
+assert(#host:GetChildren() == 320 and fx.count == 320)
+fx:render(4)
+assert(#host:GetChildren() == 0 and #fx.spare == 320)
+fx:destroy()
+host:Destroy()
+print("Faces stay joined, land flat, seek silently and recycle within the fragment budget")

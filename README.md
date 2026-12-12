@@ -8,6 +8,8 @@ Pick a room with the arrows, then enter. Clear three waves and cross the illumin
 
 **Duck** to get below a shot or behind a low bench. Changing height moves the clock. Stay still once you're low and time stops again. Duck at a run to slide, then keep holding to walk low. A figure commits to an aim height in the last quarter of its charge and adjusts on the next attack.
 
+Stop just after a hit to see the break spread from the point of contact. Turn to inspect the pieces while they're suspended. Move again to hear them land on the benches and floor.
+
 A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat while your hands keep their original aim. A successful run plays back with idle pauses shortened and quick turns smoothed out. Best times use the room clock and last for the session.
 
 During playback, jump between the diamonds on the timeline. White marks show hits. Blue marks show returns and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
@@ -50,6 +52,7 @@ For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and 
 
 - `src/shared/Levels.luau` defines the four rooms. `Combat.luau` runs movement and collision at 120 Hz. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
 - `src/client/` builds the rooms, articulated figures and effects from Roblox primitives. The client runs its own encounter and shapes spatial audio and a movement-driven score from engine sounds.
+- `src/shared/Flight.luau` predicts where fragments will land. `src/client/Fragments.luau` reuses up to 320 wedges and samples each flight on the room clock, including during replay.
 - `tests/` covers combat, timing, controls and replay transitions. Scripted inputs clear all four rooms at 30, 60 and 144 Hz.
 
 For live editing, run `rojo serve` at the root and connect the Studio plugin.

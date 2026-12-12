@@ -258,7 +258,7 @@ end
 
 local function event(self, kind, x, y, z, details)
 	local value = details or {}
-	value.kind, value.x, value.y, value.z = kind, x, y, z
+	value.kind, value.x, value.y, value.z, value.time = kind, x, y, z, self.worldTime
 	table.insert(self.events, value)
 end
 
@@ -393,12 +393,18 @@ local function stagger(self, e)
 end
 
 local function kill(self, e, source)
+	-- A slow display can miss the entire final pose between renders.
+	-- Capture it before removing the held item so playback sees the same break.
+	local pose = {
+		x = e.x, z = e.z, yaw = e.yaw, stride = e.stride, windup = e.windup,
+		stagger = e.stagger, gun = e.gun, recoil = e.recoil, aimPitch = e.aimPitch, motion = e.motion,
+	}
 	disarm(self, e)
 	self.enemies[e.id] = nil
 	self.kills += 1
 	event(self, "kill", source.x, source.y, source.z, {
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
-		returned = source.returned, melee = source.melee,
+		returned = source.returned, melee = source.melee, pose = pose,
 	})
 	if next(self.enemies) == nil then
 		if self.wave < #self.level.waves then
@@ -568,7 +574,7 @@ local function stepShots(self, dt)
 			self.shots[id] = nil
 			if t < INF then
 				event(self, "impact", s.x, s.y, s.z, {
-					hostile = s.hostile, dx = s.dx, dy = s.dy, dz = s.dz, nx = nx, ny = ny, nz = nz,
+					id = s.id, hostile = s.hostile, dx = s.dx, dy = s.dy, dz = s.dz, nx = nx, ny = ny, nz = nz,
 					surface = if enemy then "figure" elseif player then "player" else "room",
 				})
 				if enemy then kill(self, enemy, s) end

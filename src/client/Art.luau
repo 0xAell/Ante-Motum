@@ -52,6 +52,7 @@ local function puppet(parent, name, castsShadow)
 		return item
 	end
 	local function place(group, frame)
+		group.frame = frame
 		for _, i in ipairs(group) do worldFrames[i] = frame * offsets[i] end
 	end
 	local function commit()
@@ -84,9 +85,12 @@ function Art.triangle(a, b, c, emit)
 end
 
 local function facet(add, group, a, b, c, color)
+	local face = { color = color }
 	Art.triangle(a, b, c, function(size, cf)
 		add(group, "Cut plane", size, cf, color, "WedgePart")
+		table.insert(face, { size = size, cf = cf })
 	end)
+	table.insert(group.faces, face)
 end
 
 local function ring(rx, y, front, back)
@@ -97,6 +101,7 @@ local function ring(rx, y, front, back)
 end
 
 local function crystal(add, group, top, bottom, crown, base)
+	group.faces = {}
 	local shades = { red, ruby, oxblood, ruby, ruby, red }
 	for i = 1, #top do
 		local j = i % #top + 1
@@ -253,7 +258,7 @@ function Art.enemy(parent, kind)
 	glint.Material = Enum.Material.Neon
 	glint.CastShadow = false
 	local actor = { model = root }
-	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion)
+	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly)
 		local left, liftLeft = footfall(stride, -1, motion)
 		local right, liftRight = footfall(stride, 1, motion)
 		local walk = math.sin(2 * math.pi * (stride / strideLength + 0.08)) * motion
@@ -321,19 +326,36 @@ function Art.enemy(parent, kind)
 				place(signal, held * C(tip) * A(0, 0, charge * math.pi))
 			end
 		end
-		commit()
+		if not sampleOnly then commit() end
 	end
-	function actor:breakPoints()
-		local points, cut = {}, 0
-		for _, item in root:GetChildren() do
-			if item.Color.G > 0.25 or item.Position.Y < 0 then continue end
-			if item.Name == "Cut plane" then
-				cut += 1
-				if cut % 4 ~= 1 then continue end
+	function actor:fracture(emit)
+		-- Preserve every authored face of the shell in its final pose.
+		for _, group in {head, chest} do
+			for _, face in group.faces do
+				local a, b = face[1], face[2]
+				local thickness = if group == head then 0.055 else 0.082
+				emit(group.frame * a.cf, V(thickness, a.size.Y, a.size.Z), face.color,
+					b and group.frame * b.cf, b and V(thickness, b.size.Y, b.size.Z))
 			end
-			if item.Color.R > 0.48 then table.insert(points, item) end
 		end
-		return points
+		-- Complementary diagonal cuts fill the volume of each limb.
+		local function split(group, width, height, depth, offset)
+			local cf = group.frame * (offset or C()) * A(0, math.pi / 2, 0)
+			local size = V(depth, height, width)
+			emit(cf, size, red)
+			emit(cf * A(math.pi, 0, 0), size, ruby)
+		end
+		split(neck, 0.25, 0.28, 0.26)
+		split(pelvis, 0.63, 0.59, 0.41, C(0, 0.08, 0))
+		for _, side in {-1, 1} do
+			local arm, leg = arms[side], legs[side]
+			split(arm[1], 0.3, upperLength, 0.3)
+			split(arm[2], 0.22, lowerLength, 0.235)
+			split(arm[3], 0.24, 0.24, 0.3)
+			split(leg[1], 0.36, thighLength, 0.38)
+			split(leg[2], 0.24, shinLength, 0.3)
+			split(leg[3], 0.25, 0.24, 0.53, C(0, -0.019, -0.14))
+		end
 	end
 	function actor:muzzle() return muzzle.Position end
 	function actor:destroy() root:Destroy() end
@@ -383,7 +405,7 @@ function Art.hands(parent)
 				local lead = if offHand then -1 else 1
 				local extension = if lead == side then punch else 0
 				local rest = if armed then V(-0.42, -0.86, -0.7) else V(side * 0.495, -0.51 + 0.022 * side, -0.89 + side * 0.038)
-				wrist = rest:Lerp(V(side * 0.07, -0.10, -1.54), extension)
+				wrist = rest:Lerp(V(side * 0.105, -0.095, -1.58), extension)
 				if side < 0 then wrist = wrist:Lerp(V(-0.13, -0.27, -1.42), grab) end
 			end
 			wrist = V(wrist.X * width, wrist.Y, wrist.Z)
