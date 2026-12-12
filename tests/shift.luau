@@ -10,9 +10,10 @@ local pilot = require("./support/Pilot")
 local marathon = ... == "endurance"
 local hz = 60
 local run = Director.new(Levels, Combat, Replay, Night, 845)
-local function input(dt, x, z, yaw, actions)
+local function input(dt, x, z, yaw, actions, held)
 	local a, b = math.sin(yaw), math.cos(yaw)
-	return run:step(dt, dt, x*b + z*a, -x*a + z*b, yaw-run.yaw, 0, false, actions)
+	local _, events = run:step(dt, dt, x*b + z*a, -x*a + z*b, yaw-run.yaw, 0, false, actions, false, held)
+	for _, e in events do assert(e.kind ~= "throw" and e.kind ~= "punch" and e.kind ~= "grab") end
 end
 local function tap(k)
 	input(0, 0, 0, 0, {k})
@@ -20,6 +21,7 @@ end
 tap("night")
 local doors = {2, 1, 2, 1, 1, 2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 1}
 local total, kills, attempts, pages = 0, 0, 0, 0
+local shots, direct, halos, clashes, armed, enemies = 0, 0, 0, 0, 0, 0
 local rules, visited = {}, {}
 local shift = run.shift
 while pages < #doors or (marathon and total < 3660) do
@@ -34,7 +36,7 @@ while pages < #doors or (marathon and total < 3660) do
 		local curve = i * 0.2
 		if i > 0 then tap("retry") end
 		assert(shift.score == bank and not shift.done and shift.points == 0 and shift.ticket == ticket)
-		if run.sim.weapon == "fists" then input(0, pilot(run, 0, hz, curve, door)) end
+		assert(run.level.volley and run.sim.weapon == "pulse" and run.sim.ammo == run.sim.capacity)
 		attempts += 1
 		for frame = 1, 30 * hz do
 			input(1/hz, pilot(run, frame, hz, curve, door))
@@ -48,6 +50,16 @@ while pages < #doors or (marathon and total < 3660) do
 		assert(shift.score == bank + shift.points and shift.score > bank)
 		local room, nextIndex = run.sim, run.level.gates[door].index
 		kills += room.kills
+		shots += room.shotsFired
+		direct += room.direct
+		halos += room.halos
+		clashes += room.clashes
+		for _, wave in run.level.waves do
+			for _, e in wave do
+				if e.gun ~= "fists" then armed += 1 end
+				enemies += 1
+			end
+		end
 		total += room.worldTime
 		local score = shift.score
 		tap("retry")
@@ -84,5 +96,8 @@ while pages < #doors or (marathon and total < 3660) do
 	if marathon and pages % 50 == 0 then print("Clears", pages, "world seconds", total) end
 end
 for _, rule in {"relay", "glass", "rush", "swift", "dry", "split"} do assert(rules[rule]) end
+assert(armed > enemies * 0.8 and direct >= kills * 0.8 and halos > 0 and shots > kills and clashes > 0)
+print(string.format("%d shots | %d direct clears | %d halo breaks | %d interceptions | %d/%d ranged figures",
+	shots, direct, halos, clashes, armed, enemies))
 print(string.format("Night Shift | %d rooms | %d attempts | %d figures | %.2f cleared world seconds | %d points",
 	pages, attempts, kills, total, shift.score))

@@ -224,6 +224,12 @@ local upperLength, lowerLength = 0.64, 0.65
 function Art.enemy(parent, kind)
 	local root, bone, add, place, commit = puppet(parent, "Impression", true)
 	local pelvis, chest, head, neck, weapon = bone(), bone(), bone(), bone(), bone()
+	local halo = bone()
+	for i = 1, 10 do
+		local cf = A(0, i * math.pi / 5, 0) * C(0, 0, -0.48)
+		local facet = add(halo, "Halo", V(0.268, 0.072, 0.092), cf, rgb(255, 172, 37))
+		facet.Material, facet.CastShadow = Enum.Material.Neon, false
+	end
 	limb(add, pelvis, "Hips", 0.44, 0.70, 0.55, 0.43, ruby, oxblood)
 	add(pelvis, "Waist", V(0.52, 0.31, 0.36), C(0, 0.23, 0.005) * A(0, 0.09, -0.04), oxblood)
 	add(pelvis, "Front fold", V(0.46, 0.32, 0.22), C(0, 0.12, -0.12) * A(0.21, 0, 0.19), ruby, "WedgePart")
@@ -274,7 +280,7 @@ function Art.enemy(parent, kind)
 		table.insert(rays, ray)
 	end
 	local actor = { model = root }
-	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle)
+	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle, shield)
 		shuffle = shuffle or 0
 		local left, liftLeft = footfall(stride, -1, motion, shuffle)
 		local right, liftRight = footfall(stride, 1, motion, shuffle)
@@ -307,6 +313,7 @@ function Art.enemy(parent, kind)
 		local roll = 0.12 * hit - 0.11 * math.sin(shuffle * math.pi)
 		local lean = A(-0.08 - 0.12 * tell + 0.16 * hit + 0.19 * flinch + 0.08 * kick, twist + flinch * 0.19, roll)
 		local body = floor * C(0, 1.94 + bob, 0) * lean * C(0, -1.94, 0)
+		place(halo, if shield then body * C(0, 4.36, 0) * A(0.28, stride * 0.2, 0) else C(0, -25, 0))
 		place(pelvis, body * C(0, 1.93, 0))
 		place(chest, body * C(0, 2.76, 0))
 		place(neck, body * C(0, 3.32, -0.008))
@@ -389,6 +396,30 @@ function Art.hands(parent)
 	local root, bone, add, place, commit = puppet(parent, "First person", false)
 	local weapon, fan = bone(), bone()
 	local muzzle, prismTip = firearm(add, weapon), prism(add, fan)
+	-- Two floating leaves frame the light. The leaves ease apart on a
+	-- release and rotate into an open diamond in Bank mode.
+	local core, leaves, lamps = bone(), {}, {}
+	local function light(group, name, size, cf)
+		local strip = add(group, name, size, cf, chalk)
+		strip.Material = Enum.Material.Neon
+		table.insert(lamps, strip)
+		return strip
+	end
+	add(core, "Cradle", V(0.24, 0.27, 0.35), C(0, 0.105, -0.07), ink)
+	add(core, "Floating spine", V(0.173, 0.173, 0.79), C(0, 0.23, -0.31) * A(0, 0, math.pi / 4), black)
+	local tip = light(core, "Pulse core", V(0.142, 0.142, 0.38), C(0, 0.23, -0.72) * A(0, 0, math.pi / 4))
+	light(core, "Aperture", V(0.108, 0.108, 0.032), C(0, 0.23, 0.091) * A(0, 0, math.pi / 4))
+	for _, side in {-1, 1} do
+		local leaf = bone()
+		leaves[side] = leaf
+		add(leaf, "Outer leaf", V(0.087, 0.237, 0.79), C(), ink)
+		add(leaf, "Shoulder", V(0.088, 0.092, 0.72), C(0, 0.128, -0.035), steel, "WedgePart")
+		add(leaf, "Facet", V(0.085, 0.225, 0.228), C(0, -0.005, -0.5) * A(math.pi, 0, 0), steel, "WedgePart")
+		light(leaf, "Light seam", V(0.024, 0.03, 0.65), C(-0.044 * side, 0.081, -0.05))
+		for i = 1, 3 do
+			light(leaf, "Pulse bars", V(0.068, 0.018, 0.012), C(0, i * 0.05 - 0.10, 0.397))
+		end
+	end
 	local currentMuzzle = muzzle
 	local arms = {}
 	local glove = rgb(48, 55, 64)
@@ -412,7 +443,7 @@ function Art.hands(parent)
 		arms[side] = { forearm, palm }
 	end
 	local rig = { model = root }
-	function rig:pose(cameraCFrame, equipped, kick, punch, grab, time, offHand, width, lift)
+	function rig:pose(cameraCFrame, equipped, kick, punch, grab, time, offHand, width, lift, empty)
 		kick = math.clamp(kick or 0, 0, 1)
 		punch = math.clamp(punch or 0, 0, 1)
 		grab = math.clamp(grab or 0, 0, 1)
@@ -451,7 +482,20 @@ function Art.hands(parent)
 		local hidden = C(0, -25, 0)
 		place(weapon, if equipped == "pistol" then held else hidden)
 		place(fan, if equipped == "prism" then held else hidden)
-		currentMuzzle = if equipped == "prism" then prismTip else muzzle
+		local isBank = equipped == "bank"
+		local live = isBank or equipped == "pulse"
+		local color = if empty then steel elseif isBank then rgb(255, 166, 32) else rgb(70, 219, 251)
+		if live and self.tint ~= color then
+			self.tint = color
+			for _, strip in lamps do strip.Color = color end
+		end
+		place(core, if live then held else hidden)
+		for side, leaf in leaves do
+			local open = (if isBank then 0.20 else 0.142) + 0.033 * kick
+			place(leaf, if live then held * C(side * open, 0.23, -0.275 + 0.095 * kick)
+				* A(0, side * kick * 0.08, side * (if isBank then 0.64 else -0.15)) else hidden)
+		end
+		currentMuzzle = if live then tip elseif equipped == "prism" then prismTip else muzzle
 		commit()
 		return if armed then held else nil
 	end

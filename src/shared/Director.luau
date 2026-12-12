@@ -10,7 +10,7 @@ end
 
 local function loadRoom(self, index, mode, level)
 	self.index = index
-	self.level = level or self.levels[index]
+	self.level = level or (if self.classic then self.levels[index] else self.practice[index])
 	self.sim = self.combat.new(self.level)
 	self.tape = self.replay.new()
 	self.yaw, self.pitch = self.level.spawn.yaw, 0
@@ -21,8 +21,11 @@ end
 function Director.new(levels, combat, replay, night, seed)
 	local self = setmetatable({
 		levels = levels, combat = combat, replay = replay, best = {}, attempts = 0,
-		night = night, seed = seed or 1,
+		night = night, seed = seed or 1, classic = not night, practice = {}, otherBest = {},
 	}, Director)
+	if night then
+		for i, level in levels do self.practice[i] = night.practice(level, i) end
+	end
 	loadRoom(self, 1, "title")
 	return self
 end
@@ -124,6 +127,10 @@ local function navigate(self, action)
 					self.invalid = false
 				end
 			end
+		elseif action == "style" and self.night then
+			self.classic = not self.classic
+			self.best, self.otherBest = self.otherBest, self.best
+			loadRoom(self, self.index, "title")
 		elseif action == "watch" and self.night then
 			self.codeInput, self.digit, self.invalid = "", 0, false
 		elseif action == "night" and self.night then
@@ -181,7 +188,7 @@ local function navigate(self, action)
 	end
 end
 
-local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low)
+local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held)
 	self.yaw = (self.yaw + lookX) % (math.pi * 2)
 	self.pitch = math.clamp(self.pitch - lookY, -1.43, 1.43)
 	local sine, cosine = math.sin(self.yaw), math.cos(self.yaw)
@@ -196,12 +203,14 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low)
 			sim:act("jump")
 		elseif action == "primary" then
 			self.pending = not sim:act(action, dir) and sim.recovery <= 0.105
+				and (not self.level.volley or sim.ammo > 0)
 		elseif action == "throw" or action == "grab" then
-			if sim:act(action, dir) then self.pending = false end
+			local choice = if not self.level.volley then action elseif action == "grab" then "prism" else "bank"
+			if sim:act(choice, dir) then self.pending = false end
 		end
 	end
 	local intent = { x = x * cosine - z * sine, z = x * sine + z * cosine, flow = flow, low = low }
-	self.pending = sim:advance(dt, intent, if self.pending then dir else nil)
+	self.pending = sim:advance(dt, intent, if self.pending then dir else nil, if held then dir else nil)
 	local events = sim:drainEvents()
 	self.tape:record(sim, self.yaw, self.pitch, dt, events)
 	if self.shift then self.shift:record(events) end
@@ -220,7 +229,7 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low)
 	return sim, events
 end
 
-function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low)
+function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low, held)
 	self.age += dt
 	for _, action in actions do
 		if self.mode ~= "play" or action == "menu" or action == "retry" then
@@ -239,7 +248,7 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low)
 		end
 	end
 	if self.mode == "play" then
-		return liveStep(self, simulationDt, x, z, lookX, lookY, flow, actions, low)
+		return liveStep(self, simulationDt, x, z, lookX, lookY, flow, actions, low, held)
 	end
 	if self.mode == "turn" and self.age >= 0.24 then
 		nextPage(self)

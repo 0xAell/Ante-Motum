@@ -56,9 +56,16 @@ local function releaseRig(self, actor)
 	table.insert(self.rigs[actor.form], actor.rig)
 end
 
+local function releaseShot(self, shot)
+	local pool = self.roundPool[shot.hostile]
+	if #pool >= 24 then shot.folder:Destroy() return end
+	shot.folder.Parent = nil
+	table.insert(pool, shot)
+end
+
 local function removeActors(self)
 	for _, actor in pairs(self.actors) do releaseRig(self, actor) end
-	for _, shot in pairs(self.shots) do shot.folder:Destroy() end
+	for _, shot in pairs(self.shots) do releaseShot(self, shot) end
 	for _, gun in pairs(self.drops) do gun:Destroy() end
 	table.clear(self.actors)
 	table.clear(self.shots)
@@ -100,6 +107,7 @@ function Presentation.new(level, guiParent, enqueue)
 		hud = Hud.new(level, guiParent, enqueue), audio = Audio.new(folder), rng = Random.new(407),
 		actors = {}, shots = {}, drops = {}, flares = {}, launches = {},
 		rigs = {sidearm = {}, prism = {}},
+		roundPool = {[true] = {}, [false] = {}},
 	}, Presentation)
 	self.debris = Fragments.new(level, fx, self.audio)
 	reset(self)
@@ -267,6 +275,11 @@ local function breakGlass(self, event)
 end
 
 local function newShot(self, hostile)
+	local cached = table.remove(self.roundPool[hostile])
+	if cached then
+		cached.folder.Parent = self.folder
+		return cached
+	end
 	local holder = Instance.new("Folder")
 	holder.Name = if hostile then "IncomingRound" else "Round"
 	holder.Parent = self.folder
@@ -303,7 +316,7 @@ local function newShot(self, hostile)
 	trail.Transparency = if hostile then 0.18 else 0.40
 	local tail = part(holder, "Part", "FineTrace", if hostile then scarlet else ink, Vector3.new(0.045, 0.045, 1))
 	local thread = part(holder, "Part", "Thread", tail.Color, Vector3.new(0.024, 0.024, 1))
-	return { folder = holder, parts = parts, offsets = offsets, frames = frames, tip = tip,
+	return { folder = holder, parts = parts, offsets = offsets, frames = frames, tip = tip, hostile = hostile,
 		trail = trail, tail = tail, thread = thread }
 end
 
@@ -319,6 +332,9 @@ end
 -- end stops at the launch point, even on the first 120 Hz tick.
 local function poseShot(shot, round, actual)
 	local dir = Vector3.new(round.dx, round.dy, round.dz)
+	if round.banked then
+		shot.start, shot.offset = Vector3.new(round.ox, round.oy, round.oz), Vector3.zero
+	end
 	local distance = (actual - shot.start).Magnitude
 	local function point(behind)
 		local d = math.max(0, distance - behind)
@@ -330,11 +346,37 @@ local function poseShot(shot, round, actual)
 	workspace:BulkMoveTo(shot.parts, shot.frames, Enum.BulkMoveMode.FireCFrameChanged)
 	local reach = if round.hostile then 6.5 else 5.75
 	local a, b, c = point(0.21), point(reach * 0.33), point(reach * 0.68)
-	local color = if round.returned then Color3.fromRGB(64, 197, 229) elseif round.hostile then scarlet else ink
+	local color = if round.hostile then scarlet elseif round.gun == "bank" then amber
+		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
 	streak(shot.trail, a, b, 0.095, if round.hostile then 0.15 else 0.33)
 	streak(shot.tail, b, c, 0.048, 0.49)
 	streak(shot.thread, c, point(reach), 0.024, 0.66)
+end
+
+-- Only the reflected leg is drawn. It starts at the crosshair and
+-- terminates at the next surface or the current silhouette of a figure.
+local function bankGuide(self, path)
+	if not path then
+		if self.guide then self.guide.Parent = nil end
+		return
+	end
+	if not self.guide then
+		local group = Instance.new("Folder")
+		group.Name = "Bank guide"
+		self.guide = group
+		self.line = part(group, "Part", "Reflection", amber, Vector3.one)
+		self.corner = part(group, "Part", "Turn", amber, Vector3.one * 0.135)
+		self.endMark = part(group, "Part", "Contact", ink, Vector3.one * 0.16)
+		self.corner.Material, self.endMark.Material = Enum.Material.Neon, Enum.Material.Neon
+	end
+	self.guide.Parent = self.folder
+	local a, b = Vector3.new(path.x, path.y, path.z), Vector3.new(path.ex, path.ey, path.ez)
+	self.line.Color = if path.target then ice else amber
+	self.endMark.Color = self.line.Color
+	self.corner.CFrame = CFrame.new(a) * CFrame.Angles(0.7, 0.7, 0.7)
+	self.endMark.CFrame = CFrame.new(b) * CFrame.Angles(0.7, 0.7, 0.7)
+	streak(self.line, a, b, 0.038, if path.target then 0.08 else 0.38)
 end
 
 -- Light decays in display time. Fragments below it keep the encounter's clock.
@@ -402,12 +444,19 @@ local function fire(self, event)
 	self.shots[event.id] = shot
 	if event.side then return end
 	local split = event.gun == "prism"
-	local edge = if split then ice elseif event.hostile then scarlet else Color3.fromRGB(255, 153, 55)
+	local edge = if event.hostile then scarlet elseif split or event.gun == "pulse" then ice else amber
 	burst(self, muzzle + direction * 0.19, direction, ivory, if event.hostile then 0.84 elseif split then 0.62 else 0.51, 0.058, edge)
 	if not event.hostile then
 		-- Launch the spring from the pose that emitted the light. The hand
 		-- reaches its highest point about 38 ms later on any display.
-		self.kickVelocity = if split then 66 else 48
+		self.kickVelocity = if split then 66 elseif event.gun == "pulse" then 29 else 48
+		if event.gun == "pulse" or event.gun == "bank" then
+			local fast = event.gun == "pulse"
+			self.audio:note("crack", muzzle, if fast then 1.92 else 1.43, 0.49, 0.11, -0.22)
+			self.audio:note("ring", muzzle, if fast then 3.05 else 1.78, 0.16, 0.115, -0.18)
+			self.audio:note("knock", muzzle, 1.28, 0.19, 0.08, -0.18)
+			return
+		end
 	end
 	self.audio:note("crack", muzzle, if event.hostile then 1.25 else 1.47, if event.hostile then 0.50 else 0.64, 0.15, -0.29)
 	self.audio:note("grit", muzzle, 1.49, 0.17, 0.086, -0.18)
@@ -431,6 +480,24 @@ local function process(self, event)
 	local position = Vector3.new(event.x, event.y, event.z)
 	if kind == "fire" then
 		fire(self, event)
+	elseif kind == "pattern" then
+		self.grab = 0.6
+		self.audio:note("ring", position, if event.gun == "bank" then 1.4 elseif event.gun == "prism" then 2 else 2.6, 0.18, 0.13, -0.26)
+	elseif kind == "charged" then
+		self.audio:note("glass", position, 2.82, 0.105, 0.12, -0.42)
+	elseif kind == "streak" then
+		self.audio:note("ring", position, 1.88, 0.3, 0.16, 0.05)
+		self.audio:note("ring", position, 2.82, 0.25, 0.18, 0.09, 0.065)
+	elseif kind == "bank" then
+		burst(self, position, Vector3.new(event.nx, event.ny, event.nz), amber, 0.55, 0.078, ivory)
+		self.audio:note("ring", position, 3.42, 0.40, 0.21, -0.25)
+	elseif kind == "halo" then
+		local back = -Vector3.new(event.dx, event.dy, event.dz)
+		burst(self, position, back, amber, 0.64, 0.08, ivory)
+		impact(self, event, {amber, ivory, amber}, 12)
+		self.audio:note("glass", position, 2.17, 0.47, 0.16, -0.23)
+		self.audio:note("ring", position, 1.94, 0.33, 0.27, -0.46)
+		if not event.hostile then self.hit, self.coolHit = 0.09, true end
 	elseif kind == "clash" then
 		collide(self, event, position)
 	elseif kind == "glass" then
@@ -471,7 +538,7 @@ local function process(self, event)
 		self.audio:note("air", position, 0.86, 0.27, 0.44, -0.45)
 	elseif kind == "return" then
 		local old = self.shots[event.id]
-		if old then old.folder:Destroy() end
+		if old then releaseShot(self, old) end
 		local shot = newShot(self, false)
 		shot.start, shot.offset = position, Vector3.zero
 		self.shots[event.id] = shot
@@ -491,13 +558,13 @@ local function process(self, event)
 	elseif kind == "kill" then
 		shatter(self, event)
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
-		local edge = if event.crossfire then amber elseif event.returned then ice else scarlet
+		local edge = if event.crossfire or event.banked then amber elseif event.returned then ice else scarlet
 		burst(self, position, back, ivory, if event.melee then 0.47 else 0.72, 0.062, edge)
 		if event.crossfire then
 			self.audio:note("ring", position, 1.78, 0.28, 0.23, 0.6)
 		else
-			self.hit, self.stop = 0.15, math.max(self.stop, 0.035)
-			self.coolHit = event.returned == true
+			self.hit, self.stop = 0.15, math.max(self.stop, if self.level.volley and not event.banked then 0.022 else 0.035)
+			self.coolHit = event.returned == true or event.banked == true
 			self.flash = math.max(self.flash, 0.10)
 		end
 		self.audio:note("knock", position, 1.65, 0.47, 0.095, -0.4)
@@ -568,12 +635,12 @@ local function syncScene(self, sim)
 		local shuffle = if enemy.shuffle == 0 then 0 else blend(enemy.lastShuffle, enemy.shuffle)
 		local yaw = blend(enemy.lastYaw, enemy.yaw)
 		if actor.x ~= x or actor.z ~= z or actor.yaw ~= yaw or actor.stride ~= stride or actor.motion ~= motion
-			or actor.shuffle ~= shuffle
+			or actor.shuffle ~= shuffle or actor.halo ~= enemy.halo
 			or actor.windup ~= enemy.windup or actor.stagger ~= enemy.stagger or actor.gun ~= enemy.gun
 			or actor.recoil ~= enemy.recoil or actor.aimPitch ~= enemy.aimPitch then
 			actor.rig:pose(x, z, yaw, stride, enemy.windup, enemy.stagger, enemy.gun,
-				enemy.recoil, enemy.aimPitch, motion, false, shuffle)
-			actor.shuffle = shuffle
+				enemy.recoil, enemy.aimPitch, motion, false, shuffle, enemy.halo)
+			actor.shuffle, actor.halo = shuffle, enemy.halo
 			actor.x, actor.z, actor.yaw, actor.stride, actor.motion = x, z, yaw, stride, motion
 			actor.windup, actor.stagger, actor.gun = enemy.windup, enemy.stagger, enemy.gun
 			actor.recoil, actor.aimPitch = enemy.recoil, enemy.aimPitch
@@ -603,7 +670,7 @@ local function syncScene(self, sim)
 		gun:PivotTo(frame)
 	end
 	for id, shot in pairs(self.shots) do
-		if not sim.shots[id] then shot.folder:Destroy() self.shots[id] = nil end
+		if not sim.shots[id] then releaseShot(self, shot) self.shots[id] = nil end
 	end
 	for id, round in pairs(sim.shots) do
 		local shot = self.shots[id]
@@ -746,9 +813,10 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 	end
 	local hands = gripView * sway
-	self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift)
+	self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift, sim.ammo == 0)
 	self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
 	local aim = { x = dir.X, y = dir.Y, z = dir.Z }
+	bankGuide(self, if playing and sim.weapon == "bank" then sim:bankPath(aim) else nil)
 	local target = if playing then sim:grabTarget(aim) else nil
 	local counter = playing and sim:returnTarget(aim)
 	local strike = playing and sim.weapon == "fists" and sim.recovery == 0 and sim:strikeTarget(aim)
@@ -757,6 +825,10 @@ end
 
 function Presentation:destroy()
 	removeActors(self)
+	if self.guide then self.guide:Destroy() end
+	for _, pool in self.roundPool do
+		for _, shot in pool do shot.folder:Destroy() end
+	end
 	for _, pool in self.rigs do
 		for _, rig in pool do rig:destroy() end
 	end

@@ -39,11 +39,11 @@ local loom = {
 }
 
 local contracts = {
-	relay = {name = "Relay", hint = "Carry your remaining charges through the doors."},
-	rush = {name = "Rush", hint = "One distant figure. The rest close in."},
+	relay = {name = "Relay", hint = "Switch patterns to keep a shot chain alive."},
+	rush = {name = "Tempo", hint = "Red volleys arrive more often. Shoot them out."},
 	glass = {name = "Glass", hint = "Extra panes divide the floor. Break through."},
 	split = {name = "Prisms", hint = "Every ranged attack splits into three."},
-	dry = {name = "One shot", hint = "Each pickup has one charge. Throw the empty shell."},
+	dry = {name = "Halo", hint = "Break every halo or bypass it with a bank shot."},
 	swift = {name = "Overlap", hint = "The next wave arrives before the last figure falls."},
 }
 
@@ -72,7 +72,7 @@ end
 -- A chapter ticket contains the first room, rule, layout seed and perk.
 -- It is a route shortcut, never a claim on a score or a saved inventory.
 local names = {"relay", "rush", "glass", "dry", "split", "swift"}
-local plates = {"Two Folds per room", "Longer chains", "Grab 50% farther", "Full catches"}
+local plates = {"Two Folds per room", "Longer chains", "12 energy cells", "Kills restore energy"}
 local function checkDigit(value)
 	local sum = 0
 	for i = 1, 9 do
@@ -161,6 +161,42 @@ local function gates(self, levels, level, roll)
 	return pair
 end
 
+-- Keep each opening readable. One in three waves has a single runner.
+-- Later slots fire on staggered beats. A bright halo takes one extra hit.
+local function volley(wave, phase, rule, number)
+	for j, e in wave do
+		local runner = j == #wave and #wave >= 3 and (phase + number) % 3 == 0 and rule ~= "split"
+		if runner then
+			e.gun = "fists"
+		elseif rule == "split" or e.gun == "prism" then
+			e.gun = "prism"
+		else
+			e.gun = "pistol"
+		end
+		e.halo = rule == "dry" or (not runner and (j + phase + number) % 3 == 0)
+		e.ammo = nil
+	end
+	return wave
+end
+
+local prompts = {
+	"Hold fire. Hit glowing halos twice.",
+	"Shoot a red shot to refill your energy.",
+	"Switch to Prism to catch several red shots.",
+	"Use Bank to rebound around the ring.",
+	"Jump and shoot while the room hangs still.",
+}
+
+function Shift.practice(source, index)
+	local level = table.clone(source)
+	level.volley, level.prompt = true, prompts[index]
+	level.waves, level.drops = {}, {}
+	for i, wave in source.waves do
+		level.waves[i] = volley(copy(wave, 1), i, "relay", index)
+	end
+	return level
+end
+
 local function waves(source, sign, roll, ticket, number)
 	local result = {}
 	local closer = number % Shift.chapter == 0
@@ -172,28 +208,17 @@ local function waves(source, sign, roll, ticket, number)
 		-- Hand-authored entrances stay clear of cover. The role that
 		-- takes each entrance changes independently from the geometry.
 		local offset = if i == 1 and number == 1 then 0 else roll(#wave) - 1
-		local armed = 0
 		for j, e in wave do
 			local gun = source.waves[order[i]][(j + offset - 1) % #wave + 1].gun or "fists"
-			if ticket.rule == "rush" and gun ~= "fists" and armed > 0 then gun = "fists" end
-			if gun ~= "fists" then
-				armed += 1
-				if ticket.rule == "split" then gun = "prism" end
-				if number >= 11 and gun == "pistol" and roll(3) == 1 then gun = "prism" end
-			end
+			if number >= 11 and gun == "pistol" and roll(3) == 1 then gun = "prism" end
 			e.gun = gun
-			e.ammo = if ticket.rule == "dry" and gun ~= "fists" then 1 else nil
 		end
-		result[i] = wave
+		result[i] = volley(wave, i, ticket.rule, number)
 	end
 	if closer then
-		-- A reverse entrance with a new lead role forms the coda.
 		local coda = copy(source.waves[1], sign)
-		for j, e in coda do
-			e.gun = if j == #coda then "prism" else "fists"
-			e.ammo = if ticket.rule == "dry" and e.gun ~= "fists" then 1 else nil
-		end
-		table.insert(result, coda)
+		coda[1].gun = "prism"
+		table.insert(result, volley(coda, 4, ticket.rule, number))
 	end
 	return result
 end
@@ -207,16 +232,14 @@ function Shift:build(levels)
 	level.spawn = {x = source.spawn.x * sign, z = source.spawn.z, yaw = source.spawn.yaw * sign}
 	level.walls = copy(source.walls, sign)
 	level.panes = copy(source.panes, sign)
-	level.drops = copy(source.drops, sign)
+	level.drops = {}
+	level.volley, level.tempo = true, ticket.rule == "rush"
 	level.waves = waves(source, sign, roll, ticket, self.number)
 	level.gates = gates(self, levels, level, roll)
 	level.night, level.risk, level.overlap = self.number, ticket.risk, ticket.rule == "swift"
 	level.contract, level.prompt = contracts[ticket.rule].name, contracts[ticket.rule].hint
 	level.gear, level.plate = self.gear, self.plate
-	if ticket.rule == "dry" then
-		for _, item in level.drops do item.ammo = 1 end
-		if level.gear then level.gear = {gun = self.gear.gun, ammo = 1} end
-	elseif ticket.rule == "glass" then
+	if ticket.rule == "glass" then
 		for _, side in {-1, 1} do
 			table.insert(level.panes, {x = side * 4.2, z = level.bounds.minZ + 4.7, w = 8.4, d = 0.08, h = 4.6})
 		end
@@ -238,8 +261,8 @@ function Shift:build(levels)
 	return level
 end
 
-local awards = { BREAK = 100, STRIKE = 125, RETURN = 160, CLASH = 150, DISARM = 75,
-	CROSS = 180, CATCH = 75, VAULT = 100, DUCK = 100, SEAL = 300, REFLECT = 175 }
+local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65,
+	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300 }
 function Shift:resetRoom()
 	self.window = if self.plate == 2 then 2.8 else Shift.window
 	self.points, self.multiplier, self.chainTime, self.last = 0, 1, -10, nil
@@ -249,12 +272,12 @@ end
 local function kind(e)
 	if e.kind == "kill" then
 		if e.crossfire then return "CROSS" end
-		if e.returned then return "REFLECT" end
-		return if e.melee then "STRIKE" else "BREAK"
-	elseif e.kind == "return" then return "RETURN"
+		if e.banked then return "BANK" end
+		if e.gun == "prism" then return "PRISM" end
+		return if e.gun then "PULSE" else "BREAK"
+	elseif e.kind == "halo" and not e.hostile then return "HALO"
+	elseif e.kind == "streak" then return "STREAK"
 	elseif e.kind == "clash" then return "CLASH"
-	elseif e.kind == "stagger" and e.disarmed then return "DISARM"
-	elseif e.kind == "grab" and e.caught then return "CATCH"
 	elseif e.kind == "seal" then return "SEAL"
 	elseif e.kind == "whizz" and e.underfoot then return "VAULT"
 	elseif e.kind == "whizz" and e.overhead then return "DUCK" end
@@ -267,7 +290,9 @@ function Shift:record(events)
 		local action = kind(e)
 		if action then
 			if e.time - self.chainTime > self.window then self.multiplier = 1
-			elseif action ~= self.last then self.multiplier = math.min(5, self.multiplier + 1) end
+			elseif action ~= self.last or (e.kind == "kill" and e.gun and not e.crossfire) then
+				self.multiplier = math.min(5, self.multiplier + 1)
+			end
 			self.last, self.chainTime = action, e.time
 			self.high = math.max(self.high, self.multiplier)
 			self.lastGain = awards[action] * self.multiplier * (if self.ticket.risk then 2 else 1)
@@ -297,7 +322,7 @@ function Shift:bank(sim)
 			table.insert(self.options, table.remove(pool, roll(#pool)))
 		end
 	end
-	self.gear = if sim.ammo > 0 then {gun = sim.weapon, ammo = sim.ammo} else nil
+	self.gear = if sim.weapon then {gun = sim.weapon} else nil
 end
 
 function Shift:advance()

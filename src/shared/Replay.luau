@@ -25,9 +25,11 @@ local function copyActors(actors, previous, kind)
 			actor.stride, actor.yaw, actor.gun = a.stride, a.yaw, a.gun
 			actor.windup, actor.stagger, actor.recoil = a.windup, a.stagger, a.recoil
 			actor.aimPitch, actor.motion, actor.shuffle = a.aimPitch, a.motion, a.shuffle
+			actor.halo = a.halo
 		elseif kind == "shots" then
 			actor.hostile, actor.dx, actor.dy, actor.dz = a.hostile, a.dx, a.dy, a.dz
 			actor.ox, actor.oy, actor.oz, actor.returned = a.ox, a.oy, a.oz, a.returned
+			actor.gun, actor.banked = a.gun, a.banked
 		else
 			actor.gun, actor.spin, actor.thrown, actor.moving = a.gun, a.spin, a.thrown, a.moving
 		end
@@ -88,7 +90,7 @@ end
 
 -- Index the retained section only. A three-way hit from a single spread
 -- gets one stop on the timeline, even if it crosses a recording boundary.
-local marked = { kill = true, clash = true, ["return"] = true, dead = true, fold = true }
+local marked = { kill = true, clash = true, ["return"] = true, dead = true, fold = true, bank = true, halo = true }
 function Replay:begin(window)
 	self.startTime = if window then math.max(0, self.duration - window) else 0
 	self.marks, self.selected = {}, nil
@@ -151,6 +153,13 @@ local function interpolateActors(before, after, t, keys)
 		end
 		local actor = table.clone(a)
 		if b then
+			if b.banked and not a.banked then
+				-- Follow the incoming segment to the contact point before
+				-- changing direction on the frame that contains the flash.
+				actor.x, actor.y, actor.z = interpolate(a.x, b.ox, t), interpolate(a.y, b.oy, t), interpolate(a.z, b.oz, t)
+				actors[id] = actor
+				continue
+			end
 			for _, key in keys do
 				-- A release or hit takes effect on the event's frame.
 				if (key == "windup" and b[key] < a[key]) or (key == "shuffle" and b[key] == 0) or

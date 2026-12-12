@@ -80,7 +80,7 @@ end)
 
 local active, keys, pad, mouse = device.Keyboard, {}, {}, V2.zero
 local input = { TouchEnabled = false }
-for _, name in {"InputBegan", "LastInputTypeChanged", "WindowFocusReleased", "WindowFocused", "TouchEnded", "TouchMoved"} do
+for _, name in {"InputBegan", "InputEnded", "LastInputTypeChanged", "WindowFocusReleased", "WindowFocused", "TouchEnded", "TouchMoved"} do
 	input[name] = signal()
 end
 function input:GetLastInputType() return active end
@@ -151,6 +151,68 @@ loadModule(scripts.Main)
 director.new = createSession
 tick()
 assert(hud("Cover").Visible)
+-- Pulse is the default. Only a press made after entering may latch fire.
+assert(session.level.volley and hud("style").Text:find("PULSE"))
+switch(device.MouseButton1)
+press(nil)
+tick(12)
+assert(session.sim.shotsFired == 0 and hud("Held").Text == "PULSE")
+press(nil)
+tick(24)
+local firstBurst = session.sim.shotsFired
+assert(firstBurst >= 3 and session.sim.halos == 1 and session.sim.kills == 1)
+input.InputEnded:fire({UserInputType = active})
+tick(61)
+assert(session.sim.shotsFired == firstBurst and session.sim.ammo == 8)
+switch(device.Keyboard)
+press(key.Q)
+tick()
+assert(hud("Held").Text == "BANK" and workspace.AnteMotumScene:FindFirstChild("Bank guide"))
+press(key.E)
+tick()
+assert(hud("Held").Text == "PRISM" and not workspace.AnteMotumScene:FindFirstChild("Bank guide"))
+switch(device.Gamepad1)
+press(key.ButtonR2)
+tick(25)
+local fans = session.sim.shotsFired
+assert(fans == firstBurst + 2)
+input.InputEnded:fire({UserInputType = active, KeyCode = key.ButtonR2})
+tick(25)
+assert(session.sim.shotsFired == fans)
+press(key.ButtonL2)
+tick()
+assert(session.sim.weapon == "bank")
+press(key.ButtonY)
+tick()
+switch(device.Touch)
+tick()
+local buttons = gui.AnteMotumControls.TouchControls
+assert(buttons.primary.Text == "FIRE" and buttons.grab.Text == "PRISM" and buttons.throw.Text == "BANK")
+local finger = {UserInputType = active}
+signalFor(buttons.primary):fire(finger)
+tick(23)
+input.TouchEnded:fire(finger)
+local burst = session.sim.shotsFired
+tick(25)
+assert(burst >= 3 and session.sim.shotsFired == burst)
+signalFor(buttons.throw):fire({UserInputType = active})
+tick()
+assert(session.sim.weapon == "bank")
+signalFor(buttons.primary):fire(finger)
+tick(2)
+input.WindowFocusReleased:fire()
+local before = session.sim.shotsFired
+tick(12)
+input.WindowFocused:fire()
+tick(30)
+assert(session.sim.shotsFired == before)
+switch(device.Keyboard)
+press(key.M)
+tick()
+press(key.Z)
+tick()
+assert(session.classic and hud("style").Text:find("CLASSIC"))
+print("Pulse hold and release, pattern selection, guide, recharge and focus loss verified on the packed client")
 tap("right")
 assert(hud("Type").Room.Text == "ROLLER ROOM")
 tap("left")
@@ -535,7 +597,8 @@ print("Touch and gamepad replay, pause, audio resume, quarter speed, impact step
 -- Use eight keyboard directions, mouse deltas and real hit pauses. The
 -- continuous stick input used in the simulation can miss snags on cover.
 local pilot = require("../support/Pilot")
-local function keyboardFrame(x, z, yaw, actions)
+local mouseHeld = false
+local function keyboardFrame(x, z, yaw, actions, held)
 	local a, b = math.sin(yaw), math.cos(yaw)
 	local dx, dz = x * b + z * a, -x * a + z * b
 	local threshold = math.sin(math.pi / 8)
@@ -547,8 +610,15 @@ local function keyboardFrame(x, z, yaw, actions)
 		if action == "grab" then press(key.E)
 		elseif action == "jump" then press(key.LeftShift)
 		elseif action == "throw" then press(key.Q)
-		elseif action == "primary" then switch(device.MouseButton1) press(nil) end
+		elseif action == "primary" and not held then switch(device.MouseButton1) press(nil) end
 	end
+	if held and not mouseHeld then
+		switch(device.MouseButton1)
+		press(nil)
+	elseif mouseHeld and not held then
+		input.InputEnded:fire({UserInputType = device.MouseButton1})
+	end
+	mouseHeld = held
 	tick()
 end
 camera.ViewportSize = V2.new(1366, 768)

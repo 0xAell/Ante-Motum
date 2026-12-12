@@ -10,7 +10,7 @@ return function(run, frame, hz, curve, door)
 		local x, z = unit(target.x - sim.x, target.z - sim.z)
 		return math.atan2(x, -z)
 	end
-	if frame == 0 then return 0, 0, aim(level.drops[1]), {"grab"} end
+	if frame == 0 and not level.volley then return 0, 0, aim(level.drops[1]), {"grab"} end
 	local target = if level.gates then level.gates[door or 1] else level.exit
 	if level.gates and sim.phase == "exit" and sim.z < level.bounds.minZ + 4.6 then
 		local dx = target.x - sim.x
@@ -33,7 +33,9 @@ return function(run, frame, hz, curve, door)
 	if next(sim.enemies) then
 		local strafe = if distanceSquared < 25 then 0 else math.sin((frame - 1) / hz * 2 + curve) * 1.15
 		x, z = unit(x + z * strafe, z - x * strafe)
-		if sim.weapon ~= "fists" then
+		if level.volley then
+			if frame == 1 then actions = {"primary"} end
+		elseif sim.weapon ~= "fists" then
 			if sim.shotsFired == 0 then
 				actions = { "primary" }
 			elseif sim.kills >= 1 or sim.worldTime > 0.35 then
@@ -61,5 +63,5 @@ return function(run, frame, hz, curve, door)
 			end
 		end
 	end
-	return x, z, yaw, actions
+	return x, z, yaw, actions, level.volley and next(sim.enemies) ~= nil
 end

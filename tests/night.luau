@@ -73,17 +73,14 @@ end
 
 do
 	local map = lane()
-	map.drops = {{x = 0, z = -8, gun = "prism", ammo = 1}}
-	assert(not Combat.new(map):act("grab", ahead))
-	map.plate = 3
-	assert(Combat.new(map):act("grab", ahead))
-	map.plate, map.drops = 4, {}
-	for _, ammo in {0, 1} do
-		map.waves = {{{x = 0, z = -3, gun = "pistol", ammo = ammo}}}
-		local sim = Combat.new(map)
-		assert(sim:act("primary", ahead) and sim:act("grab", ahead))
-		assert(sim.ammo == (if ammo > 0 then 4 else 0))
-	end
+	map.volley, map.plate = true, 3
+	assert(Combat.new(map).ammo == 12)
+	map.plate = 4
+	map.waves = {{{x = 0, z = -3, gun = "pistol"}}}
+	local sim = Combat.new(map)
+	assert(sim:act("primary", ahead) and sim.ammo == 7)
+	S.run(sim, 0.1, flow)
+	assert(sim.kills == 1 and sim.ammo == 8 and sim.refill == 0)
 end
 
 do
@@ -103,8 +100,9 @@ do
 	assert(run.points == 0)
 	run:record({{kind = "kill", time = 0}, {kind = "kill", time = 0.2}})
 	assert(run.points == 200 and run.multiplier == 1)
-	run:record({{kind = "grab", caught = true, time = 1}, {kind = "kill", melee = true, time = 2},
-		{kind = "clash", time = 3}, {kind = "return", time = 4}, {kind = "seal", time = 5}})
+	run:record({{kind = "kill", gun = "pulse", time = 1}, {kind = "kill", gun = "pulse", time = 2}})
+	assert(run.multiplier == 3)
+	run:record({{kind = "clash", time = 3}, {kind = "kill", gun = "bank", banked = true, time = 4}, {kind = "seal", time = 5}})
 	assert(run.multiplier == 5 and run.lastGain == 1500)
 	run:record({{kind = "kill", time = 7}})
 	assert(run.multiplier == 1 and run.high == 5)
@@ -126,7 +124,8 @@ for count = 2, 3 do
 		assert(run.chapterSeals == math.min(room, count))
 		if room < Night.chapter then
 			run:advance()
-			assert(run.gear.gun == "prism" and run.gear.ammo == 2)
+			local nextRoom = Combat.new(run:build(Levels))
+			assert(nextRoom.weapon == "prism" and nextRoom.ammo == nextRoom.capacity)
 		end
 	end
 	assert(#run.options == count)

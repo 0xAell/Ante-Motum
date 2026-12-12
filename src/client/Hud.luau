@@ -79,6 +79,8 @@ local function menu(self, gui, enqueue)
 		table.insert(self.blades, blade)
 	end
 	self.edition = label(typeArea, "Edition", 73, 0, 333, 32, 17, mono, muted)
+	self.style = action(typeArea, enqueue, "style", 280, -1, 124, 36, cyan, 13)
+	self.style.TextColor3 = ink
 	self.first = label(typeArea, "FirstLine", -5, 49, 417, 100, 100, display, stock)
 	self.second = label(typeArea, "SecondLine", -5, 138, 423, 100, 100, display, stock)
 	self.description = label(typeArea, "Prompt", 0, 251, 409, 52, 20, Enum.Font.GothamMedium, stock)
@@ -158,7 +160,7 @@ local function showFilm(self, size, device, run)
 		for _, pip in self.cuts do pip:Destroy() end
 		table.clear(self.cuts)
 		for _, cut in tape.marks do
-			local color = if cut.crossfire then amber
+			local color = if cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
 				elseif cut.kind == "clash" or cut.kind == "return" or cut.kind == "fold" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
 			local fraction = (cut.time - tape.startTime) / length
@@ -274,7 +276,7 @@ local function showNight(self, size, run, device)
 	local fold = sim:foldAction()
 	self.fold.Text = key .. (fold or "") .. (if fold == "MARK" then "  " .. sim.folds else "")
 	self.fold.TextColor3 = if fold == "BLOCKED" then amber elseif fold == "LAND" then muted else cyan
-	self.fold.Position = if touch then UDim2.new(1, -148, 1, -258)
+	self.fold.Position = if touch then UDim2.new(1, -148, 1, -276)
 		else UDim2.new(0, 20, 1, -116)
 	if sim.phase ~= "exit" then return end
 	local landscape = touch and size.Y < 600
@@ -313,8 +315,25 @@ function Hud.new(level, guiParent, enqueue)
 	self.ammo.AnchorPoint = Vector2.new(1, 1)
 	self.weapon = label(self.ammo, "Held", 10, 0, 70, 32, 14, mono, stock)
 	self.pips = {}
-	for i = 1, 4 do
-		table.insert(self.pips, mark(self.ammo, "Charge", stock, 72 + i * 8, 16, 4, 12, 12))
+	if level.volley then
+		self.ammo.Size = at(166, 54)
+		self.weapon.Size = at(74, 28)
+		self.count = label(self.ammo, "Cells", 80, 0, 76, 28, 14, mono, cyan)
+		self.streak = {}
+		for i = 1, 4 do
+			self.streak[i] = mark(self.ammo, "Streak", muted, 68 + i * 6, 14, 3, 9, 0)
+		end
+		self.count.TextXAlignment = Enum.TextXAlignment.Right
+		self.charge = box(self.ammo, "Charge time", cyan, at(0, 51), at(0, 3))
+		local cells = if level.plate == 3 then 12 else 8
+		for i = 1, cells do
+			local span = 144 / cells
+			self.pips[i] = mark(self.ammo, "Cell", cyan, 11 + (i - 0.5) * span, 36, span - 4, 12, 12)
+		end
+	else
+		for i = 1, 4 do
+			table.insert(self.pips, mark(self.ammo, "Charge", stock, 72 + i * 8, 16, 4, 12, 12))
+		end
 	end
 	self.lesson = box(gui, "Instruction", ink, UDim2.new(0.5, 0, 1, -26), at(450, 58), 0.1)
 	self.lesson.AnchorPoint = Vector2.new(0.5, 1)
@@ -381,6 +400,10 @@ local function showMenu(self, size, run, device)
 	end
 	local gamepad = device == "gamepad"
 	local trigger = if gamepad then "RT    " else ""
+	self.style.Visible = title and run.night ~= nil and run.codeInput == nil
+	self.style.Text = (if gamepad then "L3   " elseif device == "touch" then "↔   " else "Z   ")
+		.. (if run.classic then "CLASSIC" else "PULSE")
+	self.style.BackgroundColor3 = if run.classic then muted else cyan
 	self.keypad.Visible = run.codeInput ~= nil
 	if self.keypad.Visible then
 		self.explain.Text = if run.invalid then "Check the ten digits and try again."
@@ -422,14 +445,14 @@ local function showMenu(self, size, run, device)
 		local nightKey = if gamepad then "D-PAD ↑    " elseif device == "touch" then "" else "N    "
 		self.night.Text = nightKey .. (if run.savedShift then string.format("RESUME   /   ROOM %02d",
 			run.savedShift.number + (if run.savedShift.done then 1 else 0)) else "NIGHT SHIFT    /    ENDLESS")
-		self.edition.Text = "ROOM  " .. serial .. (if best then string.format("    BEST  %.2fs", best) else "")
+		self.edition.Text = if best then string.format("%02d    BEST %.2fs", run.index, best) else "ROOM  " .. serial
 		if run.savedShift and run.savedShift.code then
-			self.edition.Text = "CHAPTER CODE    " .. (run.savedShift:nextCode() or run.savedShift.code)
+			self.edition.Text = "CODE   " .. (run.savedShift:nextCode() or run.savedShift.code)
 		end
 		self.first.Text, self.second.Text = "ANTE", "MOTUM"
-		self.description.Text = "Move to run the clock. Stop to aim."
+		self.description.Text = if run.classic then "Move to run the clock. Stop to aim." else "Hold to fire. Stop to aim."
 		self.roomName.Text = string.upper(run.level.title)
-		self.enter.Text = trigger .. "ENTER ROOM"
+		self.enter.Text = trigger .. (if run.classic then "ENTER ROOM" else "ENTER   /   PULSE")
 	elseif dead then
 		self.edition.Text = string.upper(run.level.title) .. string.format("   /   TAKE %02d", run.attempts)
 		self.first.Text, self.second.Text = "TAKE", "LOST"
@@ -455,8 +478,10 @@ local function showMenu(self, size, run, device)
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
 		self.first.Text, self.second.Text = "ROOM", "CLEAR"
-		self.description.Text = string.format("%.2fs    /    Best %.2fs\n%d shattered   /   %d returned   /   %d blocked",
-			run.sim.worldTime, run.best[run.index], run.sim.kills, run.sim.returns, run.sim.clashes)
+		local report = if run.level.volley then string.format("%d shots    /    %d streak    /    %d banks",
+			run.sim.shotsFired, run.sim.precision.best, run.sim.banks)
+			else string.format("%d shattered   /   %d returned   /   %d blocked", run.sim.kills, run.sim.returns, run.sim.clashes)
+		self.description.Text = string.format("%.2fs    /    Best %.2fs\n%s", run.sim.worldTime, run.best[run.index], report)
 		self.enter.Text = trigger .. (if run.index == #run.levels then "FINISH" else "NEXT ROOM")
 	end
 end
@@ -500,6 +525,13 @@ local function hintText(sim, device, target, counter, strike)
 		return if touch then "HOLD FLOW TO LAND" elseif gamepad then "HOLD A TO LAND" else "HOLD SPACE TO LAND"
 	end
 	if sim.phase == "exit" then return if sim.level.gates then "WALK INTO A DOOR" else "REACH THE EXIT" end
+	if sim.level.volley then
+		if sim.arrivals and sim.clock == 0 then
+			return if touch then "HOLD FLOW TO ADVANCE" elseif gamepad then "HOLD A TO ADVANCE" else "HOLD SPACE TO ADVANCE"
+		end
+		if sim.ammo == 0 then return "RECHARGING" end
+		return ""
+	end
 	if strike and strike.gun ~= "fists" then
 		return if touch then "ATTACK TO DISARM" elseif gamepad then "RT  DISARM" else "CLICK  DISARM"
 	end
@@ -518,11 +550,17 @@ local function hintText(sim, device, target, counter, strike)
 end
 
 local function tutorial(run, device)
-	if run.shift then
-		local key = if device == "touch" then "Mark" elseif device == "gamepad" then "D-pad down" else "F"
+	if run.level.volley then
+		local keys = if device == "gamepad" then "Hold RT   /   X Prism   /   LT Bank"
+			elseif device == "touch" then "Hold Fire. Tap Prism or Bank to switch."
+			else "Hold click   /   E Prism   /   Q Bank"
+		if not run.shift then return run.level.prompt .. "\n" .. keys end
 		if run.shift.number == 1 then
-			return key .. " sets a mark. Press again to fold back.\nJump to the gold seal for an extra Fold."
+			local fold = if device == "touch" then "Mark" elseif device == "gamepad" then "D-pad down" else "F"
+			return keys .. "\n" .. fold .. " to Fold. Jump for the gold seal."
 		end
+	end
+	if run.shift then
 		if run.shift.number % 5 == 2 then
 			return run.level.prompt .. "\n3 seals unlock a third perk choice."
 		end
@@ -570,9 +608,24 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.clock.Size = UDim2.new(sim.clock, 0, 0, 2)
 	self.ammo.Position = UDim2.new(1, -21, 1, if touch then -177 else -21)
 	self.weapon.Text = string.upper(sim.weapon)
-	for i, pip in self.pips do
-		pip.Visible = sim.weapon ~= "prism" or i <= 2
-		pip.BackgroundColor3 = if i > sim.ammo then Color3.fromRGB(82, 84, 90) elseif sim.weapon == "prism" then cyan else stock
+	if self.count then
+		local color = if sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
+		local p = sim.precision
+		local streak = if p.flash > 0 then 4 else p.streak % 4
+		for i, bar in self.streak do
+			bar.BackgroundColor3 = if i <= streak then amber else Color3.fromRGB(73, 82, 88)
+		end
+		self.count.Text = if p.flash > 0 then "REFILL" else string.format("%02d/%02d", sim.ammo, sim.capacity)
+		self.charge.BackgroundColor3, self.count.TextColor3 = color, color
+		self.charge.Size = UDim2.new(if sim.refill > 0 then 1 - sim.refill / sim.refillLength else 0, 0, 0, 3)
+		for i, pip in self.pips do
+			pip.BackgroundColor3 = if i <= sim.ammo then color else Color3.fromRGB(71, 78, 84)
+		end
+	else
+		for i, pip in self.pips do
+			pip.Visible = sim.weapon ~= "prism" or i <= 2
+			pip.BackgroundColor3 = if i > sim.ammo then Color3.fromRGB(82, 84, 90) elseif sim.weapon == "prism" then cyan else stock
+		end
 	end
 	self.hit.Visible = hit > 0
 	if self.hit.Visible then
@@ -624,7 +677,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	if run.shift and not touch and size.X >= 720 then width = math.min(width, size.X - 448) end
 	if sim.kills == 0 and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
 		self.lesson.Visible = true
-		local y = if stacked then -268 elseif run.shift and not touch and size.X < 720 then -126 else -26
+		local y = if stacked then -287 elseif run.shift and not touch and size.X < 720 then -126 else -26
 		self.lesson.Position = UDim2.new(0.5, offset, 1, y)
 		self.lesson.Size = at(width, 62)
 		self.help.Size = at(width - 16, 62)

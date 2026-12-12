@@ -16,6 +16,7 @@ local buttons = {
 	[Enum.KeyCode.M] = "menu", [Enum.KeyCode.ButtonB] = "menu",
 	[Enum.KeyCode.N] = "night", [Enum.KeyCode.DPadUp] = "night",
 	[Enum.KeyCode.F] = "fold", [Enum.KeyCode.DPadDown] = "fold",
+	[Enum.KeyCode.Z] = "style", [Enum.KeyCode.ButtonL3] = "style",
 	[Enum.KeyCode.Backspace] = "erase", [Enum.KeyCode.Return] = "load",
 }
 for i, key in {"Zero", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"} do
@@ -51,6 +52,7 @@ local function disc(parent, name, text, size, position, interactive)
 end
 
 local function clearTouches(self)
+	self.trigger = nil
 	self.moveTouch, self.lookTouch, self.flowTouch, self.lowTouch = nil, nil, nil, nil
 	self.stick, self.aimDelta = Vector2.zero, Vector2.zero
 	self.knob.Position = UDim2.fromScale(0.5, 0.5)
@@ -88,7 +90,11 @@ function Controls.new(guiParent, onAction)
 		local button = disc(layout, spec[1], spec[2], spec[3], UDim2.new(1, spec[4], 1, spec[5]), true)
 		bind(button.InputBegan, function(input)
 			if input.UserInputType ~= Enum.UserInputType.Touch or not self:available() then return end
-			if spec[1] == "flow" then self.flowTouch = input
+			if spec[1] == "primary" then
+				if self.trigger then return end
+				self.trigger = input
+				onAction("primary")
+			elseif spec[1] == "flow" then self.flowTouch = input
 			elseif spec[1] == "duck" then self.lowTouch = input
 			else onAction(spec[1]) end
 		end)
@@ -99,6 +105,7 @@ function Controls.new(guiParent, onAction)
 	end
 	bind(Input.LastInputTypeChanged, function(kind)
 		local device = deviceFor(kind, self.device)
+		if self.device ~= device then self.trigger = nil end
 		if self.device == "touch" and device ~= "touch" then clearTouches(self) end
 		self.device = device
 	end)
@@ -124,11 +131,21 @@ function Controls.new(guiParent, onAction)
 				self.lookTouch, self.lastLook = input, pos
 			end
 		elseif kind == Enum.UserInputType.MouseButton1 then
+			if self.captured then self.trigger = input end
 			onAction("primary")
 		elseif kind == Enum.UserInputType.MouseButton2 then
 			onAction("throw")
 		elseif buttons[input.KeyCode] then
+			if self.captured and input.KeyCode == Enum.KeyCode.ButtonR2 then self.trigger = input end
 			onAction(buttons[input.KeyCode])
+		end
+	end)
+	bind(Input.InputEnded, function(input)
+		local held = self.trigger
+		if not held then return end
+		if held == input or (held.UserInputType == input.UserInputType
+			and (input.UserInputType == Enum.UserInputType.MouseButton1 or input.KeyCode == Enum.KeyCode.ButtonR2)) then
+			self.trigger = nil
 		end
 	end)
 	bind(Input.TouchMoved, function(input)
@@ -144,6 +161,7 @@ function Controls.new(guiParent, onAction)
 		end
 	end)
 	bind(Input.TouchEnded, function(input)
+		if input == self.trigger then self.trigger = nil end
 		if input == self.flowTouch then
 			self.flowTouch = nil
 		elseif input == self.lowTouch then
@@ -191,8 +209,14 @@ function Controls:setActive(active)
 	Input.MouseIconEnabled = false
 end
 
-function Controls:sample(dt, active)
+function Controls:sample(dt, active, volley)
 	self:setActive(active)
+	if self.volley ~= volley then
+		self.volley = volley
+		self.layout.primary.Text = if volley then "FIRE" else "ATTACK"
+		self.layout.grab.Text = if volley then "PRISM" else "GRAB"
+		self.layout.throw.Text = if volley then "BANK" else "THROW"
+	end
 	if not self.captured then return Vector2.zero, Vector2.zero, false, false end
 	if self.device == "touch" then
 		local look = self.aimDelta * 0.0048
