@@ -7,36 +7,9 @@ local forward = {x = 0, y = 0, z = -1}
 local east = {x = 1, y = 0, z = 0}
 local west = {x = -1, y = 0, z = 0}
 
-local function level()
-	return {
-		spawn = {x = 0, z = 0, yaw = 0},
-		bounds = {minX = -50, maxX = 50, minZ = -50, maxZ = 50},
-		walls = {}, drops = {}, waves = {}, exit = {x = 45, z = -45},
-	}
-end
-
-type Simulation = typeof(Combat.new(level()))
-local function run(sim: Simulation, seconds: number, move: {x: number, z: number}, fps: number?)
-	fps = fps or 60
-	for _ = 1, math.round(seconds * fps) do sim:advance(1 / fps, move) end
-end
-
-local function close(actual: number, expected: number, tolerance: number?)
-	assert(math.abs(actual - expected) <= (tolerance or 1e-6), `expected {expected}, got {actual}`)
-end
-
-local function only<T>(collection: {[number]: T}): T
-	local key, item = next(collection)
-	assert(item and next(collection, key) == nil, "expected exactly one item")
-	return item
-end
-
-local function has(events, kind)
-	for _, e in events do
-		if e.kind == kind then return true end
-	end
-	return false
-end
+local Scenario = require("./support/Scenario")
+local level, run, close = Scenario.level, Scenario.run, Scenario.close
+local only, has = Scenario.only, Scenario.has
 
 local count = 0
 local function test(name: string, fn: () -> ())
@@ -221,43 +194,6 @@ test("stationary trigger, pulse cancellation and retry are consistent across dis
 	end
 end)
 
-test("melee, pickup and bullets respect solid cover, including thin walls", function()
-	local map = level()
-	map.walls = {{x = 0, z = -1.8, w = 16, d = 0.05, h = 5}}
-	map.drops = {{x = 0, z = -3, gun = "pistol", ammo = 3}}
-	map.waves = {{{x = 0, z = -3.8, gun = "fists"}}}
-	local sim = Combat.new(map)
-	assert(sim:act("primary", forward) and sim.kills == 0)
-	assert(sim:grabTarget(forward) == nil and not sim:act("grab", forward))
-	map.drops[1].z = -0.6
-	sim:reset()
-	assert(sim:act("grab", forward))
-	run(sim, 0.2, idle)
-	assert(sim:act("primary", forward))
-	run(sim, 0.25, east, 30)
-	assert(sim.kills == 0 and next(sim.shots) == nil)
-	assert(has(sim:drainEvents(), "impact"))
-end)
-
-test("eye-height shots pass over low cover, grounded and vertical shots expire", function()
-	local map = level()
-	map.walls = {{x = 0, z = -2, w = 5, d = 0.3, h = 2}}
-	map.drops = {{x = 0, z = 0, gun = "pistol", ammo = 3}}
-	map.waves = {{{x = 0, z = -6, gun = "pistol"}}}
-	local sim = Combat.new(map)
-	assert(sim:act("grab", forward))
-	run(sim, 0.2, idle)
-	assert(sim:act("primary", forward))
-	run(sim, 0.25, east)
-	assert(sim.kills == 1 and sim.phase == "exit")
-	assert(sim:act("primary", {x = 0, y = -1, z = 0}))
-	run(sim, 0.5, west)
-	assert(next(sim.shots) == nil)
-	assert(sim:act("primary", {x = 0, y = 1, z = 0}))
-	run(sim, 2, east)
-	assert(next(sim.shots) == nil and sim.ammo == 0)
-end)
-
 test("tossing a gun at an armed enemy disarms and staggers them", function()
 	local map = level()
 	map.waves = {{{x = 0, z = -9, gun = "pistol"}}}
@@ -292,52 +228,6 @@ test("stationary enemies and hostile bullets freeze exactly on release", functio
 	run(sim, 3, idle)
 	assert(sim.clock == 0 and sim.worldTime == t)
 	assert(shot.x == x and shot.z == z and sim.phase == "play")
-end)
-
-test("a shot through a suspended incoming round cancels both, once, across frame rates", function()
-	for _, hz in {30, 60, 144, 240} do
-		local map = level()
-		map.waves = {{{x = 0, z = -22, gun = "pistol"}}}
-		map.drops = {{x = 0, z = -1, gun = "pistol", ammo = 3}}
-		local sim = Combat.new(map)
-		assert(sim:act("grab", forward))
-		run(sim, 1.6, {x = 0, z = 0, flow = true}, hz)
-		run(sim, 0.2, idle, hz)
-		assert(only(sim.shots).hostile)
-		assert(sim:act("primary", forward))
-		run(sim, 0.4, idle, hz)
-		assert(sim.phase == "play" and sim.clashes == 1 and next(sim.shots) == nil)
-		assert(sim.kills == 0 and sim.ammo == 2 and sim.clock == 0)
-		local events = sim:drainEvents()
-		assert(has(events, "clash") and not has(events, "dead"))
-		sim:reset()
-		assert(sim.clashes == 0)
-	end
-end)
-
-test("crossing paths respect height, cover and the first contact in a crowded tick", function()
-	local function scene(wall, height)
-		local map = level()
-		if wall then map.walls = {{x = 0, z = -5, w = 1, d = 0.02, h = 5}} end
-		local sim = Combat.new(map)
-		sim.shots = {
-			[1] = {id = 1, x = 0, y = 3.35, z = -4.2, dx = 0, dy = 0, dz = -1, hostile = false},
-			[2] = {id = 2, x = 0, y = height, z = -5.35, dx = 0, dy = 0, dz = 1, hostile = true},
-		}
-		return sim
-	end
-	local flow = {x = 0, z = 0, flow = true}
-	local shielded = scene(true, 3.35)
-	shielded:advance(1/60, flow)
-	assert(shielded.clashes == 0 and next(shielded.shots) == nil)
-	local miss = scene(false, 3.66)
-	miss:advance(1/60, flow)
-	assert(miss.clashes == 0 and miss.shots[1] and miss.shots[2])
-	local pair = scene(false, 3.35)
-	pair.shots[3] = table.clone(pair.shots[2])
-	pair.shots[3].id, pair.shots[3].z = 3, -5.1
-	pair:advance(1/120, flow)
-	assert(pair.clashes == 1 and only(pair.shots).id == 2)
 end)
 
 test("hostile shots can be fatal and retry restores a fresh encounter", function()

@@ -27,10 +27,10 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	local focused = controls:available()
 	local dt = if focused then math.min(delta, 0.20) else 0
 	local playing = run.mode == "play"
-	local move, look, flow = controls:sample(dt, playing)
+	local move, look, flow, low = controls:sample(dt, playing)
 	if not focused then table.clear(actions) end
 	local oldLevel = run.level
-	local frame, events = run:step(dt, view:simulationDelta(dt), move.X, move.Y, look.X, look.Y, flow, actions)
+	local frame, events = run:step(dt, view:simulationDelta(dt), move.X, move.Y, look.X, look.Y, flow, actions, low)
 	table.clear(actions)
 	-- Input can arrive between frames. Hand it to the new screen immediately.
 	if playing ~= (run.mode == "play") then controls:setActive(run.mode == "play") end

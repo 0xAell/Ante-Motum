@@ -4,7 +4,11 @@ A first-person, single-player Roblox game set in a printworks. Move to run the c
 
 ## Play
 
-Pick a room with the arrows, then enter. Clear three waves and cross the illuminated exit. A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat. A successful run plays back at full speed with idle pauses compressed. Best times last for the session.
+Pick a room with the arrows, then enter. Clear three waves and cross the illuminated exit. Red marks close around the next entrances as time advances. If you rush a marked spot, the figure looks for a clear entrance.
+
+**Duck** to get below a shot or behind a low bench. Changing height moves the clock. Stay still once you're low and time stops again. Duck at a run to slide, then keep holding to walk low. A figure commits to an aim height in the last quarter of its charge and adjusts on the next attack.
+
+A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat. A successful run plays back at full speed with idle pauses compressed. Best times last for the session.
 
 | Room | Opening move |
 | --- | --- |
@@ -18,6 +22,7 @@ Pick a room with the arrows, then enter. Clear three waves and cross the illumin
 | Select room | Left / right arrows | D-pad left / right | Tap arrows |
 | Enter, skip replay or continue | Click | RT | Tap |
 | Move / look | WASD / mouse | Left / right stick | Drag left / right side |
+| Duck or slide while running | Hold C | Press and hold R3 | Hold Duck |
 | Punch, shoot or return | Click | RT | Attack |
 | Grab or swap | E | X | Grab |
 | Throw to stagger | Q or right click | LT | Throw |
@@ -30,7 +35,7 @@ Pick a room with the arrows, then enter. Clear three waves and cross the illumin
 
 Download **Ante-Motum** from a successful [Build and test run](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml). Extract `Ante-Motum.rbxl`, open it in Roblox Studio and use **Play** for the local client.
 
-For a headless build run `python3 tools/check.py` from the repository root. It checks the pinned downloads, compiles the scripts, analyzes shared code, runs the combat and campaign tests and verifies the scripts inside the place. It then builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. The client test covers input, retries, effects and replay controls. It does not render pixels or play sound.
+For a headless build run `python3 tools/check.py` from the repository root. It checks the pinned downloads, compiles the scripts, analyzes shared code, runs the combat and campaign tests and verifies the scripts inside the place. It then builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. The client test covers input, retries, effects, foot placement, wave entrances and replay controls. It does not render pixels or play sound.
 
 For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and its compiler and analyzer. Set `ROJO` and `LUNE` to the Rojo 7.7.1 and Lune 0.11.2 executables. To repeat the client test alone, run `lune run tests/client/smoke.luau`.
 

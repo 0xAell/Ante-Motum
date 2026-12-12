@@ -101,9 +101,10 @@ def main():
 
         sources = sorted(Path("src").rglob("*.luau"))
         tests = sorted(Path("tests").glob("*.luau"))
+        support = sorted(Path("tests/support").glob("*.luau"))
         client = Path("tests/client/smoke.luau")
-        subprocess.run([luau_dir / luau_names[1], "--null", *sources, *tests, client], check=True)
-        subprocess.run([luau_dir / luau_names[2], *sorted(Path("src/shared").glob("*.luau")), *tests], check=True)
+        subprocess.run([luau_dir / luau_names[1], "--null", *sources, *support, *tests, client], check=True)
+        subprocess.run([luau_dir / luau_names[2], *sorted(Path("src/shared").glob("*.luau")), *support, *tests], check=True)
         for suite in tests:
             subprocess.run([luau_dir / luau_names[0], suite], check=True)
         xml = temp / "inspect.rbxlx"

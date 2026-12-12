@@ -177,3 +177,45 @@ for _, hz in {30, 60, 144} do
 	reviewLoss("pistol", hz)
 end
 print("Last Hit tracks the unseen attack, keeps the original tape and never awards a clear")
+
+-- Rush the next entrance during the warning. Moving it must not retroactively
+-- move earlier frames of that take or the spawn points stored in the room.
+local function entrance(hz)
+	local room = {
+		spawn = {x = 0, z = 0, yaw = 0}, bounds = {minX = -16, maxX = 16, minZ = -18, maxZ = 18},
+		walls = {}, drops = {}, waves = {{{x = 0, z = -4}}, {{x = 0, z = -9, gun = "prism"}}},
+		exit = {x = 0, z = -15},
+	}
+	local take = Director.new({room}, Combat, Replay)
+	local function step(z, actions)
+		take:step(1/hz, 1/hz, 0, z, 0, 0, false, actions)
+	end
+	step(0, {"primary"})
+	step(0, {"primary"})
+	for _ = 1, hz do step(0, {}) end
+	local game = take.sim
+	local first = game.arrivals
+	assert(game.kills == 1 and first == room.waves[2] and game.clock == 0)
+	local second
+	for _ = 1, hz do
+		step(-1, {})
+		if game.wave == 2 then break end
+		if game.arrivals ~= first then second = game.arrivals end
+	end
+	assert(second and second[1].x ~= 0 and first[1].x == 0 and first[1].z == -9)
+	local _, live = next(game.enemies)
+	assert(game.wave == 2 and not game.arrivals and live.gun == "prism")
+	assert(math.abs(live.x - second[1].x) < 0.21 and math.abs(live.z - second[1].z) < 0.21)
+	take.tape:begin()
+	local seen = {}
+	while true do
+		local sample, _, done = take.tape:sample(1/120)
+		if sample.arrivals then seen[sample.arrivals] = true end
+		if done then break end
+	end
+	assert(seen[first] and seen[second])
+	step(0, {"retry"})
+	assert(game.wave == 1 and not game.arrivals and not game.waveDelay)
+end
+for _, hz in {30, 60, 144} do entrance(hz) end
+print("A rushed entrance relocated safely and both marker positions survived playback")

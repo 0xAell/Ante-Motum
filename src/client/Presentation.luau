@@ -15,7 +15,6 @@ local glass = {
 	Color3.fromRGB(237, 44, 36), Color3.fromRGB(255, 82, 57),
 }
 local stone = { Color3.fromRGB(79, 81, 79), Color3.fromRGB(173, 171, 164), ivory }
-local eyeHeight = 3.35
 
 local function part(parent, class, name, color, size)
 	local object = Instance.new(class)
@@ -80,6 +79,7 @@ local function reset(self)
 	self.time = -1
 	self.walk = 0
 	self.gait = 0
+	self.slide = 0
 	self.muzzleLocal, self.grip = nil, nil
 	self.offHand, self.roll, self.lagX, self.lagY = false, 0, 0, 0
 	self.lastYaw, self.lastPitch, self.stride = nil, nil, 0
@@ -110,7 +110,7 @@ function Presentation:simulationDelta(dt)
 	return dt - held
 end
 
-local function shard(self, position, velocity, size, color, life, ground, rotation, opacity)
+local function shard(self, position, velocity, size, color, life, ground, rotation, opacity, resting)
 	-- Limit work even if a whole group gets hit at the same instant.
 	if #self.shards >= 160 then releaseShard(self, 1) end
 	local object = table.remove(self.spares)
@@ -127,6 +127,7 @@ local function shard(self, position, velocity, size, color, life, ground, rotati
 	table.insert(self.shards, {
 		part = object, pos = position, rotation = frame.Rotation, velocity = velocity,
 		spin = randomVector(self.rng, 8), age = 0, life = life, ground = ground, opacity = opacity or 0,
+		resting = resting,
 	})
 end
 
@@ -145,13 +146,13 @@ end
 local function shatter(self, event)
 	local actor = self.actors[event.id]
 	local points = if actor then actor.rig:breakPoints() else {}
-	local center = Vector3.new(event.x, event.height or 2.4, event.z)
+	local center = Vector3.new(event.x, event.y, event.z)
 	local direction = Vector3.new(event.dx, event.dy, event.dz)
 	local rng = self.rng
 	for index, piece in points do
 		local start = piece.Position
 		local offset = start - center
-		local force = (if event.returned then 13 else 9) / (1 + 0.7 * offset.Magnitude)
+		local force = (if event.returned then 15 elseif event.melee then 11 else 10) / (1 + 0.7 * offset.Magnitude)
 		local velocity = offset * 1.65 + direction * force + randomVector(rng, 3.3) + Vector3.new(0, 4.5, 0)
 		local size = piece.Size
 		if piece.Name == "Cut plane" then
@@ -161,6 +162,38 @@ local function shatter(self, event)
 		shard(self, start + velocity * 0.026, velocity, size, color, rng:NextNumber(1.3, 2.0), size.Y * 0.3, piece.CFrame.Rotation)
 	end
 	impact(self, event, glass, if #points == 0 then 25 else 8)
+end
+
+-- Chip a dark impression into the hit plane. Keep its wedges in the same
+-- bounded pool as flying debris so retries and replays clear both together.
+local function chip(self, event, position)
+	local normal = Vector3.new(event.nx, event.ny, event.nz)
+	local incoming = Vector3.new(event.dx, event.dy, event.dz)
+	local glance = incoming - normal * normal:Dot(incoming)
+	local basis = look(position, normal)
+	local across, up = basis.RightVector, basis.UpVector
+	local rng = self.rng
+	local center = position + normal * 0.018
+	local spin = rng:NextNumber(0, math.pi * 2)
+	for i = 1, 4 do
+		local angle = spin + i * math.pi / 2
+		local tangent = across * math.cos(angle) + up * math.sin(angle)
+		local side = normal:Cross(tangent)
+		local width = rng:NextNumber(0.10, 0.16)
+		local length = rng:NextNumber(0.13, 0.3) * (1 + 0.6 * glance:Dot(tangent))
+		local cf = CFrame.fromMatrix(center + tangent * (length * 0.38) + normal * (i * 0.002), normal, side, -tangent)
+		shard(self, cf.Position, Vector3.zero, Vector3.new(0.015, width, length),
+			if i == 3 then stone[1] else ink, 5, 0, cf.Rotation, 0.08, true)
+	end
+	for i = 1, 9 do
+		local theta = spin + i * math.pi * 2 / 9
+		local tangent = across * math.cos(theta) + up * math.sin(theta)
+		local velocity = normal * rng:NextNumber(2.4, 5.1) + tangent * rng:NextNumber(1.5, 6.1) + glance * 6
+		local size = rng:NextNumber(0.04, 0.13)
+		local color = if i % 3 == 0 then ivory else stone[rng:NextInteger(1, 2)]
+		shard(self, center + velocity * 0.018, velocity, Vector3.new(size, size, size * 2.3),
+			color, rng:NextNumber(0.3, 0.65), size * 0.38, look(Vector3.zero, velocity.Unit))
+	end
 end
 
 local function breakGlass(self, event)
@@ -255,14 +288,38 @@ local function newShot(self, hostile)
 	local holder = Instance.new("Folder")
 	holder.Name = if hostile then "IncomingRound" else "Round"
 	holder.Parent = self.folder
-	local core = part(holder, "Part", "Core", ink, Vector3.new(0.20, 0.20, 0.56))
-	local tip = part(holder, "Part", "Tip", if hostile then scarlet else ivory, Vector3.new(0.23, 0.23, 0.17))
-	tip.Material = Enum.Material.Neon
+	local parts, offsets, frames = {}, {}, {}
+	local function piece(name, class, size, frame, color, glow)
+		local item = part(holder, class, name, color, size)
+		if glow then item.Material = Enum.Material.Neon end
+		table.insert(parts, item)
+		table.insert(offsets, frame)
+		return item
+	end
+	-- A diamond silhouette and four differently lit facets keep a point
+	-- legible even when the entire length of its trail is hidden behind it.
+	local diamond = CFrame.Angles(0, 0, math.pi / 4)
+	local hot = if hostile then scarlet else ivory
+	piece("Core", "Part", Vector3.new(0.17, 0.17, 0.43), CFrame.new(0, 0, 0.058) * diamond, ink)
+	piece("Edge", "Part", Vector3.new(0.203, 0.203, 0.052), CFrame.new(0, 0, -0.17) * diamond, hot, true)
+	local apex = Vector3.new(0, 0, -0.42)
+	local function rim(i)
+		local angle = math.pi * 0.5 * i
+		return Vector3.new(math.sin(angle) * 0.14, math.cos(angle) * 0.14, -0.192)
+	end
+	for i = 1, 4 do
+		local color = if hostile then glass[i] else stone[1 + i % 3]
+		Art.triangle(rim(i-1), rim(i), apex, function(size, cf)
+			piece("Point", "WedgePart", size, cf, color)
+		end)
+	end
+	local tip = piece("Tip", "Part", Vector3.new(0.049, 0.049, 0.075),
+		CFrame.new(0, 0, -0.391) * diamond, if hostile then ivory else hot, true)
 	local trail = part(holder, "Part", "Trace", if hostile then scarlet else ink, Vector3.new(0.105, 0.105, 1))
 	trail.Transparency = if hostile then 0.18 else 0.40
 	local tail = part(holder, "Part", "FineTrace", if hostile then scarlet else ink, Vector3.new(0.045, 0.045, 1))
 	tail.Transparency = 0.60
-	return { folder = holder, core = core, tip = tip, trail = trail, tail = tail }
+	return { folder = holder, parts = parts, offsets = offsets, frames = frames, tip = tip, trail = trail, tail = tail }
 end
 
 -- Light decays in display time. Fragments below it keep the encounter's clock.
@@ -338,7 +395,11 @@ local function process(self, event)
 	elseif kind == "ready" then
 		self.audio:note("glass", position, if event.gun == "prism" then 0.76 else 1.15, 0.16, 0.31, 0.56)
 	elseif kind == "whizz" then
-		self.audio:note("air", position, 1.86, 0.41, 0.25, -1.1)
+		self.audio:note("air", position, if event.overhead then 2.45 else 1.86, 0.41, 0.25, -1.1)
+		if event.overhead then self.audio:note("ring", position, 2.64, 0.17, 0.19, -1.6) end
+	elseif kind == "slide" then
+		self.audio:note("grit", position, 0.73, 0.31, 0.48, -0.28)
+		self.audio:note("air", position, 0.86, 0.27, 0.44, -0.45)
 	elseif kind == "return" then
 		local old = self.shots[event.id]
 		if old then old.folder:Destroy() end
@@ -353,10 +414,16 @@ local function process(self, event)
 		self.audio:note("crack", position, 1.9, 0.45, 0.2, -0.7)
 		self.audio:note("glass", position, 1.2, 0.48, 0.3, 1.1)
 	elseif kind == "impact" then
-		impact(self, event, stone, 5)
-		self.audio:note("glass", position, 2.4, 0.17, 0.084, -0.7)
+		if event.surface == "room" then
+			chip(self, event, position)
+			burst(self, position, Vector3.new(event.nx, event.ny, event.nz), ivory, 0.47, 0.044)
+			self.audio:note("knock", position, 2.08, 0.22, 0.078, -0.34)
+			self.audio:note("grit", position, 1.7, 0.27, 0.18, -0.55)
+		end
 	elseif kind == "kill" then
 		shatter(self, event)
+		local back = -Vector3.new(event.dx, event.dy, event.dz)
+		burst(self, position, back, if event.returned then ice else scarlet, if event.melee then 0.47 else 0.72, 0.062)
 		self.hit, self.stop = 0.15, math.max(self.stop, 0.035)
 		self.coolHit = event.returned == true
 		self.flash = math.max(self.flash, 0.10)
@@ -426,13 +493,15 @@ local function syncScene(self, sim)
 		end
 		local x, z = blend(enemy.lastX, enemy.x), blend(enemy.lastZ, enemy.z)
 		local stride = blend(enemy.lastStride, enemy.stride)
-		if actor.x ~= x or actor.z ~= z or actor.yaw ~= enemy.yaw or actor.stride ~= stride
+		local motion = blend(enemy.lastMotion, enemy.motion)
+		local yaw = blend(enemy.lastYaw, enemy.yaw)
+		if actor.x ~= x or actor.z ~= z or actor.yaw ~= yaw or actor.stride ~= stride or actor.motion ~= motion
 			or actor.windup ~= enemy.windup or actor.stagger ~= enemy.stagger or actor.gun ~= enemy.gun
-			or actor.recoil ~= enemy.recoil then
-			actor.rig:pose(x, z, enemy.yaw, stride, enemy.windup, enemy.stagger, enemy.gun, enemy.recoil)
-			actor.x, actor.z, actor.yaw, actor.stride = x, z, enemy.yaw, stride
+			or actor.recoil ~= enemy.recoil or actor.aimPitch ~= enemy.aimPitch then
+			actor.rig:pose(x, z, yaw, stride, enemy.windup, enemy.stagger, enemy.gun, enemy.recoil, enemy.aimPitch, motion)
+			actor.x, actor.z, actor.yaw, actor.stride, actor.motion = x, z, yaw, stride, motion
 			actor.windup, actor.stagger, actor.gun = enemy.windup, enemy.stagger, enemy.gun
-			actor.recoil = enemy.recoil
+			actor.recoil, actor.aimPitch = enemy.recoil, enemy.aimPitch
 		end
 	end
 	for id, gun in pairs(self.drops) do
@@ -473,8 +542,8 @@ local function syncScene(self, sim)
 		local direction = Vector3.new(round.dx, round.dy, round.dz)
 		local visual = actual + shot.offset * math.max(0, 1 - distance / 4.5)
 		local cf = look(visual, direction)
-		shot.core.CFrame = cf
-		shot.tip.CFrame = cf * CFrame.new(0, 0, -0.35)
+		for i, offset in shot.offsets do shot.frames[i] = cf * offset end
+		workspace:BulkMoveTo(shot.parts, shot.frames, Enum.BulkMoveMode.FireCFrameChanged)
 		local length = math.clamp(distance, 0.05, if round.hostile then 3.1 else 2.15)
 		shot.trail.Size = Vector3.new(0.105, 0.105, length)
 		shot.trail.CFrame = cf * CFrame.new(0, 0, 0.28 + length / 2)
@@ -524,7 +593,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if self.time ~= renderTime or #events > 0 then syncScene(self, sim) end
 	self.time = renderTime
 
-	local eye = Vector3.new(sim.renderX, eyeHeight, sim.renderZ)
+	local eye = Vector3.new(sim.renderX, sim.renderEye, sim.renderZ)
 	local horizontal = math.cos(pitch)
 	local dir = Vector3.new(math.sin(yaw) * horizontal, math.sin(pitch), -math.cos(yaw) * horizontal)
 	local aspect = camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
@@ -555,23 +624,26 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.lagY = math.clamp(self.lagY * decayLag + tilt * 0.14, -0.035, 0.035)
 		self.lastYaw, self.lastPitch = yaw, pitch
 		local strafe = ((sim.vx or 0) * math.cos(yaw) + (sim.vz or 0) * math.sin(yaw)) / 15
-		self.roll += (strafe * 0.014 - self.roll) * (1 - math.exp(-elapsed * 13))
+		self.slide += (sim.slide - self.slide) * (1 - math.exp(-elapsed * 21))
+		local bank = strafe * 0.014 + self.slide * 0.052
+		self.roll += (bank - self.roll) * (1 - math.exp(-elapsed * 13))
 		local fall = if run.mode == "dead" then 1 - math.exp(-run.age * 6) else 0
 		eye += dir * self.reaction - Vector3.new(0, 1.12 * fall, 0)
 		view = look(eye, dir) * CFrame.Angles(0, 0, -self.kick * 0.012 - self.roll + fall * 0.19)
-		camera.FieldOfView = 76 + self.kick * 1.15 + self.gait * 1.2 - run.focus * 7
+		camera.FieldOfView = 76 + self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 - run.focus * 7
 	end
 	camera.CFrame = view
 	camera.Focus = view * CFrame.new(0, 0, -12)
 	if playing or replaying then
 		self.audio:score(eye, sim.worldTime, run.index, sim.wave)
-		self.walk += sim.speed * elapsed * 0.90
+		if sim.slide <= 0 then self.walk += sim.speed * elapsed * 0.90 end
 		if math.floor(self.walk / math.pi) > self.stride then
 			self.stride = math.floor(self.walk / math.pi)
 			self.audio:note("knock", eye, 0.83 + (self.stride % 2) * 0.09, 0.12, 0.115, -0.21)
 		end
 	end
-	self.gait += (math.clamp(sim.speed / 15, 0, 1) - self.gait) * (1 - math.exp(-elapsed * 14))
+	local stride = if sim.slide > 0 then 0 else math.clamp(sim.speed / 15, 0, 1)
+	self.gait += (stride - self.gait) * (1 - math.exp(-elapsed * 14))
 	local sway = CFrame.new(math.sin(self.walk) * 0.028 * self.gait - self.lagX, math.cos(self.walk * 2) * 0.018 * self.gait - self.lagY, 0)
 	local punch = math.sin(self.punch * math.pi * 0.83)
 	local grab = math.sin(self.grab * math.pi * 0.78)
@@ -596,7 +668,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local target = if playing then sim:grabTarget(aim) else nil
 	local counter = playing and sim:returnTarget(aim)
 	local strike = playing and sim.weapon == "fists" and sim.recovery == 0 and sim:strikeTarget(aim)
-	self.hud:update(sim, camera, device, run, self.hit, self.flash, target, counter, strike, self.coolHit)
+	self.hud:update(sim, camera, device, run, self.hit, self.flash, target, counter, strike, self.coolHit, self.shots)
 end
 
 function Presentation:destroy()

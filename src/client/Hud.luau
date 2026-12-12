@@ -175,11 +175,8 @@ local function incoming(sim, camera, player)
 	for _, shot in sim.shots do
 		if not shot.hostile then continue end
 		local delta = Vector3.new(shot.x, shot.y, shot.z) - player
-		local direction = Vector3.new(shot.dx, shot.dy, shot.dz)
-		local along = -delta:Dot(direction)
-		if along > 0 and along < 30 and (delta + direction * along).Magnitude < 3 then
-			consider(delta, along / sim.incomingSpeed)
-		end
+		local time = sim:threat(shot)
+		if time then consider(delta, time) end
 	end
 	for _, enemy in sim.enemies do
 		if enemy.windup <= 0.12 then continue end
@@ -250,14 +247,12 @@ local function showMenu(self, size, run, device)
 end
 
 -- Project the nearest incoming shot so a head-on round is still visible against a red target.
-local function approach(self, sim, camera, counter)
+local function approach(self, sim, camera, counter, shots)
 	local closest, range = nil, 23
 	for _, shot in sim.shots do
-		if not shot.hostile or (counter and shot ~= counter) then continue end
-		local position = Vector3.new(shot.x, shot.y, shot.z)
-		if shot.lastX then
-			position = Vector3.new(shot.lastX, shot.lastY, shot.lastZ):Lerp(position, sim.blend)
-		end
+		if not shot.hostile or (counter and shot ~= counter) or (not counter and not sim:threat(shot)) then continue end
+		local drawn = shots[shot.id]
+		local position = if drawn then drawn.tip.Position else Vector3.new(shot.x, shot.y, shot.z)
 		local delta = position - camera.CFrame.Position
 		local distance = delta.Magnitude
 		if distance > range or delta.X * shot.dx + delta.Z * shot.dz >= 0 then continue end
@@ -278,6 +273,7 @@ local function approach(self, sim, camera, counter)
 		arc.Position = at(math.cos(theta) * radius, math.sin(theta) * radius)
 		arc.BackgroundColor3 = if counter then cyan else vermilion
 	end
+	return cx - viewport.X / 2, cy - viewport.Y / 2, radius
 end
 
 local function hintText(sim, device, target, counter, strike)
@@ -296,22 +292,27 @@ local function hintText(sim, device, target, counter, strike)
 	if sim.weapon ~= "fists" and sim.ammo <= 0 then
 		return if touch then "THROW" elseif gamepad then "LT  THROW" else "Q  THROW"
 	end
+	if sim.arrivals and sim.clock == 0 then
+		return if touch then "HOLD FLOW TO ADVANCE" elseif gamepad then "HOLD A TO ADVANCE" else "HOLD SPACE TO ADVANCE"
+	end
 	return ""
 end
 
 local function tutorial(run, device)
 	local pad = device == "gamepad"
 	if device == "touch" then
-		return if run.index == 1 then "Drag left to move. Drag right to look.\nHold Flow to run time in place." else run.level.prompt
+		return if run.index == 1 then "Drag left to move. Drag right to look.\nHold Duck while running to slide." else run.level.prompt
 	end
-	local keys = if pad then "RT  Strike    X  Grab    LT  Throw    A  Flow" else "Click  Strike    E  Grab    Q  Throw    Space  Flow"
+	local verb = if run.sim.weapon == "fists" then "Strike" else "Shoot"
+	local keys = if pad then "RT " .. verb .. "   X Grab   LT Throw   A Flow   R3 Duck"
+		else "Click " .. verb .. "   E Grab   Q Throw   Space Flow   C Duck"
 	if run.index == 1 then
 		return (if pad then "Sticks  Move / Look     Y  Retry     B  Rooms" else "WASD  Move    Mouse  Look    R  Retry    M  Rooms") .. "\n" .. keys
 	end
 	return run.level.prompt .. "\n" .. keys
 end
 
-function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit)
+function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots)
 	local size = camera.ViewportSize
 	local active, touch = run.mode == "play", device == "touch"
 	local result = run.mode == "results" or run.mode == "dead"
@@ -333,7 +334,8 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	if not active then return end
 	local narrow = size.X < 750
 	self.strip.Position = UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow then 58 else 20)
-	self.caption.Text = string.format("%s    /    %d OF %d", string.upper(self.level.title), sim.wave, #self.level.waves)
+	self.caption.Text = if sim.arrivals then string.format("NEXT    /    WAVE %02d", sim.wave + 1)
+		else string.format("%s    /    %d OF %d", string.upper(self.level.title), sim.wave, #self.level.waves)
 	self.clock.Size = UDim2.new(sim.clock, 0, 0, 2)
 	self.ammo.Position = UDim2.new(1, -21, 1, if touch then -177 else -21)
 	self.weapon.Text = string.upper(sim.weapon)
@@ -352,7 +354,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 			petal.BackgroundColor3 = if coolHit then cyan else vermilion
 		end
 	end
-	approach(self, sim, camera, counter)
+	local sx, sy, radius = approach(self, sim, camera, counter, shots)
 	self.point.BackgroundColor3 = if counter then cyan elseif strike then vermilion else ink
 	for i, tick in self.ticks do
 		local a = (i - 1) * math.pi / 2
@@ -378,13 +380,18 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.hint.Visible = hint ~= ""
 	local lift = if counter then 0.145 else 0.235
 	local above = -math.max(53, math.floor(size.Y * lift))
-	self.hint.Position = at(-89, if size.Y < 410 and size.X < 750 then 54 else above)
+	local hintY = if counter or (size.Y < 410 and size.X < 750) then 58 else above
+	if sx and math.abs(sx) <= 89 + radius and sy > hintY - radius and sy < hintY + 26 + radius then
+		hintY = if hintY == above then 58 else above
+	end
+	self.hint.Position = at(-89, hintY)
 	self.hintText.Text = hint
 	local stacked = touch and size.X < 605 and size.Y >= 600
-	local width = math.min(500, size.X - (if touch and not stacked then 345 else 32))
-	if run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
+	local offset = if touch and not stacked then -45 else 0
+	local width = math.min(500, size.X - (if touch and not stacked then 350 else 32))
+	if sim.kills == 0 and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
 		self.lesson.Visible = true
-		self.lesson.Position = UDim2.new(0.5, 0, 1, if stacked then -225 else -26)
+		self.lesson.Position = UDim2.new(0.5, offset, 1, if stacked then -225 else -26)
 		self.lesson.Size = at(width, 62)
 		self.help.Size = at(width - 16, 62)
 		self.help.TextSize = if width < 440 then 12 else 15

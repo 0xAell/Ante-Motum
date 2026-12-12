@@ -24,6 +24,7 @@ local function copyActors(actors, previous, kind)
 		if kind == "enemies" then
 			actor.stride, actor.yaw, actor.gun = a.stride, a.yaw, a.gun
 			actor.windup, actor.stagger, actor.recoil = a.windup, a.stagger, a.recoil
+			actor.aimPitch, actor.motion = a.aimPitch, a.motion
 		elseif kind == "shots" then
 			actor.hostile, actor.dx, actor.dy, actor.dz = a.hostile, a.dx, a.dy, a.dz
 		else
@@ -44,7 +45,8 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	self.idle += math.max(0, dt * (1 - sim.clock))
 	-- Preserve the route through a stationary turn, even if it ends at its starting angle.
 	local turn = if prev then math.abs(angleDelta(prev.yaw, yaw)) + math.abs(prev.pitch - pitch) else 0
-	if prev and #events == 0 and elapsed < 1 / 60 - 1e-6 and turn < 0.105 then return end
+	local settled = prev and sim.eye ~= prev.eye and (sim.crouch == 0 or sim.crouch == 1)
+	if prev and not settled and #events == 0 and elapsed < 1 / 60 - 1e-6 and turn < 0.105 then return end
 
 	local duration = elapsed
 	if prev and self.idle > 0 then
@@ -58,8 +60,10 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	self.frames[slot] = {
 		t = if prev then prev.t + math.max(duration, 0.001) else 0,
 		x = sim.x, z = sim.z, renderX = sim.x, renderZ = sim.z, speed = sim.speed, vx = sim.vx, vz = sim.vz,
+		eye = sim.eye, renderEye = sim.eye, slide = sim.slide,
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
+		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
 		enemies = copyActors(sim.enemies, nil, "enemies"), shots = copyActors(sim.shots, nil, "shots"),
 		drops = copyActors(sim.drops, prev and prev.drops, "drops"),
 		panes = table.clone(sim.panes), events = events,
@@ -133,10 +137,15 @@ function Replay:sample(dt)
 	local frame = table.clone(a)
 	frame.renderX = interpolate(a.x, b.x, t)
 	frame.renderZ = interpolate(a.z, b.z, t)
+	frame.renderEye = interpolate(a.eye, b.eye, t)
+	frame.slide = interpolate(a.slide, b.slide, t)
+	frame.vx, frame.vz = interpolate(a.vx, b.vx, t), interpolate(a.vz, b.vz, t)
+	frame.speed = interpolate(a.speed, b.speed, t)
 	frame.worldTime = interpolate(a.worldTime, b.worldTime, t)
+	if a.waveDelay then frame.waveDelay = interpolate(a.waveDelay, b.waveDelay or 0, t) end
 	frame.yaw = a.yaw + angleDelta(a.yaw, b.yaw) * t
 	frame.pitch = interpolate(a.pitch, b.pitch, t)
-	frame.enemies = interpolateActors(a.enemies, b.enemies, t, { "x", "z", "stride", "windup", "stagger", "recoil" })
+	frame.enemies = interpolateActors(a.enemies, b.enemies, t, { "x", "z", "stride", "windup", "stagger", "recoil", "aimPitch", "motion" })
 	frame.shots = interpolateActors(a.shots, b.shots, t, { "x", "y", "z" })
 	frame.drops = interpolateActors(a.drops, b.drops, t, { "x", "y", "z", "spin" })
 	return frame, events, false

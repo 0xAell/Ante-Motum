@@ -176,6 +176,34 @@ local function segment(a, b)
 	return CFrame.fromMatrix((a + b) / 2, right, up, right:Cross(up))
 end
 
+-- Phase follows distance along the floor. The grounded foot travels back
+-- exactly as fast as the hips move forward. Only the swinging foot lifts.
+local strideLength, thighLength, shinLength = 3.2, 0.93, 0.85
+local function footfall(distance, side, motion)
+	local phase = (distance / strideLength + (if side == 1 then 0.17 else 0.67)) % 1
+	local swing = math.max(0, phase * 2 - 1)
+	local lift = math.sin(swing * math.pi)^2 * motion
+	local z = strideLength * (phase - 0.25 - swing * swing * (3 - 2 * swing))
+	local rest = 0.04 - side * 0.20
+	local x = side * (0.335 - 0.09 * motion)
+	return V(x, 0.132 + lift * 0.34, rest + (z - rest) * motion), lift
+end
+
+local function hipLimit(ankle, side)
+	local reach = thighLength + shinLength - 0.025
+	return ankle.Y + math.sqrt(reach^2 - ankle.Z^2 - (ankle.X - side * 0.23)^2)
+end
+
+-- Solve the knee on the forward side of the hip-ankle line. Fixed bone
+-- lengths keep the shin and thigh joined through a stop, a hit or a turn.
+local function bendKnee(hip, ankle)
+	local span = ankle - hip
+	local along = (thighLength^2 - shinLength^2 + span:Dot(span)) / (2 * span.Magnitude)
+	local axis = span.Unit
+	local forward = (axis * axis.Z - Vector3.zAxis).Unit
+	return hip + axis * along + forward * math.sqrt(math.max(0, thighLength^2 - along^2))
+end
+
 function Art.enemy(parent, kind)
 	local root, bone, add, place, commit = puppet(parent, "Impression", true)
 	local pelvis, chest, head, neck, weapon = bone(), bone(), bone(), bone(), bone()
@@ -205,13 +233,13 @@ function Art.enemy(parent, kind)
 		add(hand, "Palm", V(0.215, 0.245, 0.25), A(-0.16, 0, -side * 0.16), ruby)
 		arms[side] = { upper, lower, hand }
 		local thigh, shin, foot = bone(), bone(), bone()
-		limb(add, thigh, "Thigh", 0.93, 0.43, 0.27, 0.40, ruby, oxblood)
-		limb(add, shin, "Shin", 0.85, 0.285, 0.19, 0.29, red, ruby)
+		limb(add, thigh, "Thigh", thighLength, 0.43, 0.27, 0.40, ruby, oxblood)
+		limb(add, shin, "Shin", shinLength, 0.285, 0.19, 0.29, red, ruby)
 		add(thigh, "Thigh fold", V(0.24, 0.69, 0.17), C(side * 0.047, 0.055, -0.146) * A(0, side * 0.27, -side * 0.16), red, "WedgePart")
 		add(shin, "Knee", V(0.274, 0.29, 0.23), C(0, 0.36, -0.075) * A(-0.66, -side * 0.17, 0), oxblood)
 		add(shin, "Greave", V(0.155, 0.67, 0.13), C(side * 0.03, -0.04, -0.12) * A(-0.06, 0, -side * 0.06), ruby, "WedgePart")
 		add(foot, "Heel", V(0.255, 0.255, 0.38), C(0, 0, -0.09), ruby)
-		add(foot, "Toe", V(0.25, 0.18, 0.25), C(0, -0.032, -0.28) * A(-0.10, 0, 0), oxblood)
+		add(foot, "Toe", V(0.25, 0.18, 0.25), C(0, -0.032, -0.28) * A(0.065, 0, 0), oxblood)
 		legs[side] = { thigh, shin, foot }
 	end
 	local muzzle = if kind == "prism" then prism(add, weapon) else firearm(add, weapon)
@@ -220,43 +248,51 @@ function Art.enemy(parent, kind)
 	glint.Material = Enum.Material.Neon
 	glint.CastShadow = false
 	local actor = { model = root }
-	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil)
-		local walk = math.sin(stride or 0)
+	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion)
+		local left, liftLeft = footfall(stride, -1, motion)
+		local right, liftRight = footfall(stride, 1, motion)
+		local walk = math.sin(2 * math.pi * (stride / strideLength + 0.08)) * motion
 		-- Follow through in world time so a figure can hang halfway through a flinch.
 		local kick = recoil * recoil
 		local tell = math.max(windup, recoil)
 		local hit = math.clamp(stagger / 0.55, 0, 1)
 		local flinch = math.clamp((stagger - 1.03) / 0.32, 0, 1)
 		local armed = gun ~= "fists"
+		local aim = if armed then aimPitch * tell else 0
 		local floor = C(x, 0, z) * A(0, -yaw, 0)
 		local charge = math.max(0, (windup - 0.28) / 0.72)
 		glint.Transparency = 1 - charge
 		local radius = 0.045 + charge * 0.16
 		glint.Size = V(radius * 1.1, radius, radius)
 		local bob = -0.065 * walk * walk - 0.08 * tell - 0.12 * hit + 0.06 * flinch
+		bob = math.min(bob, hipLimit(left, -1) - 1.85, hipLimit(right, 1) - 1.85)
 		local twist = if armed then -0.18 else 0.24 * walk - 0.27 * tell
 		local lean = A(-0.08 - 0.12 * tell + 0.16 * hit + 0.19 * flinch + 0.08 * kick, twist + flinch * 0.19, 0.12 * hit)
 		local body = floor * C(0, 1.94 + bob, 0) * lean * C(0, -1.94, 0)
 		place(pelvis, body * C(0, 1.93, 0))
 		place(chest, body * C(0, 2.76, 0))
 		place(neck, body * C(0, 3.32, -0.008))
-		place(head, body * C(0, 3.69, -0.055) * A(0.075 - hit * 0.28, -twist + 0.03 * walk, hit * 0.18))
+		place(head, body * C(0, 3.69, -0.055) * A(0.075 - hit * 0.28 + aim * 0.65, -twist + 0.03 * walk, hit * 0.18))
 
 		for _, side in ipairs({ -1, 1 }) do
 			local step = side * math.clamp(walk + 0.42 * (1 - math.abs(walk)), -1, 1)
 			local hip = V(side * 0.23, 1.85 + bob, 0)
-			local knee = V(side * 0.265, 0.97 - math.max(step, 0) * 0.09, -0.12 - step * 0.255)
-			local ankle = V(side * 0.335, 0.18 + math.max(side * walk, 0) * 0.12, 0.07 - step * 0.43)
+			local ankle = if side == 1 then right else left
+			local lift = if side == 1 then liftRight else liftLeft
+			local knee = bendKnee(hip, ankle)
 			local leg = legs[side]
 			place(leg[1], floor * segment(hip, knee))
 			place(leg[2], floor * segment(knee, ankle))
-			place(leg[3], floor * C(ankle) * A(0.10 * step, -side * 0.10, 0))
+			place(leg[3], floor * C(ankle) * A(-0.31 * lift, -side * 0.10, 0))
 
 			local shoulder = V(side * 0.48, 3.08, 0)
 			local elbow, wrist
 			if armed then
 				elbow = V(if side == 1 then 0.52 else -0.49, 2.67 + tell * 0.16 + kick * 0.07, -0.35 + kick * 0.11)
 				wrist = V(if side == 1 then 0.11 else -0.065, 2.77 + tell * 0.27 + kick * 0.12, -0.78 + kick * 0.14)
+				local tilt = A(aim, 0, 0)
+				elbow = shoulder + tilt * (elbow - shoulder)
+				wrist = shoulder + tilt * (wrist - shoulder)
 			else
 				local draw = math.sin(math.pi * tell)
 				local lead = if side == 1 then tell^3 - 0.28 * draw else -0.22 * tell
@@ -270,7 +306,7 @@ function Art.enemy(parent, kind)
 			place(arm[3], body * C(wrist))
 			if side == 1 then
 				-- Fists and disarmed actors keep the cached mesh below the floor.
-				local held = body * C(wrist + V(0, 0.045, -0.08)) * A(0.09 + tell * 0.11 + 0.27 * kick, -twist, 0)
+				local held = body * C(wrist + V(0, 0.045, -0.08)) * A(0.09 + tell * 0.11 + 0.27 * kick + aim, -twist, 0)
 				place(weapon, armed and held or floor * C(0, -12, 0))
 				local tip = if armed then V(0, 0.315, -0.71) else V(0, 0, -0.12)
 				place(signal, held * C(tip) * A(0, 0, charge * math.pi))

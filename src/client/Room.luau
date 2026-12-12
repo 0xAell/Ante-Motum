@@ -276,6 +276,31 @@ local function cover(room, wall)
 	end
 end
 
+-- Registration marks close around the exact next entrance on the room clock.
+local function arrival(room)
+	local root = model(room, "Registration")
+	local pieces, frames = {}, {}
+	for i = 1, 4 do
+		local tick = part(root, "Corner", V(0.08, 0.025, 0.64), C(), ruby)
+		local stroke = part(root, "Stroke", V(0.054, if i % 2 == 1 then 3.3 else 2.25, 0.054),
+			C(), red, nil, Enum.Material.Neon)
+		tick.CastShadow, stroke.CastShadow = false, false
+		pieces[i], pieces[i + 4] = tick, stroke
+	end
+	local mark = { model = root }
+	function mark:pose(x, z, remaining)
+		local t = remaining * remaining
+		for i = 1, 4 do
+			local base = C(x, 0, z) * A(0, i * math.pi / 2 + remaining * 0.4, 0)
+			frames[i] = base * C(0.17, 0.026, -0.68 - t * 0.39)
+			frames[i + 4] = base * C(0, 2.03, -0.18 - 0.42 * t) * A(0.10 + t * 0.17, 0, 0.085)
+			pieces[i + 4].Transparency = 0.1 + 0.58 * remaining
+		end
+		World:BulkMoveTo(pieces, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+	return mark
+end
+
 function Room.build(level, parent)
 	local room = model(parent, level.title)
 	local b = level.bounds
@@ -370,7 +395,7 @@ function Room.build(level, parent)
 	local exitLabel = letter(exitPanel, "EXIT", paper)
 	local apron = part(room, "Exit threshold", V(5.8, 0.02, 1.1), C(gateX, 0.005, level.exit.z), plaster)
 	local env = { model = room }
-	local panes, slides = {}, {}
+	local panes, slides, marks = {}, {}, {}
 	local active = false
 	function env:signs(visible)
 		nameLabel.Visible, exitLabel.Visible = visible, visible
@@ -378,6 +403,15 @@ function Room.build(level, parent)
 		exitPanel.Transparency = titlePanel.Transparency
 	end
 	function env:sync(sim)
+		if sim.arrivals then
+			for i, entry in sim.arrivals do
+				if not marks[i] then marks[i] = arrival(room) end
+				marks[i]:pose(entry.x, entry.z, sim.waveDelay)
+			end
+		elseif #marks > 0 then
+			for _, mark in marks do mark.model:Destroy() end
+			table.clear(marks)
+		end
 		for _, motion in motions do
 			motion.model:PivotTo(motion.frame * A(0, 0, motion.speed * (sim.renderTime or sim.worldTime)))
 		end

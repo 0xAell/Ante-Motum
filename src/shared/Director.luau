@@ -58,6 +58,11 @@ local function playbackStep(self, dt)
 		local fatal = self.sim.fatal
 		local subject = frame.shots[fatal.id] or frame.enemies[fatal.id] or frame.enemies[fatal.owner]
 		local angle = if subject then math.atan2(subject.x - frame.renderX, frame.renderZ - subject.z) else fatal.yaw
+		local elevation = fatal.pitch
+		if subject then
+			local distance = math.sqrt((subject.x - frame.renderX)^2 + (subject.z - frame.renderZ)^2)
+			elevation = math.atan2((subject.y or 3.35) - frame.renderEye, distance)
+		end
 		if not self.turn then self.turn = { yaw = frame.yaw, pitch = frame.pitch, angle = frame.yaw } end
 		local turn = self.turn
 		turn.angle += (angle - turn.angle + math.pi) % (2 * math.pi) - math.pi
@@ -66,7 +71,7 @@ local function playbackStep(self, dt)
 		-- The final sample can be a reference into the tape. Never write review angles back.
 		if done then frame = table.clone(frame) end
 		frame.yaw = turn.yaw + (turn.angle - turn.yaw) * self.focus
-		frame.pitch = turn.pitch * (1 - self.focus)
+		frame.pitch = turn.pitch + (elevation - turn.pitch) * self.focus
 		if done then self.yaw, self.pitch = frame.yaw, frame.pitch end
 	end
 	if done then setMode(self, if self.review then "dead" else "results") end
@@ -104,7 +109,7 @@ local function navigate(self, action)
 	end
 end
 
-local function liveStep(self, dt, x, z, lookX, lookY, flow, actions)
+local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low)
 	self.yaw = (self.yaw + lookX) % (math.pi * 2)
 	self.pitch = math.clamp(self.pitch - lookY, -1.43, 1.43)
 	local sine, cosine = math.sin(self.yaw), math.cos(self.yaw)
@@ -121,7 +126,7 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions)
 	if self.pending > 0 then
 		self.pending = if sim:act("primary", dir) then 0 else self.pending - dt
 	end
-	sim:advance(dt, { x = x * cosine - z * sine, z = x * sine + z * cosine, flow = flow })
+	sim:advance(dt, { x = x * cosine - z * sine, z = x * sine + z * cosine, flow = flow, low = low })
 	local events = sim:drainEvents()
 	self.tape:record(sim, self.yaw, self.pitch, dt, events)
 	if sim.phase == "won" then
@@ -133,7 +138,7 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions)
 	return sim, events
 end
 
-function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions)
+function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low)
 	self.age += dt
 	for _, action in actions do
 		if self.mode ~= "play" or action == "menu" or action == "retry" then
@@ -152,7 +157,7 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions)
 		end
 	end
 	if self.mode == "play" then
-		return liveStep(self, simulationDt, x, z, lookX, lookY, flow, actions)
+		return liveStep(self, simulationDt, x, z, lookX, lookY, flow, actions, low)
 	end
 	if self.mode == "clear" and self.age > 0.42 then playBack(self) end
 	if self.mode == "replay" then
