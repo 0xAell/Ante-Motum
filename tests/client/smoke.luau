@@ -102,13 +102,28 @@ local services = {
 	UserInputService = input, RunService = run, StarterGui = { SetCoreGuiEnabled = noop },
 	GuiService = { MenuIsOpen = false, MenuOpened = signal() },
 }
+local geometry = require("./geometry")
+services.AssetService, services.EncodingService = geometry, geometry
+local baking, fallbackWarning
 local modules = {}
 local function loadModule(module)
 	if modules[module] then return modules[module] end
 	local env = table.clone(roblox)
 	env.game = { GetService = function(_, name) return services[name] or game:GetService(name) end }
+	env.warn = function(message)
+		if geometry.limit then fallbackWarning = message else warn(message) end
+	end
+	env.Content = { fromObject = function(mesh) return mesh end }
 	env.workspace, env.script, env.require = workspace, module, loadModule
-	env.task = { defer = function(fn) fn() end }
+	env.task = { defer = function(fn)
+		if modules[scripts.Sentinel] and fn == modules[scripts.Sentinel].prepare then
+			geometry.pauseAt = 4
+			baking = coroutine.create(fn)
+			assert(coroutine.resume(baking))
+		else
+			fn()
+		end
+	end }
 	env.Random = { new = function(seed)
 		math.randomseed(seed)
 		return {
@@ -150,12 +165,84 @@ end
 loadModule(scripts.Main)
 director.new = createSession
 tick()
+do
+	local api = loadModule(scripts.Sentinel)
+	local art = loadModule(scripts.Art)
+	local scene = workspace.AnteMotumScene
+	local fallback = scene.Impression
+	assert(baking and not api.ready and fallback:FindFirstChild("Visor") and not fallback:FindFirstChild("Head"))
+	assert(coroutine.resume(baking))
+	assert(api.ready and geometry.live == 16 and geometry.faces == 3452)
+	tick()
+	assert(not fallback.Parent and session.sim.worldTime == 0)
+	local visible = scene.Impression
+	local mask, sole = visible.Head.CFrame, visible.FootL.CFrame
+	tick(90)
+	assert(visible.Head.CFrame ~= mask and visible.FootL.CFrame == sole and session.sim.worldTime == 0)
+	local other = art.enemy(workspace, "pistol")
+	local sections, parts = 0, 0
+	for _, part in other.model:GetChildren() do
+		parts += 1
+		if part:IsA("MeshPart") then
+			assert(geometry:shape(visible[part.Name]) == geometry:shape(part))
+			assert(other.joints[part.Name] and part.Anchored and not part.CanCollide and not part.CanQuery and not part.CanTouch)
+			sections += 1
+		end
+	end
+	assert(sections == 16 and parts <= 60)
+	local saved, planted, previous = {}, {}, {}
+	local function checkFrame(distance, charge, kick, pitch)
+		other:pose(0, -distance, 0, distance, charge, 0, "pistol", kick, pitch, 1)
+		local supported = 0
+		for _, side in {"L", "R"} do
+			local foot = other.model["Foot" .. side]
+			local bottom = math.huge
+			for _, v in geometry:shape(foot).v do
+				bottom = math.min(bottom, foot.CFrame:PointToWorldSpace(v).Y)
+			end
+			assert(bottom > -0.0002, "sole clips below floor")
+			if math.abs(foot.CFrame.UpVector.Z) < 1e-5 then
+				assert(bottom < 0.0002)
+				if planted[side] then assert((planted[side] - foot.Position).Magnitude < 0.0001) end
+				planted[side] = foot.Position
+				supported += 1
+			else
+				planted[side] = nil
+			end
+		end
+		assert(supported > 0)
+		for name in other.joints do
+			local cf = other.model[name].CFrame
+			assert(cf.Position.Magnitude < 15 and math.abs(cf.UpVector.Magnitude - 1) < .0001)
+			if previous[name] then
+				assert(previous[name].RightVector:Dot(cf.RightVector) > 0.91, "joint flip " .. name)
+			end
+			previous[name] = cf
+		end
+	end
+	for i = 0, 160 do
+		local phase = math.pi * i / 80
+		checkFrame(i / 25, (1 - math.cos(phase)) / 2, math.max(0, -math.sin(phase)), .56 * math.sin(phase))
+		if i == 60 then saved = table.clone(previous) end
+	end
+	-- Seeking back to a frame must reproduce all joint transforms from
+	-- inputs alone. Fracture sampling must leave the displayed pose untouched.
+	local phase = math.pi * 60 / 80
+	other:pose(0, -2.4, 0, 2.4, (1 - math.cos(phase)) / 2, 0, "pistol", 0, .56 * math.sin(phase), 1)
+	other:pose(1, 0, 1, 0, 0, 1, "fists", 0, 0, 0, true)
+	for name, cf in saved do assert(other.model[name].CFrame == cf) end
+	other:destroy()
+	print("Crimson Sentinel swapped on a stopped clock,", parts, "pieces per figure, shared templates, soles and replay verified")
+end
 assert(hud("Cover").Visible)
 -- Pulse is the default. Only a press made after entering may latch fire.
 assert(session.level.volley and hud("style").Text:find("PULSE"))
 switch(device.MouseButton1)
 press(nil)
-tick(12)
+tick()
+local frozen = workspace.AnteMotumScene.Impression.Head.CFrame
+tick(11)
+assert(workspace.AnteMotumScene.Impression.Head.CFrame == frozen)
 assert(session.sim.shotsFired == 0 and hud("Held").Text == "PULSE")
 press(nil)
 tick(24)
@@ -394,7 +481,9 @@ tick(16)
 local chips = {}
 for _, item in scene.Fragments:GetChildren() do
 	if item.Name == "Splinter" then
-		assert(item.Position.Y > 0, "piece emitted below the floor")
+		-- A fixed chip gets a direct CFrame write. Lune's separate
+		-- Position field may still describe a prior use of this wedge.
+		assert(item.CFrame.Position.Y > 0, "piece emitted below the floor")
 		chips[item] = item.CFrame
 	end
 end
@@ -908,7 +997,14 @@ signalFor(scripts.Main):fire()
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
 print("Frontal return, simultaneous flank warning and client cleanup passed")
 
--- Drive the actual packed figure along a straight path. At full stride the
+-- A denied fourth allocation releases the three successful sections.
+assert(geometry.live == 0 and geometry.builds == 16, "geometry cache leaked or rebuilt on room change")
+geometry.limit = 3
+local sentinel = loadModule(scripts.Sentinel)
+sentinel.prepare()
+assert(not sentinel.ready and geometry.live == 0 and fallbackWarning:find("mesh budget exhausted"))
+print("Partial mesh allocation cleaned up and lightweight fallback activated")
+-- Drive the lightweight figure along a straight path. At full stride the
 -- supporting heel stays planted, and both leg segments meet at the knee.
 local art = loadModule(scripts.Art)
 local actor = art.enemy(workspace, "fists")

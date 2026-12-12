@@ -1,4 +1,5 @@
 local Room = require(script.Parent:WaitForChild("Room"))
+local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Art = require(script.Parent:WaitForChild("Art"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Fragments = require(script.Parent:WaitForChild("Fragments"))
@@ -66,6 +67,15 @@ local function releaseShot(self, shot)
 	table.insert(pool, shot)
 end
 
+local function clearRigs(self)
+	for _, actor in self.actors do actor.rig:destroy() end
+	table.clear(self.actors)
+	for _, pool in self.rigs do
+		for _, rig in pool do rig:destroy() end
+		table.clear(pool)
+	end
+end
+
 local function removeActors(self)
 	for _, actor in pairs(self.actors) do releaseRig(self, actor) end
 	for _, shot in pairs(self.shots) do releaseShot(self, shot) end
@@ -112,7 +122,7 @@ function Presentation.new(level, guiParent, enqueue)
 		folder = folder, fx = fx, level = level, world = Room.build(level, folder), hands = Art.hands(folder),
 		hud = Hud.new(level, guiParent, enqueue), audio = Audio.new(folder), rng = Random.new(407),
 		actors = {}, shots = {}, drops = {}, flares = {}, wakes = {}, launches = {},
-		rigs = {sidearm = {}, prism = {}},
+		detailed = Sentinel.ready, rigs = {sidearm = {}, prism = {}},
 		roundPool = {[true] = {}, [false] = {}},
 	}, Presentation)
 	self.debris = Fragments.new(level, fx, self.audio)
@@ -692,12 +702,13 @@ local function syncScene(self, sim)
 		local motion = blend(enemy.lastMotion, enemy.motion)
 		local shuffle = if enemy.shuffle == 0 then 0 else blend(enemy.lastShuffle, enemy.shuffle)
 		local yaw = blend(enemy.lastYaw, enemy.yaw)
-		if actor.x ~= x or actor.z ~= z or actor.yaw ~= yaw or actor.stride ~= stride or actor.motion ~= motion
+		if actor.preview or actor.x ~= x or actor.z ~= z or actor.yaw ~= yaw or actor.stride ~= stride or actor.motion ~= motion
 			or actor.shuffle ~= shuffle or actor.halo ~= enemy.halo
 			or actor.windup ~= enemy.windup or actor.stagger ~= enemy.stagger or actor.gun ~= enemy.gun
 			or actor.recoil ~= enemy.recoil or actor.aimPitch ~= enemy.aimPitch then
 			actor.rig:pose(x, z, yaw, stride, enemy.windup, enemy.stagger, enemy.gun,
 				enemy.recoil, enemy.aimPitch, motion, false, shuffle, enemy.halo)
+			actor.preview = false
 			actor.shuffle, actor.halo = shuffle, enemy.halo
 			actor.x, actor.z, actor.yaw, actor.stride, actor.motion = x, z, yaw, stride, motion
 			actor.windup, actor.stagger, actor.gun = enemy.windup, enemy.stagger, enemy.gun
@@ -744,6 +755,13 @@ local function syncScene(self, sim)
 end
 
 function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
+	-- An asynchronous bake can complete while the clock is frozen. Refresh
+	-- pooled and visible rigs together, without resetting the encounter.
+	if self.detailed ~= Sentinel.ready then
+		clearRigs(self)
+		self.detailed = Sentinel.ready
+		self.time = -1
+	end
 	local playing = run.mode == "play"
 	local replaying = run.mode == "replay"
 	local elapsed = math.clamp(if replaying then run.playbackDelta else dt, 0, 0.25)
@@ -782,7 +800,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.debris.born = event.time or renderTime
 		process(self, event)
 	end
-	if self.time ~= renderTime or #events > 0 then
+	local title = run.mode == "title"
+	if self.time ~= renderTime or #events > 0 or (self.wasTitle and not title) then
 		self.debris:render(renderTime, events[1] and events[1].kind == "reset")
 		expose(self, renderTime)
 		syncScene(self, sim)
@@ -800,7 +819,6 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.lift += (air - self.lift) * (1 - math.exp(-elapsed * 17))
 	local t = self.landing / 0.051
 	local dip = self.weight * t * math.exp(1 - t)
-	local title = run.mode == "title"
 	if self.wasTitle ~= title then
 		self.world:signs(not title)
 		self.wasTitle = title
@@ -811,9 +829,19 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		local entry, spawn = self.level.waves[1][1], self.level.spawn
 		local portrait = aspect < 0.92
 		local orbit = ({0.47, -0.36, 0.69, -0.53, 0.43, -0.55})[run.index] + 0.075 * math.sin(run.age * 0.43)
+		-- Only the foreground figure tracks the menu camera. Invalidate
+		-- that pose so Enter restores the frozen simulation immediately.
+		for _, actor in self.actors do
+			if actor.z == entry.z and actor.x == entry.x then
+				actor.rig:pose(entry.x, entry.z, actor.yaw, 0, 0, 0, actor.gun,
+					0, 0, 0, false, 0, actor.halo, run.age, orbit)
+				actor.preview = true
+				break
+			end
+		end
 		local toSpawn = math.atan2(spawn.x - entry.x, spawn.z - entry.z)
-		local radius = (if portrait then 5.2 else 4.29) + math.exp(-run.age * 2) * 0.5
-		local center = Vector3.new(entry.x, if portrait then 1.37 else 2.13, entry.z)
+		local radius = (if portrait then 5.2 elseif entry.halo then 4.86 else 4.29) + math.exp(-run.age * 2) * 0.5
+		local center = Vector3.new(entry.x, if portrait then 1.37 elseif entry.halo then 2.25 else 2.13, entry.z)
 		eye = Vector3.new(entry.x + math.sin(toSpawn + orbit) * radius, 2.73, entry.z + math.cos(toSpawn + orbit) * radius)
 		view = CFrame.lookAt(eye, center)
 		if not portrait then view *= CFrame.Angles(0, math.atan(math.min(2.8, aspect) * 0.23), 0) end
@@ -901,9 +929,7 @@ function Presentation:destroy()
 	for _, pool in self.roundPool do
 		for _, shot in pool do shot.folder:Destroy() end
 	end
-	for _, pool in self.rigs do
-		for _, rig in pool do rig:destroy() end
-	end
+	clearRigs(self)
 	self.debris:destroy()
 	self.hands:destroy()
 	self.world:destroy()

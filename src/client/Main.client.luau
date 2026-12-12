@@ -11,6 +11,9 @@ local NightShift = require(shared:WaitForChild("NightShift"))
 local Controls = require(script.Parent:WaitForChild("Controls"))
 local Presentation = require(script.Parent:WaitForChild("Presentation"))
 
+local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
+task.defer(Sentinel.prepare)
+
 local gui = Players.LocalPlayer:WaitForChild("PlayerGui")
 local run = Director.new(Levels, Combat, Replay, NightShift, os.time())
 local actions = {}
@@ -54,4 +57,5 @@ script.Destroying:Connect(function()
 	RunService:UnbindFromRenderStep(stepName)
 	controls:destroy()
 	view:destroy()
+	Sentinel.clear()
 end)

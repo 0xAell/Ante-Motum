@@ -1,4 +1,5 @@
--- All geometry is built from local Roblox primitives. No asset requests during play.
+-- Geometry and the retargeted Sentinel shells are bundled with the place.
+local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local World = game:GetService("Workspace")
 
 local Art = {}
@@ -43,13 +44,16 @@ local function puppet(parent, name, castsShadow)
 	local function bone()
 		return {}
 	end
-	local function add(group, name_, size, offset, color, className)
-		local item = part(root, name_, size, offset, color, className)
+	local function bind(group, item, offset)
 		item.CastShadow = castsShadow
+		item.Parent = root
 		local i = #pieces + 1
 		pieces[i], offsets[i], worldFrames[i] = item, offset, offset
 		table.insert(group, i)
 		return item
+	end
+	local function add(group, name_, size, offset, color, className)
+		return bind(group, part(nil, name_, size, offset, color, className), offset)
 	end
 	local function place(group, frame)
 		group.frame = frame
@@ -58,7 +62,7 @@ local function puppet(parent, name, castsShadow)
 	local function commit()
 		World:BulkMoveTo(pieces, worldFrames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
-	return root, bone, add, place, commit
+	return root, bone, add, place, commit, bind
 end
 
 -- Split along the altitude of the longest edge. Two native solid wedges make a flat triangular facet.
@@ -84,31 +88,25 @@ function Art.triangle(a, b, c, emit)
 	end
 end
 
-local function facet(add, group, a, b, c, color)
-	local face = { color = color }
-	Art.triangle(a, b, c, function(size, cf)
-		add(group, "Cut plane", size, cf, color, "WedgePart")
-		table.insert(face, { size = size, cf = cf })
+-- Cache the actual decimated fracture planes once, independent of detail level.
+local function shell(name)
+	local faces = {}
+	Sentinel.shell(name, function(a, b, c, color)
+		local face = {color = color}
+		Art.triangle(a, b, c, function(size, cf)
+			table.insert(face, {size = size, cf = cf})
+		end)
+		if face[1] then table.insert(faces, face) end
 	end)
-	table.insert(group.faces, face)
+	return faces
 end
 
-local function ring(rx, y, front, back)
-	return {
-		V(-rx * 0.65, y, -front), V(rx * 0.65, y, -front), V(rx, y, -front * 0.03),
-		V(rx * 0.68, y, back), V(-rx * 0.68, y, back), V(-rx, y, -front * 0.03),
-	}
-end
-
-local function crystal(add, group, top, bottom, crown, base)
-	group.faces = {}
-	local shades = { red, ruby, oxblood, ruby, ruby, red }
-	for i = 1, #top do
-		local j = i % #top + 1
-		facet(add, group, top[i], top[j], bottom[i], shades[i])
-		facet(add, group, bottom[i], top[j], bottom[j], i == 1 and flare or shades[i])
-		facet(add, group, top[i], crown, top[j], i <= 2 and flare or red)
-		facet(add, group, bottom[i], bottom[j], base, i <= 2 and ruby or oxblood)
+local headFaces, chestFaces = shell("Head"), shell("Chest")
+local function surface(add, group)
+	for _, face in group.faces do
+		for _, wedge in ipairs(face) do
+			add(group, "Cut plane", wedge.size, wedge.cf, face.color, "WedgePart")
+		end
 	end
 end
 
@@ -221,8 +219,18 @@ end
 
 local upperLength, lowerLength = 0.64, 0.65
 
+-- Forearms can pass straight through the forward axis. Project the body's
+-- right vector onto the cross section so the radial ridge doesn't flip.
+local function armSegment(a, b)
+	local up = (a - b).Unit
+	local right = Vector3.xAxis - up * up.X
+	if right.Magnitude < 0.001 then right = Vector3.zAxis end
+	right = right.Unit
+	return CFrame.fromMatrix((a + b) / 2, right, up, right:Cross(up))
+end
+
 function Art.enemy(parent, kind)
-	local root, bone, add, place, commit = puppet(parent, "Impression", true)
+	local root, bone, add, place, commit, bind = puppet(parent, "Impression", true)
 	local pelvis, chest, head, neck, weapon = bone(), bone(), bone(), bone(), bone()
 	local halo = bone()
 	for i = 1, 10 do
@@ -230,42 +238,45 @@ function Art.enemy(parent, kind)
 		local facet = add(halo, "Halo", V(0.268, 0.072, 0.092), cf, rgb(255, 172, 37))
 		facet.Material, facet.CastShadow = Enum.Material.Neon, false
 	end
-	limb(add, pelvis, "Hips", 0.44, 0.70, 0.55, 0.43, ruby, oxblood)
-	add(pelvis, "Waist", V(0.52, 0.31, 0.36), C(0, 0.23, 0.005) * A(0, 0.09, -0.04), oxblood)
-	add(pelvis, "Front fold", V(0.46, 0.32, 0.22), C(0, 0.12, -0.12) * A(0.21, 0, 0.19), ruby, "WedgePart")
-	crystal(add, chest, ring(0.56, 0.32, 0.255, 0.21), ring(0.305, -0.54, 0.17, 0.17),
-		V(0, 0.53, -0.015), V(0, -0.67, 0))
-	add(neck, "Neck", V(0.25, 0.28, 0.26), C() * A(0.06, 0.11, 0), ruby)
-	add(neck, "Collar", V(0.4, 0.17, 0.31), C(0, -0.104, 0.01), oxblood, "WedgePart")
-	crystal(add, head, ring(0.307, 0.15, 0.275, 0.19), ring(0.226, -0.19, 0.24, 0.16),
-		V(-0.04, 0.33, 0.03), V(0, -0.31, -0.105))
-	-- An offset porcelain seam and pronounced cheek planes keep the head legible in silhouette.
-	add(head, "Seam", V(0.39, 0.036, 0.046), C(0, 0.05, -0.266) * A(0, 0, -0.14), oxblood)
-	add(head, "Catchlight", V(0.18, 0.025, 0.05), C(0.065, 0.04, -0.271) * A(0, 0, -0.14), chalk)
-	for _, side in { -1, 1 } do
-		add(chest, "Clavicle", V(0.52, 0.16, 0.3), C(side * 0.35, 0.31, -0.115) * A(0.3, side * 0.12, side * 0.18), red, "WedgePart")
-		add(chest, "Shoulder", V(0.3, 0.29, 0.35), C(side * 0.495, 0.3, 0.005) * A(0.14, 0, -side * 0.38), ruby)
-	end
+	head.faces, chest.faces = headFaces, chestFaces
 	local arms, legs = {}, {}
-	for _, side in ipairs({ -1, 1 }) do
-		local upper, lower, hand = bone(), bone(), bone()
-		limb(add, upper, "Upper arm", upperLength, 0.335, 0.205, 0.30, red, ruby)
-		add(upper, "Deltoid", V(0.27, 0.36, 0.29), C(0, 0.12, -0.054) * A(0.21, 0.06, side * 0.18), flare, "WedgePart")
-		limb(add, lower, "Forearm", lowerLength, 0.255, 0.160, 0.245, red, ruby)
-		add(lower, "Elbow", V(0.24, 0.22, 0.23), C(0, 0.24, 0.018) * A(0.76, 0.12, 0), ruby)
-		add(hand, "Palm", V(0.215, 0.245, 0.25), A(-0.16, 0, -side * 0.16), ruby)
-		add(hand, "Knuckles", V(0.23, 0.145, 0.13), C(0, 0.035, -0.104) * A(-0.25, 0, -side * 0.16), flare)
-		add(hand, "Fold", V(0.095, 0.14, 0.14), C(-side * 0.089, -0.014, -0.05) * A(0.37, 0, -side * 0.28), oxblood)
-		arms[side] = { upper, lower, hand }
-		local thigh, shin, foot = bone(), bone(), bone()
-		limb(add, thigh, "Thigh", thighLength, 0.43, 0.27, 0.40, ruby, oxblood)
-		limb(add, shin, "Shin", shinLength, 0.285, 0.19, 0.29, red, ruby)
-		add(thigh, "Thigh fold", V(0.24, 0.69, 0.17), C(side * 0.047, 0.055, -0.146) * A(0, side * 0.27, -side * 0.16), red, "WedgePart")
-		add(shin, "Knee", V(0.274, 0.29, 0.23), C(0, 0.36, -0.075) * A(-0.66, -side * 0.17, 0), oxblood)
-		add(shin, "Greave", V(0.155, 0.67, 0.13), C(side * 0.03, -0.04, -0.12) * A(-0.06, 0, -side * 0.06), ruby, "WedgePart")
-		add(foot, "Heel", V(0.255, 0.255, 0.38), C(0, 0, -0.09), ruby)
-		add(foot, "Toe", V(0.25, 0.18, 0.25), C(0, -0.032, -0.28) * A(0.065, 0, 0), oxblood)
-		legs[side] = { thigh, shin, foot }
+	local groups = { Pelvis = pelvis, Chest = chest, Head = head, Neck = neck }
+	for _, side in {-1, 1} do
+		local suffix = if side == -1 then "L" else "R"
+		local arm, leg = {bone(), bone(), bone()}, {bone(), bone(), bone()}
+		arms[side], legs[side] = arm, leg
+		groups["UpperArm" .. suffix], groups["Forearm" .. suffix], groups["Hand" .. suffix] = arm[1], arm[2], arm[3]
+		groups["Thigh" .. suffix], groups["Shin" .. suffix], groups["Foot" .. suffix] = leg[1], leg[2], leg[3]
+	end
+	if Sentinel.ready then
+		Sentinel.attach(groups, bind)
+	else
+		surface(add, head)
+		surface(add, chest)
+		add(head, "Visor", V(0.234, 0.037, 0.033), C(-0.042, -0.029, -0.213) * A(0, 0.29, -0.39), black)
+		limb(add, pelvis, "Hips", 0.44, 0.70, 0.55, 0.43, ruby, oxblood)
+		add(pelvis, "Waist", V(0.52, 0.31, 0.36), C(0, 0.23, 0.005) * A(0, 0.09, -0.04), oxblood)
+		add(pelvis, "Front fold", V(0.46, 0.32, 0.22), C(0, 0.12, -0.12) * A(0.21, 0, 0.19), ruby, "WedgePart")
+		add(neck, "Neck", V(0.25, 0.28, 0.26), C() * A(0.06, 0.11, 0), ruby)
+		add(neck, "Collar", V(0.4, 0.17, 0.31), C(0, -0.104, 0.01), oxblood, "WedgePart")
+		for _, side in {-1, 1} do
+			local upper, lower, hand = table.unpack(arms[side])
+			local thigh, shin, foot = table.unpack(legs[side])
+			limb(add, upper, "Upper arm", upperLength, 0.335, 0.205, 0.30, red, ruby)
+			add(upper, "Deltoid", V(0.27, 0.36, 0.29), C(0, 0.12, -0.054) * A(0.21, 0.06, side * 0.18), flare, "WedgePart")
+			limb(add, lower, "Forearm", lowerLength, 0.255, 0.160, 0.245, red, ruby)
+			add(lower, "Elbow", V(0.24, 0.22, 0.23), C(0, 0.24, 0.018) * A(0.76, 0.12, 0), ruby)
+			add(hand, "Palm", V(0.215, 0.245, 0.25), A(-0.16, 0, -side * 0.16), ruby)
+			add(hand, "Knuckles", V(0.23, 0.145, 0.13), C(0, 0.035, -0.104) * A(-0.25, 0, -side * 0.16), flare)
+			add(hand, "Fold", V(0.095, 0.14, 0.14), C(-side * 0.089, -0.014, -0.05) * A(0.37, 0, -side * 0.28), oxblood)
+			limb(add, thigh, "Thigh", thighLength, 0.43, 0.27, 0.40, ruby, oxblood)
+			limb(add, shin, "Shin", shinLength, 0.285, 0.19, 0.29, red, ruby)
+			add(thigh, "Thigh fold", V(0.24, 0.69, 0.17), C(side * 0.047, 0.055, -0.146) * A(0, side * 0.27, -side * 0.16), red, "WedgePart")
+			add(shin, "Knee", V(0.274, 0.29, 0.23), C(0, 0.36, -0.075) * A(-0.66, -side * 0.17, 0), oxblood)
+			add(shin, "Greave", V(0.155, 0.67, 0.13), C(side * 0.03, -0.04, -0.12) * A(-0.06, 0, -side * 0.06), ruby, "WedgePart")
+			add(foot, "Heel", V(0.255, 0.255, 0.38), C(0, 0, -0.09), ruby)
+			add(foot, "Toe", V(0.25, 0.18, 0.25), C(0, -0.032, -0.28) * A(0.065, 0, 0), oxblood)
+		end
 	end
 	local muzzle = if kind == "prism" then prism(add, weapon) else firearm(add, weapon)
 	local signal = bone()
@@ -279,13 +290,23 @@ function Art.enemy(parent, kind)
 		ray.Material, ray.CastShadow = Enum.Material.Neon, false
 		table.insert(rays, ray)
 	end
-	local actor = { model = root }
-	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle, shield)
+	local actor = { model = root, joints = groups }
+	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle, shield, displayTime, bearing)
 		shuffle = shuffle or 0
 		local left, liftLeft = footfall(stride, -1, motion, shuffle)
 		local right, liftRight = footfall(stride, 1, motion, shuffle)
 		local walk = math.sin(2 * math.pi * (stride / strideLength + 0.08)) * motion
-		-- Follow through in world time so a figure can hang halfway through a flinch.
+		-- A five-second breathing and tracking loop belongs to the title only.
+		-- Gameplay and replays never depend on elapsed display time.
+		local breath, glance = 0, 0
+		if displayTime then
+			local phase = displayTime * (2 * math.pi / 5)
+			breath = math.sin(phase * 2) * 0.5 + math.sin(phase) * 0.5
+			local t = math.clamp(1.5 - 1.67 * math.cos(phase), 0, 1)
+			glance = t * t * (3 - 2 * t)
+		end
+		local scan = (bearing or 0) * glance
+		-- In play, a flinch can hang halfway through its follow-through.
 		local kick = recoil * recoil
 		local tell = math.max(windup, recoil)
 		local hit = math.clamp(stagger / 0.55, 0, 1)
@@ -302,7 +323,7 @@ function Art.enemy(parent, kind)
 		glint.Transparency = if locked then 0 else 1 - charge
 		local radius = 0.045 + charge * 0.16
 		glint.Size = V(radius * 1.1, radius, radius)
-		local bob = -0.065 * walk * walk - 0.08 * tell - 0.12 * hit + 0.06 * flinch
+		local bob = 0.018 * breath - 0.065 * walk * walk - 0.08 * tell - 0.12 * hit + 0.06 * flinch
 		bob = math.min(bob, hipLimit(left, -1) - 1.85, hipLimit(right, 1) - 1.85)
 		-- The shoulder pulls back before the hand comes through. Drive both
 		-- from charge so stopping time holds the whole figure in one pose.
@@ -310,14 +331,22 @@ function Art.enemy(parent, kind)
 		reach = reach * reach * (3 - 2 * reach)
 		local draw = math.sin(math.pi * math.min(tell, 0.5))^2 * (1 - reach)
 		local twist = if armed then -0.18 else 0.24 * walk - 0.52 * draw + 0.39 * reach
-		local roll = 0.12 * hit - 0.11 * math.sin(shuffle * math.pi)
-		local lean = A(-0.08 - 0.12 * tell + 0.16 * hit + 0.19 * flinch + 0.08 * kick, twist + flinch * 0.19, roll)
+		-- Counterbalance the planted leg, then settle into the locked pose.
+		local transfer = (1 - tell) * (1 - hit) * walk
+		twist += 0.058 * transfer + 0.22 * scan
+		local roll = 0.12 * hit - 0.11 * math.sin(shuffle * math.pi) - 0.038 * transfer
+		local lean = A(-0.08 + 0.023 * breath - 0.12 * tell + 0.16 * hit + 0.19 * flinch + 0.08 * kick, twist + flinch * 0.19, roll)
 		local body = floor * C(0, 1.94 + bob, 0) * lean * C(0, -1.94, 0)
 		place(halo, if shield then body * C(0, 4.36, 0) * A(0.28, stride * 0.2, 0) else C(0, -25, 0))
 		place(pelvis, body * C(0, 1.93, 0))
 		place(chest, body * C(0, 2.76, 0))
 		place(neck, body * C(0, 3.32, -0.008))
-		place(head, body * C(0, 3.69, -0.055) * A(0.075 - hit * 0.28 + gaze, -twist + 0.03 * walk, hit * 0.18))
+		-- Pivot at the base of the mask. Counter-rotate through a sidestep,
+		-- tuck the chin as the shoulders rise and let the head trail a flinch.
+		local nod = 0.075 + gaze - hit * 0.28 + tell * 0.086 + 0.11 * flinch + 0.06 * kick
+			- 0.15 * glance - 0.036 * breath
+		place(head, body * C(0, 3.48, -0.019) * A(nod, -twist + scan + 0.03 * transfer, hit * 0.18 - roll * 0.6)
+			* C(0, 0.21, -0.036))
 
 		for _, side in ipairs({ -1, 1 }) do
 			local step = side * math.clamp(walk + 0.42 * (1 - math.abs(walk)), -1, 1)
@@ -333,7 +362,9 @@ function Art.enemy(parent, kind)
 			local shoulder = V(side * 0.48, 3.08, 0)
 			local wrist
 			if armed then
-				wrist = V(if side == 1 then 0.11 else -0.065, 2.77 + tell * 0.27 + kick * 0.12, -0.78 + kick * 0.14)
+				local support = if side == -1 then 1 else 0
+				wrist = V(0.14 - 0.26 * support, 2.77 + tell * 0.27 + kick * 0.12 - 0.04 * support + 0.073 * glance,
+					-0.78 + kick * 0.14 - 0.09 * support)
 				local tilt = A(aim, 0, 0)
 				wrist = shoulder + tilt * (wrist - shoulder)
 			else
@@ -345,9 +376,10 @@ function Art.enemy(parent, kind)
 			end
 			local elbow = joint(shoulder, wrist, upperLength, lowerLength, V(side * 0.64, -1, 0.38))
 			local arm = arms[side]
-			place(arm[1], body * segment(shoulder, elbow))
-			place(arm[2], body * segment(elbow, wrist))
-			place(arm[3], body * C(wrist))
+			place(arm[1], body * armSegment(shoulder, elbow))
+			place(arm[2], body * armSegment(elbow, wrist))
+			local curl = if armed then 1.38 + aim + kick * 0.24 else 0.82 + reach * 0.57 - hit * 0.59
+			place(arm[3], body * C(wrist) * A(curl, -side * 0.12, side * 0.08))
 			if side == 1 then
 				-- Fists and disarmed actors keep the cached mesh below the floor.
 				local held = body * C(wrist + V(0, 0.045, -0.08)) * A(0.09 + tell * 0.11 + 0.27 * kick + aim, -twist, 0)
@@ -359,7 +391,7 @@ function Art.enemy(parent, kind)
 		if not sampleOnly then commit() end
 	end
 	function actor:fracture(emit)
-		-- Preserve every authored face of the shell in its final pose.
+		-- Use the same fracture hulls in both detail levels, sampled at contact.
 		for _, group in {head, chest} do
 			for _, face in group.faces do
 				local a, b = face[1], face[2]

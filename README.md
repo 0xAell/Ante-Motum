@@ -106,6 +106,22 @@ Mint diamonds mark Overprint hits. **Best Shot** plays a short side view at quar
 | Jump to the previous or next impact | Left / right arrows | D-pad left / right | Prev / Next |
 | Toggle quarter speed | V | LB | 0.25x / Auto / 1x |
 
+## Crimson Sentinel
+
+The foreground Sentinel follows the menu camera. Entering a room resets the pose. From there the feet, hands, head and shoulders follow the same clock as the moving figures and their replays.
+
+The supplied model was reduced from 774,548 to 3,452 triangles across 16 articulated sections. The client shares one set of meshes between figures. A palette of eight colors replaces the texture maps. The head and chest also have 24-face shells for shattering.
+
+The detailed version uses Roblox's [EditableMesh API](https://create.roblox.com/docs/reference/engine/classes/EditableMesh). For a published experience, review the Roblox terms and enable **Mesh / Image APIs** in the experience settings to use the full mesh. During loading, when access is unavailable or when a device runs out of mesh memory, the client uses the same animations with the simpler head and chest shells and primitive limbs. No model or animation asset IDs are required.
+
+The generated geometry is checked in at `src/client/SentinelData.luau`. Normal builds need neither Blender nor the original GLB. To regenerate it from the original file, run this command from the checkout using Blender 5.3.1.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path/to/Meshy_AI_Crimson_Sentinel_20261212_texture.glb"
+```
+
+The source SHA-256 check in `tools/sentinel.py` protects the model-specific joint cuts. The client test checks every triangle for closed edges and consistent winding. It also exercises shared templates, a delayed mesh load, a partial allocation failure, the animated menu, planted soles and replay seeking with a simulated mesh service.
+
 ## Test a build
 
 Download **Ante-Motum** from a successful [Build and test run](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml). Extract `Ante-Motum.rbxl`, open it in Roblox Studio and use **Play** for the local client.
@@ -121,7 +137,7 @@ For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and 
 ## Source
 
 - `src/shared/Levels.luau` defines the six individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
-- `src/client/` builds the rooms, articulated figures and effects from Roblox primitives. The client runs its own encounter and shapes spatial audio and a movement-driven score from engine sounds.
+- `src/client/` builds rooms and effects from Roblox primitives. `Art.luau` poses the figures and `Sentinel.luau` prepares their shared meshes. The client runs its own encounter and shapes spatial audio and a movement-driven score from engine sounds.
 - `src/shared/Flight.luau` predicts where fragments will land. `src/client/Fragments.luau` reuses up to 320 wedges and samples each flight on the room clock, including during replay.
 - `src/client/Angle.luau` checks potential replay camera positions against room bounds, cover and the recorded contact poses. `Skyline.luau` builds the freight lift and samples its scenery at the current room time.
 - `tests/` covers combat, timing, controls and replay transitions. Scripted inputs clear all six rooms in each mode at 30, 60 and 144 Hz. Jump tests cover takeoff, suspension, passing shots, standing on cover and landing at 20–240 Hz.
