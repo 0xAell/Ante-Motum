@@ -6,6 +6,7 @@ local stock = Color3.fromRGB(246, 245, 239)
 local muted = Color3.fromRGB(178, 184, 193)
 local vermilion = Color3.fromRGB(237, 53, 42)
 local cyan = Color3.fromRGB(142, 230, 255)
+local amber = Color3.fromRGB(255, 171, 54)
 local mono = Enum.Font.Code
 local bold = Enum.Font.GothamBold
 local display = Enum.Font.GothamBlack
@@ -135,7 +136,7 @@ local function showFilm(self, size, device, run)
 		for _, pip in self.cuts do pip:Destroy() end
 		table.clear(self.cuts)
 		for _, cut in tape.marks do
-			local color = if cut.kind == "clash" or cut.kind == "return" then cyan else stock
+			local color = if cut.crossfire then amber elseif cut.kind == "clash" or cut.kind == "return" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
 			local fraction = (cut.time - tape.startTime) / length
 			pip.Position = UDim2.new(fraction, 5 - fraction * 10, 0, 1)
@@ -246,7 +247,7 @@ local function incoming(sim, camera, player)
 		if time then consider(delta, time) end
 	end
 	for _, enemy in sim.enemies do
-		if enemy.windup <= 0.12 then continue end
+		if enemy.windup <= 0.12 or not sim:chargeThreat(enemy) then continue end
 		local delta = Vector3.new(enemy.x, 3.35, enemy.z) - player
 		local armed = enemy.gun ~= "fists"
 		local windup = sim.windupTime[enemy.gun]
@@ -305,7 +306,8 @@ local function showMenu(self, size, run, device)
 			if run.sim.loss == "strike" then "Caught up close. Watch the flanks." else "Hit by a shot. Stop to see its path.")
 		self.enter.Text = trigger .. "TRY AGAIN"
 	else
-		self.edition.Text = string.upper(run.level.title) .. "    /    " .. serial
+		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
+		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
 		self.first.Text, self.second.Text = "ROOM", "CLEAR"
 		self.description.Text = string.format("%.2fs    /    Best %.2fs\n%d shattered   /   %d returned   /   %d blocked",
 			run.sim.worldTime, run.best[run.index], run.sim.kills, run.sim.returns, run.sim.clashes)
@@ -358,7 +360,7 @@ local function hintText(sim, device, target, counter, strike)
 	if target and (sim.weapon == "fists" or sim.ammo == 0 or (target.gun ~= sim.weapon and target.ammo > 0)) then
 		local key = if touch then "" elseif gamepad then "X  " else "E  "
 		local verb = if target.moving then "CATCH " else "GRAB "
-		return key .. verb .. string.upper(target.gun)
+		return key .. verb .. (if target.ammo == 0 then "EMPTY " else "") .. string.upper(target.gun)
 	end
 	if sim.weapon ~= "fists" and sim.ammo <= 0 then
 		return if touch then "THROW" elseif gamepad then "LT  THROW" else "Q  THROW"

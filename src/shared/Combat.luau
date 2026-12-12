@@ -17,8 +17,10 @@ local SLIDE = 0.45
 local WAVE_LEAD = 0.45
 local BODY = 0.93
 local REACH = 3.5
+local SPACING = 1.65
 local GUN_FLOOR = 0.32
 local OUTGOING_SPEED = 95
+local PRISM_SPREAD = 0.21
 local EPS = 1e-7
 local INF = math.huge
 
@@ -132,33 +134,32 @@ local function moveAxis(level, a, b, delta, radius, alongX, feet)
 	return target
 end
 
-local function clipBodies(a, b, target, enemies, alongX)
-	for _, e in enemies do
-		local ca, cb = e.z, e.x
-		if alongX then ca, cb = e.x, e.z end
-		local gap = math.abs(b - cb)
-		if gap < 1.65 then
-			local reach = math.sqrt(1.65 ^ 2 - gap ^ 2)
-			if target > a and a <= ca - reach + EPS then
-				target = math.min(target, ca - reach)
-			elseif target < a and a >= ca + reach - EPS then
-				target = math.max(target, ca + reach)
-			end
-		end
-	end
+local function clipBody(a, b, target, body, horizontal)
+	local ca, cb = body.z, body.x
+	if horizontal then ca, cb = body.x, body.z end
+	local gap = math.abs(b - cb)
+	if gap >= SPACING then return target end
+	local reach = math.sqrt(SPACING^2 - gap^2)
+	if target > a and a <= ca - reach + EPS then return math.min(target, ca - reach) end
+	if target < a and a >= ca + reach - EPS then return math.max(target, ca + reach) end
 	return target
 end
 
-local function axisStep(level, a, b, delta, r, horizontal, enemies, feet)
-	local target = moveAxis(level, a, b, delta, r, horizontal, feet)
-	return if enemies then clipBodies(a, b, target, enemies, horizontal) else target
+local function axisStep(self, actor, a, b, delta, horizontal, feet)
+	local target = moveAxis(self.level, a, b, delta, BODY, horizontal, feet)
+	if actor ~= self then target = clipBody(a, b, target, self, horizontal) end
+	for _, other in self.enemies do
+		if other ~= actor then target = clipBody(a, b, target, other, horizontal) end
+	end
+	return target
 end
 
 -- At a rounded corner, clipping X and Z independently can cancel both
 -- components. Find the point of contact, keep the tangent part of the
 -- remaining step and move the outward axis first to clear the corner.
-local function move(level, x, z, dx, dz, r, enemies, feet)
-	feet = feet or 0
+local function move(self, actor, dx, dz)
+	local x, z = actor.x, actor.z
+	local level, r, feet = self.level, BODY, actor.feet or 0
 	local distance2 = dx * dx + dz * dz
 	if distance2 < EPS^2 then return x, z end
 	for _, wall in level.walls do
@@ -181,13 +182,13 @@ local function move(level, x, z, dx, dz, r, enemies, feet)
 			end
 		end
 		if gx * dx < 0 and gz * dz > 0 then
-			local nextZ = axisStep(level, z, x, dz, r, false, enemies, feet)
-			return axisStep(level, x, nextZ, dx, r, true, enemies, feet), nextZ
+			local nextZ = axisStep(self, actor, z, x, dz, false, feet)
+			return axisStep(self, actor, x, nextZ, dx, true, feet), nextZ
 		end
 		break
 	end
-	local nextX = axisStep(level, x, z, dx, r, true, enemies, feet)
-	return nextX, axisStep(level, z, nextX, dz, r, false, enemies, feet)
+	local nextX = axisStep(self, actor, x, z, dx, true, feet)
+	return nextX, axisStep(self, actor, z, nextX, dz, false, feet)
 end
 
 -- Navigation uses the same cover as collision. Corners form a small static graph.
@@ -351,9 +352,10 @@ local function startWave(self): ()
 		local gun = entry.gun or "fists"
 		local x, z = entry.x, entry.z
 		self.enemies[id] = {id = id, x = x, z = z, gun = gun,
+			lane = if i % 2 == 1 then 1 else -1, shuffle = 0,
 			yaw = math.atan2(self.x - x, z - self.z),
 			stride = 0, motion = 0, windup = 0, stagger = 0, recoil = 0, aimPitch = 0, cooldown = 0.42 + (i - 1) * 0.2,
-			routeTimer = 0, ammo = entry.ammo or (if gun == "prism" then 2 else 4)}
+			routeTimer = 0, ammo = entry.ammo or (if gun == "prism" then 2 elseif gun == "pistol" then 4 else 0)}
 	end
 	event(self, "wave", self.x, self.eye, self.z, {wave = self.wave})
 end
@@ -381,7 +383,7 @@ function Combat:reset()
 	self.enemies, self.shots, self.drops, self.events = {}, {}, {}, {}
 	self.lastId, self.waveDelay, self.arrivals = 0, nil, nil
 	self.panes = table.clone(self.level.panes or {})
-	self.returns, self.shotsFired, self.clashes = 0, 0, 0
+	self.returns, self.shotsFired, self.clashes, self.crossfires = 0, 0, 0, 0
 	event(self, "reset", self.x, EYES, self.z)
 	for _, item in self.level.drops do
 		drop(self, item.x, GUN_FLOOR, item.z, item.gun or "pistol", item.ammo or 4)
@@ -407,6 +409,8 @@ local function disarm(self, e)
 		local n = math.max(length(dx, dz), EPS)
 		drop(self, e.x, 2.85, e.z, e.gun, e.ammo, dx / n * 5, 3, dz / n * 5)
 		e.gun = "fists"
+		e.lockYaw, e.relocate, e.shift = nil, false, nil
+		e.shuffle, e.ammo = 0, 0
 	end
 end
 
@@ -421,14 +425,15 @@ local function kill(self, e, source)
 	-- Capture it before removing the held item so playback sees the same break.
 	local pose = {
 		x = e.x, z = e.z, yaw = e.yaw, stride = e.stride, windup = e.windup,
-		stagger = e.stagger, gun = e.gun, recoil = e.recoil, aimPitch = e.aimPitch, motion = e.motion,
+		stagger = e.stagger, gun = e.gun, recoil = e.recoil, aimPitch = e.aimPitch, motion = e.motion, shuffle = e.shuffle,
 	}
 	disarm(self, e)
 	self.enemies[e.id] = nil
 	self.kills += 1
+	if source.hostile then self.crossfires += 1 end
 	event(self, "kill", source.x, source.y, source.z, {
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
-		returned = source.returned, melee = source.melee, pose = pose,
+		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
 	})
 	if next(self.enemies) == nil then
 		if self.wave < #self.level.waves then
@@ -459,7 +464,7 @@ local function fire(self, x, y, z, dx, dy, dz, gun, enemyId)
 	local spread = if gun == "prism" then 1 else 0
 	for i = -spread, spread do
 		local id = nextId(self)
-		local angle = i * (if hostile then 0.21 else 0.145)
+		local angle = i * (if hostile then PRISM_SPREAD else 0.145)
 		local sx = dx * math.cos(angle) - dz * math.sin(angle)
 		local sz = dz * math.cos(angle) + dx * math.sin(angle)
 		self.shots[id] = {id = id, x = x, y = y, z = z, ox = x, oy = y, oz = z,
@@ -492,10 +497,16 @@ local function figureAt(e, x, y, z, vx, vy, vz)
 	return t
 end
 
-local function firstEnemy(self, x, y, z, vx, vy, vz, maxT, radius)
+local function firstEnemy(self, x, y, z, vx, vy, vz, maxT, radius, owner, fraction)
 	local selected = nil
 	for _, e in self.enemies do
-		local t = if radius then bodyAt(x, y, z, vx, vy, vz, e.x, e.z, radius) else figureAt(e, x, y, z, vx, vy, vz)
+		if e.id == owner then continue end
+		-- Sweep in the moving figure's frame. Queries about the current
+		-- pose omit the fraction and treat the figure as stationary.
+		local dx = if fraction and e.lastX then e.x - e.lastX else 0
+		local dz = if fraction and e.lastZ then e.z - e.lastZ else 0
+		local t = if radius then bodyAt(x, y, z, vx, vy, vz, e.x, e.z, radius)
+			else figureAt(e, x + dx, y, z + dz, vx - dx * (fraction or 0), vy, vz - dz * (fraction or 0))
 		if t < maxT then maxT, selected = t, e end
 	end
 	return maxT, selected
@@ -503,7 +514,7 @@ end
 
 -- Solve relative motion over one step. At full speed opposing shots can
 -- pass through each other between two ticks even at 120 Hz.
-type Shot = { id: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, hostile: boolean }
+type Shot = { id: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, hostile: boolean, enemyId: number? }
 type Contact = { a: Shot, b: Shot, t: number }
 local function meeting(a: Shot, b: Shot, outgoing: number, incoming: number): number?
 	local x, y, z = a.x - b.x, a.y - b.y, a.z - b.z
@@ -530,7 +541,8 @@ local function clash(self, a: Shot, b: Shot, da: number, db: number, fraction: n
 		or solidAt(self.level, b.x, b.y, b.z, bx, by, bz) < INF
 		or solidAt(self.level, x, y, z, dx, dy, dz) < INF
 		or playerAt(self, b, bx, by, bz, fraction) < INF
-		or firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, nil) < INF then return end
+		or firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, nil, nil, fraction) < INF
+		or firstEnemy(self, b.x, b.y, b.z, bx, by, bz, INF, nil, b.enemyId, fraction) < INF then return end
 	cutGlass(self, a.x, a.y, a.z, ax, ay, az, 0)
 	cutGlass(self, b.x, b.y, b.z, bx, by, bz, 0)
 	self.shots[a.id], self.shots[b.id] = nil, nil
@@ -572,12 +584,13 @@ local function stepShots(self, dt)
 		local units = dt * (if s.hostile then Combat.incomingSpeed else OUTGOING_SPEED)
 		local vx, vy, vz = s.dx * units, s.dy * units, s.dz * units
 		local t, nx, ny, nz = solidAt(self.level, s.x, s.y, s.z, vx, vy, vz)
-		local enemy, player
+		-- A returned round can strike its original owner. An incoming
+		-- round can hit any other figure before it reaches the player.
+		local player, enemy
+		t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, t, nil, if s.hostile then s.enemyId else nil, 1)
 		if s.hostile then
 			local u = playerAt(self, s, vx, vy, vz, 1)
-			if u < t then t, player = u, true end
-		else
-			t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, t, nil)
+			if u < t then t, player, enemy = u, true, nil end
 		end
 		local step = math.min(1, t)
 		cutGlass(self, s.x, s.y, s.z, vx * step, vy * step, vz * step, 0)
@@ -670,29 +683,105 @@ local function approach(self, e)
 	return self:waypoint(e, best or self)
 end
 
+-- Fan out before making contact. Keep the route around cover if there
+-- isn't enough space to step to the side.
+local function steer(self, e, ux, uz)
+	local nearest, pull = 3.3, 0
+	for _, other in self.enemies do
+		if other == e then continue end
+		local x, z = other.x - e.x, other.z - e.z
+		local ahead, across = x * ux + z * uz, z * ux - x * uz
+		if ahead > 0 and ahead < nearest and math.abs(across) < SPACING then
+			local side = if math.abs(across) < 0.05 then e.lane else -math.sign(across)
+			pull = side * math.min(1.6, (3.3 - ahead) * 0.9) * math.min(1, 2 - math.abs(across))
+			nearest = ahead
+		end
+	end
+	if pull ~= 0 then
+		local scale = 1 / math.sqrt(1 + pull * pull)
+		local x, z = (ux - uz * pull) * scale, (uz + ux * pull) * scale
+		if clearPath(self.level, e.x, e.z, e.x + x * 0.5, e.z + z * 0.5) then return x, z end
+	end
+	return ux, uz
+end
+
+local SHIFT = 2.6
+local function laneOpen(self, e, ux, uz)
+	local b = self.level.bounds
+	local x, z = e.x + ux * SHIFT, e.z + uz * SHIFT
+	if x > b.maxX - BODY or x < b.minX + BODY or z > b.maxZ - BODY or z < b.minZ + BODY
+		or not clearPath(self.level, e.x, e.z, x, z)
+		or solidAt(self.level, x, EYES, z, self.x - x, self.eye - EYES, self.z - z) < INF then return false end
+	local function blocked(other)
+		local dx, dz = other.x - e.x, other.z - e.z
+		local t = math.clamp(dx * ux + dz * uz, 0, SHIFT)
+		return length(dx - t * ux, dz - t * uz) < SPACING
+	end
+	if blocked(self) then return false end
+	for _, other in self.enemies do
+		if other ~= e and blocked(other) then return false end
+	end
+	return true
+end
+
+-- Leave a brief window for a return. Then change positions in two
+-- side steps, keeping the torso facing forward until the second plant.
+local function startShift(self, e)
+	for _, side in {e.lane, -e.lane} do
+		local ux, uz = math.cos(e.yaw) * side, math.sin(e.yaw) * side
+		if laneOpen(self, e, ux, uz) then
+			e.shift = {x = e.x, z = e.z, dx = ux * SHIFT, dz = uz * SHIFT, age = 0, side = side}
+			e.lane, e.routeTimer = -side, 0
+			return
+		end
+	end
+end
+
+local function stepShift(self, e, dt)
+	local shift = e.shift
+	shift.age += dt
+	local t = math.min(1, shift.age / 0.78)
+	local u = t * t * (3 - 2 * t)
+	local x, z = shift.x + shift.dx * u, shift.z + shift.dz * u
+	local tx, tz = move(self, e, x - e.x, z - e.z)
+	cutGlass(self, e.x, 2.8, e.z, tx - e.x, 0, tz - e.z, 0.45)
+	e.x, e.z, e.shuffle = tx, tz, shift.side * u
+	if t == 1 or length(tx - x, tz - z) > EPS then e.shuffle, e.shift = 0, nil end
+end
+
 local function stepEnemy(self, e, dt)
 	e.lastX, e.lastZ, e.lastStride = e.x, e.z, e.stride
-	e.lastMotion, e.lastYaw = e.motion, e.yaw
+	e.lastMotion, e.lastYaw, e.lastShuffle = e.motion, e.yaw, e.shuffle
 	e.recoil = math.max(0, e.recoil - dt * 4.4)
 	e.stagger = math.max(0, e.stagger - dt)
 	if e.stagger > 0 then
 		e.motion = math.max(0, e.motion - dt * 7)
 		return
 	end
+	if e.gun ~= "fists" and e.ammo == 0 and e.recoil == 0 then
+		disarm(self, e)
+		e.cooldown, e.routeTimer = 0.4, 0
+		event(self, "spent", e.x, 2.85, e.z, {id = e.id})
+	end
 	local dx, dz = self.x - e.x, self.z - e.z
 	local distance = length(dx, dz)
-	local heading = if distance > EPS then math.atan2(dx, -dz) else e.yaw
+	local heading = e.lockYaw or (if distance > EPS then math.atan2(dx, -dz) else e.yaw)
 	local armed = e.gun ~= "fists"
 	local sees = solidAt(self.level, e.x, EYES, e.z, dx, self.eye - EYES, dz) == INF
-	local inRange = sees and distance <= (if armed then 30 else REACH)
+	local inRange = e.lockYaw ~= nil or (sees and distance <= (if armed then 30 else REACH))
 	local canAttack = inRange and (armed or self.feet <= 2.8)
-	-- The last quarter of a charge commits to a height. A late duck slips
-	-- underneath, while staying low leaves the next charge free to track it.
-	if e.windup < 0.75 or not canAttack then
+	if not e.lockYaw then
 		e.aimPitch = math.atan2(self.eye - EYES, distance)
 	end
 	if not canAttack then e.windup = 0 end
-	if not inRange then
+	if e.relocate and (not inRange or e.cooldown <= 0.94) then
+		e.relocate = false
+		if inRange then startShift(self, e) end
+	end
+	if e.shift then
+		stepShift(self, e, dt)
+		heading = e.yaw
+	elseif not inRange then
 		e.routeTimer -= dt
 		local tx, tz = e.routeX, e.routeZ
 		if e.routeTimer <= 0 or tx == nil or length(tx - e.x, tz - e.z) < 0.2 then
@@ -703,7 +792,8 @@ local function stepEnemy(self, e, dt)
 		local n = length(nx, nz)
 		if n > EPS then
 			local step = math.min(n, (if armed then 5.8 else 9.3) * dt)
-			local x, z = move(self.level, e.x, e.z, nx / n * step, nz / n * step, BODY)
+			local ux, uz = steer(self, e, nx / n, nz / n)
+			local x, z = move(self, e, ux * step, uz * step)
 			cutGlass(self, e.x, 2.8, e.z, x - e.x, 0, z - e.z, 0.45)
 			local traveled = length(x - e.x, z - e.z)
 			if traveled > EPS then heading = math.atan2(x - e.x, e.z - z) end
@@ -719,13 +809,20 @@ local function stepEnemy(self, e, dt)
 	if e.windup == 0 then event(self, "ready", e.x, 3, e.z, {id = e.id, gun = e.gun}) end
 	local interval = Combat.windupTime[e.gun]
 	e.windup = math.min(1, e.windup + dt / interval)
+	-- Commit both angles at the glint. A late dodge works even if the
+	-- player reaches cover before release.
+	if armed and e.windup >= 0.75 and not e.lockYaw then
+		e.lockYaw = heading
+		event(self, "lock", e.x, EYES, e.z, {id = e.id})
+	end
 	if e.windup < 1 then return end
 	if armed then
 		e.windup, e.cooldown = 0, 1.52
-		e.recoil = 1
-		local n = math.max(distance, EPS)
-		local horizontal = math.cos(e.aimPitch) / n
-		fire(self, e.x, EYES, e.z, dx * horizontal, math.sin(e.aimPitch), dz * horizontal, e.gun, e.id)
+		e.recoil, e.ammo = 1, e.ammo - 1
+		local horizontal = math.cos(e.aimPitch)
+		fire(self, e.x, EYES, e.z, math.sin(heading) * horizontal, math.sin(e.aimPitch),
+			-math.cos(heading) * horizontal, e.gun, e.id)
+		e.lockYaw, e.relocate = nil, true
 	else
 		-- Keep the contact pose in the final live frame and on the tape.
 		die(self, "strike", e)
@@ -808,7 +905,7 @@ local function step(self, dt, ix, iz, flow, low)
 		local gain = math.min(1, acceleration * dt / dv)
 		self.vx, self.vz = self.vx + dvx * gain, self.vz + dvz * gain
 	end
-	local x, z = move(self.level, self.x, self.z, self.vx * dt, self.vz * dt, BODY, self.enemies, self.feet)
+	local x, z = move(self, self, self.vx * dt, self.vz * dt)
 	self.vx, self.vz = (x - self.x) / dt, (z - self.z) / dt
 	self.speed = length(self.vx, self.vz)
 	if self.speed < WALK_LOW then self.slide = 0 end
@@ -904,12 +1001,31 @@ end
 
 -- Time to contact if both aim and stance hold. Use the same solid geometry
 -- and body as the encounter so passing overhead or entering cover clears the alert.
+local function contactTime(self, x, y, z, dx, dy, dz, owner)
+	local vx, vy, vz = dx * Combat.incomingSpeed, dy * Combat.incomingSpeed, dz * Combat.incomingSpeed
+	local t = bodyAt(x, y, z, vx, vy, vz, self.x, self.z, BODY, self.eye + CROWN, 0, self.feet + 0.15)
+	if t < INF and t < solidAt(self.level, x, y, z, vx, vy, vz)
+		and firstEnemy(self, x, y, z, vx, vy, vz, t, nil, owner) == t then return t end
+	return nil
+end
+
 function Combat:threat(shot)
 	if not shot.hostile then return nil end
-	local vx, vy, vz = shot.dx * Combat.incomingSpeed, shot.dy * Combat.incomingSpeed, shot.dz * Combat.incomingSpeed
-	local t = bodyAt(shot.x, shot.y, shot.z, vx, vy, vz, self.x, self.z, BODY, self.eye + CROWN, 0, self.feet + 0.15)
-	if t < INF and t < solidAt(self.level, shot.x, shot.y, shot.z, vx, vy, vz) then return t end
-	return nil
+	return contactTime(self, shot.x, shot.y, shot.z, shot.dx, shot.dy, shot.dz, shot.enemyId)
+end
+
+-- A tracking attack can still turn. Once the glint opens, only alert
+-- for paths that would reach the player, including both edges of a fan.
+function Combat:chargeThreat(e)
+	if not e.lockYaw then return true end
+	local side = if e.gun == "prism" then 1 else 0
+	local horizontal = math.cos(e.aimPitch)
+	for i = -side, side do
+		local yaw = e.lockYaw + i * PRISM_SPREAD
+		if contactTime(self, e.x, EYES, e.z, math.sin(yaw) * horizontal,
+			math.sin(e.aimPitch), -math.cos(yaw) * horizontal, e.id) then return true end
+	end
+	return false
 end
 
 -- A parry takes priority over a punch only if the round is approaching within reach.
@@ -922,7 +1038,8 @@ function Combat:returnTarget(dir)
 		local distance = distance3(x, y, z)
 		if distance > closest or x * shot.dx + y * shot.dy + z * shot.dz >= 0 then continue end
 		if dir.x * x + (dir.y or 0) * y + dir.z * z < 0.82 * distance then continue end
-		if solidAt(self.level, self.x, self.eye, self.z, x, y, z) == INF then
+		if solidAt(self.level, self.x, self.eye, self.z, x, y, z) == INF
+			and firstEnemy(self, self.x, self.eye, self.z, x, y, z, INF, nil, shot.enemyId) == INF then
 			closest, target = distance, shot
 		end
 	end

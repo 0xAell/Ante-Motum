@@ -184,7 +184,16 @@ end
 -- Phase follows distance along the floor. The grounded foot travels back
 -- exactly as fast as the hips move forward. Only the swinging foot lifts.
 local strideLength, thighLength, shinLength = 3.2, 0.93, 0.85
-local function footfall(distance, side, motion)
+local function footfall(distance, side, motion, shuffle)
+	-- Each half of the lateral move is a lead step followed by a close.
+	-- Subtract the hips' displacement to keep the other foot on the floor.
+	if shuffle ~= 0 then
+		local phase, direction = (math.abs(shuffle) * 2) % 1, math.sign(shuffle)
+		local swing = math.clamp(phase * 2 - (if side == direction then 0 else 1), 0, 1)
+		local shift = 1.30 * direction * (swing * swing * (3 - 2 * swing) - phase)
+		local lift = math.sin(math.pi * swing)^2
+		return V(side * 0.335 + shift, 0.132 + lift * 0.215, 0.04 - side * 0.20), lift
+	end
 	local phase = (distance / strideLength + (if side == 1 then 0.17 else 0.67)) % 1
 	local swing = math.max(0, phase * 2 - 1)
 	local lift = math.sin(swing * math.pi)^2 * motion
@@ -257,10 +266,18 @@ function Art.enemy(parent, kind)
 	local glint = add(signal, "Charge", V(0.08, 0.08, 0.08), C(), rgb(255, 207, 124))
 	glint.Material = Enum.Material.Neon
 	glint.CastShadow = false
+	local rays = {}
+	for i = 1, 4 do
+		local offset = A(0, 0, math.pi * (0.25 + 0.5 * i)) * C(0, 0.235, 0)
+		local ray = add(signal, "Focus", V(0.052, 0.235, 0.052), offset, rgb(255, 171, 54))
+		ray.Material, ray.CastShadow = Enum.Material.Neon, false
+		table.insert(rays, ray)
+	end
 	local actor = { model = root }
-	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly)
-		local left, liftLeft = footfall(stride, -1, motion)
-		local right, liftRight = footfall(stride, 1, motion)
+	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle)
+		shuffle = shuffle or 0
+		local left, liftLeft = footfall(stride, -1, motion, shuffle)
+		local right, liftRight = footfall(stride, 1, motion, shuffle)
 		local walk = math.sin(2 * math.pi * (stride / strideLength + 0.08)) * motion
 		-- Follow through in world time so a figure can hang halfway through a flinch.
 		local kick = recoil * recoil
@@ -273,7 +290,10 @@ function Art.enemy(parent, kind)
 		local floor = C(x, 0, z) * A(0, -yaw, 0)
 		local charge = math.max(0, (windup - 0.28) / 0.72)
 		if not armed then charge *= math.clamp((1 - windup) / 0.24, 0, 1) end
-		glint.Transparency = 1 - charge
+		local locked = armed and windup >= 0.75
+		for _, ray in rays do ray.Transparency = if locked then 0 else 1 end
+		glint.Color = if locked then rgb(255, 250, 218) else rgb(255, 207, 124)
+		glint.Transparency = if locked then 0 else 1 - charge
 		local radius = 0.045 + charge * 0.16
 		glint.Size = V(radius * 1.1, radius, radius)
 		local bob = -0.065 * walk * walk - 0.08 * tell - 0.12 * hit + 0.06 * flinch
@@ -284,7 +304,8 @@ function Art.enemy(parent, kind)
 		reach = reach * reach * (3 - 2 * reach)
 		local draw = math.sin(math.pi * math.min(tell, 0.5))^2 * (1 - reach)
 		local twist = if armed then -0.18 else 0.24 * walk - 0.52 * draw + 0.39 * reach
-		local lean = A(-0.08 - 0.12 * tell + 0.16 * hit + 0.19 * flinch + 0.08 * kick, twist + flinch * 0.19, 0.12 * hit)
+		local roll = 0.12 * hit - 0.11 * math.sin(shuffle * math.pi)
+		local lean = A(-0.08 - 0.12 * tell + 0.16 * hit + 0.19 * flinch + 0.08 * kick, twist + flinch * 0.19, roll)
 		local body = floor * C(0, 1.94 + bob, 0) * lean * C(0, -1.94, 0)
 		place(pelvis, body * C(0, 1.93, 0))
 		place(chest, body * C(0, 2.76, 0))
@@ -325,7 +346,7 @@ function Art.enemy(parent, kind)
 				local held = body * C(wrist + V(0, 0.045, -0.08)) * A(0.09 + tell * 0.11 + 0.27 * kick + aim, -twist, 0)
 				place(weapon, armed and held or floor * C(0, -12, 0))
 				local tip = if armed then V(0, 0.315, -0.71) else V(0, 0, -0.12)
-				place(signal, held * C(tip) * A(0, 0, charge * math.pi))
+				place(signal, held * C(tip) * A(0, 0, if locked then 0 else charge * math.pi))
 			end
 		end
 		if not sampleOnly then commit() end

@@ -6,7 +6,11 @@ A first-person, single-player Roblox game set in a printworks. Move to run the c
 
 Pick a room with the arrows, then enter. Clear three waves and cross the illuminated exit. Red marks close around the next entrances as time advances. If you rush a marked spot, the figure looks for a clear entrance.
 
-**Duck** to get below a shot or behind a low bench. Changing height moves the clock. Stay still once you're low and time stops again. Duck at a run to slide, then keep holding to walk low. A figure commits to an aim height in the last quarter of its charge and adjusts on the next attack.
+Watch for the **amber glint** and a short chime. The figure has fixed its aim. Step sideways or duck to evade the shot. Another red figure can intercept it. Try holding Flow for about 0.8 seconds in Counterproof, then back up while still holding Flow.
+
+After firing, a figure can step sideways for a new angle. Each attack uses one charge, including the Prism's three-shot fan. When a figure runs out it drops the empty weapon and rushes you. You can still throw the empty weapon to stagger a figure.
+
+**Duck** to get below a shot or behind a low bench. Changing height moves the clock. Stay still once you're low and time stops again. Duck at a run to slide, then keep holding to walk low. The next attack will adjust to your height.
 
 **Jump** to clear low tables or let a shot pass under your feet. Jumping from a standstill runs the clock up to the peak, then leaves you hanging there. Look around, take a shot, move to steer across the room or hold **Flow** to land in place. You can jump again from a tabletop.
 
@@ -14,7 +18,7 @@ Stop just after a hit to see the break spread from the point of contact. Turn to
 
 A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat while your hands keep their original aim. A successful run plays back with idle pauses shortened and quick turns smoothed out. Best times use the room clock and last for the session.
 
-During playback, jump between the diamonds on the timeline. White marks show hits. Blue marks show returns and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
+During playback, jump between the diamonds on the timeline. White marks show hits, amber marks show crossfire and blue marks show returns and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
 
 | Room | Opening move |
 | --- | --- |

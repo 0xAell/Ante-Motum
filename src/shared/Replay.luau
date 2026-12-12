@@ -24,7 +24,7 @@ local function copyActors(actors, previous, kind)
 		if kind == "enemies" then
 			actor.stride, actor.yaw, actor.gun = a.stride, a.yaw, a.gun
 			actor.windup, actor.stagger, actor.recoil = a.windup, a.stagger, a.recoil
-			actor.aimPitch, actor.motion = a.aimPitch, a.motion
+			actor.aimPitch, actor.motion, actor.shuffle = a.aimPitch, a.motion, a.shuffle
 		elseif kind == "shots" then
 			actor.hostile, actor.dx, actor.dy, actor.dz = a.hostile, a.dx, a.dy, a.dz
 			actor.ox, actor.oy, actor.oz, actor.returned = a.ox, a.oy, a.oz, a.returned
@@ -97,9 +97,9 @@ function Replay:begin(window)
 				if not marked[event.kind] then continue end
 				local prior = self.marks[#self.marks]
 				if not prior or time - prior.time > 0.115 then
-					table.insert(self.marks, {time = time, kind = event.kind})
+					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire})
 				elseif event.kind == "dead" then
-					prior.time, prior.kind = time, event.kind
+					prior.time, prior.kind, prior.crossfire = time, event.kind, nil
 				end
 			end
 		end
@@ -149,7 +149,7 @@ local function interpolateActors(before, after, t, keys)
 		if b then
 			for _, key in keys do
 				-- A release or hit takes effect on the event's frame.
-				if (key == "windup" and b[key] < a[key]) or
+				if (key == "windup" and b[key] < a[key]) or (key == "shuffle" and b[key] == 0) or
 					((key == "recoil" or key == "stagger") and b[key] > a[key]) then continue end
 				actor[key] = interpolate(a[key], b[key], t)
 			end
@@ -218,7 +218,8 @@ function Replay:sample(dt)
 	if a.waveDelay then frame.waveDelay = interpolate(a.waveDelay, b.waveDelay or 0, t) end
 	frame.yaw = a.yaw + angleDelta(a.yaw, b.yaw) * t
 	frame.pitch = interpolate(a.pitch, b.pitch, t)
-	frame.enemies = interpolateActors(a.enemies, b.enemies, t, { "x", "z", "stride", "windup", "stagger", "recoil", "aimPitch", "motion" })
+	frame.enemies = interpolateActors(a.enemies, b.enemies, t,
+		{ "x", "z", "stride", "windup", "stagger", "recoil", "aimPitch", "motion", "shuffle" })
 	frame.shots = interpolateActors(a.shots, b.shots, t, { "x", "y", "z" })
 	frame.drops = interpolateActors(a.drops, b.drops, t, { "x", "y", "z", "spin" })
 	return frame, events, false

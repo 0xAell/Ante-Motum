@@ -11,6 +11,7 @@ local ink = Color3.fromRGB(22, 23, 22)
 local scarlet = Color3.fromRGB(255, 53, 29)
 local ivory = Color3.fromRGB(255, 237, 197)
 local ice = Color3.fromRGB(112, 224, 255)
+local amber = Color3.fromRGB(255, 171, 54)
 local glass = {
 	Color3.fromRGB(147, 9, 19), Color3.fromRGB(204, 21, 30),
 	Color3.fromRGB(237, 44, 36), Color3.fromRGB(255, 82, 57),
@@ -136,7 +137,7 @@ local function shatter(self, event)
 	local actor = self.actors[event.id] or takeRig(self, pose.gun)
 	local rig = actor.rig
 	rig:pose(pose.x, pose.z, pose.yaw, pose.stride, pose.windup, pose.stagger,
-		pose.gun, pose.recoil, pose.aimPitch, pose.motion, true)
+		pose.gun, pose.recoil, pose.aimPitch, pose.motion, true, pose.shuffle)
 	local center = Vector3.new(event.x, event.y, event.z)
 	local direction = Vector3.new(event.dx, event.dy, event.dz)
 	local basis = look(center, direction)
@@ -432,6 +433,10 @@ local function process(self, event)
 		self.audio:fracture(position, true)
 	elseif kind == "ready" then
 		self.audio:note("glass", position, if event.gun == "prism" then 0.76 else 1.15, 0.16, 0.31, 0.56)
+	elseif kind == "lock" then
+		self.audio:note("ring", position, 2.95, 0.21, 0.115, -0.35)
+	elseif kind == "spent" then
+		self.audio:note("grit", position, 1.92, 0.24, 0.13, -0.56)
 	elseif kind == "whizz" then
 		self.audio:note("air", position, if event.overhead then 2.45 else 1.86, 0.41, 0.25, -1.1)
 		if event.overhead then self.audio:note("ring", position, 2.64, 0.17, 0.19, -1.6) end
@@ -468,10 +473,15 @@ local function process(self, event)
 	elseif kind == "kill" then
 		shatter(self, event)
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
-		burst(self, position, back, ivory, if event.melee then 0.47 else 0.72, 0.062, if event.returned then ice else scarlet)
-		self.hit, self.stop = 0.15, math.max(self.stop, 0.035)
-		self.coolHit = event.returned == true
-		self.flash = math.max(self.flash, 0.10)
+		local edge = if event.crossfire then amber elseif event.returned then ice else scarlet
+		burst(self, position, back, ivory, if event.melee then 0.47 else 0.72, 0.062, edge)
+		if event.crossfire then
+			self.audio:note("ring", position, 1.78, 0.28, 0.23, 0.6)
+		else
+			self.hit, self.stop = 0.15, math.max(self.stop, 0.035)
+			self.coolHit = event.returned == true
+			self.flash = math.max(self.flash, 0.10)
+		end
 		self.audio:note("knock", position, 1.65, 0.47, 0.095, -0.4)
 		self.audio:note("glass", position, 1.42, 0.5, 0.22, -0.48)
 		self.audio:fracture(position, false)
@@ -537,11 +547,15 @@ local function syncScene(self, sim)
 		local x, z = blend(enemy.lastX, enemy.x), blend(enemy.lastZ, enemy.z)
 		local stride = blend(enemy.lastStride, enemy.stride)
 		local motion = blend(enemy.lastMotion, enemy.motion)
+		local shuffle = if enemy.shuffle == 0 then 0 else blend(enemy.lastShuffle, enemy.shuffle)
 		local yaw = blend(enemy.lastYaw, enemy.yaw)
 		if actor.x ~= x or actor.z ~= z or actor.yaw ~= yaw or actor.stride ~= stride or actor.motion ~= motion
+			or actor.shuffle ~= shuffle
 			or actor.windup ~= enemy.windup or actor.stagger ~= enemy.stagger or actor.gun ~= enemy.gun
 			or actor.recoil ~= enemy.recoil or actor.aimPitch ~= enemy.aimPitch then
-			actor.rig:pose(x, z, yaw, stride, enemy.windup, enemy.stagger, enemy.gun, enemy.recoil, enemy.aimPitch, motion)
+			actor.rig:pose(x, z, yaw, stride, enemy.windup, enemy.stagger, enemy.gun,
+				enemy.recoil, enemy.aimPitch, motion, false, shuffle)
+			actor.shuffle = shuffle
 			actor.x, actor.z, actor.yaw, actor.stride, actor.motion = x, z, yaw, stride, motion
 			actor.windup, actor.stagger, actor.gun = enemy.windup, enemy.stagger, enemy.gun
 			actor.recoil, actor.aimPitch = enemy.recoil, enemy.aimPitch

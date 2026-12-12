@@ -242,6 +242,33 @@ local function samePieces(a, b)
 		assert((cf.UpVector - b[i].UpVector).Magnitude < 0.0001)
 	end
 end
+-- Back away as the second figure approaches from the left. It crosses
+-- the path of the first round without the player making an attack.
+switch(device.Keyboard)
+press(key.R)
+tick()
+keys[key.Space] = true
+tick(48)
+keys[key.S] = true
+tick(10)
+local opened = 0
+for _, part in scene:GetDescendants() do
+	if part.Name == "Focus" and part.Transparency == 0 then opened += 1 end
+end
+assert(opened == 4 and figures() == 2)
+tick(17)
+keys[key.S] = nil
+tick(6)
+keys[key.Space] = nil
+tick(8)
+assert(session.sim.crossfires == 1 and session.sim.shotsFired == 0 and figures() == 1)
+assert(not hud("Contact").Visible and session.sim.clock == 0)
+local caught = pieces()
+tick(12)
+assert(#caught >= 120)
+samePieces(caught, pieces())
+print("Backing up in Counterproof causes a crossfire break with no player hit marker, then freezes the pieces")
+
 local baseline, splinter, frozen
 for _, hz in {20, 30, 60, 144, 240, 60} do
 	switch(device.Keyboard)
@@ -607,10 +634,7 @@ for _, part in actor.model:GetChildren() do
 	if part.Name == "Shin" and part.ClassName == "Part" then table.insert(shins, part) end
 end
 assert(#heels == 2 and #thighs == 2 and #shins == 2)
-local support, last = {}, {}
-for i = 0, 160 do
-	local distance = i / 25
-	actor:pose(0, -distance, 0, distance, 0, 0, "fists", 0, 0, 1)
+local function plant(support, last)
 	local planted = 0
 	for j, heel in heels do
 		local y = heel.Position.Y - heel.Size.Y / 2
@@ -633,8 +657,39 @@ for i = 0, 160 do
 	end
 	assert(planted > 0)
 end
+local support, last = {}, {}
+for i = 0, 160 do
+	local distance = i / 25
+	actor:pose(0, -distance, 0, distance, 0, 0, "fists", 0, 0, 1)
+	plant(support, last)
+end
 assert(support[heels[1]] > 70 and support[heels[2]] > 70)
 print("Both feet plant without slipping and knees stay connected across two full strides")
+
+for side = -1, 1, 2 do
+	table.clear(last)
+	table.clear(support)
+	for i = 0, 120 do
+		local t = i / 120
+		local shuffle = side * t * t * (3 - 2 * t)
+		actor:pose(2.6 * shuffle, 0, 0, 0, 0, 0, "pistol", 0, 0, 0, false, shuffle)
+		plant(support, last)
+	end
+	assert(support[heels[1]] >= 55 and support[heels[2]] >= 55)
+end
+local function focus(gun, charge, expected)
+	actor:pose(0, 0, 0, 0, charge, 0, gun, 0, 0, 0)
+	local count = 0
+	for _, part in actor.model:GetChildren() do
+		if part.Name == "Focus" and part.Transparency == 0 then count += 1 end
+	end
+	assert(count == expected)
+end
+focus("pistol", 0.74, 0)
+focus("pistol", 0.75, 4)
+focus("pistol", 0, 0)
+focus("fists", 0.9, 0)
+print("Both lateral steps plant in either direction and the glint only opens for a committed shot")
 
 local upper, lower, palms = {}, {}, {}
 for _, part in actor.model:GetChildren() do
