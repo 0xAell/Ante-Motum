@@ -136,7 +136,9 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low)
 	-- Execute presses in order. A quick strike followed by a grab can disarm
 	-- and catch within one frame, even when the display stalls.
 	for _, action in actions do
-		if action == "primary" then
+		if action == "jump" then
+			sim:act("jump")
+		elseif action == "primary" then
 			self.pending = not sim:act(action, dir) and sim.recovery <= 0.105
 		elseif action == "throw" or action == "grab" then
 			if sim:act(action, dir) then self.pending = false end

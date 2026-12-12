@@ -162,6 +162,7 @@ local score = {
 	{ 0, 0, 3, 7, -5, 5, 3, 7 },
 	{ 12, 7, 3, 14, 7, 10, 5, 3 },
 	{ 0, 3, 7, 10, 12, 10, 7, 2 },
+	{ 12, 7, 0, 2, 3, 10, 7, -5 },
 }
 
 function Audio:score(position, time, room, wave)

@@ -1,6 +1,7 @@
 -- All geometry is built from local Roblox primitives. No asset requests during play.
 local Lighting = game:GetService("Lighting")
 local World = game:GetService("Workspace")
+local Art = require(script.Parent:WaitForChild("Art"))
 
 local Room = {}
 local V = Vector3.new
@@ -140,7 +141,7 @@ local function mill(room, b, roof, motions)
 		local x = side * (b.maxX - 0.53)
 		part(room, "Belt rail", V(0.75, 0.47, b.maxZ - b.minZ), C(x, 6, -6), steel)
 		for z = -23, 13, 12 do
-			local center = C(x, 8.6, z) * A(0, math.pi / 2, 0)
+			local center = C(x, 10.1, z) * A(0, math.pi / 2, 0)
 			cylinder(room, "Wheel", 4.7, 0.5, center, concrete)
 			cylinder(room, "Rim", 4.24, 0.54, center, ink)
 			local rotor = model(room, "Feed wheel")
@@ -186,12 +187,13 @@ end
 
 local function orrery(room, b, roof, motions)
 	local gold = rgb(230, 187, 114)
-	local center = C(0, 9.2, -3)
+	-- Keep the entire sweep of each ring above the highest jump.
+	local center = C(0, 11.4, -3)
 	local core = part(room, "Umbra", V(4.1, 4.1, 4.1), center, ink)
 	core.Shape = Enum.PartType.Ball
 	for i, radius in { 3.1, 4.4, 5.8 } do
 		local ring = model(room, "Orbit")
-		local frame = center * A(0.93 + 0.16 * i, i * 0.68, 0)
+		local frame = center * A(0, i * 0.68, 0) * A(0.4 + 0.21 * i, 0, 0)
 		ring.WorldPivot = frame
 		local count = 40
 		for j = 0, count - 2 do
@@ -217,6 +219,102 @@ local function orrery(room, b, roof, motions)
 	end
 end
 
+-- A flock of folded sheets runs on the room clock. All the wing panels
+-- share their crease with the body and move in one batch.
+local function flock(room)
+	local root = model(room, "Paper swifts")
+	local birds, parts, frames = {}, {}, {}
+	local ochre = rgb(192, 133, 67)
+	for i = 1, 9 do
+		local scale = 0.87 + 0.13 * (i % 4)
+		local bird = { body = {}, port = {}, starboard = {} }
+		local function fold(group, a, b, c, tint)
+			Art.triangle(a * scale, b * scale, c * scale, function(size, cf)
+				local item = part(root, "Fold", size, cf, tint, "WedgePart")
+				table.insert(parts, item)
+				table.insert(group, { index = #parts, offset = cf })
+			end)
+		end
+		local nose, chest = V(0, 0, -1.28), V(0, -0.27, 0.16)
+		local front, back = V(0, 0, -0.83), V(0, 0, 0.58)
+		for side = -1, 1, 2 do
+			local wing = if side < 0 then bird.port else bird.starboard
+			local tip, elbow = V(side * 1.96, 0.21, 0.84), V(side * 0.94, -0.09, 0.28)
+			local edge = V(side * 0.23, -0.09, 0.24)
+			fold(bird.body, front, back, edge, steel)
+			fold(bird.body, nose, front, edge, paper)
+			fold(bird.body, nose, edge, chest, ochre)
+			fold(bird.body, edge, chest, V(side * 0.57, 0.12, 1.33), steel)
+			fold(wing, front, tip, elbow, paper)
+			fold(wing, front, elbow, back, ash)
+			fold(wing, elbow, tip, V(side * 0.99, 0.02, 0.78), chalk)
+		end
+		table.insert(birds, bird)
+	end
+	local function pose(group, frame)
+		for _, facet in group do frames[facet.index] = frame * facet.offset end
+	end
+	return function(time)
+		for i, bird in birds do
+			local phase = time * 0.41 + i * 2 * math.pi / #birds
+			local beat = time * 5.5 + i * 1.71
+			local radius = 7.5 + 1.4 * (i % 3)
+			local x, z = radius * math.cos(phase), 16.8 * math.sin(phase)
+			local height = 9.1 + 0.42 * (i % 3) + 0.16 * math.cos(beat)
+			local tangent = V(-radius * math.sin(phase), 0, 16.8 * math.cos(phase))
+			local here = V(x, height, z - 2)
+			local body = CFrame.lookAt(here, here + tangent) * A(0, 0, 0.16)
+			local lift = 0.12 + 0.41 * math.sin(beat)
+			pose(bird.body, body)
+			pose(bird.port, body * A(0, 0, -lift))
+			pose(bird.starboard, body * A(0, 0, lift))
+		end
+		World:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+local function bindery(room, bounds)
+	local gold = rgb(196, 148, 81)
+	for side = -1, 1, 2 do
+		local edge = side * (bounds.maxX - 0.16)
+		-- Broad windows with a folded reveal. Thin floor lines lead to each aisle.
+		for z = bounds.minZ + 3, bounds.maxZ - 2, 6 do
+			local pane = part(room, "Morning light", V(0.10, 10.8, 5.4), C(edge, 7.2, z),
+				rgb(255, 244, 215), nil, Enum.Material.Neon)
+			pane.CastShadow = false
+			part(room, "Sill", V(0.43, 0.18, 5.48), C(edge, 1.76, z), paper)
+			part(room, "Window crease", V(0.46, 11.1, 0.13), C(edge, 7.2, z - 2.76) * A(0, side * 0.6, 0), ash)
+			-- The ceiling folds open along the central skylight.
+			local frame = C(side * 9.8, 13.35, z) * A(0, 0, -side * 0.25)
+			part(room, "Canopy", V(13.9, 0.19, 5.8), frame, paper)
+			part(room, "Rafter", V(14.05, 0.72, 0.31), frame * C(0, -0.33, -2.92), concrete)
+			part(room, "Gilt edge", V(14, 0.05, 0.32), frame * C(0, -0.71, -2.92), gold)
+		end
+		for i = 1, 2 do
+			local x = side * (8 + i * 0.2)
+			part(room, "Aisle", V(0.055, 0.016, 47), C(x, 0, -2), gold)
+		end
+	end
+	return flock(room)
+end
+
+local function bindingTable(room, x, z, w, d, h)
+	local gold = rgb(207, 164, 92)
+	part(room, "Case", V(w - 0.22, h - 0.43, d - 0.22), C(x, h / 2, z), steel)
+	part(room, "Linen top", V(w, 0.2, d), C(x, h - 0.1, z), paper)
+	for side = -1, 1, 2 do
+		local face = C(x, 0, z) * A(0, if side == -1 then math.pi else 0, 0) * C(0, 0, d / 2 - 0.06)
+		part(room, "Spine", V(w - 0.35, h - 0.72, 0.14), face * C(0, h / 2, 0), plaster)
+		for _, f in {-0.42, -0.32, 0.32, 0.42} do
+			part(room, "Band", V(0.16, h - 0.51, 0.17), face * C(w * f, h / 2, 0), gold)
+		end
+		for sign = -1, 1, 2 do
+			part(room, "Lift", V(0.94, 0.11, 0.06),
+				face * C(0.405 * sign, h / 2, 0.09) * A(0, 0, -0.52 * sign), ink)
+		end
+	end
+end
+
 local function paneModel(parent, pane)
 	local root = model(parent, "Safety glass")
 	local face = C(pane.x, pane.h / 2, pane.z) * A(0, if pane.d > pane.w then math.pi / 2 else 0, 0)
@@ -237,7 +335,9 @@ end
 local function cover(room, wall)
 	local x, z, w, d, h = wall.x, wall.z, wall.w, wall.d, wall.h
 	part(room, "Recessed foot", V(w - 0.20, 0.22, d - 0.20), C(x, 0.11, z), steel)
-	if wall.finish == "press" then
+	if wall.finish == "binding" then
+		bindingTable(room, x, z, w, d, h)
+	elseif wall.finish == "press" then
 		press(room, x, z, w, d, h)
 	elseif wall.finish == "bench" then
 		part(room, "Seat", V(w, 0.35, d), C(x, h - 0.175, z), paper)
@@ -306,7 +406,7 @@ function Room.build(level, parent)
 	local width, depth = b.maxX - b.minX, b.maxZ - b.minZ
 	local cx, cz = (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2
 	local scene = level.scene
-	local roof = ({ gallery = 11.2, press = 13.5, lightwell = 15, eclipse = 15.4 })[scene]
+	local roof = ({ gallery = 11.2, press = 13.5, lightwell = 15, eclipse = 15.4, bindery = 15.8 })[scene]
 	local motions = {}
 	local old = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient,
 		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness,
@@ -369,6 +469,7 @@ function Room.build(level, parent)
 		part(room, "Concrete crossbeam", V(width, 0.54, 0.24), C(cx, roof - 0.23, z), plaster)
 	end
 	for _, wall in ipairs(level.walls) do cover(room, wall) end
+	local fly
 	if scene == "gallery" then
 		relief(room, b)
 	elseif scene == "press" then
@@ -377,6 +478,8 @@ function Room.build(level, parent)
 		atrium(room, b, roof)
 	elseif scene == "eclipse" then
 		orrery(room, b, roof, motions)
+	elseif scene == "bindery" then
+		fly = bindery(room, b)
 	end
 
 	local gateX, gateZ = level.exit.x, b.minZ + 0.12
@@ -402,6 +505,7 @@ function Room.build(level, parent)
 		exitPanel.Transparency = titlePanel.Transparency
 	end
 	function env:sync(sim)
+		if fly then fly(sim.renderTime or sim.worldTime) end
 		-- Derive the opening from the same clock as the figures and glass.
 		-- Seeking a recording, pausing and retrying restore the exact door pose.
 		local open = sim.exitTime ~= nil

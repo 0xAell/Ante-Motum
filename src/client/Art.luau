@@ -269,6 +269,7 @@ function Art.enemy(parent, kind)
 		local flinch = math.clamp((stagger - 1.03) / 0.32, 0, 1)
 		local armed = gun ~= "fists"
 		local aim = if armed then aimPitch * tell else 0
+		local gaze = math.clamp(aimPitch, -0.58, 0.82) * (1 - hit)
 		local floor = C(x, 0, z) * A(0, -yaw, 0)
 		local charge = math.max(0, (windup - 0.28) / 0.72)
 		if not armed then charge *= math.clamp((1 - windup) / 0.24, 0, 1) end
@@ -288,7 +289,7 @@ function Art.enemy(parent, kind)
 		place(pelvis, body * C(0, 1.93, 0))
 		place(chest, body * C(0, 2.76, 0))
 		place(neck, body * C(0, 3.32, -0.008))
-		place(head, body * C(0, 3.69, -0.055) * A(0.075 - hit * 0.28 + aim * 0.65, -twist + 0.03 * walk, hit * 0.18))
+		place(head, body * C(0, 3.69, -0.055) * A(0.075 - hit * 0.28 + gaze, -twist + 0.03 * walk, hit * 0.18))
 
 		for _, side in ipairs({ -1, 1 }) do
 			local step = side * math.clamp(walk + 0.42 * (1 - math.abs(walk)), -1, 1)
@@ -312,6 +313,7 @@ function Art.enemy(parent, kind)
 				local guard = if side == 1 then V(0.76, 3.30, -0.27) else V(-0.19, 3.29, -0.8)
 				local finish = if side == 1 then V(0.54, 3.62, -1.14) else V(-0.48, 3.36, -0.49)
 				wrist = rest * (1 - draw - reach) + guard * draw + finish * reach
+				wrist = shoulder + A(gaze * reach, 0, 0) * (wrist - shoulder)
 			end
 			local elbow = joint(shoulder, wrist, upperLength, lowerLength, V(side * 0.64, -1, 0.38))
 			local arm = arms[side]
@@ -389,7 +391,7 @@ function Art.hands(parent)
 		arms[side] = { forearm, palm }
 	end
 	local rig = { model = root }
-	function rig:pose(cameraCFrame, equipped, kick, punch, grab, time, offHand, width)
+	function rig:pose(cameraCFrame, equipped, kick, punch, grab, time, offHand, width, lift)
 		kick = math.clamp(kick or 0, 0, 1)
 		punch = math.clamp(punch or 0, 0, 1)
 		grab = math.clamp(grab or 0, 0, 1)
@@ -405,6 +407,10 @@ function Art.hands(parent)
 				local lead = if offHand then -1 else 1
 				local extension = if lead == side then punch else 0
 				local rest = if armed then V(-0.42, -0.86, -0.7) else V(side * 0.495, -0.51 + 0.022 * side, -0.89 + side * 0.038)
+				if side < 0 then
+					-- Raise the free hand for balance, leaving the center open.
+					rest = rest:Lerp(V(-0.59, -0.32, -1.02), lift or 0)
+				end
 				wrist = rest:Lerp(V(side * 0.105, -0.095, -1.58), extension)
 				if side < 0 then wrist = wrist:Lerp(V(-0.13, -0.27, -1.42), grab) end
 			end

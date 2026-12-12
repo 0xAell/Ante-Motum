@@ -46,7 +46,8 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	self.idle += math.max(0, dt * (1 - sim.clock))
 	-- Preserve the route through a stationary turn, even if it ends at its starting angle.
 	local turn = if prev then math.sqrt(angleDelta(prev.yaw, yaw)^2 + (prev.pitch - pitch)^2) else 0
-	local settled = prev and sim.eye ~= prev.eye and (sim.crouch == 0 or sim.crouch == 1)
+	local settled = prev and ((sim.crouch ~= prev.crouch and (sim.crouch == 0 or sim.crouch == 1))
+		or (prev.vy > 0 and sim.vy == 0))
 	if prev and not settled and #events == 0 and elapsed < 1 / 60 - 1e-6 and turn < 0.105 then return end
 
 	-- Give a fast turn enough screen time even when the player was running.
@@ -61,6 +62,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		t = if prev then prev.t + math.max(duration, 0.001) else 0,
 		x = sim.x, z = sim.z, renderX = sim.x, renderZ = sim.z, speed = sim.speed, vx = sim.vx, vz = sim.vz,
 		eye = sim.eye, renderEye = sim.eye, slide = sim.slide,
+		feet = sim.feet, vy = sim.vy, airborne = sim.airborne, crouch = sim.crouch,
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
@@ -207,6 +209,8 @@ function Replay:sample(dt)
 	frame.renderX = interpolate(a.x, b.x, t)
 	frame.renderZ = interpolate(a.z, b.z, t)
 	frame.renderEye = interpolate(a.eye, b.eye, t)
+	frame.feet = interpolate(a.feet, b.feet, t)
+	frame.vy = interpolate(a.vy, b.vy, t)
 	frame.slide = interpolate(a.slide, b.slide, t)
 	frame.vx, frame.vz = interpolate(a.vx, b.vx, t), interpolate(a.vz, b.vz, t)
 	frame.speed = interpolate(a.speed, b.speed, t)

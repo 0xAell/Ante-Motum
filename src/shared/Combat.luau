@@ -10,10 +10,13 @@ local SPEED = 15
 local EYES = 3.35
 local LOW_EYES = 1.55
 local CROWN = 0.42
+local GRAVITY = 40
+local APEX = 17^2 / (2 * GRAVITY)
 local WALK_LOW = 6
 local SLIDE = 0.45
 local WAVE_LEAD = 0.45
 local BODY = 0.93
+local REACH = 3.5
 local GUN_FLOOR = 0.32
 local OUTGOING_SPEED = 95
 local EPS = 1e-7
@@ -61,7 +64,7 @@ local function solidAt(level, x: number, y: number, z: number, vx: number, vy: n
 end
 
 local function bodyAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, cx: number, cz: number,
-	r: number, topY: number?, topChange: number?, baseY: number?): number
+	r: number, topY: number?, topChange: number?, baseY: number?, baseChange: number?): number
 	local ox, oz = x - cx, z - cz
 	local a = vx * vx + vz * vz
 	local b = ox * vx + oz * vz
@@ -75,9 +78,8 @@ local function bodyAt(x: number, y: number, z: number, vx: number, vy: number, v
 		local root = math.sqrt(det)
 		near, far = (-b - root) / a, (-b + root) / a
 	end
-	-- Intersect the floor and the moving top separately. A shot crossing a
-	-- rising player can enter the cylinder from above within a single tick.
-	local bottom, under = slab(y, vy, baseY or 0.15, INF)
+	-- A jump moves both ends of the body. Ducking only moves the top.
+	local bottom, under = slab(y, vy - (baseChange or 0), baseY or 0.15, INF)
 	local first, last = slab(y, vy - (topChange or 0), -INF, topY or 4.14)
 	local enter = math.max(0, bottom, first, near)
 	return if enter <= math.min(1, under, last, far) then enter else INF
@@ -87,17 +89,34 @@ local function playerAt(self, shot, vx, vy, vz, fraction)
 	local dx = (self.x - self.previousX) * fraction
 	local dz = (self.z - self.previousZ) * fraction
 	return bodyAt(shot.x, shot.y, shot.z, vx - dx, vy, vz - dz, self.previousX, self.previousZ,
-		BODY, self.previousEye + CROWN, (self.eye - self.previousEye) * fraction)
+		BODY, self.previousEye + CROWN, (self.eye - self.previousEye) * fraction,
+		self.previousFeet + 0.15, (self.feet - self.previousFeet) * fraction)
+end
+
+-- Use the same circular footprint for standing on a block as for brushing
+-- its corners. Touching only the side of a bench gives no support.
+local function support(level, x, z, feet)
+	local height, block = 0, nil
+	if feet > 0 then
+		for _, w in level.walls do
+			if w.h <= height or w.h > feet + EPS then continue end
+			local dx = math.max(0, math.abs(x - w.x) - w.w / 2)
+			local dz = math.max(0, math.abs(z - w.z) - w.d / 2)
+			if dx^2 + dz^2 < BODY^2 - EPS then height, block = w.h, w end
+		end
+	end
+	return height, block
 end
 
 -- Clip one axis against the circular profile of each obstacle corner.
-local function moveAxis(level, a, b, delta, radius, alongX)
+local function moveAxis(level, a, b, delta, radius, alongX, feet)
 	if math.abs(delta) < EPS then return a end
 	local bounds = level.bounds
 	local low, high = bounds.minZ, bounds.maxZ
 	if alongX then low, high = bounds.minX, bounds.maxX end
 	local target = math.clamp(a + delta, low + radius, high - radius)
 	for _, w in level.walls do
+		if w.h <= feet + EPS then continue end
 		local ca, cb, ha, hb = w.z, w.x, w.d / 2, w.w / 2
 		if alongX then ca, cb, ha, hb = w.x, w.z, w.w / 2, w.d / 2 end
 		local gap = math.max(0, math.abs(b - cb) - hb)
@@ -130,18 +149,20 @@ local function clipBodies(a, b, target, enemies, alongX)
 	return target
 end
 
-local function axisStep(level, a, b, delta, r, horizontal, enemies)
-	local target = moveAxis(level, a, b, delta, r, horizontal)
+local function axisStep(level, a, b, delta, r, horizontal, enemies, feet)
+	local target = moveAxis(level, a, b, delta, r, horizontal, feet)
 	return if enemies then clipBodies(a, b, target, enemies, horizontal) else target
 end
 
 -- At a rounded corner, clipping X and Z independently can cancel both
 -- components. Find the point of contact, keep the tangent part of the
 -- remaining step and move the outward axis first to clear the corner.
-local function move(level, x, z, dx, dz, r, enemies)
+local function move(level, x, z, dx, dz, r, enemies, feet)
+	feet = feet or 0
 	local distance2 = dx * dx + dz * dz
 	if distance2 < EPS^2 then return x, z end
 	for _, wall in level.walls do
+		if wall.h <= feet + EPS then continue end
 		local sx, sz = x - wall.x, z - wall.z
 		local gx, gz = math.abs(sx) - wall.w / 2, math.abs(sz) - wall.d / 2
 		if gx <= 0 or gz <= 0 or gx > r + math.abs(dx) or gz > r + math.abs(dz) then continue end
@@ -160,13 +181,13 @@ local function move(level, x, z, dx, dz, r, enemies)
 			end
 		end
 		if gx * dx < 0 and gz * dz > 0 then
-			local nextZ = axisStep(level, z, x, dz, r, false, enemies)
-			return axisStep(level, x, nextZ, dx, r, true, enemies), nextZ
+			local nextZ = axisStep(level, z, x, dz, r, false, enemies, feet)
+			return axisStep(level, x, nextZ, dx, r, true, enemies, feet), nextZ
 		end
 		break
 	end
-	local nextX = axisStep(level, x, z, dx, r, true, enemies)
-	return nextX, axisStep(level, z, nextX, dz, r, false, enemies)
+	local nextX = axisStep(level, x, z, dx, r, true, enemies, feet)
+	return nextX, axisStep(level, z, nextX, dz, r, false, enemies, feet)
 end
 
 -- Navigation uses the same cover as collision. Corners form a small static graph.
@@ -268,16 +289,18 @@ local function nextId(self)
 end
 
 -- Thin panes give way on contact. They never create invisible collision after breaking.
-local function cutGlass(self, x, y, z, vx, vy, vz, radius)
+local function cutGlass(self, x, y, z, vx, vy, vz, radius, feet)
 	for id, pane in self.panes do
+		if feet and feet >= pane.h then continue end
+		local height = if feet then math.min(pane.h - 0.01, y) else y
 		local halfW, halfD = pane.w / 2 + radius, pane.d / 2 + radius
 		local a, b = slab(x, vx, pane.x - halfW, pane.x + halfW)
 		local c, d = slab(z, vz, pane.z - halfD, pane.z + halfD)
-		local bottom, top = slab(y, vy, 0, pane.h)
+		local bottom, top = slab(height, vy, 0, pane.h)
 		local t = math.max(0, a, c, bottom)
 		if t <= math.min(1, b, d, top) then
 			self.panes[id] = nil
-			event(self, "glass", x + vx * t, y + vy * t, z + vz * t, {id = id, dx = vx, dz = vz})
+			event(self, "glass", x + vx * t, height + vy * t, z + vz * t, {id = id, dx = vx, dz = vz})
 		end
 	end
 end
@@ -344,6 +367,7 @@ end
 function Combat:reset()
 	self.x, self.z = self.level.spawn.x, self.level.spawn.z
 	self.eye, self.previousEye, self.renderEye = EYES, EYES, EYES
+	self.feet, self.previousFeet, self.vy, self.airborne = 0, 0, 0, false
 	self.crouch, self.slide = 0, 0
 	self.previousX, self.previousZ = self.x, self.z
 	self.renderX, self.renderZ = self.x, self.z
@@ -565,8 +589,10 @@ local function stepShots(self, dt)
 			if squared > EPS and along >= 0 and along <= step * squared and length(ox, oz) < 3.2 then
 				s.passed = true
 				local pass = along / squared
-				local above = s.y + vy * pass > self.previousEye + CROWN + (self.eye - self.previousEye) * pass
-				event(self, "whizz", s.x + vx*pass, s.y + vy*pass, s.z + vz*pass, { overhead = above })
+				local height = s.y + vy * pass
+				local above = height > self.previousEye + CROWN + (self.eye - self.previousEye) * pass
+				local below = height < self.previousFeet + 0.15 + (self.feet - self.previousFeet) * pass
+				event(self, "whizz", s.x + vx*pass, height, s.z + vz*pass, { overhead = above, underfoot = below })
 			end
 		end
 		s.x, s.y, s.z = s.x + vx * step, s.y + vy * step, s.z + vz * step
@@ -594,7 +620,7 @@ local function stepDrops(self, dt)
 		d.spin += 5.5 * dt
 		d.vy -= 38 * dt
 		local vx, vy, vz = d.vx * dt, d.vy * dt, d.vz * dt
-		local t = solidAt(self.level, d.x, d.y, d.z, vx, vy, vz)
+		local t, _, ny = solidAt(self.level, d.x, d.y, d.z, vx, vy, vz)
 		local enemy
 		if d.thrown then
 			t, enemy = firstEnemy(self, d.x, d.y, d.z, vx, vy, vz, t, 1.22)
@@ -608,6 +634,9 @@ local function stepDrops(self, dt)
 			d.vx, d.vy, d.vz, d.thrown = 0, 0, 0, false
 			if enemy then
 				stagger(self, enemy)
+			elseif ny == 1 then
+				d.y += vy * (t - s) + GUN_FLOOR
+				d.moving = false
 			elseif vy < 0 and solidAt(self.level, d.x, d.y, d.z, 0, -0.04, 0) < INF then
 				d.moving = false
 			end
@@ -617,6 +646,28 @@ local function stepDrops(self, dt)
 		if d.y <= GUN_FLOOR then d.y, d.moving = GUN_FLOOR, false end
 		if not d.moving then d.vx, d.vy, d.vz = 0, 0, 0 end
 	end
+end
+
+-- A figure on the floor cannot route to the middle of a plinth. Pick
+-- a reachable edge near the player, including when the player stops on top.
+local function approach(self, e)
+	local x, z = self.x, self.z
+	local _, w = support(self.level, x, z, self.feet)
+	if not w then return self:waypoint(e, self) end
+	local best, cost = nil, INF
+	local function consider(tx, tz)
+		local gap = length(tx - x, tz - z)
+		if gap > REACH and e.gun == "fists" then return end
+		local score = gap + length(tx - e.x, tz - e.z)
+		if score < cost and clearPath(self.level, tx, tz, tx, tz) then
+			best, cost = { x = tx, z = tz }, score
+		end
+	end
+	for side = -1, 1, 2 do
+		consider(w.x + side * (w.w / 2 + BODY), z)
+		consider(x, w.z + side * (w.d / 2 + BODY))
+	end
+	return self:waypoint(e, best or self)
 end
 
 local function stepEnemy(self, e, dt)
@@ -633,18 +684,19 @@ local function stepEnemy(self, e, dt)
 	local heading = if distance > EPS then math.atan2(dx, -dz) else e.yaw
 	local armed = e.gun ~= "fists"
 	local sees = solidAt(self.level, e.x, EYES, e.z, dx, self.eye - EYES, dz) == INF
-	local canAttack = sees and distance <= (if armed then 30 else 3.5)
+	local inRange = sees and distance <= (if armed then 30 else REACH)
+	local canAttack = inRange and (armed or self.feet <= 2.8)
 	-- The last quarter of a charge commits to a height. A late duck slips
 	-- underneath, while staying low leaves the next charge free to track it.
 	if e.windup < 0.75 or not canAttack then
-		e.aimPitch = if armed then math.atan2(self.eye - EYES, distance) else 0
+		e.aimPitch = math.atan2(self.eye - EYES, distance)
 	end
-	if not canAttack then
-		e.windup = 0
+	if not canAttack then e.windup = 0 end
+	if not inRange then
 		e.routeTimer -= dt
 		local tx, tz = e.routeX, e.routeZ
 		if e.routeTimer <= 0 or tx == nil or length(tx - e.x, tz - e.z) < 0.2 then
-			tx, tz = self:waypoint(e, {x = self.x, z = self.z})
+			tx, tz = approach(self, e)
 			e.routeX, e.routeZ, e.routeTimer = tx, tz, 0.32
 		end
 		local nx, nz = tx - e.x, tz - e.z
@@ -696,6 +748,12 @@ local function rate(self, dt, flow)
 	end
 	local speed = math.max(self.speed, math.abs(self.eye - self.previousEye) / dt)
 	local movement = if speed < 0.0001 then 0 else math.min(1, speed / SPEED)
+	-- Launch runs the clock up to the apex. Ease out over the last bit
+	-- of the climb, taking an exact final step even from a low platform.
+	if self.vy > 0 then
+		local rise = self.vy / GRAVITY
+		movement = math.max(movement, math.min(1, math.sqrt(rise / 0.09), rise / dt))
+	end
 	if self.pulse == 0 then return movement end
 	local t = (self.pulse - 0.5) / self.pulseLength
 	self.pulse -= 1
@@ -704,7 +762,7 @@ end
 
 local function stance(self, dt, ix, iz, low)
 	local moving = ix ~= 0 or iz ~= 0
-	if not low or not moving then
+	if self.airborne or not low or not moving then
 		self.slide = 0
 	elseif self.crouch == 0 and self.speed >= SPEED * 0.78 then
 		self.slide = 1
@@ -718,8 +776,25 @@ local function stance(self, dt, ix, iz, low)
 	if u < EPS then u = 0 elseif u > 1 - EPS then u = 1 end
 	self.crouch = u
 	local bend = u * u * (3 - 2 * u)
-	self.eye = EYES + (LOW_EYES - EYES) * bend
+	self.eye = self.feet + EYES + (LOW_EYES - EYES) * bend
 	return SPEED - (SPEED - WALK_LOW) * bend * (1 - self.slide)
+end
+
+local function stepHeight(self, dt)
+	if not self.airborne and self.feet == 0 then return end
+	local floor = support(self.level, self.x, self.z, self.feet)
+	if not self.airborne and floor == self.feet then return end
+	self.airborne = true
+	local y = self.feet + (self.vy - GRAVITY * dt / 2) * dt
+	self.vy -= GRAVITY * dt
+	if math.abs(self.vy) < EPS then self.vy = 0 end
+	if y <= floor and self.vy <= 0 then
+		local speed = math.sqrt(math.max(0, self.vy^2 - 2 * GRAVITY * (floor - y)))
+		y, self.vy, self.airborne = floor, 0, false
+		event(self, "land", self.x, floor, self.z, { speed = speed })
+	end
+	self.eye += y - self.feet
+	self.feet = y
 end
 
 local function step(self, dt, ix, iz, flow, low)
@@ -733,16 +808,17 @@ local function step(self, dt, ix, iz, flow, low)
 		local gain = math.min(1, acceleration * dt / dv)
 		self.vx, self.vz = self.vx + dvx * gain, self.vz + dvz * gain
 	end
-	local x, z = move(self.level, self.x, self.z, self.vx * dt, self.vz * dt, BODY, self.enemies)
+	local x, z = move(self.level, self.x, self.z, self.vx * dt, self.vz * dt, BODY, self.enemies, self.feet)
 	self.vx, self.vz = (x - self.x) / dt, (z - self.z) / dt
 	self.speed = length(self.vx, self.vz)
 	if self.speed < WALK_LOW then self.slide = 0 end
 	self.clock = rate(self, dt, flow)
-	if self.speed > 0 then cutGlass(self, self.x, 2.9, self.z, x - self.x, 0, z - self.z, 0.55) end
+	if self.speed > 0 then cutGlass(self, self.x, self.feet + 2.9, self.z, x - self.x, 0, z - self.z, 0.55, self.feet) end
 	self.x, self.z = x, z
 	local worldDt = dt * self.clock
 	if worldDt > 0 then
 		self.worldTime += worldDt
+		stepHeight(self, worldDt)
 		if self.waveDelay then
 			self.waveDelay -= worldDt / WAVE_LEAD
 			local planned = planWave(self.level, self.x, self.z, self.arrivals)
@@ -761,7 +837,7 @@ local function step(self, dt, ix, iz, flow, low)
 		stepDrops(self, worldDt)
 	end
 	local exit = self.level.exit
-	if self.phase == "exit" and length(self.x - exit.x, self.z - exit.z) <= 2.2 then
+	if self.phase == "exit" and not self.airborne and length(self.x - exit.x, self.z - exit.z) <= 2.2 then
 		self.phase, self.clock, self.speed = "won", 0, 0
 		event(self, "won", self.x, self.eye, self.z)
 	end
@@ -776,7 +852,7 @@ function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolea
 	while self.accumulator + EPS >= STEP do
 		self.accumulator = math.max(0, self.accumulator - STEP)
 		self.previousX, self.previousZ = self.x, self.z
-		self.previousEye = self.eye
+		self.previousEye, self.previousFeet = self.eye, self.feet
 		self.previousTime = self.worldTime
 		step(self, STEP, ix, iz, intent.flow, intent.low)
 		-- Resolve on the first legal tick, even during a long display frame.
@@ -814,7 +890,13 @@ local function grab(self, dir)
 	local best = self:grabTarget(dir)
 	if not best then return false end
 	self.drops[best.id] = nil
-	if self.weapon ~= "fists" then drop(self, self.x, GUN_FLOOR, self.z, self.weapon, self.ammo) end
+	if self.weapon ~= "fists" then
+		if self.feet > 0 then
+			drop(self, self.x, self.eye, self.z, self.weapon, self.ammo, self.vx * 0.4, self.vy, self.vz * 0.4)
+		else
+			drop(self, self.x, GUN_FLOOR, self.z, self.weapon, self.ammo)
+		end
+	end
 	self.weapon, self.ammo, self.recovery = best.gun, best.ammo, 0.08
 	event(self, "grab", best.x, best.y, best.z, {id = best.id})
 	return true
@@ -825,7 +907,7 @@ end
 function Combat:threat(shot)
 	if not shot.hostile then return nil end
 	local vx, vy, vz = shot.dx * Combat.incomingSpeed, shot.dy * Combat.incomingSpeed, shot.dz * Combat.incomingSpeed
-	local t = bodyAt(shot.x, shot.y, shot.z, vx, vy, vz, self.x, self.z, BODY, self.eye + CROWN)
+	local t = bodyAt(shot.x, shot.y, shot.z, vx, vy, vz, self.x, self.z, BODY, self.eye + CROWN, 0, self.feet + 0.15)
 	if t < INF and t < solidAt(self.level, shot.x, shot.y, shot.z, vx, vy, vz) then return t end
 	return nil
 end
@@ -862,6 +944,14 @@ function Combat:act(kind: string, dir: Aim?): boolean
 		return true
 	end
 	if self.phase == "won" or self.phase == "dead" then return false end
+	if kind == "jump" then
+		if self.airborne or self.feet >= APEX then return false end
+		-- One absolute ceiling keeps every launch clear of the suspended art.
+		self.vy = math.sqrt(2 * GRAVITY * (APEX - self.feet))
+		self.airborne, self.slide = true, 0
+		event(self, "jump", self.x, self.feet, self.z, { speed = self.vy })
+		return true
+	end
 	if not dir then return false end
 	local dx, dy, dz = dir.x, dir.y, dir.z
 	local n = distance3(dx, dy, dz)

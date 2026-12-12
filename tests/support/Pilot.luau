@@ -19,6 +19,11 @@ return function(run, frame, hz, curve)
 	local yaw = aim(target)
 	local x, z = math.sin(yaw), -math.cos(yaw)
 	local actions = {}
+	-- Take the straight line over the second table when the exit opens.
+	if level.scene == "bindery" and sim.phase == "exit" and sim.z < -10.5 then
+		if sim.z > -14.55 and not sim.airborne and sim.feet == 0 then actions = { "jump" } end
+		return x, z, yaw, actions
+	end
 	if next(sim.enemies) then
 		local strafe = if distanceSquared < 25 then 0 else math.sin((frame - 1) / hz * 2 + curve) * 1.15
 		x, z = unit(x + z * strafe, z - x * strafe)

@@ -347,8 +347,11 @@ end
 local function hintText(sim, device, target, counter, strike)
 	local gamepad = device == "gamepad"
 	local touch = device == "touch"
-	if sim.phase == "exit" then return "REACH THE EXIT" end
 	if counter then return if touch then "ATTACK TO RETURN" elseif gamepad then "RT  RETURN" else "CLICK  RETURN" end
+	if sim.airborne and sim.clock == 0 then
+		return if touch then "HOLD FLOW TO LAND" elseif gamepad then "HOLD A TO LAND" else "HOLD SPACE TO LAND"
+	end
+	if sim.phase == "exit" then return "REACH THE EXIT" end
 	if strike and strike.gun ~= "fists" then
 		return if touch then "ATTACK TO DISARM" elseif gamepad then "RT  DISARM" else "CLICK  DISARM"
 	end
@@ -372,8 +375,8 @@ local function tutorial(run, device)
 		return if run.index == 1 then "Drag left to move. Drag right to look.\nHold Duck while running to slide." else run.level.prompt
 	end
 	local verb = if run.sim.weapon == "fists" then "Strike" else "Shoot"
-	local keys = if pad then "RT " .. verb .. "   X Grab   LT Throw   A Flow   R3 Duck"
-		else "Click " .. verb .. "   E Grab   Q Throw   Space Flow   C Duck"
+	local keys = if pad then "RT " .. verb .. "  X Grab  LT Throw  A Flow  R3 Duck  RB Jump"
+		else "Click " .. verb .. "  E Grab  Q Throw  Space Flow  C Duck  Shift Jump"
 	if run.index == 1 then
 		return (if pad then "Sticks  Move / Look     Y  Retry     B  Rooms" else "WASD  Move    Mouse  Look    R  Retry    M  Rooms") .. "\n" .. keys
 	end

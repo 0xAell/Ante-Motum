@@ -9,6 +9,7 @@ local buttons = {
 	[Enum.KeyCode.ButtonR2] = "primary", [Enum.KeyCode.ButtonX] = "grab",
 	[Enum.KeyCode.ButtonL2] = "throw", [Enum.KeyCode.ButtonY] = "retry",
 	[Enum.KeyCode.Space] = "start", [Enum.KeyCode.ButtonA] = "start",
+	[Enum.KeyCode.LeftShift] = "jump", [Enum.KeyCode.ButtonR1] = "jump",
 	[Enum.KeyCode.Left] = "left", [Enum.KeyCode.Right] = "right",
 	[Enum.KeyCode.DPadLeft] = "left", [Enum.KeyCode.DPadRight] = "right",
 	[Enum.KeyCode.V] = "watch", [Enum.KeyCode.ButtonL1] = "watch",
@@ -76,7 +77,7 @@ function Controls.new(guiParent, onAction)
 	for _, spec in {
 		{ "primary", "ATTACK", 70, -60, -63 }, { "grab", "GRAB", 50, -132, -62 },
 		{ "throw", "THROW", 50, -65, -136 }, { "flow", "FLOW", 46, -125, -124 },
-		{ "duck", "DUCK", 46, -181, -124 },
+		{ "duck", "DUCK", 46, -181, -124 }, { "jump", "JUMP", 46, -190, -62 },
 	} do
 		local button = disc(layout, spec[1], spec[2], spec[3], UDim2.new(1, spec[4], 1, spec[5]), true)
 		bind(button.InputBegan, function(input)

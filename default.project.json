@@ -16,6 +16,7 @@
       "$properties": {
         "DevTouchMovementMode": "Scriptable",
         "DevComputerMovementMode": "Scriptable",
+        "EnableMouseLockOption": false,
         "LoadCharacterAppearance": false
       },
       "StarterPlayerScripts": {

@@ -78,6 +78,7 @@ local function reset(self)
 	self.walk = 0
 	self.gait = 0
 	self.slide = 0
+	self.lift, self.landing, self.weight = 0, 1, 0
 	self.muzzleLocal, self.grip = nil, nil
 	self.offHand, self.roll, self.lagX, self.lagY = false, 0, 0, 0
 	self.lastYaw, self.lastPitch, self.stride = nil, nil, 0
@@ -434,6 +435,14 @@ local function process(self, event)
 	elseif kind == "whizz" then
 		self.audio:note("air", position, if event.overhead then 2.45 else 1.86, 0.41, 0.25, -1.1)
 		if event.overhead then self.audio:note("ring", position, 2.64, 0.17, 0.19, -1.6) end
+		if event.underfoot then self.audio:note("ring", position, 1.14, 0.2, 0.21, 1.4) end
+	elseif kind == "jump" then
+		self.audio:note("grit", position, 1.24, 0.32, 0.13, -0.38)
+		self.audio:note("air", position, 0.82, 0.21, 0.36, 0.56)
+	elseif kind == "land" then
+		self.landing, self.weight = 0, math.clamp(event.speed / 17, 0, 1)
+		self.audio:note("knock", position, 0.86, 0.28 * self.weight, 0.21, -0.31)
+		self.audio:note("grit", position, 1.15, 0.30 * self.weight, 0.16, -0.42, 0.013)
 	elseif kind == "slide" then
 		self.audio:note("grit", position, 0.73, 0.31, 0.48, -0.28)
 		self.audio:note("air", position, 0.86, 0.27, 0.44, -0.45)
@@ -586,6 +595,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.punch = math.max(0, self.punch - elapsed * 5.9)
 	self.grab = math.max(0, self.grab - elapsed * 4.9)
 	self.hit = math.max(0, self.hit - elapsed)
+	self.landing = math.min(1, self.landing + elapsed)
 	self.reaction *= math.exp(-elapsed * 24)
 	self.flash *= math.exp(-elapsed * 20)
 	-- Closed-form critical spring, stable when a display frame is late.
@@ -624,8 +634,12 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local dir = Vector3.new(math.sin(yaw) * horizontal, math.sin(pitch), -math.cos(yaw) * horizontal)
 	local aspect = camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
 	local handWidth = math.clamp(aspect, 0.49, 1)
-	local stride = if sim.slide > 0 then 0 else math.clamp(sim.speed / 15, 0, 1)
+	local stride = if sim.slide > 0 or sim.airborne then 0 else math.clamp(sim.speed / 15, 0, 1)
 	self.gait += (stride - self.gait) * (1 - math.exp(-elapsed * 14))
+	local air = if sim.airborne then math.min(1, sim.feet / 1.2) else 0
+	self.lift += (air - self.lift) * (1 - math.exp(-elapsed * 17))
+	local t = self.landing / 0.051
+	local dip = self.weight * t * math.exp(1 - t)
 	local title = run.mode == "title"
 	if self.wasTitle ~= title then
 		self.world:signs(not title)
@@ -636,7 +650,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		-- Frame the first figure against the room. Portrait layouts put the title below the subject.
 		local entry, spawn = self.level.waves[1][1], self.level.spawn
 		local portrait = aspect < 0.92
-		local orbit = ({0.47, -0.36, 0.69, -0.53})[run.index] + 0.075 * math.sin(run.age * 0.43)
+		local orbit = ({0.47, -0.36, 0.69, -0.53, 0.43})[run.index] + 0.075 * math.sin(run.age * 0.43)
 		local toSpawn = math.atan2(spawn.x - entry.x, spawn.z - entry.z)
 		local radius = (if portrait then 5.2 else 4.29) + math.exp(-run.age * 2) * 0.5
 		local center = Vector3.new(entry.x, if portrait then 1.37 else 2.13, entry.z)
@@ -656,26 +670,28 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.lastYaw, self.lastPitch = aimYaw, aimPitch
 		local strafe = ((sim.vx or 0) * math.cos(yaw) + (sim.vz or 0) * math.sin(yaw)) / 15
 		self.slide += (sim.slide - self.slide) * (1 - math.exp(-elapsed * 21))
-		local bank = strafe * 0.014 + self.slide * 0.052
+		local bank = strafe * (0.014 + self.lift * 0.02) + self.slide * 0.052
 		self.roll += (bank - self.roll) * (1 - math.exp(-elapsed * 13))
 		local fall = if run.mode == "dead" then 1 - math.exp(-run.age * 6) else 0
-		eye += dir * self.reaction - Vector3.new(0, 1.12 * fall, 0)
+		eye += dir * self.reaction - Vector3.new(0, 1.12 * fall + 0.125 * dip, 0)
 		local roll = CFrame.Angles(0, 0, -self.kick * 0.012 - self.roll + fall * 0.19)
 		view = look(eye, dir) * roll
 		gripView = if sim.aimYaw then CFrame.new(eye) * CFrame.Angles(0, -aimYaw, 0) * CFrame.Angles(aimPitch, 0, 0) * roll else view
-		camera.FieldOfView = 76 + self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 - run.focus * 7
+		camera.FieldOfView = 76 + self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 + self.lift * 1.8 - run.focus * 7
 	end
 	camera.CFrame = view
 	camera.Focus = view * CFrame.new(0, 0, -12)
 	if (playing or replaying) and elapsed > 0 then
 		self.audio:score(eye, sim.worldTime, run.index, sim.wave)
-		if sim.slide <= 0 then self.walk += sim.speed * elapsed * 0.90 end
+		if sim.slide <= 0 and not sim.airborne then self.walk += sim.speed * elapsed * 0.90 end
 		if math.floor(self.walk / math.pi) > self.stride then
 			self.stride = math.floor(self.walk / math.pi)
 			self.audio:note("knock", eye, 0.83 + (self.stride % 2) * 0.09, 0.12, 0.115, -0.21)
 		end
 	end
 	local sway = CFrame.new(math.sin(self.walk) * 0.028 * self.gait - self.lagX, math.cos(self.walk * 2) * 0.018 * self.gait - self.lagY, 0)
+	local rise = self.lift * sim.vy / 17
+	sway *= CFrame.new(0, -0.085 * rise - 0.075 * dip, 0.055 * self.lift) * CFrame.Angles(-0.04 * rise, 0, -0.053 * self.lift)
 	-- A connecting hand should peak during the impact hold. A miss or
 	-- throw gets the full arc before the hand comes back to rest.
 	local punch = math.sin(self.punch * math.pi * (if self.connected then 0.60 else 0.83))
@@ -696,7 +712,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 	end
 	local hands = gripView * sway
-	self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth)
+	self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift)
 	self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
 	local aim = { x = dir.X, y = dir.Y, z = dir.Z }
 	local target = if playing then sim:grabTarget(aim) else nil

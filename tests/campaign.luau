@@ -1,4 +1,4 @@
--- Complete all four rooms through the same input, transition and playback path as the client.
+-- Complete each room through the same input, transition and playback path as the client.
 local Combat = require("../src/shared/Combat")
 local Levels = require("../src/shared/Levels")
 local Director = require("../src/shared/Director")
@@ -25,6 +25,9 @@ local function clear(index, hz, curve)
 	local total = 0
 	for _, wave in level.waves do total += #wave end
 	assert(run.mode == "clear" and sim.kills == total, `{level.title} failed at {hz} Hz with {sim.kills} kills`)
+	if level.scene == "bindery" then
+		assert(table.find(eventsSeen, "jump") and table.find(eventsSeen, "land"))
+	end
 	local playback, elapsed = {}, 0
 	while run.mode ~= "results" and elapsed < 50 do
 		local frame, events = input(1 / hz, 0, 0, 0, {})
@@ -84,4 +87,5 @@ for _, hz in { 30, 60, 144 } do
 	clear(2, hz, 1)
 	clear(3, hz, 0.35)
 	clear(4, hz, 0)
+	clear(5, hz, 0)
 end

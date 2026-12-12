@@ -58,7 +58,7 @@ local function tick(dt, actions, advance)
 	return run:step(dt, dt, 0, 0, 0, 0, advance, actions)
 end
 tick(0, { "left" }, false)
-assert(run.index == 4 and run.mode == "title")
+assert(run.index == #Levels and run.mode == "title")
 tick(0, { "right" }, false)
 tick(0, { "primary" }, false)
 assert(run.index == 1 and run.mode == "play" and run.sim.kills == 0)

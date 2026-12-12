@@ -160,6 +160,25 @@ tick()
 assert(input.MouseBehavior == Enum.MouseBehavior.LockCenter)
 assert(hud("Binding").Text == "CLICK  DISARM")
 local origin = camera.CFrame.Position
+local function checkJump(jump, flow, hint)
+	jump()
+	tick(50)
+	local high = camera.CFrame.Position
+	assert(math.abs(high.Y - 6.9625) < 0.001 and hud("Binding").Text == hint)
+	assert(hud("Tempo").Size.X.Scale == 0 and session.sim.airborne)
+	jump()
+	tick(6)
+	assert(camera.CFrame.Position == high, "extra press moved the airborne player")
+	flow(true)
+	tick(27)
+	assert(not session.sim.airborne and camera.CFrame.Position.Y < 3.35)
+	flow(false)
+	tick(34)
+	assert(math.abs(camera.CFrame.Position.Y - 3.35) < 0.001)
+end
+checkJump(function() press(key.LeftShift) end, function(held) keys[key.Space] = held end, "HOLD SPACE TO LAND")
+press(key.R)
+tick()
 -- Run backwards into open space. Going forward reaches the first figure mid-slide.
 keys[key.S] = true
 tick(10)
@@ -335,6 +354,9 @@ tick()
 press(key.ButtonR2)
 tick(3)
 assert(not hud("Cover").Visible)
+checkJump(function() press(key.ButtonR1) end, function(held) keys[key.ButtonA] = held end, "HOLD A TO LAND")
+press(key.ButtonY)
+tick()
 pad = {
 	{KeyCode = key.Thumbstick1, Position = V3.new(1, 0, 0)},
 	{KeyCode = key.Thumbstick2, Position = V3.new(0.6, 0, 0)},
@@ -378,10 +400,16 @@ local overlay = gui.AnteMotumControls.TouchControls
 assert(overlay.Visible)
 signalFor(overlay.retry):fire()
 tick()
+local flow = { UserInputType = active }
+checkJump(function() signalFor(overlay.jump):fire({UserInputType = active}) end, function(held)
+	if held then signalFor(overlay.flow):fire(flow) else input.TouchEnded:fire(flow) end
+end, "HOLD FLOW TO LAND")
+print("Keyboard, gamepad and touch jump, hang, land and settle through the packed client")
+signalFor(overlay.retry):fire()
+tick()
 signalFor(overlay.grab):fire({ UserInputType = active })
 tick(10)
 assert(hud("Held").Text == "PISTOL")
-local flow = { UserInputType = active }
 local low = { UserInputType = active }
 signalFor(overlay.duck):fire(low)
 signalFor(overlay.flow):fire(flow)
@@ -490,6 +518,7 @@ local function keyboardFrame(x, z, yaw, actions)
 	mouse = V2.new(((yaw - session.yaw + math.pi) % (2 * math.pi) - math.pi) / 0.0027, 0)
 	for _, action in actions do
 		if action == "grab" then press(key.E)
+		elseif action == "jump" then press(key.LeftShift)
 		elseif action == "throw" then press(key.Q)
 		elseif action == "primary" then switch(device.MouseButton1) press(nil) end
 	end
@@ -502,8 +531,22 @@ tick()
 tap("left")
 tap("left")
 tap("primary")
-for index, curve in {4.45, 1, 0, 0} do
+for index, curve in {4.45, 1, 0, 0, 0} do
 	assert(session.index == index and session.mode == "play")
+	local fold, initial
+	if session.level.scene == "bindery" then
+		fold = workspace.AnteMotumScene.Flyleaf["Paper swifts"].Fold
+		initial = fold.CFrame
+		press(key.LeftShift)
+		tick(40)
+		local peak = fold.CFrame
+		assert(peak ~= initial and session.sim.airborne)
+		tick(8)
+		assert(fold.CFrame == peak)
+		press(key.R)
+		tick()
+		assert(fold.CFrame == initial)
+	end
 	local door = workspace.AnteMotumScene:FindFirstChild("Sliding leaf", true)
 	local closed = door.CFrame
 	for frame = if index == 3 then 1 else 0, 35 * 60 do
@@ -521,6 +564,12 @@ for index, curve in {4.45, 1, 0, 0} do
 		tick()
 	end
 	assert(session.mode == "results" and door.CFrame == open and hud("SecondLine").Text == "CLEAR")
+	if fold then
+		tap("watch")
+		assert(fold.CFrame == initial)
+		tap("skip")
+		print("The folded birds freeze at the apex and return to their initial pose on retry and replay")
+	end
 	if index == 1 then
 		tap("watch")
 		tap("next")

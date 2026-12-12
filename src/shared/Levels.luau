@@ -136,4 +136,39 @@ local eclipse: Level = {
 	},
 }
 
-return { gallery, press, lightwell, eclipse }
+-- The two binding tables are shortcuts. Keep a continuous route around
+-- both ends so the room can also be cleared entirely on foot.
+local flyleaf: Level = {
+	title = "Flyleaf",
+	scene = "bindery",
+	prompt = "Jump the long tables. Stop to hang in the air.",
+	bounds = { minX = -17, maxX = 17, minZ = -26, maxZ = 22 },
+	spawn = { x = 0, z = 17, yaw = 0 },
+	exit = { x = 0, z = -23.5 },
+	walls = {
+		{ x = 0, z = 9, w = 15, d = 2.4, h = 2.35, finish = "binding" },
+		{ x = -10, z = 2, w = 4, d = 4, h = 5.35, finish = "folios" },
+		{ x = 10, z = 2, w = 4, d = 4, h = 5.35, finish = "folios" },
+		{ x = -5.6, z = -6.9, w = 3, d = 6.6, h = 5.2, finish = "cabinet" },
+		{ x = 5.6, z = -6.9, w = 3, d = 6.6, h = 5.2, finish = "cabinet" },
+		{ x = 0, z = -15.9, w = 18, d = 2.7, h = 2.45, finish = "binding" },
+	},
+	panes = {
+		{ x = 0, z = 7.5, w = 7.4, d = 0.08, h = 4.8 },
+		{ x = -11.8, z = -6.9, w = 9.3, d = 0.08, h = 5.2 },
+		{ x = 11.8, z = -6.9, w = 9.3, d = 0.08, h = 5.2 },
+		{ x = 0, z = -17.55, w = 8, d = 0.08, h = 4.8 },
+	},
+	drops = {
+		{ x = 1.15, z = 12.4, gun = "pistol", ammo = 4 },
+		{ x = -13.5, z = -1, gun = "prism", ammo = 2 },
+	},
+	waves = {
+		{ { x = 0, z = 2.2, gun = "pistol" }, { x = -11, z = 14 }, { x = 12, z = 11 } },
+		{ { x = 0, z = -11.5, gun = "prism" }, { x = -12.7, z = -11.6 }, { x = 12.7, z = -11.6 }, { x = -3.5, z = 18 } },
+		{ { x = -6, z = -20, gun = "pistol" }, { x = 6, z = -20, gun = "pistol" },
+			{ x = -12, z = 11 }, { x = 12, z = 11 }, { x = 0, z = -2 } },
+	},
+}
+
+return { gallery, press, lightwell, eclipse, flyleaf }
