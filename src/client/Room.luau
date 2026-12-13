@@ -4,6 +4,7 @@ local World = game:GetService("Workspace")
 local Art = require(script.Parent:WaitForChild("Art"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local skyline = require(script.Parent:WaitForChild("Skyline"))
+local express = require(script.Parent:WaitForChild("Express"))
 
 local Room = {}
 local V = Vector3.new
@@ -357,7 +358,7 @@ local function cover(room, wall)
 			end
 		end
 		for i = 1, 3 do
-			part(room, "Signature", V(w - 0.08, 0.028, d - 0.08), center * C(0, rise * (0.23 + i * 0.045), 0), concrete)
+			part(room, "Signature", V(w - 0.08, 0.028, d - 0.08), center * C(0, rise * (0.09 + i * 0.066), 0), concrete)
 		end
 	elseif wall.finish == "bed" then
 		part(room, "Tension bed", V(w - 0.16, h - 0.4, d - 0.16), C(x, h / 2, z), concrete)
@@ -807,15 +808,15 @@ function Room.build(level, parent)
 		FogColor = Lighting.FogColor, FogStart = Lighting.FogStart, FogEnd = Lighting.FogEnd }
 	-- Keep nearby red glass saturated. Distant structural lines recede
 	-- into daylight, with extra range in the open city and dark orrery.
-	local dark, city = scene == "eclipse", scene == "skyline"
-	Lighting.FogColor = if dark then rgb(207,218,232) else rgb(222,244,249)
-	Lighting.FogStart = if dark or city then 13 else 5
-	Lighting.FogEnd = if dark then 127 elseif city then 149 else 91
-	Lighting.Ambient = if dark then rgb(134,139,153) else rgb(180,186,191)
+	local dark, city, train = scene == "eclipse", scene == "skyline", scene=="express"
+	Lighting.FogColor = if dark then rgb(207,218,232) elseif train then rgb(167,202,221) else rgb(222,244,249)
+	Lighting.FogStart = if dark or city or train then 13 else 5
+	Lighting.FogEnd = if dark then 127 elseif city then 149 elseif train then 174 else 91
+	Lighting.Ambient = if dark then rgb(134,139,153) elseif train then rgb(163,171,186) else rgb(180,186,191)
 	Lighting.OutdoorAmbient = rgb(203,211,218)
 	Lighting.ClockTime = if scene == "lightwell" then 14.3 else 12.6
 	Lighting.Brightness = if dark then 1.75 else 2.0
-	Lighting.ExposureCompensation = if scene == "eclipse" then 0.02 else 0.18
+	Lighting.ExposureCompensation = if train then -.085 elseif dark then 0.02 else 0.18
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "Skylight"
 	bloom.Intensity, bloom.Size, bloom.Threshold = 0.18, 18, 0.93
@@ -834,9 +835,9 @@ function Room.build(level, parent)
 	for z = b.minZ + 4, b.maxZ - 1, 8 do
 		part(room, "Stone joint", V(width, 0.015, 0.035), C(cx, -0.007, z), concrete)
 	end
-	if scene ~= "skyline" then interior(room, b, width, depth, cx, cz, roof, scene) end
+	if not city and not train then interior(room, b, width, depth, cx, cz, roof, scene) end
 	for _, wall in ipairs(level.walls) do cover(room, wall) end
-	local fly
+	local fly,clearMotion
 	if scene == "gallery" then
 		relief(room, b)
 	elseif scene == "press" then
@@ -851,6 +852,8 @@ function Room.build(level, parent)
 		fly = loom(room, b)
 	elseif scene == "skyline" then
 		fly = skyline(room, level, part)
+	elseif train then
+		fly,clearMotion=express(room,level,part)
 	end
 
 	local gates = {}
@@ -864,9 +867,9 @@ function Room.build(level, parent)
 	function env:signs(visible,fade)
 		for _, door in gates do door.signs(visible,fade or 0) end
 	end
-	function env:sync(sim)
+	function env:sync(sim,lean)
 		syncShadows(sim.renderTime or sim.worldTime)
-		if fly then fly(sim.renderTime or sim.worldTime) end
+		if fly then fly(sim.renderTime or sim.worldTime,sim,lean) end
 		-- Derive the opening from the same clock as the figures and glass.
 		-- Seeking a recording, pausing and retrying restore the exact door pose.
 		local open = sim.exitTime ~= nil
@@ -897,6 +900,7 @@ function Room.build(level, parent)
 		end
 	end
 	function env:destroy()
+		if clearMotion then clearMotion() end
 		clearShadows()
 		for _, door in gates do if door.destroy then door.destroy() end end
 		room:Destroy()

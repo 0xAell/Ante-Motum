@@ -189,6 +189,7 @@ function Presentation.new(level, guiParent, enqueue)
 	self.sunburst = Sunburst.new(folder)
 	if level.cantor then self.cantor = Cantor.new(folder) end
 	self.audio.skyline = level.scene == "skyline"
+	self.audio.express = level.scene == "express"
 	reset(self)
 	return self
 end
@@ -785,6 +786,19 @@ local function process(self, event, time)
 	elseif kind == "bank" then
 		burst(self, position, Vector3.new(event.nx, event.ny, event.nz), amber, 0.55, 0.078, ivory)
 		self.audio:note("ring", position, 3.42, 0.40, 0.21, -0.25)
+	elseif kind=="signal" then
+		burst(self,position,-Vector3.new(event.dx,event.dy,event.dz),amber,.89,.105,mint)
+		self.audio:note("knock",position,.78,.56,.21,-.16)
+		self.audio:note("ring",position,1.34,.55,.38,.15)
+		self.audio:note("ring",position,2.01,.35,.29,-.03,.065)
+		self.audio:note("air",position,.82,.51,.61,.93)
+		self.hit,self.coolHit=.105,true
+	elseif kind=="catch" then
+		burst(self,position,-Vector3.new(event.dx,event.dy,event.dz),mint,.53,.09,amber)
+		self.audio:note("glass",position,2.74,.49,.17,-.23)
+	elseif kind=="sweep" then
+		self.audio:note("tone",position,1.41,.46,.37,.04)
+		self.audio:note("ring",position,2.83,.38,.24,-.18,.052)
 	elseif kind == "halo" then
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
 		burst(self, position, back, amber, 0.64, 0.08, ivory)
@@ -956,7 +970,7 @@ local function process(self, event, time)
 end
 
 local function syncScene(self, sim)
-	self.world:sync(sim)
+	self.world:sync(sim,self.lean)
 	-- Use the camera's substep for the rest of the world, including fast-moving rounds.
 	-- Replay frames have already been interpolated on the recording timeline.
 	local alpha = sim.blend or 1
@@ -1159,7 +1173,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		local entry, spawn = self.level.waves[1][1], self.level.spawn
 		local portrait = aspect < 0.92
 		local winged = self.level.cantor==1
-		local orbit = ({0.47, if winged then -.47 else -0.36, 0.69, -0.53, 0.43, -0.55})[run.index] + 0.075 * math.sin(run.age * 0.43)
+		local orbit = ({0.47, if winged then -.47 else -0.36, 0.69, -0.53, 0.43, -0.55, 0.53})[run.index] + 0.075 * math.sin(run.age * 0.43)
 		-- Only the foreground figure tracks the menu camera. Invalidate
 		-- that pose so Enter restores the frozen simulation immediately.
 		for _, actor in self.actors do

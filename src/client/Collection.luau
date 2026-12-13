@@ -405,19 +405,20 @@ end
 
 local function feedback(self, camera, dt, events, visible)
 	for _,event in events do
+		local signal=event.kind=="sweep" or event.kind=="catch"
 		if event.kind == "reset" then
 			for _,n in self.numbers do n.age = 1 end
 			self.index = 0
-		elseif visible and (event.kind == "kill" or event.kind == "armor" or event.kind == "halo")
-			and not event.hostile and not event.crossfire and (event.damage or event.kind == "halo") then
+		elseif visible and not event.hostile and not event.crossfire and (signal or event.kind=="halo"
+			or (event.damage and (event.kind=="kill" or event.kind=="armor"))) then
 			self.index = self.index % #self.numbers + 1
 			local n = self.numbers[self.index]
-			local blocked = event.kind == "halo"
+			local blocked = event.kind == "halo" or signal
 			n.p = Vector3.new(event.x,event.y,event.z)
 			n.age,n.critical,n.blocked,n.lane = 0,event.critical,blocked,0
 			n.side = if self.index%2==1 then 1 else -1
-			n.label.Text = if blocked then "HALO" else tostring(event.damage)
-			n.label.TextColor3 = if blocked then sky elseif event.critical then gold else paper
+			n.label.Text = if signal then string.upper(event.kind) elseif blocked then "HALO" else tostring(event.damage)
+			n.label.TextColor3 = if signal then gold elseif blocked then sky elseif event.critical then gold else paper
 		end
 	end
 	local size = camera.ViewportSize

@@ -89,7 +89,7 @@ function Sparks:launch(event, origin, direction, tint)
 	end
 end
 
-local reactions = {chime=true, kill=true, armor=true, halo=true, bank=true, clash=true, impact=true}
+local reactions = {signal=true, catch=true, chime=true, kill=true, armor=true, halo=true, bank=true, clash=true, impact=true}
 function Sparks:contact(event, time)
 	local kind = event.kind
 	if not reactions[kind] or event.melee or time-event.time>.29 then return end
@@ -100,8 +100,8 @@ function Sparks:contact(event, time)
 	normal=normal.Unit
 	local x,y = basis(normal)
 	local center = V(event.x,event.y,event.z)+normal*(if wall then .038 else .046)
-	local flash = event.critical or event.counter or event.curator or event.broken
-	local tint = if event.counter or event.critical or kind=="bank" or kind=="halo" or kind=="chime" or event.cantor then yellow
+	local flash = kind=="signal" or event.critical or event.counter or event.curator or event.broken
+	local tint = if kind=="catch" then mint elseif kind=="signal" or event.counter or event.critical or kind=="bank" or kind=="halo" or kind=="chime" or event.cantor then yellow
 		elseif event.line then mint elseif kind=="clash" or event.returned then ice
 		elseif wall then copper else red
 	local rng = Random.new(1171+(event.id or 0)*89+math.floor(event.time*120))

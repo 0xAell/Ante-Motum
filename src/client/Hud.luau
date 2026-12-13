@@ -179,7 +179,7 @@ local function showFilm(self, size, device, run)
 		for _, pip in self.cuts do pip:Destroy() end
 		table.clear(self.cuts)
 		for _, cut in marks do
-			local color = if cut.counter or cut.kind == "dodge" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
+			local color = if cut.counter or cut.kind == "dodge" or cut.kind=="signal" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
 				elseif cut.kind == "clash" or cut.kind == "return" or cut.kind == "fold" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
 			local fraction = (cut.time - start) / length
@@ -672,9 +672,9 @@ local function hintText(sim, device, target, counter, strike)
 		if sim.clock == 0 then
 			local hanging = false
 			for _, shot in sim.shots do
-				if shot.overprint or shot.gun=="noon" or (not shot.hostile and sim.chimes and next(sim.chimes)) then hanging = true break end
+				if shot.overprint or shot.gun=="noon" or (not shot.hostile and (sim.signal or (sim.chimes and next(sim.chimes)))) then hanging = true break end
 			end
-			if hanging or sim.arrivals or (sim.suns and next(sim.suns)) then
+			if hanging or sim.arrivals or (sim.surges and next(sim.surges)) or (sim.suns and next(sim.suns)) then
 				return if touch then "HOLD FLOW TO ADVANCE" elseif gamepad then "HOLD A TO ADVANCE" else "HOLD SPACE TO ADVANCE"
 			end
 		end
@@ -700,6 +700,10 @@ end
 
 local function tutorial(run, device, count)
 	if run.level.volley then
+		if run.level.scene=="express" then
+			local flow=if device=="touch" then "Flow" elseif device=="gamepad" then "A" else "Space"
+			return "Hit gold. Hold "..flow.." to move the light.\nSweep two for Overprint"..(if run.trial then "." else " and a bonus drop.")
+		end
 		if run.level.cantor==1 and run.sim.kills==0 then
 			return "Break the wings. Shoot the gold chimes.\nGet all three for endless Pulse."
 		end

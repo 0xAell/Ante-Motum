@@ -364,6 +364,11 @@ end
 
 local function startWave(self): ()
 	self.wave += 1
+	local signals=self.level.signals
+	if signals then
+		local spot=signals[(self.wave-1)%#signals+1]
+		self.signal={x=spot.x,z=spot.z,y=5.08,half=3.65,radius=.77,speed=38}
+	end
 	if self.item and self.item.frame == 4 then self.overprint = true end
 	local members: {Arrival} = self.arrivals or self.level.waves[self.wave]
 	self.waveDelay, self.arrivals = nil, nil
@@ -425,6 +430,9 @@ function Combat:reset()
 	self.solar, self.draw, self.stowed, self.sunKills = 2, 0, nil, 0
 	self.zenith, self.winding = nil, 0
 	self.suns, self.swept = {}, {}
+	self.signal,self.surges,self.surgeHits=nil,nil,nil
+	if self.level.signals then self.surges,self.surgeHits={},{} end
+	self.bestSweep,self.caught=0,0
 	self.chimes, self.chord, self.chimeOrigin = {}, 0, nil
 	self.zoom, self.aiming, self.criticals, self.paid = 0, false, 0, false
 	self.refill, self.refillLength, self.sustained = 0, 0, false
@@ -561,7 +569,7 @@ local function kill(self, e, source): ()
 			gainSun(self)
 		end
 		if source.counter then self.counters += 1 end
-		if not source.zenith and source.gun ~= "triptych" then charge(self, if source.critical or source.banked then 2 else 1) end
+		if not source.noCharge and not source.zenith and source.gun ~= "triptych" then charge(self, if source.critical or source.banked then 2 else 1) end
 		if source.banked then
 			self.banks += 1
 			restore(self, 2)
@@ -595,6 +603,7 @@ local function kill(self, e, source): ()
 		self.arrivals = planWave(self.level, self.x, self.z, self.level.waves[self.wave + 1], self.enemies)
 	elseif not first then
 		self.phase = "exit"
+		self.signal=nil
 		self.exitTime = self.worldTime
 		local door = self.level.exit
 		event(self, "exit", door.x, 1, door.z)
@@ -675,9 +684,34 @@ function Combat.chimePosition(note:Chime,time:number): (number,number,number)
 	return note.ox+(note.x-note.ox)*u,note.oy+(note.y-note.oy)*u+1.75*t*(1-t),note.oz+(note.z-note.oz)*u
 end
 
+-- A signal is transparent to friendly light. Hit it with any part of a
+-- fan, rebound or piercing shot and the original flight keeps travelling.
+-- Store only immutable geometry in the tape, not the sets of actors hit.
+local function tripSignal(self,s,vx:number,vy:number,vz:number,step:number)
+	local lamp=self.signal
+	if not lamp or s.hostile or step<=0 then return end
+	local dx,dy,dz=lamp.x-s.x,lamp.y-s.y,lamp.z-s.z
+	local length2=vx*vx+vy*vy+vz*vz
+	local t=math.clamp((vx*dx+vy*dy+vz*dz)/math.max(EPS,length2),0,step)
+	local ax,ay,az=dx-t*vx,dy-t*vy,dz-t*vz
+	if ax*ax+ay*ay+az*az>lamp.radius^2 then return end
+	if solidAt(self.level,lamp.x-ax,lamp.y-ay,lamp.z-az,ax,ay,az)<INF then return end
+	self.signal=nil
+	settle(self,s,true)
+	local lane=table.clone(lamp)
+	lane.birth,lane.id=self.worldTime,s.id
+	lane.noCharge=s.zenith~=nil or s.gun=="triptych"
+	local b=self.level.bounds
+	lane.duration=math.max(b.maxZ-lane.z,lane.z-b.minZ)/lane.speed
+	self.surges[s.id]=lane
+	self.surgeHits[s.id]={count=0}
+	event(self,"signal",lamp.x,lamp.y,lamp.z,{id=s.id,dx=s.dx,dy=s.dy,dz=s.dz})
+end
+
 -- Sweep each segment relative to the moving diamond. Chimes are
 -- transparent to a shot. A fan can hit several but only earns one streak.
-local function ringChimes(self, s, vx:number, vy:number, vz:number, step:number, from:number, span:number): ()
+local function triggerLights(self, s, vx:number, vy:number, vz:number, step:number, from:number, span:number): ()
+	if self.signal then tripSignal(self,s,vx,vy,vz,step) end
 	if not s.group or not next(self.chimes) or step<=0 then return end
 	local elapsed=self.worldTime-self.previousTime
 	for tier,note in self.chimes do
@@ -707,7 +741,7 @@ local function damage(self, enemy, shot): ()
 	local critical = not shot.hostile and shot.y >= 3.47
 	local power = if shot.hostile then 100 elseif shot.overprint then (if enemy.armor then 300 else 600)
 		elseif shot.gun == "noon" then (if critical then 300 else 150)
-		elseif shot.gun == "sunburst" then 200
+		elseif shot.gun == "sunburst" or shot.gun == "signal" then 200
 		elseif shot.gun == "triptych" then (if critical then 300 else 200)
 		elseif critical then (if shot.frame == 2 then 300 else 200)
 		elseif shot.banked then 175 else 100
@@ -744,6 +778,71 @@ local function damage(self, enemy, shot): ()
 		id = enemy.id, dx = shot.dx, dy = shot.dy, dz = shot.dz,
 		damage = power, critical = critical, broken = broken or lost, hostile = shot.hostile, cantor = enemy.cantor,
 	})
+end
+
+-- The two vertical fronts travel in opposite directions. Solve in each
+-- moving plane's frame, testing lateral position at the crossing rather
+-- than at the end of the tick. All distances are in room time.
+local function crossing(lane,radius:number,travel:number,x:number,z:number,vx:number,vz:number): (number,number)
+	for sign=-1,1,2 do
+		local dz=sign*travel-vz
+		if math.abs(dz)<EPS then continue end
+		local t=(z-lane.z-sign*radius)/dz
+		if t>=-EPS and t<=1+EPS and math.abs(x+vx*t-lane.x)<=lane.half then
+			return math.clamp(t,0,1),sign
+		end
+	end
+	return INF,0
+end
+
+local function caught(self,s,vx:number,vy:number,vz:number,from:number,span:number): number
+	local first=INF
+	if not self.surges then return first end
+	local dt=self.worldTime-self.previousTime
+	for _,lane in self.surges do
+		if lane.birth>=self.worldTime then continue end
+		local r=lane.speed*(self.previousTime+from*dt-lane.birth)
+		local t=crossing(lane,r,lane.speed*dt*span,s.x,s.z,vx,vz)
+		if t<first and s.y+t*vy<=lane.y then first=t end
+	end
+	return first
+end
+
+local function stepSurges(self,dt:number)
+	for id,lane in self.surges do
+		local age=self.previousTime-lane.birth
+		if age>=lane.duration then
+			self.surges[id],self.surgeHits[id]=nil,nil
+			continue
+		end
+		local radius,travel=age*lane.speed,dt*lane.speed
+		-- All solid cover lies outside both channels. A glass screen
+		-- intersecting a front breaks at its nearest exposed edge.
+		for _,pane in self.panes do
+			if math.abs(pane.x-lane.x)>lane.half+pane.w*.5 then continue end
+			local d=pane.z-lane.z
+			local edge=math.max(0,math.abs(d)-pane.d*.5)
+			if edge>=radius-EPS and edge<=radius+travel then
+				local x=math.clamp(lane.x,pane.x-pane.w*.5,pane.x+pane.w*.5)
+				cutGlass(self,x,math.min(2.6,pane.h),lane.z+math.sign(d)*radius,0,0,math.sign(d)*travel,.001)
+			end
+		end
+		local seen=self.surgeHits[id]
+		for key,e in self.enemies do
+			if seen[key] then continue end
+			local x,z=e.lastX or e.x,e.lastZ or e.z
+			local t,sign=crossing(lane,radius,travel,x,z,e.x-x,e.z-z)
+			if t==INF then continue end
+			seen[key]=true
+			seen.count+=1
+			self.bestSweep=math.max(self.bestSweep,seen.count)
+			damage(self,e,{id=id,gun="signal",noCharge=lane.noCharge,x=e.x,y=2.77,z=e.z,dx=0,dy=.08,dz=sign})
+			if seen.count==2 then
+				prime(self)
+				event(self,"sweep",e.x,3.45,e.z,{id=id})
+			end
+		end
+	end
 end
 
 local function stepSuns(self)
@@ -946,10 +1045,11 @@ local function clash(self, a: Shot, b: Shot, da: number, db: number, fraction: n
 		or solidAt(self.level, b.x, b.y, b.z, bx, by, bz) < INF
 		or solidAt(self.level, x, y, z, dx, dy, dz) < INF
 		or playerAt(self, b, bx, by, bz, fraction, from) < INF
+		or (self.surges and caught(self,b,bx,by,bz,from,fraction)<INF)
 		or (not a.overprint and firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, nil, nil, fraction, from) < INF)
 		or firstEnemy(self, b.x, b.y, b.z, bx, by, bz, INF, nil, b.enemyId, fraction, from) < INF then return end
 	if not a.overprint then
-		ringChimes(self,a,ax,ay,az,1,from,fraction)
+		triggerLights(self,a,ax,ay,az,1,from,fraction)
 		cutGlass(self, a.x, a.y, a.z, ax, ay, az, 0)
 		self.shots[a.id] = nil
 	end
@@ -1014,7 +1114,7 @@ local function pierce(self, s, vx: number, vy: number, vz: number, wall: number,
 		-- An intact crown catches this ray. A second pass can pierce
 		-- the exposed core. Never retest the same segment against it.
 		if self.enemies[enemy.id] then
-			ringChimes(self,s,vx,vy,vz,t,from,span)
+			triggerLights(self,s,vx,vy,vz,t,from,span)
 			self.shots[s.id] = nil
 			return
 		end
@@ -1105,7 +1205,7 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 		local t, nx, ny, nz = solidAt(self.level, s.x, s.y, s.z, vx, vy, vz)
 		-- A returned round can strike its original owner. An incoming
 		-- round can hit any other figure before it reaches the player.
-		local player, enemy
+		local player, enemy, captured
 		if s.overprint then
 			pierce(self, s, vx, vy, vz, t, span, from)
 			if not self.shots[id] then continue end
@@ -1115,14 +1215,25 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 		if s.hostile then
 			local u = playerAt(self, s, vx, vy, vz, span, from)
 			if u < t then t, player, enemy = u, true, nil end
+			if self.surges then
+				local hit=caught(self,s,vx,vy,vz,from,span)
+				if hit<t then t,captured,player,enemy=hit,true,nil,nil end
+			end
 		end
 		local step = math.min(1, t)
-		ringChimes(self,s,vx,vy,vz,step,from,span)
+		triggerLights(self,s,vx,vy,vz,step,from,span)
 		cutGlass(self, s.x, s.y, s.z, vx * step, vy * step, vz * step, 0)
-		if s.hostile and not player and not s.passed and step > 0 then
+		if s.hostile and not captured and not player and not s.passed and step > 0 then
 			passBy(self,s,vx,vy,vz,step,span,from)
 		end
 		s.x, s.y, s.z = s.x + vx * step, s.y + vy * step, s.z + vz * step
+		if captured then
+			self.shots[id]=nil
+			self.caught+=1
+			restore(self,1)
+			event(self,"catch",s.x,s.y,s.z,{id=id,dx=s.dx,dy=s.dy,dz=s.dz})
+			continue
+		end
 		if t < INF and not enemy and not s.banked and s.gun == "bank" then
 			s.banked = true
 			s.dx, s.dy, s.dz = reflect(s.dx, s.dy, s.dz, nx, ny, nz)
@@ -1556,6 +1667,7 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 			if self.phase == "dead" then return end
 		end
 		if next(self.suns) then stepSuns(self) end
+		if self.surges then stepSurges(self,worldDt) end
 		stepShots(self, worldDt)
 		if self.phase == "dead" then return end
 		stepDrops(self, worldDt)

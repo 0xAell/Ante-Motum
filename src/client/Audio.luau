@@ -340,13 +340,22 @@ local score = {
 	{ 12, 7, 0, 2, 3, 10, 7, -5 },
 	{ 0, 3, 7, 14, 10, 7, 15, 12 },
 	{ -5, 2, 7, 9, 0, 7, 14, 9 },
+	{ 2, 9, 14, 17, 5, 9, 12, 9 },
 }
 
 function Audio:score(position, time, room, wave)
-	if self.skyline then room = 7 end
+	if self.express then room = 8 elseif self.skyline then room = 7 end
 	local beat = math.floor(time * (1.65 + room * 0.14))
 	if beat == self.beat then return end
 	self.beat = beat
+	if self.express then
+		-- Pairs of wheels crossing each expansion joint. The wind
+		-- and wheel rhythm stop advancing with the rest of the car.
+		local joint=if beat%2==0 then -1 else 1
+		local seat=position+Vector3.new(3*joint,-1,1)
+		self:note("knock",seat,.89,.105,.13,-.21)
+		self:note("knock",seat,1.05,.075,.084,-.23,.073)
+	end
 	local notes = score[room]
 	local pitch = 0.36 * 2 ^ (notes[beat % #notes + 1] / 12)
 	local accent = beat % 4 == 0

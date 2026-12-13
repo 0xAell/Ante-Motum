@@ -165,4 +165,4 @@ end
 for _, hz in {30, 60, 144} do
 	for i = 1, #Levels do route(i, hz) end
 end
-print("All six Pulse rooms cleared without melee or throwing at 30, 60 and 144 Hz. Classic records stay separate")
+print("All seven Pulse rooms cleared without melee or throwing at 30, 60 and 144 Hz. Classic records stay separate")

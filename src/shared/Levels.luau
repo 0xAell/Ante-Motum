@@ -4,7 +4,7 @@ type Spawn = { x: number, z: number, gun: string?, ammo: number? }
 export type Level = {
 	title: string, scene: string, prompt: string, spawn: { x: number, z: number, yaw: number },
 	bounds: { minX: number, minZ: number, maxX: number, maxZ: number }, exit: Point,
-	walls: {Block}, panes: {Block}, waves: {{Spawn}}, drops: {Spawn},
+	walls: {Block}, panes: {Block}, waves: {{Spawn}}, drops: {Spawn}, signals: {Point}?,
 }
 
 -- Counterproof. Positions are in studs, with the finished floor at y = 0.
@@ -206,4 +206,35 @@ local skyline: Level = {
 	},
 }
 
-return { gallery, press, lightwell, eclipse, flyleaf, skyline }
+-- Whiteout. The two collector lanes stay open from end to end.
+-- Their hanging signals alternate between the two ends of the train.
+local express: Level = {
+	title="Whiteout", scene="express",
+	prompt="Shoot the suspended gold diamond. Let the light cross the car.",
+	spawn={x=0,z=18,yaw=-.245},
+	bounds={minX=-13,maxX=13,minZ=-28,maxZ=22},
+	exit={x=0,z=-25.5},
+	walls={
+		{x=0,z=6,w=4,d=2.6,h=2.15,finish="case"},
+		{x=0,z=-6,w=4,d=5,h=5.3,finish="case"},
+		{x=0,z=-17,w=4,d=2.8,h=2.15,finish="case"},
+		{x=-11.5,z=9,w=2.6,d=4,h=2.15,finish="bench"},
+		{x=11.5,z=-2,w=2.6,d=4,h=2.15,finish="bench"},
+		{x=-11.5,z=-14,w=2.6,d=3,h=4.9,finish="case"},
+	},
+	panes={
+		{x=6.2,z=3,w=7.6,d=.1,h=5.1},
+		{x=-6.2,z=3,w=7.6,d=.1,h=5.1},
+		{x=6.2,z=-11,w=7.6,d=.1,h=5.1},
+		{x=-6.2,z=-11,w=7.6,d=.1,h=5.1},
+	},
+	signals={{x=-6.2,z=11.5},{x=6.2,z=-5.75}},
+	drops={{x=1.1,z=15.35,gun="pistol",ammo=4},{x=-7,z=-9,gun="prism",ammo=2}},
+	waves={
+		{{x=-5.8,z=7,gun="pistol"},{x=-5.25,z=-8,gun="pistol"},{x=8.35,z=8}},
+		{{x=5.25,z=-16,gun="prism"},{x=-7.7,z=14,gun="pistol"},{x=8.25,z=10}},
+		{{x=-7.9,z=-17.7,gun="prism"},{x=7,z=-21,gun="pistol"},{x=4,z=14},{x=-4.8,z=1}},
+	},
+}
+
+return { gallery, press, lightwell, eclipse, flyleaf, skyline, express }

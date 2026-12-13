@@ -81,6 +81,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		solar = sim.solar, draw = sim.draw, stowed = sim.stowed,
 		zenith = sim.zenith, winding = sim.winding,
 		chord = sim.chord, chimes = if sim.chimes and next(sim.chimes) then table.clone(sim.chimes) else nil,
+		signal=sim.signal, surges=if sim.surges and next(sim.surges) then table.clone(sim.surges) else nil,
 		suns = if sim.suns and next(sim.suns) then table.clone(sim.suns) else nil,
 		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
@@ -102,7 +103,7 @@ end
 
 -- Index the retained section only. A three-way hit from a single spread
 -- gets one stop on the timeline, even if it crosses a recording boundary.
-local marked = { chime = true, dodge = true, kill = true, clash = true, ["return"] = true, dead = true, fold = true, bank = true, halo = true }
+local marked = { signal=true, chime = true, dodge = true, kill = true, clash = true, ["return"] = true, dead = true, fold = true, bank = true, halo = true }
 
 -- Group actual contacts by flight ID, independently of how close the
 -- timeline diamonds are. Two rays in a fan are different flights.
@@ -253,6 +254,7 @@ local function recentBreaks(self)
 			local lifetime = if event.kind == "kill" then 2.2 elseif event.kind == "glass" then 1.18
 				elseif event.kind == "shed" then 1.38 elseif event.kind == "chime" then .85
 				elseif event.kind == "impact" and event.surface == "room" then 5
+				elseif event.kind=="signal" or event.kind=="catch" then .29
 				elseif event.kind == "armor" or event.kind == "bank" or event.kind == "halo" or event.kind == "clash" then .29 else 0
 			if lifetime > 0 and event.time and now - event.time < lifetime then table.insert(recent, event) end
 		end

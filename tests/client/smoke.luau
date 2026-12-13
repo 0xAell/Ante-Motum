@@ -1151,7 +1151,7 @@ tick()
 tap("left")
 tap("left")
 tap("primary")
-for index, curve in {4.45, 1, 0, 0, 0, 0.85} do
+for index, curve in {4.45, 1, 0, 0, 0, 0.85, 0} do
 	assert(session.index == index and session.mode == "play")
 	if index == 2 then
 		local stage = workspace.AnteMotumScene
@@ -1216,9 +1216,55 @@ for index, curve in {4.45, 1, 0, 0, 0, 0.85} do
 	tap("primary")
 end
 assert(session.mode == "title" and session.index == 1 and hud("Cover").Visible)
+tap("style")
+do
+	tap("left")
+	tap("primary")
+	tick(19)
+	local s=session.sim
+	local scene=workspace.AnteMotumScene.Whiteout
+	local train=assert(scene:FindFirstChild("Glass nose",true))
+	local pier=assert(scene:FindFirstChild("Pier",true))
+	local lamp=assert(scene:FindFirstChild("Gold signal",true))
+	local start=train.CFrame
+	local dx,dz=s.signal.x-s.x,s.signal.z-s.z
+	local pitch=math.atan2(s.signal.y-s.eye,math.sqrt(dx*dx+dz*dz))
+	local yaw=(math.atan2(dx,-dz)-session.yaw+math.pi)%(2*math.pi)-math.pi
+	switch(device.Keyboard)
+	mouse=V2.new(yaw/.0027,(session.pitch-pitch)/.0027)
+	tick(5)
+	switch(device.MouseButton1)
+	press(nil)
+	tick()
+	input.InputEnded:fire({UserInputType=device.MouseButton1})
+	tick(15)
+	assert(s.signal and s.shotsFired==1 and train.CFrame~=start and lamp.Parent.Parent)
+	switch(device.Keyboard)
+	keys[key.Space]=true
+	tick(6)
+	keys[key.Space]=nil
+	tick(4)
+	local crest=assert(scene:FindFirstChild("Rail pulse",true))
+	local parked={crest.CFrame,pier.CFrame,train.CFrame}
+	assert(not s.signal and not scene:FindFirstChild("Gold signal",true))
+	tick(22)
+	assert(crest.CFrame==parked[1] and pier.CFrame==parked[2] and train.CFrame==parked[3])
+	keys[key.Space]=true
+	tick(36)
+	keys[key.Space]=nil
+	tick(5)
+	assert(s.kills==2 and s.overprint and s.bestSweep==2 and train.CFrame~=parked[3])
+	press(key.R)
+	tick(4)
+	assert(train.CFrame==start and scene:FindFirstChild("Gold signal",true))
+	assert(not scene:FindFirstChild("Sweep",true))
+	press(key.M)
+	tick()
+	assert(session.mode=="title" and session.index==7)
+	print("Whiteout | first shot, suspended front, passing train, rail reset and Overprint verified")
+end
 -- Take the marked diagonal on the lift with a single tap. Follow with a
 -- real keyboard clear so both playback modes see the same recorded shot.
-tap("style")
 tap("left")
 tap("primary")
 assert(session.level.scene == "skyline" and session.sim.overprint and hud("Overprint").Visible)
@@ -1370,6 +1416,9 @@ for _ = 1, 320 do
 end
 assert(session.mode == "results" and session.sim.worldTime == savedTime and session.best[6] == savedTime)
 tap("primary")
+assert(session.mode=="play" and session.level.scene=="express")
+tap("menu")
+tap("right")
 switch(device.Keyboard)
 assert(session.mode == "title" and not session.classic and session.index == 1)
 print("Skyline lift, three-hit Overprint, Best Shot camera, pause, full replay and touch playback verified")

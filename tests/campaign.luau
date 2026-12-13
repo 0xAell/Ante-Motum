@@ -89,4 +89,5 @@ for _, hz in { 30, 60, 144 } do
 	clear(4, hz, 0)
 	clear(5, hz, 0)
 	clear(6, hz, 0.85)
+	clear(7, hz, 0)
 end

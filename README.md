@@ -38,7 +38,13 @@ Two pale fins open around the mint light and the rings on both sleeves glow. Whe
 
 In Night Shift the first figure in a line earns 200 points, the second 300, the third 400 and so on, before multipliers. The whole line counts as one hit toward the next charge. Extra charges do not stack. Skyline opens with one ready.
 
-**Try it in Skyline.** From the title press left once, then enter. Step right and turn left toward the nearest figure. When all three line up, tap fire once. Stand still after the first break, then hold Flow. After clearing the room, choose **Best Shot** to see the flight from the side.
+**Try it in Skyline.** From the title press left twice, then enter. Step right and turn left toward the nearest figure. When all three line up, tap fire once. Stand still after the first break, then hold Flow. After clearing the room, choose **Best Shot** to see the flight from the side.
+
+### Whiteout
+
+From the title press left once, then enter. Tap the gold diamond on the left. The shot hangs just short. Hold **Space** briefly and let go as the first figure breaks. The other train, the glass and the two moving edges of light all freeze. Hold Space again to sweep the second figure and put an Overprint in your next Pulse.
+
+Each wave lights one of two tracks. A front can catch red shots for a cell each, shatter glass and hit each figure along its track once for 200 damage. Two hits in one sweep earn the bonus drop on clear outside trials. A normal sweep finish starts at 225 points in Night Shift.
 
 ### Close Call
 
@@ -88,7 +94,7 @@ The two digits below the glass show the cells left. A higher click and amber num
 
 Outside trials, each completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
 
-**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, collecting the gold seal, or hitting all three chimes. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
+**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, collecting the gold seal, sweeping two figures with one signal, or hitting all three chimes. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
 
 | Frame | Base Pulse rate | Cells | Specialty |
 | --- | ---: | ---: | --- |
@@ -110,7 +116,7 @@ The Vault holds all 24 pairings. Rare starts at one mark. At three marks, Epic a
 
 Press **N** on the title screen for an endless run. Your first room is **Loom**. Press **F** to mark the floor, fire through the glass, jump toward the gold seal and press **F** again to return. Only you move back. Everything you set in motion stays in play. A figure standing on the mark blocks the return. Pressing F near the mark cancels it for free.
 
-Each chapter takes you through five different rooms drawn from seven spaces. The layout, roles, cover heights and wave order depend on your route. Clear the floor, then walk into one of the two doors. The sign tells you the destination and rule. A swift marks the blue door. The amber scarab doubles points in the next room. Your selected pattern carries through a chapter and each room starts with full energy.
+Each chapter takes you through five different rooms drawn from eight spaces. Whiteout can appear after the opening gates. The layout, roles, cover heights and wave order depend on your route. Clear the floor, then walk into one of the two doors. The sign tells you the destination and rule. A swift marks the blue door. The amber scarab doubles points in the next room. Your selected pattern carries through a chapter and each room starts with full energy.
 
 | Blue door | Amber door · double points |
 | --- | --- |
@@ -134,7 +140,7 @@ Pick a room with the arrows, then enter. Clear three waves and cross the illumin
 
 Watch for the **amber glint** and a short chime. The figure has fixed its aim. Step sideways, duck or shoot the incoming red projectile. Another red figure can intercept it too.
 
-Press **Z** on the title screen to switch the six individual rooms to **Classic**. These rooms start empty-handed and keep the original pickup, throw and melee mechanics. Best times are tracked separately. Night Shift always uses Pulse.
+Press **Z** on the title screen to switch the seven individual rooms to **Classic**. These rooms start empty-handed and keep the original pickup, throw and melee mechanics. Best times are tracked separately. Night Shift always uses Pulse.
 
 **Duck** to get below a shot or behind a low bench. Changing height moves the clock. Stay still once you're low and time stops again. Duck at a run to slide, then keep holding to walk low. The next attack will adjust to your height.
 
@@ -159,6 +165,7 @@ Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause t
 | Lightwell | Stop at the first gold brackets. Duck and hold Flow until the round passes overhead to earn a countershot. |
 | Totality | Pick Bank and look at the inside of the right pillar. Find a cyan path through the glass to the center figure. |
 | Flyleaf | Run toward the first chevron and jump. Stop over the table to line up a shot, then move through the pane. Both side aisles are open if you stay on foot. |
+| Whiteout | Shoot the gold signal to sweep one track while you watch the other. |
 | Skyline | Step toward the brass diamond on your right. Aim back at the nearest figure for one Overprint through two windows and three figures. |
 
 ## Controls
@@ -266,7 +273,7 @@ Download **Ante-Motum** from a successful [Build and test run](https://github.co
 
 For a headless build run `python3 tools/check.py` from the repository root. It checks the pinned downloads, compiles the scripts, analyzes shared code, runs the combat and campaign tests and verifies the scripts inside the place.
 
-The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all six rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
+The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all seven rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
 The normal suite checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, Zenith timing at 5–240 Hz, every tick of the winding animation, dial grip and interrupted recharge audio on five frames, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
 
@@ -286,11 +293,11 @@ For a repeatable check, use the same window size and quality setting. Stand stil
 
 ## Source
 
-- `src/shared/Levels.luau` defines the six individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
+- `src/shared/Levels.luau` defines the seven individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
 - `src/shared/Vault.luau` defines drops and the fixed-size progress record. `Profile.luau` and `Session.server.luau` handle account storage. `Meter.luau` monitors display intervals locally.
 - `src/client/` builds rooms and effects from Roblox primitives. `Art.luau` poses the figures and `Sentinel.luau` prepares their shared meshes. The client runs its own encounter and shapes spatial audio and a movement-driven score from engine sounds.
 - `src/client/BreakPose.luau` preserves the joint transforms at impact and samples each section at release. `src/shared/Flight.luau` predicts where fragments will land. `src/client/Fragments.luau` reuses up to 320 wedges and samples each flight on the room clock, including during replay.
 - `src/client/Angle.luau` checks potential replay camera positions against room bounds, cover and the recorded contact poses. `Skyline.luau` builds the freight lift and samples its scenery at the current room time.
-- `tests/` covers combat, timing, controls and replay transitions. Scripted inputs clear all six rooms in each mode at 30, 60 and 144 Hz. Jump tests cover takeoff, suspension, passing shots, standing on cover and landing at 20–240 Hz.
+- `tests/` covers combat, timing, controls and replay transitions. Scripted inputs clear all seven rooms in each mode at 30, 60 and 144 Hz. Jump tests cover takeoff, suspension, passing shots, standing on cover and landing at 20–240 Hz.
 
 For live editing, run `rojo serve` at the root and connect the Studio plugin.

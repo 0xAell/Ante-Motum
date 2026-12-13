@@ -85,13 +85,13 @@ local function checkDigit(value)
 	return sum % 10
 end
 
--- Preserve the six original room IDs. The unused part of the nine-digit
--- payload has space for a seventh room across all 1,000 chapters.
-local extension = 1000 * 4096 * 6
+-- The original interleaved codes retain all six room IDs. Skyline
+-- and Whiteout each use a contiguous block of 1,000 chapters.
+local block = 1000 * 4096
 local function encode(chapter, ticket, plate)
 	if chapter > 1000 then return nil end
 	local n = (chapter - 1) * 4096 + ticket.seed % 4096
-	n = if ticket.index == 7 then extension + n else n * 6 + ticket.index - 1
+	n = if ticket.index >= 7 then (ticket.index-1)*block + n else n * 6 + ticket.index - 1
 	n = n * 6 + table.find(names, ticket.rule) - 1
 	n = n * 5 + plate
 	return string.format("%09d%d", n, checkDigit(n))
@@ -105,8 +105,9 @@ function Shift.load(code)
 	n = math.floor(n / 5)
 	local rule = n % 6 + 1
 	n = math.floor(n / 6)
-	local index = if n >= extension then 7 else n % 6 + 1
-	n = if index == 7 then n - extension else math.floor(n / 6)
+	local index = if n >= block*6 then math.floor(n/block)+1 else n%6+1
+	if index>8 then return nil end
+	n = if index>=7 then n%block else math.floor(n/6)
 	local chapter = math.floor(n / 4096) + 1
 	if chapter > 1000 then return nil end
 	if chapter == 1 and (index ~= 6 or rule ~= 1 or plate ~= 0) then return nil end
@@ -149,7 +150,10 @@ end
 -- chapter boundary exclude the room the player has just left.
 local function gates(self, levels, level, roll)
 	local pool = {}
-	for i = 1, #levels + 1 do
+	-- Keep both introductory choices on existing opening codes.
+	-- The train enters the draw on the following floor.
+	local last=if self.number==1 then math.min(7,#levels+1) else #levels+1
+	for i = 1, last do
 		if i ~= self.ticket.index and (self.number % Shift.chapter == 0 or not self.seen[i]) then
 			table.insert(pool, i)
 		end
@@ -193,6 +197,7 @@ local prompts = {
 	"Use Bank to rebound around the ring.",
 	"Jump and shoot while the room hangs still.",
 	"Strafe right. Line up three figures for Overprint.",
+	"Shoot the hanging gold diamond. Catch two figures for Overprint.",
 }
 
 function Shift.practice(source, index)
@@ -249,6 +254,7 @@ function Shift:build(levels)
 	level.spawn = {x = source.spawn.x * sign, z = source.spawn.z, yaw = source.spawn.yaw * sign}
 	level.walls = copy(source.walls, sign)
 	level.panes = copy(source.panes, sign)
+	if source.signals then level.signals=copy(source.signals,sign) end
 	level.drops = {}
 	level.volley, level.tempo = true, ticket.rule == "rush"
 	level.waves = waves(source, sign, roll, ticket, self.number)
@@ -283,7 +289,7 @@ function Shift:build(levels)
 end
 
 local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65,
-	CHIME = 125, CHORUS = 400, CANTOR = 350, SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
+	CHIME = 125, CHORUS = 400, CANTOR = 350, SWEEP = 225, SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
 	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200, COUNTER = 275 }
 function Shift:resetRoom()
 	self.window = if self.plate == 2 then 2.8 else Shift.window
@@ -301,6 +307,7 @@ local function kind(e)
 		if e.banked then return "BANK" end
 		if e.gun == "triptych" then return "TRIPTYCH" end
 		if e.gun == "sunburst" then return "SUNBURST" end
+		if e.gun == "signal" then return "SWEEP" end
 		if e.gun == "noon" then return if e.critical then "PRECISION" else "NOON" end
 		if e.critical then return "PRECISION" end
 		if e.gun == "prism" then return "PRISM" end
