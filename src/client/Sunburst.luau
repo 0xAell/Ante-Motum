@@ -1,4 +1,4 @@
--- Reconstruct Noon from its world-time stamp. No camera shake, sound,
+-- Reconstruct Noon and Prism from their world-time stamps. No camera shake, sound,
 -- physics or new projectile on a seek. All rings share one bounded pool.
 local World=game:GetService("Workspace")
 local V,rgb=Vector3.new,Color3.fromRGB
@@ -88,19 +88,71 @@ local function ring(self,sun,time,lean)
 	end
 end
 
-function Sunburst:update(suns,time,lean)
-	local count=0
+-- Each finishing ray traces a bowed line into one shared star.
+-- All positions come from the first impact on that ray. Turning in
+-- place or replaying a frame cannot move the legs of the constellation.
+local violet,pearl=rgb(160,76,255),rgb(238,178,255)
+local function join(self,arc,time,lean)
+	local age=math.max(0,time-arc.time)
+	local t=math.min(1,(age+.012)/.22)
+	local fade=1-math.clamp((age-.235)/.25,0,1)^2
+	local count=#arc.points
+	local center=Vector3.zero
+	for _,p in arc.points do center+=V(p.x,p.y,p.z) end
+	center=center/count
+	local peak=center+V(0,1.35+age*2,0)
+	local depth=V(arc.points[1].x-center.X,0,arc.points[1].z-center.Z)
+	local right=if depth.Magnitude<.01 then Vector3.xAxis else depth.Unit
+	local up=Vector3.yAxis
+	local bright=if count==3 then gold else pearl
+	local samples=if lean then 4 else 8
+	for _,p in arc.points do
+		local origin=V(p.x,p.y,p.z)
+		local start=origin
+		for j=1,samples do
+			local u=t*j/samples
+			local b=origin:Lerp(peak,u)+up*(2.6*u*(1-u))
+			local head=j==samples
+			stroke(self,start,b,if head then .075 else .042,if head then bright else violet,fade)
+			if not lean then
+				local offset=up*(.14*(1-u))
+				stroke(self,start+offset,b+offset,.017,pearl,fade*.74)
+			end
+			start=b
+		end
+	end
+	if t<.64 then return end
+	local r=(.14+.35*t)*fade
+	for i=1,6 do
+		local a=i*math.pi/3+age*1.8
+		local d=up*math.cos(a)+right*math.sin(a)
+		stroke(self,peak+d*.06,peak+d*r,.046,bright,fade)
+		if not lean then
+			local nextDir=up*math.cos(a+math.pi/3)+right*math.sin(a+math.pi/3)
+			stroke(self,peak+d*r,peak+nextDir*r,.023,pearl,fade)
+		end
+	end
+end
+
+function Sunburst:update(suns,time,lean,arc)
+	if arc and time-arc.time>=.485 then arc=nil end
+	local count=if arc then 1 else 0
 	if suns then for _ in suns do count+=1 end end
 	local old=#self.pieces
 	if count==0 and old==0 then return end
-	if count==self.count and time==self.time and lean==self.lean then return end
+	if count==self.count and time==self.time and lean==self.lean and arc==self.arc then return end
+	self.arc=arc
 	self.count,self.time,self.lean=count,time,lean
 	table.clear(self.pieces)
 	table.clear(self.frames)
 	if count>0 then
 		local per=math.floor((if lean then 42 else 108)/count)
 		local n=0
-		for _,sun in suns do
+		if arc then
+			n,self.limit=1,per
+			join(self,arc,time,lean or count>1)
+		end
+		for _,sun in suns or {} do
 			n+=1
 			self.limit=n*per
 			ring(self,sun,time,lean or count>1)

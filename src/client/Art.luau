@@ -635,13 +635,14 @@ function Art.hands(parent, frame)
 		local held,left,right
 		if emitter then
 			held,left,right=emitter:pose(camera,equipped,focus,width,kick,roll,grab,reload,ammo,primed,counter,charge,discharge)
-			local full = primed and equipped=="pulse"
-			if full~=self.full or counter~=self.counter then
+			local fan = primed and equipped=="prism"
+			local full = fan or (primed and equipped=="pulse")
+			if full~=self.full or counter~=self.counter or fan~=self.fan then
 				for _,band in bands do
 					band[1].Material = if full then Enum.Material.Neon else Enum.Material.SmoothPlastic
-					band[1].Color = if full then (if counter then rgb(255,190,71) else rgb(101,255,207)) else band[2]
+					band[1].Color = if fan then rgb(205,143,255) elseif full then (if counter then rgb(255,190,71) else rgb(101,255,207)) else band[2]
 				end
-				self.full,self.counter=full,counter
+				self.full,self.counter,self.fan=full,counter,fan
 			end
 			currentMuzzle=emitter.tip
 		else

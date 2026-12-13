@@ -119,6 +119,20 @@ return function(workspace, scripts, loadModule)
 	for i,f in poses do assert(wave.pieces[i].CFrame==f) end
 	wave:update({sun,sun},.17,true)
 	assert(#wave.pieces>0 and #wave.pieces<=42)
+	local arc={time=.125,points={{x=-2,y=3,z=4},{x=0,y=3,z=6},{x=2,y=3,z=4}}}
+	wave:update(nil,.34,false,arc)
+	local frozen={}
+	for i,p in wave.pieces do frozen[i]=p.CFrame end
+	assert(#frozen==60)
+	wave:update(nil,.34,true,arc)
+	assert(#wave.pieces==18)
+	wave:update({sun},.28,true,arc)
+	assert(#wave.pieces<=42 and #wave.pieces>18)
+	wave:update(nil,.85,false,arc)
+	assert(#wave.pieces==0)
+	wave:update(nil,.34,false,arc)
+	for i,p in frozen do assert(wave.pieces[i].CFrame==p) end
+	assert(#wave.pool<=108)
 	wave:destroy()
 	assert(#wave.pool==0)
 	print("Spark contacts, Sunburst, pause, seek, reduced budget and simultaneous readouts verified")

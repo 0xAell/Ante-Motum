@@ -19,8 +19,7 @@ local function arena(targets: boolean?)
 	return sim
 end
 
-for _,hz in {5,20,30,60,120,144,240} do
-	local sim=arena()
+local function windFromEmpty(sim,hz)
 	sim.solar=0
 	assert(sim:act("bank") and sim:act("compose") and sim:act("noon"))
 	assert(sim.zenith==6 and sim.charge==0 and sim.stowed=="bank" and not sim.marks)
@@ -29,6 +28,11 @@ for _,hz in {5,20,30,60,120,144,240} do
 	assert(not sim:act("prism") and not sim:act("noon") and not sim:act("compose"))
 	S.close(sim.winding,44/144)
 	S.run(sim,44/120,flow,120)
+end
+
+for _,hz in {5,20,30,60,120,144,240} do
+	local sim=arena()
+	windFromEmpty(sim,hz)
 	assert(sim.worldTime==0 and sim.winding==0 and sim:act("primary",left))
 	for _=1,hz do sim:advance(1/hz,still,nil,left) end
 	assert(sim.shotsFired==6 and sim.zenith==0 and sim.solar==0)

@@ -99,7 +99,13 @@ function Vault:offers(level, index, seed)
 end
 
 function Vault.bonus(sim)
-	return (sim.bestSweep or 0)>=2 or sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
+	return (sim.bestFan or 0)>=2 or (sim.bestSweep or 0)>=2 or sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
+end
+
+-- Use the same grade for the exit sign and the item that is banked.
+function Vault.bonusGrade(sim)
+	local steps = (if sim.chord==3 then 1 else 0) + (if sim.bestFan==3 then 1 else 0)
+	return math.min(3, sim.level.offers.bonus.grade + steps)
 end
 
 -- A duplicate contributes at least one mark. Upgrades happen at 3 and 7.
@@ -145,8 +151,9 @@ function Vault:bank(sim)
 		local bonus = offers.bonus
 		-- The upgrade travels with the bonus, including a tracked drop.
 		-- Keep the original preview intact if a trial or retry follows.
-		if sim.chord==3 then
-			bonus = Vault.item(bonus.id,if bonus.grade==1 then 3 else 7)
+		local upgraded = sim.chord==3 or sim.bestFan==3
+		if upgraded then
+			bonus = Vault.item(bonus.id,if Vault.bonusGrade(sim)==2 then 3 else 7)
 		end
 		if self.tracking ~= 0 and self.marks[self.tracking] < 7 then
 			self.progress += 1
@@ -155,7 +162,7 @@ function Vault:bank(sim)
 				self.progress = 0
 			end
 		end
-		table.insert(drops, acquire(self, bonus, sim.chord==3))
+		table.insert(drops, acquire(self, bonus, upgraded))
 	end
 	if self.marks[self.tracking] == 7 then self.tracking = 0 end
 	self.recent, self.cursor, self.age = drops, drops[1].id, 0

@@ -189,36 +189,85 @@ local function atrium(room, b, roof)
 end
 
 local function orrery(room, b, roof, motions)
-	local gold = rgb(230, 187, 114)
-	-- Keep the entire sweep of each ring above the highest jump.
-	local center = C(0, 11.4, -3)
-	local core = part(room, "Umbra", V(4.1, 4.1, 4.1), center, ink)
+	local gold, dawn = rgb(251,189,89), rgb(255,231,171)
+	local violet, ivory = rgb(180,107,255), rgb(245,190,255)
+	local slate, brass = rgb(38,43,56), rgb(170,128,84)
+	local neon = Enum.Material.Neon
+	local accents = {}
+	local function light(p)
+		p.CastShadow = false
+		table.insert(accents, p)
+	end
+	-- The lowest point on the tilted outer orbit stays above the
+	-- highest jump. The core faces the approach along the central aisle.
+	local center = C(0,12.4,-9)*A(.326,0,0)
+	local core = part(room, "Umbra", V(4.88,4.88,4.88), center, ink)
 	core.Shape = Enum.PartType.Ball
-	for i, radius in { 3.1, 4.4, 5.8 } do
+	light(cylinder(room,"Solar rim",5.32,.15,center*C(0,0,-.33),gold,neon))
+	cylinder(room,"Photosphere",5.02,.18,center*C(0,0,-.21),dawn,neon)
+	for i, radius in {3.27,4.83,6.55} do
 		local ring = model(room, "Orbit")
-		local frame = center * A(0, i * 0.68, 0) * A(0.4 + 0.21 * i, 0, 0)
+		local frame = center * (if i==1 then C() elseif i==2 then A(0,0,.49)*A(1.12,0,0) else A(0,0,-.32)*A(-1.37,0,0))
 		ring.WorldPivot = frame
-		local count = 40
+		local count = if i==1 then 36 else 40
 		for j = 0, count - 2 do
-			local cf = frame * A(0, 0, j * 2 * math.pi / count) * C(0, radius, 0)
-			local material = if j <= 4 then Enum.Material.Neon else Enum.Material.SmoothPlastic
-			local color = if j <= 4 then gold elseif i == 2 then steel else concrete
-			part(ring, "Arc", V(2 * radius * math.tan(math.pi / count) + 0.01, 0.135, 0.14), cf, color, nil, material)
+			local cf = frame * A(0,0,j*2*math.pi/count) * C(0,radius,0)
+			local color = if j<=4 then gold elseif i==2 then slate else brass
+			local edge=part(ring,"Arc",V(2*radius*math.tan(math.pi/count)+.006,.084,.09),cf,color,nil,if j<=4 then neon else nil)
+			if j<=4 then light(edge) end
+			if i==1 and j%3==0 then
+				local long=j%9==0
+				part(ring,"Minute",V(if long then .13 else .065,if long then .93 else .37,.06),
+					cf*C(0,if long then .64 else .37,0),slate)
+			end
 		end
-		local bead = part(ring, "Satellite", V(0.6, 0.6, 0.6), frame * C(0, radius, 0), paper)
-		bead.Shape = Enum.PartType.Ball
-		table.insert(motions, { model = ring, frame = frame, speed = if i == 2 then -0.65 else 1.2 / i })
+		local bead=part(ring,"Satellite",V(.61,.61,.61),frame*C(0,radius,0),dawn,nil,neon)
+		bead.Shape=Enum.PartType.Ball
+		table.insert(motions, {model=ring,frame=frame,speed=if i==2 then -.65 else 1.2/i})
 	end
-	for side = -1, 1, 2 do
-		for z = b.minZ + 2, b.maxZ, 4 do
-			local cf = C(side * (b.maxX - 0.4), roof / 2, z)
-			part(room, "Basalt", V(0.7, roof, 3.9), cf, if z % 8 == 2 then ink else steel)
-			part(room, "Light joint", V(0.15, roof * 0.68, 0.09), cf * C(-side * 0.33, 0.5, 1.84), gold, nil, Enum.Material.Neon)
+	-- Light filters through the gap between successive blades.
+	for side = -1,1,2 do
+		for z = b.minZ+2,b.maxZ,4 do
+			local cf=C(side*(b.maxX-.4),roof/2,z)
+			part(room,"Basalt",V(.68,roof,3.57),cf,if z%8==2 then ink else slate)
+			part(room,"Light joint",V(.15,roof*.79,.08),cf*C(-side*.33,.23,1.69),dawn,nil,neon)
+		end
+		for i=1,4 do
+			local cf=C(side*(6.3+2.9*i),roof-1.06,b.minZ+1.2)
+			part(room,"Vault rib",V(.21,6.9,.35),cf*A(0,0,-side*.44),slate)
+		end
+		-- A matched waxing and waning moon pressed into the entrance
+		-- blocks. All the relief stays within their collision margin.
+		local face=C(side*5,2.53,10.512)
+		for _,x in {-1.73,1.73} do
+			part(room,"Rebate",V(.055,3.83,.018),face*C(x,-.32,0),slate)
+		end
+		part(room,"Meridian",V(.025,3.8,.019),face*C(0,-.33,.006),brass)
+		cylinder(room,"Die",2.01,.025,face*C(0,0,.014),ink)
+		cylinder(room,"Rim",1.76,.022,face*C(0,0,.033),brass)
+		cylinder(room,"Recess",1.715,.02,face*C(0,0,.053),slate)
+		light(cylinder(room,"Crescent",1.13,.018,face*C(0,0,.068),gold,neon))
+		cylinder(room,"Shadow",1.10,.018,face*C(side*.198,.071,.084),slate)
+		for j=1,3 do
+			local d=if j==2 then .167 else .097
+			local cf=face*C(0,-1.07-j*.284,.045)*A(0,0,math.pi/4)
+			light(part(room,"Star",V(d,d,.022),cf,gold,nil,neon))
+		end
+		for _,z in {6.3,3.12} do
+			local cf=C(side*1.31,.008,z)*A(0,side*.77,0)
+			part(room,"Approach",V(.09,.016,.85),cf,brass)
 		end
 	end
-	for i = 0, 47 do
-		local cf = C(0, 0, -1) * A(0, i * math.pi / 24, 0) * C(0, -0.002, 7.95)
-		part(room, "Inlay", V(0.065, 0.014, if i % 4 == 0 then 1.5 else 0.48), cf, steel)
+	for i=0,47 do
+		local cf=C(0,0,-1)*A(0,i*math.pi/24,0)*C(0,-.002,7.95)
+		part(room,"Inlay",V(.065,.014,if i%4==0 then 1.5 else .48),cf,steel)
+	end
+	local last
+	return function(_,sim)
+		local hue = if sim.corona then violet elseif sim.bestFan==3 then ivory else gold
+		if hue==last then return end
+		for _,p in accents do p.Color=hue end
+		last=hue
 	end
 end
 
@@ -684,6 +733,16 @@ local function interior(room, b, width, depth, cx, cz, roof, scene)
 			part(room, "Glazing bar", V(0.12, 2.15, 0.12), C(wingX + i * 1.97, 8.45, b.minZ + 0.2), plaster)
 		end
 	end
+	if scene=="eclipse" then
+		for z=b.minZ+3,b.maxZ-1,6 do
+			for side=-1,1,2 do
+				local cf=C(side*12.1,roof+.6,z)*A(0,0,-side*.22)
+				part(room,"Clerestory vault",V(17,.26,4.35),cf,plaster)
+				part(room,"Seam",V(17,.27,.12),cf*C(0,-.012,2.17),steel)
+			end
+		end
+		return
+	end
 	-- The open strip throws daylight between the opaque roof bays.
 	for _, side in ipairs({ -1, 1 }) do
 		local bay = (width - 6.0) / 2
@@ -800,7 +859,7 @@ function Room.build(level, parent)
 	local width, depth = b.maxX - b.minX, b.maxZ - b.minZ
 	local cx, cz = (b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2
 	local scene = level.scene
-	local roof = ({ gallery = 11.2, press = 13.5, lightwell = 15, eclipse = 15.4, bindery = 15.8, loom = 15.8 })[scene]
+	local roof = ({ gallery = 11.2, press = 13.5, lightwell = 15, eclipse = 20.4, bindery = 15.8, loom = 15.8 })[scene]
 	local motions = {}
 	local old = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient,
 		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness,
@@ -845,7 +904,7 @@ function Room.build(level, parent)
 	elseif scene == "lightwell" then
 		atrium(room, b, roof)
 	elseif scene == "eclipse" then
-		orrery(room, b, roof, motions)
+		fly = orrery(room, b, roof, motions)
 	elseif scene == "bindery" then
 		fly = bindery(room, b)
 	elseif scene == "loom" then

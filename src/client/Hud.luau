@@ -10,6 +10,7 @@ local muted = Color3.fromRGB(178, 184, 193)
 local vermilion = Color3.fromRGB(237, 53, 42)
 local cyan = Color3.fromRGB(142, 230, 255)
 local amber = Color3.fromRGB(255, 171, 54)
+local orchid = Color3.fromRGB(205, 151, 255)
 local mint = Color3.fromRGB(111, 255, 213)
 local mono = Enum.Font.Code
 local bold = Enum.Font.GothamBold
@@ -161,6 +162,7 @@ local function showFilm(self, size, device, run)
 			title = string.format("SHOT %02d / %02d", run.feature.index, #tape.takes)
 		end
 		if run.feature.sunburst then detail = string.format("SUNBURST  ×%d", #run.feature.hits)
+		elseif run.feature.fan then detail = string.format("%s  ×%d", if run.feature.corona then "CORONA" else "PRISM", #run.feature.hits)
 		elseif #run.feature.hits > 1 then detail = string.format("%d IN LINE", #run.feature.hits)
 		elseif run.feature.counter then detail = "COUNTER" end
 	end
@@ -174,16 +176,21 @@ local function showFilm(self, size, device, run)
 	end
 	self.progress.Size = UDim2.new(progress, 0, 0, 3)
 	local marks = if run.feature then run.feature.marks else tape.marks
-	if self.lastMarks ~= marks then
+	if self.lastMarks ~= marks or self.markWidth~=size.X then
+		self.markWidth=size.X
 		self.lastMarks = marks
 		for _, pip in self.cuts do pip:Destroy() end
 		table.clear(self.cuts)
+		local previous, stack = -math.huge, 0
 		for _, cut in marks do
-			local color = if cut.counter or cut.kind == "dodge" or cut.kind=="signal" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
+			local color = if cut.fan then orchid elseif cut.counter or cut.kind == "dodge" or cut.kind=="signal" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
 				elseif cut.kind == "clash" or cut.kind == "return" or cut.kind == "fold" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
 			local fraction = (cut.time - start) / length
-			pip.Position = UDim2.new(fraction, 5 - fraction * 10, 0, 1)
+			-- Keep simultaneous hits at the same instant on the tape.
+			stack = if run.feature and (fraction-previous)*size.X<10 then stack+1 else 0
+			previous=fraction
+			pip.Position = UDim2.new(fraction, 5 - fraction * 10, 0, 1-10*stack)
 			table.insert(self.cuts, pip)
 		end
 	end
@@ -607,7 +614,9 @@ local function showMenu(self, size, run, device)
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
 		self.first.Text, self.second.Text = "ROOM", "CLEAR"
-		local report = if run.sim.longestLine >= 2 then string.format("%d shots   /   %d streak   /   %d in line",
+		local report = if run.sim.bestFan>=2 then string.format("%d shots   /   %d streak   /   %d rays",
+			run.sim.shotsFired, run.sim.precision.best, run.sim.bestFan)
+			elseif run.sim.longestLine >= 2 then string.format("%d shots   /   %d streak   /   %d in line",
 			run.sim.shotsFired, run.sim.precision.best, run.sim.longestLine)
 			elseif run.level.volley then string.format("%d shots    /    %d streak    /    %d banks",
 			run.sim.shotsFired, run.sim.precision.best, run.sim.banks)
@@ -672,7 +681,7 @@ local function hintText(sim, device, target, counter, strike)
 		if sim.clock == 0 then
 			local hanging = false
 			for _, shot in sim.shots do
-				if shot.overprint or shot.gun=="noon" or (not shot.hostile and (sim.signal or (sim.chimes and next(sim.chimes)))) then hanging = true break end
+				if shot.overprint or (not shot.hostile and shot.gun=="prism" and sim.level.scene=="eclipse") or shot.gun=="noon" or (not shot.hostile and (sim.signal or (sim.chimes and next(sim.chimes)))) then hanging = true break end
 			end
 			if hanging or sim.arrivals or (sim.surges and next(sim.surges)) or (sim.suns and next(sim.suns)) then
 				return if touch then "HOLD FLOW TO ADVANCE" elseif gamepad then "HOLD A TO ADVANCE" else "HOLD SPACE TO ADVANCE"
@@ -700,6 +709,23 @@ end
 
 local function tutorial(run, device, count)
 	if run.level.volley then
+		if run.level.scene=="eclipse" then
+			local prism = if device=="touch" then "Prism" elseif device=="gamepad" then "X" else "E"
+			local flow = if device=="touch" then "Flow" elseif device=="gamepad" then "A" else "Space"
+			local s=run.sim
+			if s.corona then
+				if s.wave==1 and not s.arrivals then
+					if s.weapon=="prism" then return prism.."  Pulse   /   Keep Corona in reserve.\nFinish the center figure." end
+					return "Finish the center figure.\nSave Corona for the next three."
+				end
+				local place = if s.item and s.item.frame==3 then "Hold Aim from the doorway." else "Move up to the low plinth."
+				return place.."\n"..(if s.weapon=="prism" then "Fire when the sight reads 3 IN FAN." else prism.."  Prism   /   Line up three figures.")
+			end
+			if s.weapon=="prism" then
+				return "Fire at the center without aiming in.\nHold "..flow.." to carry the fan through."
+			end
+			return prism.."  Prism   /   Fire at the center.\nBreak both sides to charge Corona."
+		end
 		if run.level.scene=="express" then
 			local flow=if device=="touch" then "Flow" elseif device=="gamepad" then "A" else "Space"
 			return "Hit gold. Hold "..flow.." to move the light.\nSweep two for Overprint"..(if run.trial then "." else " and a bonus drop.")
@@ -832,7 +858,7 @@ end
 
 -- Keep the projected marks on the actual flight through shoulder motion.
 -- A single parent translation covers the reticle, hit marker and hip arcs.
-function Hud:align(camera,dir,sim,aim,counter)
+function Hud:align(camera,dir,sim,aim,counter,targetId)
 	local v=camera.CFrame:VectorToObjectSpace(dir)
 	local scale=camera.ViewportSize.Y/(2*math.tan(math.rad(camera.FieldOfView*.5)))
 	local k=-scale/v.Z
@@ -841,7 +867,7 @@ function Hud:align(camera,dir,sim,aim,counter)
 		self.aimX,self.aimY=x,y
 		self.sight.Position=UDim2.new(.5,x,.5,y)
 	end
-	self.optic:fan(sim,aim,camera,scale,x,y,counter)
+	self.alignedRays=self.optic:fan(sim,aim,camera,scale,x,y,counter,targetId)
 end
 
 function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events, contact)
@@ -894,19 +920,32 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		local radiant = zenith and ammo%2==1
 		if zenith then self.weapon.Text="ZENITH" end
 		local charged = sim.overprint and sim.weapon == "pulse"
-		local color = if radiant then cyan elseif noon or chorus or (sim.counterReady and charged) then amber elseif charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
-		self.prime.Visible = sim.overprint and not (noon and sim.stowed~="pulse")
-		self.prime.BackgroundColor3 = if sim.counterReady then amber elseif charged then mint else stock
+		local fan = sim.weapon=="prism" and sim.corona
+		local showFan = sim.corona and (fan or not sim.overprint or (noon and sim.stowed~="pulse"))
+		local color = if fan then orchid elseif radiant then cyan elseif noon or chorus or (sim.counterReady and charged) then amber elseif charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
+		self.prime.Visible = (showFan or (sim.overprint and not (noon and sim.stowed~="pulse"))) == true
+		self.prime.BackgroundColor3 = if showFan then orchid elseif sim.counterReady then amber elseif charged then mint else stock
 		local key = if noon then (if touch then "SWAP" elseif device=="gamepad" then "RIGHT" else "V")
 			elseif sim.weapon == "prism" then (if touch then "PRISM" elseif device == "gamepad" then "X" else "E")
 			else (if touch then "BANK" elseif device == "gamepad" then "LT" else "Q")
 		local effect = if sim.counterReady then "COUNTER" else "OVERPRINT"
-		self.ready.Text = if charged then effect .. "   READY" else key .. "   /   " .. effect
-		self.beacon.Visible = count >= 2 or line >= 2
+		local prismKey = if touch then "PRISM" elseif device=="gamepad" then "X" else "E"
+		self.ready.Text = if fan then "CORONA   READY" elseif showFan then prismKey .. "   /   CORONA"
+			elseif charged then effect .. "   READY" else key .. "   /   " .. effect
+		if self.fanTimer then self.fanTimer=math.max(0,self.fanTimer-dt) end
+		for _,e in events or {} do
+			if e.kind=="reset" then self.fanTimer=nil end
+			if e.kind=="fan" then self.fanTimer,self.rays=.65,#e.points end
+		end
+		local praise = (self.fanTimer or 0)>0 and count<2
+		local spread = (self.alignedRays or 0)>=2 and not praise
+		self.beacon.Visible = praise or spread or count >= 2 or line >= 2
 		if self.beacon.Visible then
-			self.aligned.Text = if count >= 2 then string.format("%d IN LINE", count) else string.format("%d HITS", line)
-			self.beacon.BackgroundColor3 = if count >= 2 then ink else mint
-			self.aligned.TextColor3 = if count >= 2 then mint else ink
+			self.aligned.Text = if praise then string.format("%d RAYS",self.rays)
+				elseif spread then string.format("%d IN FAN",self.alignedRays)
+				elseif count >= 2 then string.format("%d IN LINE", count) else string.format("%d HITS", line)
+			self.beacon.BackgroundColor3 = if praise then orchid elseif spread or count >= 2 then ink else mint
+			self.aligned.TextColor3 = if spread then orchid elseif count >= 2 then mint else ink
 		end
 		local p = sim.precision
 		local streak = if p.flash > 0 then 4 else p.streak % 4
@@ -1030,7 +1069,10 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	local offset = if touch and not stacked then -45 else 0
 	local width = math.min(500, size.X - (if touch and not stacked then 350 else 32))
 	if run.shift and not touch and size.X >= 720 then width = math.min(width, size.X - 448) end
-	if not sim.marks and wind==0 and sim.kills == 0 and not sim.aiming and (sim.zoom or 0) < .16 and not (run.vault and run.vault.age and run.vault.age < 3.85) and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
+	local openingLesson = sim.kills==0 and run.age<8 and sim.worldTime<1.4
+	local fanLesson = run.level.scene=="eclipse" and sim.corona and sim.wave<=2 and sim.worldTime<2.8 and run.age<14
+	if (openingLesson or fanLesson) and not sim.marks and wind==0 and not sim.aiming and (sim.zoom or 0)<.16
+		and not (run.vault and run.vault.age and run.vault.age<3.85) and width>=260 and sim.phase=="play" then
 		self.lesson.Visible = true
 		local y = if stacked then -319 elseif run.shift and not touch and size.X < 720 then -126 else -26
 		self.lesson.Position = UDim2.new(0.5, offset, 1, y)

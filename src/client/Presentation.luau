@@ -23,6 +23,8 @@ local scarlet = Color3.fromRGB(255, 53, 29)
 local ivory = Color3.fromRGB(255, 237, 197)
 local ice = Color3.fromRGB(112, 224, 255)
 local mint = Color3.fromRGB(80, 255, 201)
+local violet = Color3.fromRGB(171, 87, 255)
+local lilac = Color3.fromRGB(237, 184, 255)
 local azur = Color3.fromRGB(64,224,255)
 local teal = Color3.fromRGB(7, 143, 128)
 local amber = Color3.fromRGB(255, 171, 54)
@@ -526,13 +528,13 @@ local function poseShot(self, shot, round, actual)
 	end
 	local reach = if round.gun == "noon" then 12 elseif round.gun == "triptych" then 14 elseif round.overprint then 20 else 5.75
 	local a, b, c = point(0.21), point(reach * 0.33), point(reach * 0.68)
-	local color = if round.zenith then azur elseif round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded or round.chorus then amber elseif round.gun == "bank" then amber
+	local color = if round.corona then violet elseif round.zenith then azur elseif round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded or round.chorus then amber elseif round.gun == "bank" then amber
 		elseif round.frame then Shell.style(round.frame).glow
 		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
 	if round.overprint or round.gun == "triptych" or round.gun == "noon" then
 		if round.counter or (round.zenith and round.zenith%2==0) then braid(self,shot,point,cf,distance,round.zenith) end
-		local light = if round.zenith and round.zenith%2==0 then azur elseif round.overprint and not round.counter then mint else amber
+		local light = if round.corona then lilac elseif round.zenith and round.zenith%2==0 then azur elseif round.overprint and not round.counter then mint else amber
 		shot.tip.Color, shot.trail.Color = light, light
 		streak(shot.trail, a, b, 0.138, 0.06)
 		streak(shot.tail, b, c, 0.092, 0.19)
@@ -677,7 +679,7 @@ local function fire(self, event)
 		return
 	end
 	if self.level.volley and not event.hostile then
-		local light = if event.zenith and event.zenith%2==0 then azur elseif event.counter or event.chorus or event.gun=="bank" then amber elseif event.overprint then mint
+		local light = if event.corona then lilac elseif event.zenith and event.zenith%2==0 then azur elseif event.counter or event.chorus or event.gun=="bank" then amber elseif event.overprint then mint
 			else spectrum[event.frame or 0]
 		self.audio:reflections(position,direction,event)
 		if event.chorus then
@@ -692,8 +694,12 @@ local function fire(self, event)
 	local focus = event.focus or 0
 	local scale = 1 - .62*focus
 	if event.overprint then
+		if event.corona then
+			self.audio:note("tone",muzzle,.79,.42,.38,.63)
+			self.audio:note("glass",muzzle,2.1,.31,.26,.38,.043)
+		end
 		if event.counter then self.audio:note("ring",muzzle,1.19,.31,.27,1.63) end
-		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, if event.counter then amber else mint, {span=.85+.43*focus,id=event.id,frame=event.frame})
+		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, if event.corona then violet elseif event.counter then amber else mint, {span=.85+.43*focus,id=event.id,frame=event.frame})
 		self.audio:note("knock", muzzle, 0.78, 0.37, 0.19, -0.34)
 		self.audio:note("crack", muzzle, 1.38, 0.70, 0.17, -0.46)
 		self.audio:note("air", muzzle, 2.30, 0.31, 0.26, -1.4)
@@ -784,6 +790,13 @@ local function process(self, event, time)
 		self.audio:note("ring", position, if event.gun == "bank" then 1.4 elseif event.gun == "prism" then 2 else 2.6, 0.18, 0.13, -0.26)
 	elseif kind == "charged" then
 		self.audio:note("glass", position, 2.82, 0.105, 0.12, -0.42)
+	elseif kind == "fan" then
+		local triple = #event.points==3
+		local root = if triple then 2.68 else 1.79
+		self.audio:note("glass",position,root,.47,.34,.07,.04)
+		self.audio:note("tone",position,root*.5,.46,.39,.14,.062)
+		self.audio:note("ring",position,root*1.5,.42,.39,.09,.112)
+		self.stop = math.max(self.stop,if triple then .077 else .052)
 	elseif kind == "prime" then
 		self.audio:note("ring", position, 1.35, 0.21, 0.24, 0.72, 0.12)
 	elseif kind == "streak" then
@@ -911,7 +924,7 @@ local function process(self, event, time)
 	elseif kind == "kill" then
 		shatter(self, event)
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
-		local edge = if event.counter then amber elseif event.line then mint elseif event.crossfire or event.banked or event.critical then amber elseif event.returned then ice else scarlet
+		local edge = if event.corona then lilac elseif event.counter then amber elseif event.line then mint elseif event.crossfire or event.banked or event.critical then amber elseif event.returned then ice else scarlet
 		burst(self, position, back, ivory, if event.melee then 0.47 else 0.72, 0.062, edge)
 		if event.crossfire then
 			self.audio:note("ring", position, 1.78, 0.28, 0.23, 0.6)
@@ -1126,7 +1139,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		process(self, event, renderTime)
 	end
 	self.audio:turn(sim)
-	self.sunburst:update(sim.suns,renderTime,self.lean)
+	self.sunburst:update(sim.suns,renderTime,self.lean,sim.constellation)
 	if self.discharge then
 		self.kick,self.twist=self.discharge.offset,self.discharge.roll
 	end
@@ -1357,13 +1370,14 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			front=self.handWorld
 		end
 	end
+	local primed = if held=="prism" then sim.corona else sim.overprint
 	if self.handWind~=winding or self.handZenith~=sim.zenith or front~=self.handWorld or trimChanged or unfolding or hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
-		or self.lift ~= self.handLift or self.handChord ~= sim.chord or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or sim.overprint ~= self.primed
+		or self.lift ~= self.handLift or self.handChord ~= sim.chord or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or primed ~= self.primed
 		or self.discharge and self.handHeat ~= self.discharge.heat
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
-			ammo, sim.overprint, focus, reload, self.twist, sim.counterReady, sim.charge, self.discharge)
+			ammo, primed, focus, reload, self.twist, sim.counterReady and held=="pulse", sim.charge, self.discharge)
 		if self.cantor then
 			local mount=if held=="pulse" then self.grip else nil
 			self.cantor:attune(mount,Shell.style(design),sim.chord,focus,self.kick,self.discharge.heat,front)
@@ -1375,7 +1389,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.handTwist,self.handCounter=self.twist,sim.counterReady
 		self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
 		self.handFrame,self.held,self.handKick,self.lastPunch,self.lastGrab=hands,held,self.kick,punch,grab
-		self.poseTime,self.handWidth,self.handLift,self.handAmmo,self.primed=renderTime,handWidth,self.lift,ammo,sim.overprint
+		self.poseTime,self.handWidth,self.handLift,self.handAmmo,self.primed=renderTime,handWidth,self.lift,ammo,primed
 		self.handFocus,self.heldItem,self.handReload=focus,sim.item,reload
 	end
 	if self.discharge then
@@ -1388,8 +1402,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local strike = playing and sim.weapon == "fists" and sim.recovery == 0 and sim:strikeTarget(aim)
 	local count,contact=0,nil
 	if self.discharge and playing then
-		count,contact=sim:alignment(aim)
-		self.hud:align(camera,dir,sim,aim,counter)
+		local targetId
+		count,contact,targetId=sim:alignment(aim)
+		self.hud:align(camera,dir,sim,aim,counter,targetId)
 	end
 	self.hud:update(sim, camera, device, run, self.hit, self.flash, target, counter, strike, self.coolHit,
 		self.shots, count, if self.lineAge > 0 then self.lineCount else 0, elapsed, events, contact)

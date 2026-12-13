@@ -200,6 +200,28 @@ local prompts = {
 	"Shoot the hanging gold diamond. Catch two figures for Overprint.",
 }
 
+-- The front trio spans an open Prism. The rear trio fits a focused
+-- Vesper from the same spot or a wide fan from the nearer plinth.
+-- Only change the copied Pulse waves. Classic keeps both side lanes.
+local function totality(waves, dry)
+	local front, rear = waves[1], waves[2]
+	for i,side in {-1,1} do
+		local outer = front[i+1]
+		outer.x, outer.z, outer.halo = side*1.9, 4, dry
+		if outer.gun=="fists" then outer.gun="pistol" end
+	end
+	front[1].halo = true
+	local guards = {rear[#rear-1], rear[#rear]}
+	-- Keep the two edge entrances in either second-wave layout.
+	local trio = {{x=0, z=-5.5, gun="prism", halo=true}}
+	for i,side in {-1,1} do
+		local gun = if rear[i].gun=="prism" then "prism" else "pistol"
+		table.insert(trio, {x=side*1.54,z=-9.4,gun=gun,halo=true})
+	end
+	for _,guard in guards do table.insert(trio,guard) end
+	waves[2] = trio
+end
+
 function Shift.practice(source, index)
 	local level = table.clone(source)
 	level.volley, level.prompt = true, prompts[index]
@@ -210,6 +232,10 @@ function Shift.practice(source, index)
 	level.waves, level.drops = {}, {}
 	for i, wave in source.waves do
 		level.waves[i] = volley(copy(wave, 1), i, "relay", index)
+	end
+	if source.scene=="eclipse" then
+		totality(level.waves, false)
+		level.prompt="Break two figures with one Prism to charge Corona."
 	end
 	return level
 end
@@ -258,6 +284,7 @@ function Shift:build(levels)
 	level.drops = {}
 	level.volley, level.tempo = true, ticket.rule == "rush"
 	level.waves = waves(source, sign, roll, ticket, self.number)
+	if source.scene=="eclipse" then totality(level.waves,ticket.rule=="dry") end
 	level.gates = gates(self, levels, level, roll)
 	level.night, level.risk, level.overlap = self.number, ticket.risk, ticket.rule == "swift"
 	-- The third room always has a Cantor. Amber routes add one on
@@ -289,7 +316,7 @@ function Shift:build(levels)
 end
 
 local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65,
-	CHIME = 125, CHORUS = 400, CANTOR = 350, SWEEP = 225, SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
+	FAN = 180, CORONA = 360, CHIME = 125, CHORUS = 400, CANTOR = 350, SWEEP = 225, SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
 	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200, COUNTER = 275 }
 function Shift:resetRoom()
 	self.window = if self.plate == 2 then 2.8 else Shift.window
@@ -312,6 +339,7 @@ local function kind(e)
 		if e.critical then return "PRECISION" end
 		if e.gun == "prism" then return "PRISM" end
 		return if e.gun then "PULSE" else "BREAK"
+	elseif e.kind=="fan" then return if #e.points==3 then "CORONA" else "FAN"
 	elseif e.kind == "chime" then return if e.count==3 then "CHORUS" else "CHIME"
 	elseif e.kind == "halo" and not e.hostile then return "HALO"
 	elseif e.kind == "streak" then return "STREAK"

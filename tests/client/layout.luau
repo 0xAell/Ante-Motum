@@ -31,16 +31,17 @@ return function(gui,camera,session,tick,V2)
 	local sim,vault = session.sim,session.vault
 	local recent,age,original = vault.recent,vault.age,camera.ViewportSize
 	local _,actor = next(sim.enemies)
-	local armor,stored = actor.armor,sim.overprint
+	local armor,stored,fan = actor.armor,sim.overprint,sim.corona
 	local originalChimes,originalCantor,originalChord = sim.chimes,actor.cantor,sim.chord
 	local items = {vault:get(1),vault:get(2)}
 	for _,d in items do d.note,d.grade="NEW",2 end
 	for _,size in {V2.new(390,844),V2.new(844,390),V2.new(1024,768),V2.new(360,780),V2.new(667,375),V2.new(568,320)} do
 		camera.ViewportSize = size
-		for _,step in {"play","charged","boss","cantor","chime","award","second","exit"} do
+		for _,step in {"play","charged","corona","boss","cantor","chime","award","second","exit"} do
 			sim.phase = if step=="exit" then "exit" else "play"
 			sim.exitTime = if step=="exit" then 0 else nil
 			sim.overprint = step=="charged" or step=="boss"
+			sim.corona = step=="corona" or step=="boss"
 			actor.cantor = step=="cantor"
 			actor.armor = if step=="boss" then 600 elseif actor.cantor then 400 else nil
 			sim.chord = if step=="chime" then 1 else 0
@@ -51,7 +52,7 @@ return function(gui,camera,session,tick,V2)
 			audit(step)
 		end
 	end
-	sim.phase,sim.exitTime,actor.armor,sim.overprint = "play",nil,armor,stored
+	sim.phase,sim.exitTime,actor.armor,sim.overprint,sim.corona = "play",nil,armor,stored,fan
 	sim.chimes,actor.cantor,sim.chord = originalChimes,originalCantor,originalChord
 	vault.recent,vault.age,camera.ViewportSize = recent,age,original
 	tick()

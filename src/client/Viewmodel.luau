@@ -417,9 +417,9 @@ function Viewmodel.new(id,bone,add,bind,place)
 	local r,cycle=response[id],cycles[id]
 	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged,counter,charge,discharge)
 		local bank,fan = mode=="bank",mode=="prism"
-		charged=charged and mode=="pulse"
+		charged=charged and (mode=="pulse" or fan)
 		local endless=discharge and discharge.chorus==true or false
-		local color = if ammo==0 then rgb(253,88,28) elseif charged then (if counter then gold else mint)
+		local color = if ammo==0 then rgb(253,88,28) elseif charged then (if fan then rgb(224,163,255) elseif counter then gold else mint)
 			elseif bank or endless then gold elseif fan then rgb(198,157,255) else s.glow
 		if self.tint~=color or self.amount~=ammo or self.endless~=endless then
 			for _,strip in lights do strip.Color=color end
@@ -509,10 +509,12 @@ function Viewmodel.new(id,bone,add,bind,place)
 			end
 		end
 		for side,leaf in leaves do
-			local open=if fan then .111 elseif bank then .06 else 0
+			local open=if fan and charged then .133 elseif fan then .111 elseif bank then .06 else 0
 			place(leaf,aim*C(side*(.132+open+.045*lift),-.26+.014*kick,-.47*s.length+.081*kick)
 				*A(0,side*open*2,side*(if bank then .8 elseif fan then -.57 else -.18)))
-			place(wings[side],if charged then aim*C(side*(if counter then .203 else .173),-.192,-.402)*A(.12,side*.14,side*.55) else C(0,-25,0))
+			place(wings[side],if charged and fan then aim*C(side*.207,-.185,-.42)*A(-.13,side*.37,-side*.82)
+				elseif charged then aim*C(side*(if counter then .203 else .173),-.192,-.402)*A(.12,side*.14,side*.55)
+				else C(0,-25,0))
 		end
 		-- A support palm follows the front guard. During recharge it crosses
 		-- to the moving dial and follows the last few degrees of the latch.

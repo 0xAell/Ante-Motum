@@ -31,7 +31,7 @@ local function copyActors(actors, previous, kind)
 			actor.hostile, actor.dx, actor.dy, actor.dz = a.hostile, a.dx, a.dy, a.dz
 			actor.ox, actor.oy, actor.oz, actor.returned = a.ox, a.oy, a.oz, a.returned
 			actor.gun, actor.banked, actor.frame = a.gun, a.banked, a.frame
-			actor.zenith = a.zenith
+			actor.zenith, actor.corona = a.zenith, a.corona
 			actor.overprint, actor.line, actor.chorus = a.overprint, a.line, a.chorus
 			actor.counter, actor.evaded = a.counter, a.evaded
 		else
@@ -77,7 +77,8 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		feet = sim.feet, vy = sim.vy, airborne = sim.airborne, crouch = sim.crouch,
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
-		overprint = sim.overprint, counterReady = sim.counterReady, zoom = sim.zoom, item = sim.item, reload = reload,
+		overprint = sim.overprint, corona = sim.corona, bestFan = sim.bestFan, constellation = sim.constellation,
+		counterReady = sim.counterReady, zoom = sim.zoom, item = sim.item, reload = reload,
 		solar = sim.solar, draw = sim.draw, stowed = sim.stowed,
 		zenith = sim.zenith, winding = sim.winding,
 		chord = sim.chord, chimes = if sim.chimes and next(sim.chimes) then table.clone(sim.chimes) else nil,
@@ -105,8 +106,8 @@ end
 -- gets one stop on the timeline, even if it crosses a recording boundary.
 local marked = { signal=true, chime = true, dodge = true, kill = true, clash = true, ["return"] = true, dead = true, fold = true, bank = true, halo = true }
 
--- Group actual contacts by flight ID, independently of how close the
--- timeline diamonds are. Two rays in a fan are different flights.
+-- Index the flight that made the contact. A Prism fan shares its first
+-- flight id, independent of arrival order or nearby timeline diamonds.
 -- A stationary turn or a swap adds screen time without advancing
 -- the fall. Wait for the recorded room clock to cover the landing.
 -- Cap the wait on a long pause or a tape that ends in midair.
@@ -126,19 +127,23 @@ end
 
 local function highlight(self, paths, event, time, slot)
 	if event.kind ~= "kill" or not event.pose or not event.shotId then return end
-	local take = paths[event.shotId]
+	local id = event.fan or event.shotId
+	local take = paths[id]
 	if not take then
 		take = { start = math.max(0, time - 0.23), hits = {}, marks = {} }
-		paths[event.shotId] = take
+		paths[id] = take
 		take.index = #self.takes + 1
 		take.counter = event.counter
 		table.insert(self.takes, take)
 	end
 	if event.gun == "sunburst" then take.sunburst=true end
+	if event.fan and take.hits[1] and take.hits[1].shotId~=event.shotId then
+		take.fan, take.corona = true, event.corona
+	end
 	table.insert(take.hits, event)
-	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire, counter = event.counter})
+	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire, counter = event.counter, fan = event.fan})
 	take.finish = endOfHit(self,slot,time,event)
-	take.rank = #take.hits * 10 + (if event.counter then 6 elseif event.banked then 4 elseif event.returned then 3
+	take.rank = #take.hits * 10 + (if event.counter then 6 elseif take.fan then 5 elseif event.banked then 4 elseif event.returned then 3
 		elseif event.line then 2 elseif event.crossfire then 1 else 0)
 	if not self.feature or take.rank >= self.feature.rank then self.feature = take end
 end
@@ -165,10 +170,11 @@ function Replay:begin(window)
 				if not window then highlight(self, paths, event, time, slot) end
 				local prior = self.marks[#self.marks]
 				if not prior or time - prior.time > 0.115 then
-					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line, counter = event.counter})
+					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line, counter = event.counter, fan = event.fan})
 				elseif event.kind == "dead" then
 					prior.time, prior.kind, prior.crossfire = time, event.kind, nil
 				else
+					if event.fan then prior.fan = event.fan end
 					if event.line then prior.line = event.line end
 					if event.counter or event.kind == "dodge" then prior.counter = true end
 				end

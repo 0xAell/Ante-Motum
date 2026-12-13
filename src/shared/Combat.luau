@@ -1,6 +1,12 @@
 -- The client supplies world-space input. All simulation geometry is in studs.
 local Lens = if script then require(script.Parent:WaitForChild("Lens")) else require("./Lens")
+local Trace = if script then require(script.Parent:WaitForChild("Trace")) else require("./Trace")
+local slab, solidAt, bodyAt = Trace.slab, Trace.solidAt, Trace.bodyAt
+local firstEnemy, bypass, PRECISION_Y = Trace.firstEnemy, Trace.bypass, Trace.precisionY
+local reflect, OFFSET = Trace.reflect, Trace.offset
 local Combat = {}
+Combat.clearView, Combat.bankPath = Trace.clearView, Trace.bankPath
+Combat.alignment = Trace.alignment
 Combat.magnification = Lens.magnification
 Combat.fanRay = Lens.fanRay
 Combat.__index = Combat
@@ -26,7 +32,6 @@ local GUN_FLOOR = 0.32
 local OUTGOING_SPEED = 95
 local PRISM_SPREAD = 0.21
 local EPS = 1e-7
-local PRECISION_Y = 3.47
 local INF = math.huge
 -- Pattern timings are whole 120 Hz steps. An empty emitter refills on the
 -- input clock, so taking the last shot can never strand a stationary player.
@@ -44,64 +49,9 @@ local function distance3(x: number, y: number, z: number): number
 	return math.sqrt(x * x + y * y + z * z)
 end
 
--- Intervals on a finite segment. The nearest solid always wins a tie with a body.
-local function slab(origin: number, delta: number, low: number, high: number): (number, number)
-	if math.abs(delta) < EPS then
-		if origin < low or origin > high then return INF, -INF end
-		return -INF, INF
-	end
-	local a, b = (low - origin) / delta, (high - origin) / delta
-	return math.min(a, b), math.max(a, b)
-end
-
-local function solidAt(level, x: number, y: number, z: number, vx: number, vy: number, vz: number)
-	local b = level.bounds
-	local _, endX = slab(x, vx, b.minX, b.maxX)
-	local _, endZ = slab(z, vz, b.minZ, b.maxZ)
-	local hit = math.min(endX, endZ)
-	local axis = if endX <= endZ then 1 else 3
-	if vy < 0 and -y / vy <= hit then hit, axis = -y / vy, 2 end
-	for _, w in level.walls do
-		local a, d = slab(x, vx, w.x - w.w / 2, w.x + w.w / 2)
-		local b1, e = slab(z, vz, w.z - w.d / 2, w.z + w.d / 2)
-		local c, f = slab(y, vy, 0, w.h)
-		local enter, leave = math.max(0, a, b1, c), math.min(d, e, f)
-		if enter <= leave and enter < hit then
-			hit = enter
-			axis = if a >= b1 and a >= c then 1 elseif b1 >= c then 3 else 2
-		end
-	end
-	if hit < 0 or hit > 1 then return INF, 0, 0, 0 end
-	if axis == 1 then return hit, -math.sign(vx), 0, 0 end
-	if axis == 2 then return hit, 0, -math.sign(vy), 0 end
-	return hit, 0, 0, -math.sign(vz)
-end
-
--- The replay camera uses the same cover as a moving shot.
-function Combat:clearView(a, b)
-	return solidAt(self.level, a.X, a.Y, a.Z, b.X - a.X, b.Y - a.Y, b.Z - a.Z) == INF
-end
-
-local function bodyAt(x: number, y: number, z: number, vx: number, vy: number, vz: number, cx: number, cz: number,
-	r: number, topY: number?, topChange: number?, baseY: number?, baseChange: number?): number
-	local ox, oz = x - cx, z - cz
-	local a = vx * vx + vz * vz
-	local b = ox * vx + oz * vz
-	local c = ox * ox + oz * oz - r * r
-	local near, far = -INF, INF
-	if a < EPS then
-		if c > 0 then return INF end
-	else
-		local det = b * b - a * c
-		if det < 0 then return INF end
-		local root = math.sqrt(det)
-		near, far = (-b - root) / a, (-b + root) / a
-	end
-	-- A jump moves both ends of the body. Ducking only moves the top.
-	local bottom, under = slab(y, vy - (baseChange or 0), baseY or 0.15, INF)
-	local first, last = slab(y, vy - (topChange or 0), -INF, topY or 4.14)
-	local enter = math.max(0, bottom, first, near)
-	return if enter <= math.min(1, under, last, far) then enter else INF
+function Combat:lineCount(dir)
+	local count = self:alignment(dir)
+	return count
 end
 
 local function playerAt(self, shot, vx, vy, vz, fraction, from)
@@ -446,6 +396,7 @@ function Combat:reset()
 	self.precision = {waiting = {}, first = 1, streak = 0, best = 0, landed = 0, flash = 0}
 	self.overprint = self.level.volley == true and self.level.scene == "skyline"
 	self.prints, self.longestLine = 0, 0
+	self.corona, self.bestFan, self.constellation = false, 0, nil
 	self.closeCalls, self.counterReady, self.counters = 0, false, 0
 	if self.level.volley then
 		self.weapon, self.ammo = if gear then gear.gun else "pulse", self.capacity
@@ -552,6 +503,23 @@ local function gainSun(self)
 	event(self,"solar",self.x,self.eye,self.z,{cells=self.solar})
 end
 
+-- A fan has three physical flights, even if one of them pierces
+-- several figures. Only the first finish on each ray can earn a point.
+-- A contact list travels with the event, never the mutable shot group.
+local function fanFinish(self, shot)
+	local group = shot.group
+	if not group or not group.fan or group.scored[shot.id] then return end
+	group.scored[shot.id] = true
+	local points = group.points
+	table.insert(points, {x=shot.x, y=shot.y, z=shot.z})
+	self.bestFan = math.max(self.bestFan, #points)
+	if #points < 2 then return end
+	if #points == 2 and not shot.corona then self.corona = true end
+	local arc = {points=table.clone(points), fan=group.fan, corona=shot.corona}
+	event(self, "fan", shot.x, shot.y, shot.z, arc)
+	self.constellation = arc
+end
+
 local function kill(self, e, source): ()
 	-- A slow display can miss the entire final pose between renders.
 	-- Capture it before removing the held item so playback sees the same break.
@@ -566,6 +534,7 @@ local function kill(self, e, source): ()
 		self.crossfires += 1
 	elseif source.gun then
 		self.direct += 1
+		if source.gun=="prism" then fanFinish(self, source) end
 		if source.gun == "sunburst" then
 			self.sunKills += 1
 			restore(self,2)
@@ -596,6 +565,7 @@ local function kill(self, e, source): ()
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
 		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
 		gun = source.gun, zenith=source.zenith, banked = source.banked, line = source.line, shotId = source.id, counter = source.counter,
+		fan = source.group and source.group.fan, corona = source.corona,
 		critical = source.critical, damage = source.damage, curator = e.armor ~= nil and not e.cantor, cantor = e.cantor,
 		wake = if source.line then source.wake else nil,
 	})
@@ -741,11 +711,6 @@ end
 
 -- A Curator guards the last room of a chapter. Every ray retires
 -- independently even when a Prism fan meets the same armored figure.
-local function bypass(gun,frame,zenith,y)
-	return gun=="triptych" or (zenith and zenith%2==0)
-		or ((frame==2 or gun=="noon") and y>=PRECISION_Y)
-end
-
 local function damage(self, enemy, shot): ()
 	local critical = not shot.hostile and shot.y >= PRECISION_Y
 	local power = if shot.hostile then 100 elseif shot.overprint then (if enemy.armor then 300 else 600)
@@ -904,6 +869,8 @@ end
 local function fire(self, x: number, y: number, z: number, dx: number, dy: number, dz: number, gun: string, enemyId: number?): ()
 	local hostile = enemyId ~= nil
 	local overprint = not hostile and gun == "pulse" and self.overprint
+	local corona = not hostile and gun == "prism" and self.corona
+	if corona then self.corona = false end
 	local counter = overprint and self.counterReady
 	local chorus = not hostile and gun=="pulse" and self.chord==3
 	local zenith = if gun=="noon" and self.zenith and not hostile then 6-self.zenith else nil
@@ -920,6 +887,11 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 	local group
 	if self.level.volley and not hostile then
 		group = {left = spread * 2 + 1, hit = false, frame = frame}
+		if gun == "prism" then
+			-- Reuse the first ray's unique id, so grouping does not change
+			-- later spawns or the deterministic sound of the release.
+			group.fan, group.scored, group.points = self.lastId+1, {}, {}
+		end
 		self.precision.waiting[self.shotsFired] = group
 	end
 	for i = -spread, spread do
@@ -928,7 +900,7 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 		local sx,sz = Lens.splay(dx,dz,angle)
 		self.shots[id] = {id = id, x = x, y = y, z = z, ox = x, oy = y, oz = z,
 			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId, gun = gun, group = group, frame = frame, mod = item and item.mod,
-			overprint = overprint, counter = counter, chorus = chorus, volley = volley, zenith = zenith}
+			overprint = overprint or corona, corona = corona, counter = counter, chorus = chorus, volley = volley, zenith = zenith}
 		-- Record the side walls once for the central ray. A replay uses
 		-- the recorded room reflections even with the camera facing away.
 		local left,right
@@ -944,95 +916,9 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 			chorus=if chorus then 1+self.shotsFired%3 else nil, zenith=zenith,
 			cells = if chorus then self.capacity elseif gun=="noon" then self.zenith or self.solar elseif group and i==0 then self.ammo else nil,
 			cycle = if not chorus and gun~="noon" and group and i==0 and self.ammo==0 then self.refillLength else nil,
-			overprint = overprint, counter = counter,
+			overprint = overprint or corona, corona = corona, counter = counter,
 		})
 	end
-end
-
--- A running figure is wider at the feet than one standing still. The head
--- follows the lean of the rig. A wide contact envelope is reserved for melee
--- and thrown objects, where a near graze should still count as a knock.
-local function figureAt(e, x, y, z, vx, vy, vz)
-	local lo, hi = math.min(y, y + vy), math.max(y, y + vy)
-	local t = INF
-	if lo <= 1.78 then
-		t = bodyAt(x, y, z, vx, vy, vz, e.x, e.z, 0.58 + 0.24 * e.motion, 1.78, 0, 0.03)
-	end
-	if hi >= 1.62 and lo <= 3.4 then
-		t = math.min(t, bodyAt(x, y, z, vx, vy, vz, e.x, e.z, 0.78, 3.4, 0, 1.62))
-	end
-	if hi >= 3.2 then
-		local hit = math.clamp(e.stagger / 0.55, 0, 1)
-		local flinch = math.clamp((e.stagger - 1.03) / 0.32, 0, 1)
-		local lean = 0.19 + math.max(e.windup, e.recoil) * 0.2 - 0.28 * hit - 0.34 * flinch
-		local cx, cz = e.x + math.sin(e.yaw) * lean, e.z - math.cos(e.yaw) * lean
-		t = math.min(t, bodyAt(x, y, z, vx, vy, vz, cx, cz, 0.44, 4.09 - 0.12 * hit, 0, 3.2))
-	end
-	return t
-end
-
--- Count only aligned silhouettes in the present pose. Glass is permeable.
--- This readout never turns the shot or predicts future movement.
-function Combat:alignment(dir)
-	if not self.level.volley or self.phase~="play" or self.marks then return 0,nil end
-	local x, y, z = self.x, self.eye, self.z
-	local vx, vy, vz = dir.x * 100, dir.y * 100, dir.z * 100
-	local limit = solidAt(self.level, x, y, z, vx, vy, vz)
-	local count,near,first=0,limit,nil
-	for _,e in self.enemies do
-		local t=figureAt(e,x,y,z,vx,vy,vz)
-		if t<limit then count+=1 end
-		if t<near then near,first=t,e end
-	end
-	if not first then return 0,nil end
-	local height=y+near*vy
-	local piercing=self.overprint and self.weapon=="pulse"
-	local blocked=first.halo and not piercing and not bypass(self.weapon,self.item and self.item.frame,self.zenith,height)
-	return if piercing then count else 0, if blocked then "halo" elseif height>=PRECISION_Y then "precision" else "body"
-end
-
-function Combat:lineCount(dir)
-	local count=self:alignment(dir)
-	return count
-end
-
-local function firstEnemy(self, x: number, y: number, z: number, vx: number, vy: number, vz: number,
-	maxT: number, radius: number?, owner: number?, fraction: number?, from: number?)
-	local selected = nil
-	for _, e in self.enemies do
-		if e.id == owner then continue end
-		-- Sweep in the moving figure's frame. Queries about the current
-		-- pose omit the fraction and treat the figure as stationary.
-		local dx = if fraction and e.lastX then e.x - e.lastX else 0
-		local dz = if fraction and e.lastZ then e.z - e.lastZ else 0
-		local t = if radius then bodyAt(x, y, z, vx, vy, vz, e.x, e.z, radius)
-			else figureAt(e, x + dx * (1 - (from or 0)), y, z + dz * (1 - (from or 0)),
-				vx - dx * (fraction or 0), vy, vz - dz * (fraction or 0))
-		if t < maxT then maxT, selected = t, e end
-	end
-	return maxT, selected
-end
-
--- The guide and the moving pulse use the same corner tie-break and small
--- separation from a surface. The guide only knows the current poses.
-local function reflect(dx, dy, dz, nx, ny, nz)
-	local dot = 2 * (dx * nx + dy * ny + dz * nz)
-	return dx - dot * nx, dy - dot * ny, dz - dot * nz
-end
-
-local OFFSET = 0.0001
-function Combat:bankPath(dir)
-	if self.weapon ~= "bank" or self.phase ~= "play" then return nil end
-	local x, y, z = self.x, self.eye, self.z
-	local vx, vy, vz = dir.x * 100, dir.y * 100, dir.z * 100
-	local t, nx, ny, nz = solidAt(self.level, x, y, z, vx, vy, vz)
-	if t == INF or firstEnemy(self, x, y, z, vx, vy, vz, t) < t then return nil end
-	x, y, z = x + vx*t + nx*OFFSET, y + vy*t + ny*OFFSET, z + vz*t + nz*OFFSET
-	vx, vy, vz = reflect(vx, vy, vz, nx, ny, nz)
-	local limit = math.min(1, (solidAt(self.level, x, y, z, vx, vy, vz)))
-	local reach, e = firstEnemy(self, x, y, z, vx, vy, vz, limit)
-	return {x = x, y = y, z = z, ex = x + reach*vx, ey = y + reach*vy, ez = z + reach*vz,
-		target = if e then e.id else nil}
 end
 
 -- Solve relative motion over one step. At full speed opposing shots can

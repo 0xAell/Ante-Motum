@@ -28,6 +28,18 @@ On wide screens, each edge of the diamond beside the ammo counter lights up for 
 
 **Try an off-center hit.** Select Vesper in the Vault, start a trial and press **E** for Prism. Hold focus and move one of the small violet diamonds over a mask. If it turns gold, that outside ray has a clear precision shot. The center ray can hit a different figure. Release focus to widen the fan.
 
+### Corona
+
+Two finishes on different rays of **one Prism fan** store a Corona. The cuffs and two fins shine violet when it’s ready. Your next Prism spends one cell to fire three piercing rays through halos, glass and ordinary figures. Change patterns or swap to Noon to hold the charge. Your Pulse Overprint stays separate. Corona cannot charge itself.
+
+**Try it in Totality.** Press right three times from Counterproof. From the Vault choose **Vesper + Echo** and start a Trial. You can do this with the pairing locked.
+
+1. Press **E** for Prism. Leave the sight down so the fan stays wide. The two outer diamonds should find the exposed figures and the center should read cyan. When you see **2 IN FAN**, tap once. Hold **Space** to let the shots reach the figures.
+2. The outer figures break and the center loses its halo. The crescents on the entrance blocks turn violet. Press **E** to return to Pulse and finish the center. Keep advancing time until the next wave arrives.
+3. Switch back to Prism. Hold focus to line up the three gold halos from the doorway. With another frame, walk up to the center plinth to get the same angle. Tap when the sight says **3 IN FAN**. Stop to hold the three violet trails above the glass. Advance time again to see them pierce the formation.
+
+The sight counts distinct exposed figures in their current poses. A moving target, armor or a red shot can change the outcome. The first finish on each ray adds one point to the constellation. Two rays secure a bonus drop outside trials. Three raise its grade by one, up to Solar. Chorus stacks with this upgrade. Night Shift pays 180 base points on the second ray and another 360 on the third.
+
 ### Noon
 
 Every Pulse loadout carries **Noon**, a second frame with a gold clock face and three illuminated sockets. Press **V** to draw it without advancing the room. You start each room with two charges. Finish a figure with a precision hit or a rebound from your primary, or intercept a red shot with it, to earn another. The limit is three.
@@ -100,7 +112,7 @@ The two digits below the glass show the cells left. A higher click and amber num
 
 Outside trials, each completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
 
-**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, collecting the gold seal, sweeping two figures with one signal, or hitting all three chimes. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
+**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, collecting the gold seal, finishing two figures on different rays of one Prism, sweeping two figures with one signal, or hitting all three chimes. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
 
 | Frame | Base Pulse rate | Cells | Specialty |
 | --- | ---: | ---: | --- |
@@ -162,7 +174,7 @@ A hit ends the attempt. Restart immediately or choose **Last Hit** to see the la
 
 During playback, jump between the diamonds on the timeline. White marks show hits, amber marks show Close Calls, countershots, crossfire, rebounds and halo breaks, and blue marks show returns, Folds and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
 
-Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The shot with the most finishes wins. Sunburst ties every figure caught in the wave to the original hit and frames them together from above when space permits. Countershots, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
+Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The shot with the most finishes wins. Sunburst ties every figure caught in the wave to the original hit and frames them together from above when space permits. Prism joins the finishes from one trigger press into a single view. Violet diamonds stack vertically for simultaneous hits. Countershots, multi-ray finishes, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
 
 Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause to inspect the point of impact. Choose **Full** to return to first person and restart the complete replay. Browsing shots leaves the room time, score and awards alone.
 
@@ -171,7 +183,7 @@ Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause t
 | Counterproof | Hold fire through the first halo, then turn left to continue the chain. |
 | Roller Room | In Pulse, break the Cantor’s wings and shoot the three gold chimes. In Classic, intercept a red shot in midair. |
 | Lightwell | Stop at the first gold brackets. Duck and hold Flow until the round passes overhead to earn a countershot. |
-| Totality | Pick Bank and look at the inside of the right pillar. Find a cyan path through the glass to the center figure. |
+| Totality | In Pulse, fire a wide Prism through the front three. Save Corona for the second wave. Bank can still reach the center via the right pillar. |
 | Flyleaf | Run toward the first chevron and jump. Stop over the table to line up a shot, then move through the pane. Both side aisles are open if you stay on foot. |
 | Whiteout | Shoot the gold signal to sweep one track while you watch the other. |
 | Skyline | Step toward the brass diamond on your right. Aim back at the nearest figure for one Overprint through two windows and three figures. |
@@ -296,6 +308,8 @@ For a headless build run `python3 tools/check.py` from the repository root. It c
 
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all seven rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
+`tests/corona.luau` takes the two formations from the doorway and the plinth at 20–240 Hz. It checks independent charges, one bonus per clear, the grade cap and the difference between multiple rays and several finishes on one ray. The packaged client test follows the Vesper trial through its second fan, checks both replay orientations and retries with the same collection.
+
 `tests/optics.luau` checks all six sights at eight update rates from 5 to 240 Hz. It also checks the two outer Prism rays against actual contacts, tests a tap on both sides of the recharge window and follows 50 empty turns across grades and traits.
 
 The normal suite compares 24 reticle predictions with actual contacts and checks projection to within half a pixel on each axis through recoil. It also checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, Zenith timing at 5–240 Hz, every tick of the winding animation, dial grip and interrupted recharge audio on five frames, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
@@ -316,7 +330,7 @@ For a repeatable check, use the same window size and quality setting. Stand stil
 
 ## Source
 
-- `src/shared/Levels.luau` defines the seven individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
+- `src/shared/Levels.luau` defines the seven individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Trace.luau` shares the same geometry between the sight, flying shots and replay camera. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
 - `src/shared/Vault.luau` defines drops and the fixed-size progress record. `Profile.luau` and `Session.server.luau` handle account storage. `Meter.luau` monitors display intervals locally.
 - `src/client/` builds rooms and effects from Roblox primitives. `Art.luau` poses the figures and `Sentinel.luau` prepares their shared meshes. The client runs its own encounter and shapes spatial audio and a movement-driven score from engine sounds.
 - `src/client/BreakPose.luau` preserves the joint transforms at impact and samples each section at release. `src/shared/Flight.luau` predicts where fragments will land. `src/client/Fragments.luau` reuses up to 320 wedges and samples each flight on the room clock, including during replay.

@@ -42,18 +42,20 @@ end
 
 local contacts={precision=gold,halo=ice,body=rgb(255,94,63)}
 
--- Vesper's two small diamonds are actual directions. Apply the same
+-- The two diamonds follow the actual fan. Apply the same
 -- view transform as the central mark, even during a turn or recoil.
-function Optic:fan(sim,aim,camera,scale,x,y,obscured)
-	local show=sim.weapon=="prism" and sim.item and sim.item.frame==3
+function Optic:fan(sim,aim,camera,scale,x,y,obscured,targetId)
+	local show=sim.weapon=="prism"
 		and sim.phase=="play" and not sim.marks and not obscured and sim.ammo>0 and sim.draw==0
 	if not show then
 		if self.fanVisible then
 			self.edges[-1].group.Visible,self.edges[1].group.Visible=false,false
 			self.fanVisible=false
 		end
-		return
+		return 0
 	end
+	local distinct = if targetId then 1 else 0
+	local prior
 	self.fanVisible=true
 	for side,edge in self.edges do
 		local ray,p=edge.ray,edge.group
@@ -68,7 +70,11 @@ function Optic:fan(sim,aim,camera,scale,x,y,obscured)
 			p.Position=at(dx,dy)
 			edge.x,edge.y=dx,dy
 		end
-		local _,contact=sim:alignment(ray)
+		local _,contact,id=sim:alignment(ray)
+		if id and id~=targetId and id~=prior then
+			distinct+=1
+			prior=id
+		end
 		local tint=contacts[contact] or tones[3]
 		if edge.tint~=tint then
 			edge.light.BackgroundColor3=tint
@@ -77,6 +83,7 @@ function Optic:fan(sim,aim,camera,scale,x,y,obscured)
 			edge.tint=tint
 		end
 	end
+	return distinct
 end
 
 function Optic:show(sim,size,raised,obscured,hit,contact)

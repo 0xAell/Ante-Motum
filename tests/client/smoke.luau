@@ -1330,6 +1330,100 @@ do
 	assert(session.mode=="title" and session.index==7)
 	print("Whiteout | first shot, suspended front, passing train, rail reset and Overprint verified")
 end
+do
+	-- Spread, switch to Pulse and spend the stored charge with the
+	-- tighter Vesper sight. A live trial may not write to the Vault.
+	local before=session.vault:pack()
+	for _=1,3 do tap("left") end
+	tap("vault")
+	tap("slot:7")
+	tap("trial")
+	local sim=session.sim
+	local scene=workspace.AnteMotumScene
+	local moon=assert(scene.Totality:FindFirstChild("Crescent"))
+	local initial=moon.Color
+	local function fire()
+		switch(device.MouseButton1)
+		press(nil)
+		tick()
+		input.InputEnded:fire({UserInputType=device.MouseButton1})
+		switch(device.Keyboard)
+	end
+	local function flow(n)
+		keys[key.Space]=true
+		tick(n)
+		keys[key.Space]=nil
+	end
+	switch(device.Keyboard)
+	press(key.E)
+	tick(9)
+	assert(sim.weapon=="prism" and hud("Aligned").Text=="2 IN FAN")
+	fire()
+	tick(24)
+	assert(sim.kills==0 and sim.clock==0 and not sim.corona)
+	flow(13)
+	tick(3)
+	assert(sim.corona and sim.kills==2 and hud("Ready").Text=="CORONA   READY")
+	assert(hud("Aligned").Text=="2 RAYS" and moon.Color~=initial)
+	local arc=assert(scene:FindFirstChild("Sunlight"))
+	local still=arc.CFrame
+	press(key.E)
+	tick(13)
+	assert(sim.weapon=="pulse" and sim.corona and arc.CFrame==still)
+	fire()
+	tick(11)
+	flow(35)
+	tick()
+	assert(sim.wave==2 and sim.kills==3 and sim.corona)
+	press(key.E)
+	tick(12)
+	switch(device.MouseButton2)
+	press(nil)
+	tick(13)
+	assert(sim.zoom==1 and hud("Aligned").Text=="3 IN FAN")
+	fire()
+	tick(19)
+	assert(not sim.corona and sim.kills==3)
+	local count=0
+	for _,flight in sim.shots do
+		count+=1
+		assert(flight.corona)
+	end
+	assert(count==3)
+	flow(29)
+	input.InputEnded:fire({UserInputType=device.MouseButton2})
+	tick(10)
+	assert(sim.bestFan==3 and sim.kills==6 and not sim.corona)
+	assert(hud("Aligned").Text=="3 RAYS" and moon.Color~=initial)
+	local tape=session.tape
+	tape:begin()
+	assert(tape.feature.fan and tape.feature.corona and #tape.feature.hits==3)
+	local plan=loadModule(scripts.Angle)
+	for _,aspect in {16/9,390/844} do
+		local shot=assert(plan.plan(sim,tape.feature,aspect))
+		for _,time in {shot.take.start,shot.take.finish} do
+			local cameraFrame,fov=plan.sample(shot,time)
+			for _,hit in shot.take.hits do
+				local point=V3.new(hit.pose.x,2.28,hit.pose.z)
+				assert(sim:clearView(cameraFrame.Position,point))
+				local p=cameraFrame:PointToObjectSpace(point)
+				local top=-p.Z*math.tan(math.rad(fov*.5))
+				assert(math.abs(p.X)<top*aspect and math.abs(p.Y)<top)
+			end
+		end
+	end
+	press(key.R)
+	tick(4)
+	assert(sim.bestFan==0 and not sim.corona and moon.Color==initial)
+	assert(not scene:FindFirstChild("Sunlight"))
+	press(key.G)
+	tick()
+	assert(session.mode=="title" and session.vault.open and session.vault:pack()==before)
+	tap("slot:0")
+	tap("vault")
+	for _=1,3 do tap("right") end
+	print("Totality | two exposed rays, retained Corona, three halos and both replay formats passed")
+end
 -- Take the marked diagonal on the lift with a single tap. Follow with a
 -- real keyboard clear so both playback modes see the same recorded shot.
 tap("left")

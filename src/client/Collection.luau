@@ -278,6 +278,7 @@ end
 local function project(self,sim,camera,device,active,replay)
 	local marking = sim.marks
 	local touch,size = device=="touch",camera.ViewportSize
+	local primed = sim.overprint or sim.corona
 	local option = marking and #marking==0 and sim.zenith==nil
 	local wind = sim.winding or 0
 	self.swap.Visible = active and sim.phase=="play" and wind==0 and (not marking or option) or false
@@ -292,7 +293,7 @@ local function project(self,sim,camera,device,active,replay)
 		self.swap.Size=if touch then at(63,39) elseif self.wide then at(90,28) else at(166,26)
 		self.swap.Position=if touch then UDim2.new(1,-13,1,-224)
 			elseif self.wide then UDim2.new(0,107,1,-102)
-			else UDim2.new(1,-21,1,if sim.overprint then -148 else -123)
+			else UDim2.new(1,-21,1,if primed then -148 else -123)
 	end
 	self.ability.Visible = active and sim.phase == "play"
 	local key = if touch then "" elseif device=="gamepad" then "L3   " else "X   "
@@ -305,11 +306,11 @@ local function project(self,sim,camera,device,active,replay)
 			elseif ready then key..(if sim.zenith then "TRIPTYCH" else "TRIPTYCH / ZENITH")
 			else "TRIPTYCH    "..sim.charge.." / 4"
 		local narrow = size.X<605 and size.Y>=600
-		local beside = size.Y<366 or (sim.overprint and size.Y<390 and size.X<750)
+		local beside = size.Y<366 or (primed and size.Y<390 and size.X<750)
 		self.ability.Position = if touch and beside then UDim2.new(0,178,1,-172)
-			elseif touch then UDim2.new(1,-82,1,if narrow or sim.overprint then -264 else -235)
-			elseif self.wide then UDim2.new(0,278,1,if sim.overprint then -127 else -102)
-			else UDim2.new(1,-21,1,if sim.overprint then -106 else -81)
+			elseif touch then UDim2.new(1,-82,1,if narrow or primed then -264 else -235)
+			elseif self.wide then UDim2.new(0,278,1,if primed then -127 else -102)
+			else UDim2.new(1,-21,1,if primed then -106 else -81)
 		self.ability.Size=at(166,if self.wide then 28 else 38)
 		for i,tick in self.bars do tick.Position=at((i-1)*42,if self.wide then 25 else 35) end
 		for i,tick in self.bars do
@@ -656,7 +657,9 @@ function Collection:update(sim,camera,device,run,dt,events)
 		local item = offers.doors[1]
 		local bonus = v.bonus(sim)
 		self.offer.Position = UDim2.new(.5,0,0,top)
-		self.offer.Text = if complete then "CHORUS   /   "..(if offers.bonus.grade==1 then "EPIC" else "SOLAR").." BONUS"
+		local reward = v.grades[v.bonusGrade(sim)].." BONUS"
+		self.offer.Text = if sim.bestFan==3 then "THREE RAYS   /   "..reward
+			elseif complete then "CHORUS   /   "..reward
 			elseif run.shift then (if bonus then "SECOND DROP   /   SECURED" else "WALK THROUGH A GATE FOR GEAR")
 			else "DROP  /  "..item.name.."  "..item.trait.."  "..(if bonus then "+ BONUS" else v.grades[item.grade])
 		self.offer.TextColor3 = if bonus then mint elseif run.shift then paper else colors[item.grade]

@@ -55,8 +55,9 @@ function Angle.plan(sim, take, aspect)
 	local hits = take.hits
 	local first, last = frame(hits[1]), frame(hits[#hits])
 	local center = (first + last) * 0.5
-	if take.sunburst then
-		-- A burst can reach in any direction. Fit its entire footprint and
+	local wide = take.sunburst or take.fan
+	if wide then
+		-- A burst or fan can reach in any direction. Fit its entire footprint and
 		-- aim across its longest chord, regardless of contact order.
 		local low,high = first,first
 		local longest = (first-last).Magnitude
@@ -77,8 +78,9 @@ function Angle.plan(sim, take, aspect)
 	axis = if axis.Magnitude < 0.05 then -Vector3.zAxis else axis.Unit
 	local side = axis:Cross(up)
 	local track = math.clamp(length * 0.126, 1.15, 2.67)
-	local lead = if take.sunburst then 0 else math.min(0.66, length * 0.046)
+	local lead = if wide then 0 else math.min(0.66, length * 0.046)
 	local best, bestCost = nil, math.huge
+	local projected = {}
 	local function try(radius, alpha, height, pan)
 		local normal = side * math.cos(alpha) + axis * math.sin(alpha)
 		local walk = (axis * math.cos(alpha) - side * math.sin(alpha)) * (pan * track)
@@ -87,13 +89,12 @@ function Angle.plan(sim, take, aspect)
 		if not inside(sim.level, a) or not inside(sim.level, mid) or not inside(sim.level, b)
 			or not sim:clearView(a, b) then return end
 		local cost = math.abs(math.sin(alpha) + 0.21) * (if length > 1 then 7 else 3)
-			+ math.abs(height - (if take.sunburst then 4 else .72)) * (if take.sunburst then 2.8 else .47) + (if pan == 0 then 5 else 0)
+			+ math.abs(height - (if wide then 4 else .72)) * (if wide then 2.8 else .47) + (if pan == 0 then 5 else 0)
 		local tangent, separation = 0, math.huge
 		for _, delta in {-0.5, 0, 0.5} do
 			local eye = mid + walk * delta
 			local view = CFrame.lookAt(eye, center + axis * (delta * lead))
-			local lastX
-			for _, hit in hits do
+			for index, hit in hits do
 				local point = frame(hit)
 				if not sim:clearView(eye, point) then cost += 150 end
 				if not sim:clearView(eye, point + up * 1.22) then cost += 80 end
@@ -101,8 +102,9 @@ function Angle.plan(sim, take, aspect)
 				local p = view:PointToObjectSpace(point)
 				if p.Z >= -1 then return end
 				local x = p.X / -p.Z
-				if lastX then separation = math.min(separation, math.abs(x - lastX)) end
-				lastX = x
+				-- Impact order need not match the spacing on screen.
+				for i=1,index-1 do separation=math.min(separation,math.abs(x-projected[i])) end
+				projected[index]=x
 				tangent = math.max(tangent, (math.abs(p.X) + 1.4) / (-p.Z * 0.86 * aspect),
 					(math.abs(p.Y) + 2.67) / (-p.Z * 0.76))
 			end
@@ -110,7 +112,8 @@ function Angle.plan(sim, take, aspect)
 		local angle = math.deg(2 * math.atan(tangent))
 		local fov = math.clamp(angle, 36, 89)
 		cost += math.abs(angle - fov) * 1.9 + math.abs(angle - 55) * 0.13
-		if #hits > 1 then cost += math.max(0, 0.42 - separation / tangent) * 32 end
+		if take.fan then cost += math.max(0,.56-separation/tangent)*57
+		elseif #hits > 1 then cost += math.max(0, 0.42 - separation / tangent) * 32 end
 		if cost < bestCost then
 			bestCost = cost
 			best = {eye = mid, walk = walk, target = center, lead = axis * lead, fov = fov}
