@@ -74,13 +74,19 @@ function Furniture.personal(add,desk,seat,prop)
 			add("Sleeve",g*C(-.134+side*.865,-.636,.344)*A(.167,0,.129*side),.387,1.747,.365,manila)
 		end
 		add("Seam",g*C(-.136,-.763,.338)*A(.09,0,.042),.025,1.723,.015,tobacco)
-		return
+		return g
 	elseif prop=="cake" then
 		round("Box",f*C(0,.223,0),.438,1.397,ivory)
 		round("Icing",f*C(0,.419,0),.105,1.423,manila)
 		for i=1,7 do
 			add("Birthday candle",f*A(0,i*math.pi*2/7,0)*C(0,.684,.453),.074,.426,.072,ivory)
 		end
+		local flower=f*C(.212,.486,.043)
+		for i=1,5 do
+			local petal=flower*A(0,i*math.pi*.4,0)*C(0,0,.127)
+			add("Sugar petal",petal,.137,.087,.219,ivory).Shape=Enum.PartType.Ball
+		end
+		round("Sugar centre",flower*C(0,.036,0),.08,.155,tobacco)
 	elseif prop=="radio" then
 		add("Radio",f*C(0,.461,0),1.49,.915,.655,tobacco)
 		add("Speaker",f*C(-.256,.461,.341),.814,.708,.044,ink)

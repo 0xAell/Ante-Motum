@@ -51,11 +51,8 @@ local function display(self,parent)
 end
 local function layout(self,size,device)
 	local s=self.stop
-	-- The right relay is heard behind a closed blind. Give its operator
-	-- a moment to appear before explaining the copy in the caption.
-	local reply=s.read and s.elapsed>=(if s.kind=="arrival" then .942 else .57)
-	if size==self.size and self.device==device and self.read==s.read and self.reply==reply then return end
-	self.reply=reply
+	if size==self.size and self.device==device and self.read==s.read and self.cue==s.cue then return end
+	self.cue=s.cue
 	self.size,self.device,self.read=size,device,s.read
 	local touch,controller=device=="touch",device=="gamepad"
 	local small=size.X<800 or size.Y<500
@@ -73,7 +70,7 @@ local function layout(self,size,device)
 	self.chapter.Text=if s.final then "18:01    /    ONE MINUTE PAST"
 		else string.format("%02d    /    %s",s.id,string.upper(s.title))
 	-- Leave the thumb areas clear, including on a narrow portrait display.
-	local margin=if touch then (if portrait then 155 else 127) else y
+	local margin=if touch then 169 else y
 	if touch and not portrait and size.Y<450 then
 		w=math.min(590,size.X-244)
 		h=if w<390 then 113 else 98
@@ -86,17 +83,27 @@ local function layout(self,size,device)
 	self.mic.Position=at(inset,4)
 	self.mic.Size=at(w*.45,26)
 	self.mic.TextSize=scale
-	self.mic.Text=if s.final then "ADA PIKE" else s.file.name
+	local name=if s.voice=="wire" and s.turn>0 then "LINE   /   "..s.speaker:match("^%S+") else s.speaker
+	self.mic.Text=name
+	self.mic.TextColor3=if s.voice=="copy" then rgb(255,148,132)
+		elseif s.voice=="wire" then rgb(153,206,255) else mint
 	local verb=if s.read then (if s.final then "OVERTIME" else "ENTER") else s.task
-	self.command.Text=if touch then "USE   /   "..verb
-		elseif controller then "A  "..verb.."     Y  SKIP" else "SPACE  "..verb.."     R  SKIP"
-	self.command.Position=at(w*.38,4)
-	self.command.Size=at(w*.62-inset-5,26)
-	self.command.TextSize=if w<350 then 12 elseif compact then 14 else 17
+	local extra=if s.bell then (if controller then "LT " else "Q ")..s.bell.."   " else ""
+	if touch then
+		self.command.Text="USE   /   "..verb
+	elseif w<480 then
+		self.command.Text=extra..(if controller then "A " else "SPACE ")..(if s.read then "GO" else verb)
+			..(if s.bell and w<390 then "" elseif controller then "   Y SKIP" else "   R SKIP")
+	else
+		self.command.Text=extra..(if controller then "A  "..verb.."     Y  SKIP" else "SPACE  "..verb.."     R  SKIP")
+	end
+	self.command.Position=at(w*.36,4)
+	self.command.Size=at(w*.64-inset-4,26)
+	self.command.TextSize=if w<480 then 12 elseif compact then 14 else 17
 	self.words.TextSize=if w<350 then 14 elseif compact then 16 else 20
 	self.words.Position=at(inset,27)
 	self.words.Size=at(w-2*inset,h-34)
-	self.words.Text=s.lines[if reply then 2 else 1]
+	self.words.Text=s.caption
 end
 
 function Concourse.new(stop,parent)
@@ -113,7 +120,7 @@ function Concourse.new(stop,parent)
 	local self=setmetatable({
 		stop=stop,folder=folder,move=Returns.build(add,letter,stop),
 		bloom=bloom,grade=grade,saved=saved,audio=Audio.new(folder),
-		last=stop.time,punch=stop.read,step=math.floor(stop.stride/2.55),
+		last=stop.time,punch=stop.read,heard=stop.cue,step=math.floor(stop.stride/2.55),
 	},Concourse)
 	display(self,parent)
 	return self
@@ -144,6 +151,34 @@ local function sound(self,dt,eye,focused)
 		end
 		bank:note("air",V(0,4,-7),.74,.06,.6,-.09,.074)
 		bank:note("ring",V(0,4,-7),1.52,.45,.44,-.076,.562)
+	end
+	-- Incoming lines are above the lift. The only sound from an empty
+	-- counter is the bell the player just pressed. Never re-ring on resume.
+	if self.heard~=s.cue then
+		self.heard=s.cue
+		local speaker=V(2.164,7.418,-7.076)
+		if s.turn==1 then
+			local bell=V(-7.301,3.246,-6.486)
+			bank:note("latch",bell,1.37,.075,.055,-.16)
+			bank:note("ring",bell,1.92,.49,.46,-.073,.034)
+			bank:note("tone",bell,1.26,.156,.39,-.022,.067)
+		end
+		if s.hiredAt and s.hiredAt==s.cueAt then
+			local coat=V(-8.82,4.5,-7.26)
+			bank:note("paper",coat,1.04,.124,.19,-.02,.31)
+			bank:note("latch",coat,1.26,.192,.101,-.12,.442)
+		end
+		if s.turn>0 and s.voice=="wire" then
+			bank:note("paper",speaker,1.43,.053,.15,-.058)
+			if s.platform and s.id==5 then
+				-- Lev swears he's being quiet. The bag gives him away.
+				bank:note("paper",speaker,.83,.156,.31,.12,.411)
+				bank:note("paper",speaker,1.07,.118,.25,-.21,.629)
+			elseif s.platform and s.id==4 and s.turn==3 then
+				bank:note("tone",speaker,1.625,.448,.41,0,.062)
+				bank:note("tone",speaker,1.625,.39,.32,0,.326)
+			end
+		end
 	end
 	local index=math.floor(s.stride/2.55)
 	if index>self.step then

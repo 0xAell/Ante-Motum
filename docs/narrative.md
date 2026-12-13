@@ -10,7 +10,11 @@ At 17:59, Mara Vale tries to clock out. On the other side of the lift, a second 
 
 Press **N** on the title screen. Walk up to the blue line and stop just short of it. Find the coat and the number on the card. Tap **Space** once, then take your hands off the controls.
 
-Listen for the second machine. Look at the window marked **Vacant**. See whether the two cards agree. Walk through the lift when you're ready. You can also cross the line to punch automatically. In a hurry, tap **R** once and start in Payroll.
+Listen for the second machine. Watch the **Vacant** sign change to **Relief**. See whether the two cards agree.
+
+When Mara replies, press **Q** once. Look between the two windows. When she asks which job, keep your eyes on the coat. To catch anything you missed, wait for the original clue to return, then ring again. The badge stays on the coat for the rest of the visit.
+
+Walk through the lift when you're ready. On future runs, you can cross the blue line to punch automatically or tap **R** once to start in Payroll.
 
 After the third floor, come back on the platform side. Check the chair. Read the paper pinned behind Mara. The new information is in the room even if you've already read the conversation.
 
@@ -41,6 +45,27 @@ Use **V** from the title, enter a code and load it. Each one starts a fresh case
 
 To test the ending quickly, load Ada's case. Play all five floors and accept a perk under **Last Train**. This opens the last stop even if you missed the stamps. A chapter code for the next case skips straight to Overtime. Overtime keeps the routing and rewards and lets the conversations rest.
 
+## Who answers the bell
+
+![The eight night clerks during their exchanges at the window](cast.jpg)
+
+*From left to right in each row, Mara and Ivo, Rina and Tom, Emi and Nia, Lev and Ada. Offline frames from the packaged client.*
+
+**At the window**, the red clerks pick up familiar gestures 280 ms late. Once someone rings, the copies can disagree. **At dispatch**, the light over the lift points to a colleague in another part of the office. The names above the captions distinguish the clerk, the numbered copy and the caller. At the last stop, ring the bell under an empty window.
+
+| Clerk | What to watch | What to catch in the exchange |
+| --- | --- | --- |
+| Mara Vale | She checks her watch. Both palms come up. Her eyes follow the new staff pass down to the coat. | Payroll has found someone more punctual. Ivo later gives up his seat for the new hire. |
+| Ivo Chen | He straightens his glasses and chances a small wave. | His sister knows which one of them spilled coffee. She waved to both. |
+| Rina Okafor | She reaches towards the cake. Her copy draws a hand to her chest. | Someone remembered who did the icing. Later, Tom takes great care cutting round a drawing. |
+| Tom Rios | He tests the counter twice, then tips his head to listen. | Tom thinks he solved a leak with a mug. Give his copy the last word. |
+| Emi Tan | She keeps one hand on her headset and raises the other for quiet. | Lev apologises. Two little crinkles on the open line give him away. |
+| Nia Reed | She uses both hands to find a frame. | Her copy has a professional objection to the security footage. Nia leaves the cinema lights on for Ada. |
+| Lev Ivic | He covers both ears to avoid hearing the score, then leans back into the conversation. | It takes one pause for his resolve to crumble. |
+| Ada Pike | Her hands are folded. When the copy offers a palm, Ada makes a smaller version of the gesture. | The copy finally asks if Ada wants company. Let the question hang. |
+
+At 18:01, Ivo tries the line about Mara’s coat again. This time she’s keeping the seat for him. Both windows are empty.
+
 ## How the timing works
 
 | Point in a case | What changes | Time until each next wave, in room seconds |
@@ -55,7 +80,9 @@ To test the ending quickly, load Ada's case. Play all five floors and accept a p
 
 These are base intervals. Overlap keeps its early entrance. An arrival that has to move away from the player keeps its minimum warning time. The player can freeze the room.
 
-Conversations use elapsed time while focused. A stamp sounds at 98 ms, the right latch answers at 378 ms, the blind starts lifting at 418 ms and the next caption appears at 942 ms on arrival. The second line stays up. A second press or the skip command works immediately. On the platform the other clerk withdraws and the blind falls. At desk zero the blind is already down.
+Conversations use elapsed time while focused. A stamp sounds at 98 ms, the right latch answers at 378 ms, the blind starts lifting at 418 ms and the next caption appears at 942 ms on arrival. The second line stays up. A second press or the skip command works immediately. On the platform the other clerk withdraws and the blind falls. On the return trip to desk zero the blind is already down.
+
+The optional lines share a clock with the faces, hands, lamps and sound cues. One ring starts a complete exchange. Each line holds for at least 1.83 seconds. The final line gets another 1.62 seconds before the clue returns. **Next** advances one turn even on the frame of an automatic change. **Back** restores the clue silently. The usual lift and skip controls work throughout.
 
 The prepared room spends no simulation time, replay entries, points or charges until the crossing. A room retry bypasses its visit. Leaving for the title and resuming during the same session restores a conversation where it stopped. Story progress inside the concourse is transient.
 
@@ -74,10 +101,27 @@ These times refer to one supplied *Half-Life 2* walkthrough. They describe how t
 | 05:18:21–05:30:01 | Familiar city materials return with new people and damage. The place tells the player that time has passed. | Keep the two counters in place. Change their occupants, light, dispatch notices and the state of the chair. |
 | 07:46:41–07:57:01 | An institutional space contracts to a furnished room and a meeting. Near the end a voice breaks off and the image holds. | Give the office a human motive and let the missing sound carry the payoff. |
 
+### A second look at the actors
+
+These are short picture and sound reviews from the same recording. The scene times are approximate. Each observation led to an original exchange or acting choice in the office.
+
+| Walkthrough time | What makes the moment work | What we tried |
+| --- | --- | --- |
+| 00:04:23–00:04:37 | A door closes. A tiny personal debt gives away a relationship before the formal introduction. | Let a coat get someone into trouble in the first minute. Bring the bus seat back long after the player has forgotten it. |
+| 00:05:01–00:05:17 | Two friends disagree over logistics while there is still a problem to solve. | Tom operates the lift on request. The person answering the phone immediately needs him to stop. |
+| 00:13:00–00:13:32 | Delight at an arrival interrupts somebody else's absorbing little problem. | Meet the clerk in the middle of a habit. Watch the hands change direction when the bell rings. |
+| 00:14:05–00:14:21 | A worried question gets funnier the second time because the others keep working. | Emi waits for quiet on the line. The second rustle is Lev trying to be quiet. |
+| 00:14:54–00:15:09 | A confident explanation unravels as something else in the room does the opposite. A bystander ducks. | The badge actually falls onto the coat. Stay with the person getting the bad news. |
+| 01:46:20–01:46:38 | A third person makes space for a reunion. The listening faces carry the change in mood. | Let Rina’s copy react while Rina is still talking. Keep both windows visible from the center. |
+| 01:55:31–01:57:52 | A laugh in the yard gives the following alarm someone to interrupt. | Give the clerks a shared life before the last decision at desk zero. |
+| 05:25:52 | Big news gives way to worry about a family member. | Ivo asks to see the film again because he thinks he saw his sister. |
+
 No walkthrough footage, dialogue, sound or extracted assets are required to build or run the place.
 
 ## Playtest questions
 
+* Ring once, turn away from the speaker and watch the listener. Could you tell when the news landed?
+* On the platform, did you notice who was on the other end of the line before reading their name?
 * Without reading the second caption, where did the extra click come from?
 * On the return trip, what changed for the person behind the window?
 * After Ada sends the slip, what sound did you expect that you never heard?

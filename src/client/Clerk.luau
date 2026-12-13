@@ -1,5 +1,6 @@
--- The people on the public side of the glass have weight, colour and
--- little habits. The copy always performs the same action one beat late.
+-- A copy shares its clerk's habits. Once the bell rings the two
+-- performances diverge, down to who is doing the listening.
+local Gestures=require(script.Parent:WaitForChild("Gestures"))
 local Clerk={}
 local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
 local rgb=Color3.fromRGB
@@ -16,10 +17,6 @@ local styles={
 	{ochre,silver,rgb(80,86,94),"short"},
 	{clay,black,navy,"bun"},
 }
-local function ease(u)
-	u=math.clamp(u,0,1)
-	return u*u*(3-2*u)
-end
 
 function Clerk.new(add,anchor,id,copy)
 	local skin,hair,cloth,cut=table.unpack(styles[id])
@@ -48,7 +45,8 @@ function Clerk.new(add,anchor,id,copy)
 	face("Cheek",C(0,.02,0),.781,.88,.73,skin,true)
 	face("Chin",C(0,-.197,.04)*A(-.13,0,0),.58,.465,.532,skin)
 	face("Nose",C(0,-.059,.357)*A(-.26,0,0),.105,.18,.098,skin)
-	face("Lip",C(0,-.225,.32),.153,.019,.017,trim)
+	local mouth=face("Lip",C(0,-.225,.321),.168,.021,.034,trim)
+	local features={}
 	face("Crown of hair",C(0,.291,-.045)*A(-.15,0,0),.871,.51,.832,hair,true)
 	face("Nape",C(0,.037,-.247),.726,.62,.339,hair,true)
 	local long=cut=="bob" or cut=="curl"
@@ -62,8 +60,25 @@ function Clerk.new(add,anchor,id,copy)
 		torso("Collar",C(s*.155,-.035,.347)*A(.025,0,s*-.56),.197,.367,.069,shirt)
 		face("Temple",C(s*.337,.139,-.047),.157,.43,.494,hair,true)
 		face("Ear",C(s*.368,-.014,-.004),.113,.24,.192,skin,true)
-		face("Eye",C(s*.153,.032,.342),.066,.056,.04,eye,true)
-		face("Brow",C(s*.154,.129,.334)*A(.05,0,s*.049),.135,.023,.038,hair)
+		features[s]={
+			eye=face("Eye",C(s*.153,.032,.345),.079,.079,.044,eye,true),
+			brow=add("Brow",anchor,.149,.032,.037,hair),
+			corner=add("Smile",anchor,.058,.024,.026,trim),
+		}
+		if id==5 then
+			face("Headset",C(s*.392,.014,-.02),.129,.349,.317,trim,true)
+			if (s>0)==copy then
+				face("Headset arm",C(s*.381,-.064,.213)*A(.481,0,0),.032,.037,.479,trim)
+				face("Microphone",C(s*.336,-.166,.414),.161,.089,.117,trim,true)
+			end
+		end
+		if id==7 then
+			face("Moustache",C(s*.075,-.143,.338)*A(0,0,-s*.113),.177,.075,.063,hair,true)
+			torso("Scarf",C(s*.19,.107,.331)*A(0,0,s*.236),.434,.176,.145,pin)
+		end
+		if id==3 or id==6 then
+			face("Stud",C(s*.372,-.114,.096),.091,.091,.091,pin,true)
+		end
 		if glasses then
 			for j=-1,1,2 do
 				face("Spectacle rim",C(s*.181,.035+j*.087,.38),.243,.022,.024,trim)
@@ -94,7 +109,14 @@ function Clerk.new(add,anchor,id,copy)
 			elbow=segment("Elbow",.365,.353,cloth,true),
 			cuff=segment("Cuff",.333,.113,shirt),
 			hand=segment("Knuckles",.274,.357,skin,true),
+			thumb=segment("Thumb",.123,.196,skin,true),
+			fingers={},
+			watch=if id==1 and (i>0)==copy then segment("Watch band",.354,.115,trim) else nil,
+			dial=if id==1 and (i>0)==copy then segment("Watch face",.163,.159,pin) else nil,
 		}
+		for n=1,4 do
+			limbs[i].fingers[n]=segment("Finger",.072,.212-.014*math.abs(n-2),skin,true)
+		end
 	end
 	local function attach(items,pose)
 		for _,item in items do item[1].CFrame=pose*item[2] end
@@ -105,6 +127,8 @@ function Clerk.new(add,anchor,id,copy)
 		local shoulder=base*V(sign*.643,.018,0)
 		local reach=wrist-shoulder
 		local axis=reach.Unit
+		wrist=shoulder+axis*math.clamp(reach.Magnitude,.12,1.526)
+		reach=wrist-shoulder
 		local pole=base:VectorToWorldSpace(V(.85*sign,-.55,-.58))
 		local bend=(pole-axis*pole:Dot(axis)).Unit
 		local along=(.787^2-.74^2+reach.Magnitude^2)/(2*reach.Magnitude)
@@ -116,32 +140,46 @@ function Clerk.new(add,anchor,id,copy)
 		joints.lower.CFrame=lower
 		joints.cuff.CFrame=lower*C(0,.315,0)
 		joints.hand.CFrame=lower*C(0,.477,0)
+		joints.thumb.CFrame=lower*C(-sign*.121,.441,-.035)*A(0,0,.382*sign)
+		-- Open the palm as the hand rises above the desk.
+		local spread=math.clamp((wrist.Y-3.46)*1.29,0,1)
+		for n,finger in joints.fingers do
+			finger.Transparency=if spread<.08 then 1 else 0
+			if spread>=.08 then
+				local slot=sign*(n-2.5)
+				finger.CFrame=lower*C(.067*slot,.572,0)*A((1-spread)*1.34,0,-.13*slot*spread)*C(0,.095,0)
+			end
+		end
+		if joints.watch then
+			joints.watch.CFrame=lower*C(0,.228,0)
+			joints.dial.CFrame=lower*C(0,.235,.146)
+		end
 	end
+	local state={}
 	local last
+	local side=if copy then -1 else 1
 	return function(stop)
 		if last==stop.time then return end
+		Gestures.sample(state,stop,id,copy,if last then stop.time-last else nil)
 		last=stop.time
-		local delay=if copy then .28 else 0
-		local t=stop.time-delay
-		local elapsed=stop.elapsed-delay
-		local depart=if copy and stop.platform then ease((elapsed-.65)*.81) else 0
-		local side=if copy then -1 else 1
-		local lift=ease(elapsed/.21)-ease((elapsed-.24)/.15)
-		local offer=ease((elapsed-.4)/.38)
-		local listening=.04*math.sin(2.1*t+id)
-		local gesture=if stop.read then -lift*.08-.075*offer else listening*.38
+		local depart=state.depart
 		local root=anchor*C(1.84*depart,0,-.48*depart)*A(0,side*.67*depart,0)
-		local body=root*C(0,3.827+.014*math.sin(t*2.1),0)*A(gesture,.067*side*offer,0)
-		local angle=math.clamp(math.atan2(stop.x-root.X,stop.z-root.Z),-.64,.64)
-		local head=body*C(0,.651,.054)*A(.055+listening+.256*lift,angle*.78,side*.034)
+		local body=root*C(0,state.height,0)*A(state.lean,state.turn,0)
+		local follow=math.clamp(math.atan2(stop.x-root.X,stop.z-root.Z),-.72,.72)
+		local glance=follow*.78*(1-state.attention)+side*state.look
+		local head=body*C(0,.651,.054)*A(state.pitch,glance,side*state.tilt)
 		attach(groups.body,body)
 		attach(groups.head,head)
+		mouth.Size=V(.168+.063*state.smile,.021+.085*state.mouth,.034)
 		for s=-1,1,2 do
-			local active=s==side
-			local x=if active then .61-.216*offer else .649
-			local y=if active then 3.213+.39*lift-.05*offer else 3.142
-			local z=if active then .974+.108*offer else .949
-			arm(limbs[s],body,s,root*V(s*x,y,z))
+			local expression=features[s]
+			local rise=state.brow*(if s==side then 1 else .38)
+			expression.eye.Size=V(.079,.015+.064*(1-state.blink),.044)
+			expression.brow.CFrame=head*C(s*.153,.146+rise,.346)*A(.05,0,s*(.044+rise))
+			expression.corner.CFrame=head*C(s*(.093+.023*state.smile),-.224+.021*state.smile,.318)
+				*A(0,0,s*(.049+.53*state.smile))
+			local wrist=if s==side then state.inner else state.outer
+			arm(limbs[s],body,s,root*V(wrist.X*side,wrist.Y,wrist.Z))
 		end
 	end
 end

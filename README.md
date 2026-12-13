@@ -19,7 +19,7 @@
 
 **17:59. Nobody at the Office of Hours has clocked out.** Mara Vale has left her coat on a chair. She has three minutes to catch her bus. You punch one card and hear two clicks.
 
-Press **N** for **Night Shift**. Walk up to the returns window. Watch the blind to the right of the lift. Follow one employee across five departments, choose your route and get them out at six.
+Press **N** for **Night Shift**. Walk up to the returns window. Watch the blind to the right of the lift. When Mara answers the second click, press **Q** to ring the bell. Watch what happens to her coat. The lift is already open if you’d rather get moving.
 
 ![The returns window, the second clerk, the dispatch board and the last train](docs/relief.jpg)
 
@@ -190,7 +190,13 @@ In **Atrium**, hold **Flow** until the first red shot leaves the far doorway. Wa
 
 ### The returns window
 
-Two short, playable scenes frame each of eight cases. Listen for the second machine. On your way back, check the notice behind the employee. Dialogue is captioned, with spatial cues from the machines and lift. Walk or advance at your own pace. There is no timer, compulsory camera turn or spoken dialogue.
+Two short, playable scenes frame each of eight cases. At the first window, a red copy picks up the clerk’s habits a fraction late. On the platform after floor three, a colleague answers over the intercom. Look for a light above the lift and a new notice behind the clerk. Dialogue is captioned. The counter and lift make spatial sounds. There is no voice track.
+
+**Ring once, then watch.** As soon as the second caption appears, press **Q** or right-click, pull **LT**, or tap **Bell**. The whole exchange plays automatically. Use **Next** to speed it up or **Back** on the last line to restore the clue. Ring again to replay it. All 17 conversations are optional, including one at the last stop. You can enter the lift mid-sentence.
+
+![Mara, Ivo, Rina, Tom, Emi, Nia, Lev and Ada at the returns window](docs/cast.jpg)
+
+*The night staff in case order. These frames come from an offline render of the packaged game. [Meet the clerks and try their case codes](docs/narrative.md#eight-ways-back-in).*
 
 The story clock pauses when focus leaves the game. Returning from the menu with **N** restores your position and the conversation during that session. A retry in the room goes straight back to the fight. Chapter codes restart at the beginning of a case. They do not carry over progress inside a scene.
 
@@ -279,6 +285,7 @@ To return to a file, open Timecards from the title, select an issued card and pr
 | Action | Keyboard & Mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
 | Process card, then enter lift | Walk forward or tap `Space` twice | Left stick or tap `A` twice | Left stick or tap `Use` twice |
+| Ring after reply / next line / back | `Q` or `Right Click` | `LT` | `Bell` / `Next` / `Back` |
 | Skip current conversation | `R` | `Y` | `Skip` |
 | Start or resume Night Shift | `N` | `D-pad Up` | `Night Shift` / `Resume` |
 | Toggle Pulse / Classic on title | `Z` | `L3` | Tap mode name |
@@ -382,9 +389,9 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 | --- | --- |
 | `default.project.json` | Rojo project tree mapping `ReplicatedStorage.AnteMotum`, `ServerScriptService.Session`, and `StarterPlayerScripts.AnteMotum`. |
 | `src/shared/` | Pure simulation & rules (`Combat`, `Navigation`, `Gate`, `Levels`, `NightShift`, `Timecard`, `Relief`, `Director`, `Trace`, `Crossing`, `Flight`, `Handling`, `Holster`, `Lens`, `Replay`, `Retake`, `Vault`, `Meter`). |
-| `src/client/` | `Concourse`, `Returns` and `Clerk` stage the conversations. `Archive` draws the eight personnel files. `Office`, `Pavilion`, `Operations` and `Furnishings` build the rooms. `Daylight`, `District` and `Passage` handle light, the skyline and doorways. `Express` and `Skyline` animate the shuttle and lift. The client also handles meshes, first-person motion, `GateLight` targets, HUD, replay cameras and spatial audio. |
+| `src/client/` | `Concourse`, `Returns`, `Clerk` and `Gestures` stage the conversations. `Archive` draws the eight personnel files. `Office`, `Pavilion`, `Operations` and `Furnishings` build the rooms. `Daylight`, `District` and `Passage` handle light, the skyline and doorways. `Express` and `Skyline` animate the shuttle and lift. The client also handles meshes, first-person motion, `GateLight` targets, HUD, replay cameras and spatial audio. |
 | `src/server/` | `Session.server.luau` — characterless solo setup and coalesced, monotonic `DataStoreService` persistence. |
-| `tests/` | `42` deterministic Luau simulation suites (`5–240 Hz`), `23` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
+| `tests/` | `43` deterministic Luau simulation suites (`5–240 Hz`), `23` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
 | `tools/` | `check.py` reproducible SHA-256-pinned build/test harness, plus `sentinel.py` and `ornaments.py` offline Blender bakers. |
 
 ---
@@ -395,11 +402,11 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 
 1. **Pinned Toolchain Fetch:** Downloads and SHA-256-verifies **Luau `0.749`**, **Rojo `7.7.1`**, and **Lune `0.11.2`** (or uses local `LUAU_BIN_DIR`, `ROJO`, and `LUNE` environment overrides for offline builds).
 2. **Bytecode Compilation & Static Analysis:** Compiles all Luau sources and tests with `luau-compile` and runs `luau-analyze` across shared simulation modules and test suites.
-3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `42` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
-4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`74` scripts).
+3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `43` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
+4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`75` scripts).
 5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`23` client test files) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
 
-The story tests walk all 16 conversations at six tick rates, resume a partially played scene, check the copy machines and physical notices in the packaged place and verify that chapter codes cannot skip to the ending. They also check the positions of the controls and captions in portrait and landscape.
+The story tests cover all 16 visits and the last stop. `tests/dialogue.luau` plays all 52 optional lines at six update rates and checks manual advances, interruptions, replay and pauses. The packaged client tests cover the machines, notices, listener reactions, Ivo’s wave, the coat’s staff badge, menu resume and caption placement in portrait and landscape. The chapter tests verify that a code cannot skip to the ending.
 
 The architecture checks build 23 rooms, including both orientations of all eight Night Shift departments. They sample 39 openings at three heights, check the lighting after leaving each room, and run the train and clock forward, backward and through a freeze.
 
@@ -412,7 +419,7 @@ The paper tests cover 10,752 trajectories, including desk and floor landings. Th
 ### Targeted Test Commands
 
 ```sh
-# Full build, static analysis, 65 test files, and dist/Ante-Motum.rbxl packaging
+# Full build, static analysis, 66 test files, and dist/Ante-Motum.rbxl packaging
 python3 tools/check.py
 
 # Run the packaged-place Lune client integration suite standalone

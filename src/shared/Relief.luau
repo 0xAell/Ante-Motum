@@ -5,70 +5,195 @@ local Card = if script then require(script.Parent:WaitForChild("Timecard")) else
 local Relief = {}
 Relief.__index = Relief
 
--- These conversations have two positions in space. The second line
--- stays up until the player goes through the gate, however long that is.
+-- The two card lines are always on the direct route. Ringing the bell
+-- opens a short conversation across the glass, or over the staff line
+-- once the dispatch blind has closed. Staff numbers resolve to the roster.
 local visits = {
 	{
 		title="The last bus",
-		arrival={"See that coat on my chair? I left it there so they’d think I was still working.",
-			"Watch the red copy. It just clocked me in again."},
-		platform={"Got my coat. The driver says he picked me up an hour ago.",
-			"Keep my copy. I’ll ask him to hold the bus for the others."},
+		arrival={"If anyone asks, that coat on the chair is me. I’m catching the bus.",
+			"Oh, for pity’s sake. She’s clocked me back in."},
+		window={
+			{"copy", "Payroll rang. Your coat got the job."},
+			{"clerk", "Which job?"},
+			{"copy", "Yours. It was here on time."},
+		},
+		platform={"Got my coat. Driver swears he took me home an hour ago.",
+			"I’ve asked him to wait for eight. He’s counting very slowly."},
+		dispatch={
+			{2, "Mara, your coat’s taking up a seat."},
+			{"clerk", "It’s had a long day, Ivo."},
+			{2, "Fair enough. I’ll stand."},
+		},
 	},
 	{
 		title="One fare each",
-		arrival={"My sister bought us two tickets. The barrier took both of mine.",
-			"Same seat, same time. One for me and one for the man in red."},
-		platform={"That’s my sister across the tracks. She’s waving at the wrong train.",
-			"Give her the ticket with the coffee stain. She’ll know which one is mine."},
+		arrival={"My sister booked us seats 16A and 16B. I’m in 16A twice.",
+			"He’s even folded his ticket where I fold mine."},
+		window={
+			{"copy", "She waved at me."},
+			{"clerk", "She thought you were me."},
+			{"copy", "Ivo. She waved at both of us."},
+		},
+		platform={"My sister says to give her the ticket with the coffee stain.",
+			"That’s mine. She says I’ve been spilling things since 1986."},
+		dispatch={
+			{5, "Have you tried getting a refund?"},
+			{"clerk", "They want me to come in person."},
+			{5, "Just the one of you, I suppose."},
+		},
 	},
 	{
 		title="Seven candles",
-		arrival={"I promised my daughter I’d light the candles. She sent a drawing to my desk.",
-			"Turn it over. She drew me twice. The red one sleeps at the office."},
-		platform={"She made a wish. She wants both of us to come home.",
-			"Put the drawing between the sheets. There. A gap in the carbon."},
+		arrival={"My little girl turns seven today. She sent me a drawing.",
+			"She drew two mums. The red one sleeps at the office."},
+		window={
+			{"copy", "I did the icing."},
+			{"clerk", "I know. She saved you the bit with the big flower."},
+			{"copy", "She remembered?"},
+		},
+		platform={"She made a wish. She wants both of us home.",
+			"Slip her drawing under the carbon. See the gap? We can stop the copies."},
+		dispatch={
+			{4, "Rina, there’s a sun in the top corner. Is that important?"},
+			{"clerk", "Very. She did the rays with a fork."},
+			{4, "Right. I’ll cut round it."},
+		},
 	},
 	{
 		title="The empty flat",
-		arrival={"Every night someone turns my key before I get home.",
-			"That little brass one opens the cupboard under the punch clock."},
-		platform={"Found a cable in there. Runs all the way down to the old exchange.",
-			"Listen. Every time a door opens, a phone rings downstairs."},
+		arrival={"Someone gets into my flat every night at six. Fixes things.",
+			"Found his key. Fits the cupboard under the clock, too."},
+		window={
+			{"clerk", "You’ve been in my kitchen."},
+			{"copy", "Tap was dripping."},
+			{"clerk", "I’d put a mug under it."},
+			{"copy", "Full."},
+		},
+		platform={"One cable in the cupboard. Runs down to the old exchange.",
+			"Every time that lift opens, somebody’s phone rings."},
+		dispatch={
+			{5, "Tom. Open the lift."},
+			{"clerk", "Like that?"},
+			{5, "Yes. Now stop opening the lift."},
+		},
 	},
 	{
 		title="The exchange",
-		arrival={"The office keeps ringing my kitchen. I came down here to complain.",
-			"That’s my voice on the line. I’m volunteering for another night."},
-		platform={"I’ve put the kitchen through to every desk. Say something.",
-			"Someone answered from desk zero. She’s been listening all this time."},
+		arrival={"My kitchen phone’s rung eight times. I live alone.",
+			"That’s my voice. Apparently I’d love to work another night."},
+		window={
+			{"copy", "Can you hold?"},
+			{"clerk", "I’ve been on hold since Tuesday."},
+			{"copy", "Lovely. I’ll put you back through."},
+		},
+		platform={"I’ve patched my kitchen through to every desk. Go on. Say something.",
+			"Desk zero picked up. I could hear her breathing."},
+		dispatch={
+			{"clerk", "Who’s eating crisps on an open line?"},
+			{7, "Sorry, Emi."},
+			{"clerk", "Lev, I can hear you folding the bag."},
+		},
 	},
 	{
 		title="The second showing",
-		arrival={"They rent our cinema after midnight. I found a reel under my seat.",
-			"It’s the lobby. They film us signing in, then run it backwards at six."},
-		platform={"Pause there. See the woman holding the lift? Only her watch moves forward.",
-			"Her badge says Ada Pike. I saved her a seat on the aisle."},
+		arrival={"They rent our cinema after midnight. Found a reel under my seat.",
+			"It’s us signing in. At six they run the film backwards."},
+		window={
+			{"copy", "The lighting’s awful."},
+			{"clerk", "It’s a security camera."},
+			{"copy", "You can still light a corridor."},
+		},
+		platform={"There. The woman holding the lift. Only her watch runs forwards.",
+			"Ada Pike. I’ve saved her the aisle seat so she can leave when she likes."},
+		dispatch={
+			{2, "Nia, can you run that bit again?"},
+			{"clerk", "You’ve seen the ending."},
+			{2, "I think my sister’s in the crowd."},
+		},
 	},
 	{
 		title="Stoppage time",
-		arrival={"I’ve heard the same minute of this match every evening since March.",
-			"The crowd keeps singing after the whistle. Somebody left a microphone on."},
-		platform={"I can hear Ada counting us out. Six names, then she stops.",
-			"Give her mine. And tell her there’s room for one more on the bus."},
+		arrival={"One minute left in the cup final. Been one minute left since March.",
+			"Listen past the crowd. Somebody’s reading out our names."},
+		window={
+			{"clerk", "Are those my lucky socks?"},
+			{"copy", "Same pair you’ve got on."},
+			{"clerk", "We’re two down. Take one off."},
+		},
+		platform={"That’s Ada counting us out. Six names. Then she stops.",
+			"Give her mine. Tell her there’s room for one more on the bus."},
+		dispatch={
+			{1, "Lev, it’s me. I know the final score."},
+			{"clerk", "Don’t you dare."},
+			{"clerk", "Was it a good goal?"},
+		},
 	},
 	{
 		title="Your relief",
-		arrival={"I’m Ada. They hired me to wait here until the next clerk arrived.",
-			"Look at the bottom line. They’ve already written your name there."},
-		platform={"If you sign that slip, I get to go home. You get my chair.",
+		arrival={"I’m Ada. They said my relief was on the way. I was nineteen.",
+			"Look at the bottom line. They’ve put your name there."},
+		window={
+			{"copy", "Would you like me to wait with you?"},
+			{"clerk", "You’ve been doing that for years."},
+			{"copy", "I know. I’m asking this time."},
+		},
+		platform={"If you sign that slip, I go home. You get my chair.",
 			"You left it blank. Quick, put it through before they print another."},
+		dispatch={
+			{6, "Ada? The house lights are still on."},
+			{"clerk", "How much have I missed?"},
+			{6, "Just the adverts. Take your time."},
+		},
 	},
 }
 local ending = {
 	"Listen. That’s the first time I’ve heard the clock strike one minute past six.",
 	"Leave the light on. Someone coming in tomorrow ought to see an empty chair.",
 }
+local lastCall = {
+	{2, "Mara. Your coat’s still taking up a seat."},
+	{1, "I know."},
+	{1, "I’m keeping it for you."},
+}
+
+-- Speech, gaze and the switchboard lamps use one clock. Keep the exact
+-- cue boundary so a slow frame never adds time between two short replies.
+local function present(self,turn,at)
+	self.turn=turn
+	self.cueAt=at
+	self.cue+=1
+	local part=self.exchange[turn]
+	local role=if part then part[1] elseif self.final then "wire" else "clerk"
+	self.voice=if type(role)=="number" then "wire" else role
+	self.speaker=if type(role)=="number" then Card.file(role).name
+		elseif role=="copy" then "COPY "..self.file.desk else self.file.name
+	self.caption=if part then part[2] else self.lines[self.page]
+	-- The coat's promotion survives Back, another call and a menu resume.
+	if self.id==1 and self.kind=="arrival" and turn==3 and not self.hiredAt then
+		self.hiredAt=at
+	end
+	local length=utf8.len(self.caption) or #self.caption
+	self.talkFor=math.clamp(.28+length*.049,.66,3.6)
+	self.nextAt=if part then at+math.max(1.83,.88+length*.061)
+		+(if turn==#self.exchange then 1.62 else 0) else nil
+	self.bell=if self.page==1 then nil elseif not part then "BELL"
+		elseif turn==#self.exchange then "BACK" else "NEXT"
+end
+
+local function advanceCall(self,at)
+	if self.turn==0 then
+		self.bellAt=at
+		self.calls+=1
+	end
+	if self.turn==#self.exchange then
+		-- Restore the original clue without making the clerk say it again.
+		present(self,0,at)
+		self.talkFor=0
+	else
+		present(self,self.turn+1,at)
+	end
+end
 
 function Relief.stop(number:number,clears:number)
 	local index=math.ceil(number/Card.length)
@@ -95,11 +220,15 @@ function Relief.enter(shift)
 		id=id, file=file, kind=kind, final=final, platform=kind=="platform",
 		title=if final then "One minute past" else visit.title,
 		lines=if final then ending else visit[kind],
+		exchange=if final then lastCall elseif kind=="arrival" then visit.window else visit.dispatch,
+		response=if kind=="arrival" then .942 else .57,
+		page=1, cue=0, calls=0,
 		task=if final then "OPEN" elseif id==8 and kind=="platform" then "VOID"
 			elseif kind=="arrival" then "PUNCH" else "SEND",
 		time=0, x=0, z=14.4, yaw=0, pitch=-.035, stride=0, speed=0,
 		vx=0, vz=0, read=false, elapsed=0, signal=0,
 	},Relief)
+	present(self,0,0)
 	shift.concourse=self
 	return self
 end
@@ -116,7 +245,16 @@ end
 function Relief:step(dt,x,z,dx,dy,actions)
 	if dt<=0 then return false end
 	self.time+=dt
-	if self.read then self.elapsed+=dt end
+	-- A Next press exactly as a caption changes must not swallow a line.
+	local previous=self.cue
+	if self.read then
+		self.elapsed+=dt
+		if self.page==1 and self.elapsed>=self.response then
+			self.page=2
+			present(self,0,self.time-(self.elapsed-self.response))
+		end
+	end
+	while self.nextAt and self.time>=self.nextAt do advanceCall(self,self.nextAt) end
 	self.yaw=(self.yaw+dx+math.pi)%(2*math.pi)-math.pi
 	self.pitch=math.clamp(self.pitch-dy,-1.26,1.26)
 	for _,a in actions do
@@ -124,6 +262,9 @@ function Relief:step(dt,x,z,dx,dy,actions)
 		if a=="start" or a=="primary" or a=="grab" or a=="load" then
 			return self:confirm()
 		end
+	end
+	if self.bell and self.cue==previous and table.find(actions,"bell") then
+		advanceCall(self,self.time)
 	end
 	local c,s=math.cos(self.yaw),math.sin(self.yaw)
 	local dxWorld,dzWorld=(x*c-z*s)*7.4,(x*s+z*c)*7.4

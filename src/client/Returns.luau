@@ -231,6 +231,47 @@ local function dispatch(add,letter,stop,f)
 	add("Pin",paper*C(0,1.204,.091),.161,.145,.104,butter)
 end
 
+-- A portrait of the new employee. When Payroll gets to the end of the
+-- sentence the badge drops from a clip at the collar, then swings to rest.
+local function staffPass(add,letter,coat,stop)
+	local frame=coat*C(-.132,.213,.489)
+	add("Badge clip",frame,.241,.138,.185,rubber)
+	local pieces={}
+	local function piece(name,at,w,h,d,color)
+		local p=add(name,frame*at,w,h,d,color)
+		p.Transparency=1
+		p.CastShadow=false
+		table.insert(pieces,{p,at})
+		return p
+	end
+	piece("Coat pass",C(0,-.47,0),1.134,.918,.075,night)
+	local name=letter(piece("New hire",C(0,-.261,.052),1.004,.31,.042,night),"STAFF",porcelain)
+	name.Visible=false
+	piece("Photo",C(-.265,-.624,.049),.421,.399,.041,porcelain)
+	piece("Portrait",C(-.265,-.641,.082),.184,.285,.024,butter)
+	for s=-1,1,2 do
+		piece("Portrait sleeve",C(-.265+s*.116,-.617,.081)*A(0,0,.19*s),.052,.23,.024,butter)
+	end
+	for i=1,3 do
+		piece("Print",C(.237,-.389-i*.109,.059),if i==1 then .447 else .34,.043,.026,porcelain)
+	end
+	local final=false
+	return function()
+		if final or not stop.hiredAt then return end
+		local t=stop.time-stop.hiredAt-.326
+		if t<0 then return end
+		local roll=.058+.227*math.sin(13*t)*math.exp(-4*t)
+		local swing=-1.46*math.cos(10*t)^2*math.exp(-6*t)
+		local pose=frame*A(swing,0,roll)
+		for _,q in pieces do
+			q[1].CFrame=pose*q[2]
+			q[1].Transparency=0
+		end
+		name.Visible=true
+		final=t>2
+	end
+end
+
 local function kiosk(add,letter,stop,sign,tone)
 	local copy=sign==1
 	local f=C(sign*7.41,0,-6.85)
@@ -271,12 +312,14 @@ local function kiosk(add,letter,stop,sign,tone)
 	add("Hanging cord",C(sign*7.452,7.03,-8.72),.04,1.62,.038,rubber)
 	local working=not stop.final and (not copy or not stop.platform or stop.id~=8)
 	local person=if working then Clerk.new(add,C(sign*6.274,0,-8.05),stop.id,copy) else nil
+	local badge
 	local desk=C(sign*8.587,.842,-7.092)*A(0,if copy then -.037 else .037,0)
 	if not copy and not stop.final then
-		local seat=C(if stop.platform then -10.52 else -8.582,1.153,-8.292)*A(0,-.271,0)
+		local seat=C(if stop.platform then -10.52 else -8.994,1.153,-8.292)*A(0,.318,0)
 		if stop.file.prop=="coat" then Furniture.chair(add,seat) end
 		if not (stop.platform and stop.file.prop=="coat") then
-			Furniture.personal(add,desk*C(-1.979,0,-.041),seat,stop.file.prop)
+			local coat=Furniture.personal(add,desk*C(-1.979,0,-.041),seat,stop.file.prop)
+			if coat then badge=staffPass(add,letter,coat,stop) end
 		end
 	end
 	local pressAt=C(sign*5.713,2.957,-6.995)
@@ -296,6 +339,7 @@ local function kiosk(add,letter,stop,sign,tone)
 	local last
 	return function()
 		if person then person(stop) end
+		if badge then badge() end
 		machine()
 		local time=stop.elapsed-(if copy then .28 else 0)
 		local down=ease((time-.26)/.12)-ease((time-.432)/.199)
@@ -338,10 +382,10 @@ local function lift(add,letter,stop,tone)
 			{add("Return stripe",g*C(0,.211,.134),2.776,.357,.067,tone),g*C(0,.211,.134)},
 			{add("Sight glass",g*C(.672*side,.918,.128),.566,1.966,.074,night),g*C(.672*side,.918,.128)},
 			{add("Footplate",g*C(0,-3.338,.138),2.775,.482,.057,steel),g*C(0,-3.338,.138)},
-		} do table.insert(doors,{pair[1],pair[2],side}) end
+		} do table.insert(doors,{pair[1],pair[2],side,pair[1].Size}) end
 	end
 	add("Counterweight",core*C(0,7.488,0),5.777,.792,.581,night)
-	local signal=letter(add("Waiting",core*C(0,7.393,.315),4.996,.619,.03,night),"WAIT",butter)
+	local signal=letter(add("Waiting",core*C(-.465,7.393,.315),4.103,.619,.03,night),"WAIT",butter)
 	letter(add("Clock",core*C(0,4.334,-5.518),4.466,1.737,.094,night),if stop.final then "18:01" else "17:59",mint)
 	letter(add("Desk",core*C(0,2.931,-5.511),4.371,.629,.087,night),if stop.final then "SERVICE ENDS" else "DESK "..stop.file.desk,porcelain)
 	-- The same eight windows stay visible from both sides of the case.
@@ -355,11 +399,77 @@ local function lift(add,letter,stop,tone)
 		lights[i]=add("Attendance lamp",ticket*C(0,-.585,0),2.24,.164,.101,lamp,if left or i==stop.id then neon else nil)
 		letter(add("Desk number",ticket*C(0,.225,0),2.163,.817,.133,rubber),Card.file(i).desk,lamp)
 	end
+	local previous
 	return function()
 		local u=ease((stop.elapsed-.102)/.534)
-		for _,q in doors do q[1].CFrame=q[2]*C(q[3]*2.842*u,0,0) end
+		if previous~=u then
+			-- Crop the panels at the pocket behind each jamb. Moving a
+			-- whole door sideways here cuts straight through the clerk.
+			for _,q in doors do
+				local p,frame,side,size=table.unpack(q)
+				local edge=side*frame.X-size.X*.5+2.842*u
+				local width=math.clamp(3.02-edge,.01,size.X)
+				p.Size=V(width,size.Y,size.Z)
+				p.CFrame=C(side*math.min(3.025,edge+width*.5),frame.Y,frame.Z)
+				p.Transparency=if edge>=2.8 then 1 else 0
+			end
+			previous=u
+		end
 		signal.Text=if stop.read then (if stop.final then "LAST TRAIN" else "ENTER") else stop.task
 		if stop.read then lights[stop.id].Color=mint end
+	end
+end
+
+-- A real striker and three separate indicator lights identify the
+-- speaker even when the game is muted. The receiver over the lift is
+-- still staffed after both booths close.
+local function service(add,stop)
+	local brass=rgb(244,159,37)
+	local base=C(-7.301,2.904,-6.486)
+	local function disc(name,y,h,d,tone)
+		local p=add(name,base*C(0,y,0)*A(0,0,pi/2),h,d,d,tone)
+		p.Shape=Enum.PartType.Cylinder
+		return p
+	end
+	disc("Bell base",.055,.108,.778,night)
+	disc("Brass rim",.123,.063,.686,brass)
+	add("Service bell",base*C(0,.158,0),.654,.489,.654,butter).Shape=Enum.PartType.Ball
+	disc("Bell shaft",.428,.139,.08,steel)
+	local key=disc("Bell button",.512,.089,.234,brass)
+	local button=key.CFrame
+	local panel=C(-7.301,2.418,-6.134)
+	add("Call panel",panel,.828,.354,.102,rubber)
+	local ready=add("Bell ready",panel*C(0,0,.061),.605,.149,.037,slate,neon)
+	local lamps={}
+	for sign=-1,1,2 do
+		local f=C(sign*6.092,2.422,-6.105)
+		add("Desk microphone",f,1.387,.387,.141,night)
+		for i=-1,1 do add("Microphone slot",f*C(sign*.202,i*.078,.081),.741,.034,.043,rubber) end
+		local name=if sign<0 then "clerk" else "copy"
+		lamps[name]=add("Desk lamp",f*C(-sign*.414,0,.08),.263,.195,.035,slate,neon)
+	end
+	local horn=C(2.164,7.418,-7.076)
+	add("Staff line",horn,1.073,.596,.144,rubber)
+	for i=-1,1 do add("Speaker slot",horn*C(.166,i*.127,.08),.693,.047,.032,steel) end
+	lamps.wire=add("Line lamp",horn*C(-.372,0,.083),.223,.31,.036,slate,neon)
+	local signal={clerk=mint,copy=rgb(255,123,98),wire=butter}
+	local lit,prior
+	return function()
+		local age=stop.time-stop.cueAt
+		local active=if age<stop.talkFor then stop.voice else nil
+		if active~=lit then
+			if lit then lamps[lit].Color=slate end
+			if active then lamps[active].Color=signal[active] end
+			lit=active
+		end
+		local off=not stop.bell or stop.turn~=0
+		if prior~=off then ready.Color=if off then slate else butter end
+		prior=off
+		if stop.bellAt then
+			local t=stop.time-stop.bellAt
+			local press=ease(t/.062)-ease((t-.086)/.121)
+			key.CFrame=button*C(-press*.097,0,0)
+		end
 	end
 end
 
@@ -370,12 +480,14 @@ function Returns.build(add,letter,stop)
 	local left=kiosk(add,letter,stop,-1,tone)
 	local right=kiosk(add,letter,stop,1,tone)
 	local open=lift(add,letter,stop,tone)
+	local call=service(add,stop)
 	return function()
 		if last==stop.time then return end
 		last=stop.time
 		left()
 		right()
 		open()
+		call()
 		outside(stop.time,0)
 	end
 end

@@ -258,6 +258,14 @@ function Controls:configure(volley,visiting)
 	self.layout.throw.Text = if volley then "BANK" else "THROW"
 end
 
+-- The bell shares the upper right thumb position with the bank button.
+-- configure restores its regular label and visibility on leaving the desk.
+function Controls:deskBell(label)
+	local button=self.layout.throw
+	button.Visible=label~=nil
+	if label then button.Text=label end
+end
+
 function Controls:sample(dt, active, volley, visiting)
 	self:setActive(active)
 	self:configure(volley,visiting)

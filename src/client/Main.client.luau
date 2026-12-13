@@ -34,6 +34,7 @@ local function enqueue(action)
 		if run.mode=="play" and run.level.volley and not vault.open then view.inspectRequested=true end
 		return
 	end
+	if action=="throw" and run.mode=="concourse" then action="bell" end
 	table.insert(actions, action)
 end
 local controls = Controls.new(gui, enqueue)
@@ -80,6 +81,7 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 		view = if atDesk then Concourse.new(run.shift.concourse, gui) else Presentation.new(run.level, gui, enqueue)
 	end
 	if atDesk then
+		controls:deskBell(run.shift.concourse.bell)
 		view:renderDesk(camera,controls.device,focused)
 		return
 	end
