@@ -95,18 +95,30 @@ local registers = {
 	{1.38, .86, 2.07, .17},
 }
 
-function Audio:release(position, frame, bank, focused)
+function Audio:release(position, frame, bank, focused, id)
 	local r = registers[frame or 0]
+	-- Vary the texture slightly without advancing the simulation RNG. A
+	-- replay of the same shot always gets the same tuning and return tick.
+	local pitch = 1 + (((id or 0)*13)%11-5)*.006
 	local tail = if bank then 1.78 else r[3]
-	self:note("crack", position, if bank then 1.43 else r[1], .47, r[4], -.28)
-	self:note("knock", position, r[2], if focused then .3 else .24, r[4] * .86, -.32)
-	self:note("ring", position, tail, .145, r[4] * 1.2, -.28, .012)
+	self:note("crack", position, (if bank then 1.43 else r[1])*pitch, .51, r[4], -.28)
+	self:note("knock", position, r[2]*pitch, if focused then .37 else .3, r[4] * .94, -.32)
+	self:note("ring", position, tail*pitch, .123, r[4] * 1.2, -.28, .012)
+	self:note("glass", position, 1.8+r[2], if focused then .115 else .085, .054, -.72, r[4]*.49)
 	self:note("air", position, 2.57, if frame == 1 then .064 else .098, r[4] * 1.46, -1.24, .029)
 	if frame == 2 or frame == 4 then
 		self:note("grit", position, 1.38, .176, .076, -.46, .055)
 	elseif frame == 3 then
 		self:note("tone", position, tail * .75, .17, .12, .14, .032)
 	end
+end
+
+function Audio:cycle(position, duration)
+	-- The second accent coincides with the dial returning to its seat.
+	self:note("grit",position,1.97,.24,.13,-.81,duration*.13)
+	self:note("tone",position,.69,.28,duration*.48,1.01,duration*.19)
+	self:note("knock",position,1.35,.33,.105,-.48,duration*.78)
+	self:note("glass",position,3.18,.22,.11,-.50,duration*.83)
 end
 
 function Audio:award(position, grade, bonus)

@@ -211,7 +211,17 @@ end
 
 local function sights(self, gui)
 	self.sight = box(gui, "Sight", ink, UDim2.fromScale(0.5, 0.5), at(0, 0), 1)
-	mark(self.sight, "Edge", stock, 0, 0, 7, 7, 45)
+	if self.level.volley then
+		self.orbit=box(self.sight,"Focus ring",ink,at(0,0),at(0,0),1)
+		self.arcs={}
+		for i=1,24 do
+			local a=(i-.5)*math.pi/12
+			local edge=mark(self.orbit,"Arc edge",ink,0,0,1,1,math.deg(a)+90)
+			local line=mark(self.orbit,"Arc",stock,0,0,1,1,math.deg(a)+90)
+			self.arcs[i]={x=math.cos(a),y=math.sin(a),edge=edge,line=line}
+		end
+	end
+	self.reticle=mark(self.sight, "Edge", stock, 0, 0, 7, 7, 45)
 	self.point = mark(self.sight, "Dot", ink, 0, 0, 4, 4, 45)
 	self.hit = box(self.sight, "Contact", ink, at(0, 0), at(0, 0), 1)
 	self.ticks, self.contacts = {}, {}
@@ -642,6 +652,34 @@ local function tutorial(run, device, count)
 	return run.level.prompt .. "\n" .. keys
 end
 
+local function focusRing(self,sim,size)
+	local zoom=sim.zoom or 0
+	local ready=zoom>.74 and not sim.marks
+	self.orbit.Visible = not ready and not sim.marks
+	local bright = if sim.overprint and sim.weapon=="pulse" then mint elseif sim.weapon=="bank" then amber else stock
+	if ready then
+		self.reticle.BackgroundColor3=ink
+		self.point.BackgroundColor3=if sim.overprint and sim.weapon=="pulse" then mint else Color3.fromRGB(255,218,96)
+	else
+		self.reticle.BackgroundColor3=stock
+	end
+	if not self.orbit.Visible then return end
+	local radius=math.floor(math.clamp(size.Y*.029,12,30)*(1-.77*zoom)
+		+ math.min(8,sim.recovery*39)+3*sim.speed/15+.5)
+	if self.orbitSize==radius and self.orbitColor==bright then return end
+	self.orbitSize,self.orbitColor=radius,bright
+	local length=math.ceil(radius*.27)
+	for i,pair in self.arcs do
+		local pos=at(pair.x*radius,pair.y*radius)
+		local gap = if i%6==1 or i%6==0 then 1 else .46
+		pair.line.Position,pair.edge.Position=pos,pos
+		pair.line.Size,pair.edge.Size=at(length,1),at(length,3)
+		pair.line.BackgroundColor3=bright
+		pair.line.BackgroundTransparency=gap
+		pair.edge.BackgroundTransparency=.64+.36*gap
+	end
+end
+
 function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events)
 	local size = camera.ViewportSize
 	local active, touch = run.mode == "play", device == "touch"
@@ -729,10 +767,11 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 	local sx, sy, radius = approach(self, sim, camera, counter, shots)
 	self.point.BackgroundColor3 = if sim.marks then amber elseif counter then cyan elseif strike then vermilion else ink
+	if self.orbit then focusRing(self,sim,size) end
 	for i, tick in self.ticks do
 		local a = (i - 1) * math.pi / 2
 		local distance = 8 + math.min(14, sim.recovery * 40)
-		tick.Visible = sim.recovery > 0.005 or counter ~= nil or count > 0
+		tick.Visible = (not self.orbit and sim.recovery > 0.005) or counter ~= nil or count > 0
 		tick.BackgroundColor3 = if counter then cyan elseif count > 1 then Color3.fromRGB(0, 91, 86) else ink
 		tick.Position = at(math.cos(a) * distance, math.sin(a) * distance)
 	end

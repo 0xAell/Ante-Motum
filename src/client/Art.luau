@@ -1,6 +1,8 @@
 -- Geometry and the retargeted Sentinel shells are bundled with the place.
 local Gait = require(script.Parent:WaitForChild("Gait"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
+local Shell = require(script.Parent:WaitForChild("EmitterShell"))
+local Viewmodel = require(script.Parent:WaitForChild("Viewmodel"))
 local World = game:GetService("Workspace")
 
 local Art = {}
@@ -492,76 +494,33 @@ function Art.enemy(parent, kind)
 	return actor
 end
 
-function Art.hands(parent)
-	local root, bone, add, place, commit = puppet(parent, "First person", false)
-	local weapon, fan = bone(), bone()
-	local muzzle, prismTip = firearm(add, weapon), prism(add, fan)
-	-- Two floating leaves frame the light. The leaves ease apart on a
-	-- release and rotate into an open diamond in Bank mode.
-	local core, leaves, lamps = bone(), {}, {}
-	local wings = {}
-	local function light(group, name, size, cf)
-		local strip = add(group, name, size, cf, chalk)
-		strip.Material = Enum.Material.Neon
-		table.insert(lamps, strip)
-		return strip
+function Art.hands(parent, frame)
+	local root,bone,add,place,commit,bind = puppet(parent,"First person",false)
+	local emitter,weapon,fan,muzzle,prismTip
+	if frame~=nil then
+		emitter=Viewmodel.new(frame,bone,add,bind,place)
+	else
+		weapon,fan=bone(),bone()
+		muzzle,prismTip=firearm(add,weapon),prism(add,fan)
 	end
-	add(core, "Cradle", V(0.24, 0.27, 0.35), C(0, 0.105, -0.07), ink)
-	add(core, "Floating spine", V(0.173, 0.173, 0.79), C(0, 0.23, -0.31) * A(0, 0, math.pi / 4), black)
-	local tip = light(core, "Pulse core", V(0.142, 0.142, 0.38), C(0, 0.23, -0.72) * A(0, 0, math.pi / 4))
-	light(core, "Aperture", V(0.108, 0.108, 0.032), C(0, 0.23, 0.091) * A(0, 0, math.pi / 4))
-	for _, side in {-1, 1} do
-		local leaf = bone()
-		leaves[side] = leaf
-		-- A second, bright pair of vanes unfolds around the floating
-		-- center while the next Pulse is charged.
-		local wing = bone()
-		wings[side] = wing
-		add(wing, "Foil", V(0.046, 0.108, 0.61), C(), chalk, "WedgePart")
-		add(wing, "Spine", V(0.052, 0.027, 0.72), C(0, -0.049, -0.051), black)
-		light(wing, "Overprint", V(0.023, 0.033, 0.71), C(-side*0.028, -0.032, -0.055))
-		add(leaf, "Outer leaf", V(0.087, 0.237, 0.79), C(), ink)
-		add(leaf, "Shoulder", V(0.088, 0.092, 0.72), C(0, 0.128, -0.035), steel, "WedgePart")
-		add(leaf, "Facet", V(0.085, 0.225, 0.228), C(0, -0.005, -0.5) * A(math.pi, 0, 0), steel, "WedgePart")
-		for j=0,2 do
-			local vent = C(-side*.045,-.028,.063 - .111*j) * A(-.36,0,0)
-			add(leaf,"Inlet",V(.012,.093,.046),vent,black)
-			add(leaf,"Foil edge",V(.014,.093,.009),vent*C(0,0,-.023),steel)
-		end
-		add(leaf,"Runner",V(.018,.024,.686),C(-side*.043,-.094,-.021),steel)
-		add(leaf,"Top lip",V(.091,.012,.35),C(0,.146,.165)*A(.12,0,0),concrete)
-		light(leaf, "Light seam", V(0.024, 0.03, 0.65), C(-0.044 * side, 0.081, -0.05))
-		for i = 1, 3 do
-			light(leaf, "Pulse bars", V(0.068, 0.018, 0.012), C(0, i * 0.05 - 0.10, 0.397))
-		end
-	end
-	-- Leave the center completely open. The two shoes ride on the
-	-- cradle, the paired sight rails hinge into place during focus.
-	local sights, shrouds, shuttle = {}, {}, bone()
-	add(shuttle, "Flywheel", V(.16,.16,.13), C() * A(0,0,math.pi/4), ink)
-	light(shuttle, "Charge index", V(.113,.113,.02), C(0,0,.067) * A(0,0,math.pi/4))
-	add(shuttle, "Hollow", V(.066,.066,.02), C(0,0,.073) * A(0,0,math.pi/4), black)
-	for _, side in {-1, 1} do
-		local sight, shroud = bone(), bone()
-		sights[side], shrouds[side] = sight, shroud
-		add(sight, "Optic pillar", V(.031,.207,.069), C(0,-.052,0), black)
-		add(sight, "Optic arch", V(.029,.097,.069), C(-side*.032,.082,0)*A(0,0,side*.75), black)
-		add(sight, "Brow", V(.065,.022,.072), C(-side*.089,.115,0), steel)
-		light(sight, "Sightline", V(.024,.009,.013), C(-side*.019,0,.037))
-		light(sight, "Pin", V(.012,.065,.012), C(-side*.031,.078,.035) * A(0,0,side*.75))
-		add(shroud, "Ceramic shoe", V(.079,.099,.54), C(), plaster, "WedgePart")
-		add(shroud, "Split sole", V(.082,.035,.53), C(0,-.056,0), black)
-		light(shroud, "Signature", V(.06,.023,.031), C(0,-.037,.265))
-		for j = 1, 3 do
-			add(shroud, "Vent", V(.01,.039,.025), C(.043 * side,-.027,.208 - j * .066) * A(-.36,0,0), steel)
-		end
-	end
-	local currentMuzzle = muzzle
-	local arms = {}
+	local currentMuzzle=muzzle
+	local arms, bands = {}, {}
 	local glove = rgb(48, 55, 64)
 	for _, side in ipairs({ -1, 1 }) do
 		local forearm, palm = bone(), bone()
-		limb(add, forearm, "Sleeve", 1.05, 0.33, 0.192, 0.235, plaster, concrete)
+		local length = if emitter then 1.82 else 1.05
+		limb(add, forearm, "Sleeve", length, .33, .192, .235, if emitter then glove else plaster, if emitter then ink else concrete)
+		if emitter then
+			for j=1,3 do
+				local w=.229+.025*j
+				local f=C(0,-.845+j*.145,0)*A(-.12,0,0)
+				local guard=add(forearm,"Porcelain",V(.137,w,w*1.09),f*A(0,0,math.pi/2),if j==2 then steel else plaster)
+				guard.Shape=Enum.PartType.Cylinder
+				local seam=add(forearm,"Ring",V(.021,w+.009,w*1.09+.009),f*C(0,-.062,0)*A(0,0,math.pi/2),if j==2 then Shell.style(frame).trim else black)
+				seam.Shape=Enum.PartType.Cylinder
+				table.insert(bands,{seam,seam.Color})
+			end
+		end
 		add(palm, "Cuff", V(0.213, 0.181, 0.147), C(0, -0.015, 0.17) * A(0.15, 0, 0), ink)
 		add(palm, "Ribbon", V(0.215, 0.187, 0.023), C(0, -0.021, 0.21) * A(0.15, 0, 0), red)
 		add(palm, "Palm", V(0.24, 0.194, 0.267), C(), glove)
@@ -578,87 +537,65 @@ function Art.hands(parent)
 			C(-side * 0.115, -0.009, -0.05) * A(-0.35, side * 0.27, 0), black)
 		arms[side] = { forearm, palm }
 	end
-	local rig = { model = root }
-	function rig:pose(cameraCFrame, equipped, kick, punch, grab, time, offHand, width, lift, empty, primed, focus, item, reload)
+	local rig = {model=root,frame=frame,template=emitter and emitter.shell}
+	function rig:pose(cameraCFrame,equipped,kick,punch,grab,time,offHand,width,lift,ammo,primed,focus,reload,roll)
 		kick = math.clamp(kick or 0, 0, 1)
 		punch = math.clamp(punch or 0, 0, 1)
 		grab = math.clamp(grab or 0, 0, 1)
 		local t = time or 0
 		local armed = equipped ~= "fists"
-		local drift = V(0.006 * math.sin(t * 1.25), 0.008 * math.cos(t * 1.46), 0)
-		focus = focus or 0
-		local liftCell = math.sin(math.pi * (reload or 0))^2
-		local frame = if item then item.frame else 0
+		local drift = V(.006*math.sin(t*1.25),.008*math.cos(t*1.46),0)
 		local camera = cameraCFrame * C(drift * (1-focus))
-		local hold = V(.49 * width,-.61 + kick*.12,-.90 + kick*.17):Lerp(
-			V(0, -.56 + kick * .015, -1.05 + kick * .095), focus) + V(.075, .063, -.104) * liftCell
-		local pitch = (.015 + kick*.36) * (1-focus) + .053 * kick * focus
-		local held = camera * C(hold) * A(pitch + .17 * liftCell,.125 * width * (1-focus),-.045*(1-focus) + .59 * liftCell)
-		for _, side in ipairs({ -1, 1 }) do
-			local wrist
-			if side == 1 and armed then
-				wrist = hold + V(.02, .01, -.01)
-			else
-				local lead = if offHand then -1 else 1
-				local extension = if lead == side then punch else 0
-				local rest = if armed then V(-0.42, -0.86, -0.7) else V(side * 0.495, -0.51 + 0.022 * side, -0.89 + side * 0.038)
-				if side < 0 then
-					-- Raise the free hand for balance, leaving the center open.
-					rest = rest:Lerp(V(-0.59, -0.32, -1.02), lift or 0)
+		local hold = V(.49*width,-.61+kick*.12,-.90+kick*.17)
+		local pitch = .015+kick*.36
+		local held,left,right
+		if emitter then
+			held,left,right=emitter:pose(camera,equipped,focus,width,kick,roll,grab,reload,ammo,primed)
+			local full = primed and equipped=="pulse"
+			if full~=self.full then
+				for _,band in bands do
+					band[1].Material = if full then Enum.Material.Neon else Enum.Material.SmoothPlastic
+					band[1].Color = if full then rgb(101,255,207) else band[2]
 				end
-				wrist = rest:Lerp(V(side * 0.105, -0.095, -1.58), extension)
-				if side < 0 then wrist = wrist:Lerp(V(-0.13, -0.27, -1.42), grab) end
+				self.full=full
 			end
-			if side < 0 or not armed then wrist = V(wrist.X * width, wrist.Y, wrist.Z) end
-			if side < 0 and armed and item then
-				wrist = wrist:Lerp(hold + V(-.127, .05, -.33), focus)
-				wrist = wrist:Lerp(hold + V(-.33,.235,.067), liftCell)
+			currentMuzzle=emitter.tip
+		else
+			held=camera*C(hold)*A(pitch,.125*width,-.045)
+			local hidden=C(0,-25,0)
+			place(weapon,if equipped=="pistol" then held else hidden)
+			place(fan,if equipped=="prism" then held else hidden)
+			currentMuzzle=if equipped=="prism" then prismTip else muzzle
+		end
+		for _,side in {-1,1} do
+			local hand
+			if emitter then
+				hand=if side<0 then left else right
+			else
+				local wrist
+				if side==1 and armed then
+					wrist=hold+V(.02,.01,-.01)
+				else
+					local lead=if offHand then -1 else 1
+					local extension=if lead==side then punch else 0
+					local rest=if armed then V(-.42,-.86,-.7) else V(side*.495,-.51+.022*side,-.89+side*.038)
+					if side<0 then rest=rest:Lerp(V(-.59,-.32,-1.02),lift or 0) end
+					wrist=rest:Lerp(V(side*.105,-.095,-1.58),extension)
+					if side<0 then wrist=wrist:Lerp(V(-.13,-.27,-1.42),grab) end
+					wrist=V(wrist.X*width,wrist.Y,wrist.Z)
+				end
+				hand=camera*C(wrist)*A((if armed then -.10 else .32)+(if side==1 then pitch else 0),
+					side*(if armed then .14 else .38),side*(if armed then -.12 else -.68))
 			end
-			local elbow = V(side * 0.67 * width, -1.01 + (side == 1 and kick * 0.05 or 0), -0.15)
-			local hand = camera * C(wrist) * A((if armed then -0.10 else 0.32) + (if side == 1 then pitch else 0),
-				side * (if armed then 0.14 else 0.38), side * (if armed then -0.12 else -0.68))
+			local elbow = if emitter and side<0 then V(-.395*width,-1.14,-.57)
+				else V(side*.67*width,-1.01+(if side==1 then kick*.05 else 0),-.15)
 			local arm = arms[side]
 			-- Forearms meet the cuff even at the end of a full extension.
 			local cuff = camera:PointToObjectSpace(hand:PointToWorldSpace(V(0, -0.016, 0.14)))
-			local base = cuff + (elbow - cuff).Unit * 1.02
+			local base = cuff + (elbow - cuff).Unit * (if emitter then 1.79 else 1.02)
 			place(arm[1], camera * segment(base, cuff))
 			place(arm[2], hand)
 		end
-		local hidden = C(0, -25, 0)
-		place(weapon, if equipped == "pistol" then held else hidden)
-		place(fan, if equipped == "prism" then held else hidden)
-		local isBank = equipped == "bank"
-		local live = isBank or equipped == "pulse"
-		local charged = primed and equipped == "pulse"
-		local color = if empty then steel elseif charged then rgb(91, 255, 209)
-			elseif isBank then rgb(255, 166, 32) elseif frame == 1 then rgb(75,248,202)
-			elseif frame == 2 then rgb(255,202,94) elseif frame == 3 then rgb(194,159,255)
-			elseif frame == 4 then rgb(255,124,70) else rgb(70, 219, 251)
-		if (live or item) and self.tint ~= color then
-			self.tint = color
-			for _, strip in lamps do strip.Color = color end
-		end
-		place(core, if live then held else hidden)
-		place(shuttle, if live then held * C(0,.229,.095 + .063*kick)
-			* A(0,0,(reload or 0) * math.pi * 2) else hidden)
-		for side, leaf in leaves do
-			local sightOpen = .149 + .045*(1-focus)
-			place(sights[side], if item and armed then held * C(side*sightOpen,.56-.16*(1-focus),-.16)
-				* A(0,0,-side*.85*(1-focus)) else hidden)
-			local spread = if frame == 3 then .28 elseif frame == 4 then .24 elseif frame == 2 then .15 else .20
-			local height = if frame == 4 then .29 elseif frame == 2 then .355 else .143
-			local travel = if frame == 1 then .13 elseif frame == 2 then -.23 else 0
-			local cant = if frame == 3 then -.49 elseif frame == 4 then .71 else .12
-			place(shrouds[side], if live and item then held * C(side*(spread+.056*liftCell),height,travel-.191+.092*kick)
-				* A(if frame == 4 then -.34 else 0,if frame == 3 then side*.32 else 0, side*cant) else hidden)
-			local open = (if isBank then 0.20 elseif charged then 0.19 else 0.142) + 0.033 * kick + .064*liftCell
-			local angle = if isBank then 0.64 elseif charged then -0.43 else -0.15
-			place(leaf, if live then held * C(side * open, 0.23, -0.275 + 0.095 * kick)
-				* A(0, side * kick * 0.08, side * angle) else hidden)
-			place(wings[side], if charged then held * C(side * (0.144 + .06*focus), 0.4 - .08*focus + 0.012 * math.sin(t*7), -0.415)
-				* A(0.07, side * 0.13, side * 0.62) else hidden)
-		end
-		currentMuzzle = if live then tip elseif equipped == "prism" then prismTip else muzzle
 		commit()
 		return if armed then held else nil
 	end

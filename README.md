@@ -10,7 +10,7 @@ Click **Enter** to start a room with a full emitter. Tap or hold fire with any p
 
 | Pattern | What it does |
 | --- | --- |
-| Pulse | Fires up to eight single shots per second. The blue leaves open with each shot. |
+| Pulse | Hold for a stream of single shots. Origin fires eight per second. Other frames change the rhythm. |
 | Prism | Press **E** for a three-way fan. All three rays share one energy cell. |
 | Bank | Press **Q** for one rebound. An amber line shows the reflected path. It turns cyan if it would hit a figure in its current position. |
 
@@ -26,7 +26,7 @@ The four small bars beside the pattern name track consecutive hits. Every fourth
 
 Intercept a red shot or land four consecutive hits to store one Overprint. The next Pulse fires it for one cell. Hold fire to spend it immediately, or release the trigger and look for a better angle. You can keep the charge while using Prism or Bank. Select that pattern again to return to Pulse.
 
-Two pale fins open around the mint light. When the sight says **3 IN LINE**, one shot can reach all three figures in their current poses. It passes through halos, glass, figures and incoming shots. Solid cover stops it. A long shot can hang between hits. Hold Flow or move to let it continue.
+Two pale fins open around the mint light and the rings on both sleeves glow. When the sight says **3 IN LINE**, one shot can reach all three figures in their current poses. It passes through halos, glass, figures and incoming shots. Solid cover stops it. A long shot can hang between hits. Hold Flow or move to let it continue.
 
 In Night Shift the first figure in a line earns 200 points, the second 300, the third 400 and so on, before multipliers. The whole line counts as one hit toward the next charge. Extra charges do not stack. Skyline opens with one ready.
 
@@ -41,6 +41,10 @@ You can commit all three to one target or split them. The markers record directi
 ## Gear and the Vault
 
 Press **G** to pause and open the Vault. Select a pairing with the arrows and press Enter to equip it. A fresh loadout changes the rhythm, capacity and recharge. Switching during combat preserves spent cells. Already fired rays retain the properties they had at release. Classic keeps its original equipment.
+
+Each frame has its own outline, tinted glass, sound and recoil. The ring at screen center shows movement and recovery. Hold Aim to bring the glass up to the center and shrink the ring to a point. The ring and the motion of the hands are visual cues. They never change the direction of a shot.
+
+The two digits below the glass show the cells left. When they hit zero, the lights turn orange, the left hand pulls the dial out and the last click cues the return to full charge. The hands keep moving even while the room is frozen.
 
 Every completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
 
@@ -160,6 +164,10 @@ The generated geometry is checked in at `src/client/SentinelData.luau`. Normal b
 blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path/to/Meshy_AI_Crimson_Sentinel_20261212_texture.glb"
 ```
 
+### First-person models
+
+`src/client/EmitterShell.luau` builds the five original shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the same moving parts, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, fins and gloves from the current pose. No external model or texture IDs are needed.
+
 ### Masks and room details
 
 The optional second pass adds 3,558 triangles across five shared templates. The Prism and Jackal heads replace the normal head on its existing joint. Their crests fracture into separate pieces. The hourglass turns and pours sand on the room clock. The swift and scarab lift as their doors slide open. Rewinding restores the poses, including a collected seal.
@@ -182,7 +190,7 @@ For a headless build run `python3 tools/check.py` from the repository root. It c
 
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all six rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
-The normal suite checks all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone. Run `luau tests/shift.luau -a endurance` for a longer test. It plays until successful rooms total at least 61 minutes on the simulation clock, checking routes, retries, perks and chapter codes along the way. Shot totals cover successful rooms only. This measures continuity. Human playtime will vary.
+The normal suite checks the sights and counters on all five models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone. Run `luau tests/shift.luau -a endurance` for a longer test. It plays until successful rooms total at least 61 minutes on the simulation clock, checking routes, retries, perks and chapter codes along the way. Shot totals cover successful rooms only. This measures continuity. Human playtime will vary.
 
 For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and its compiler and analyzer. Set `ROJO` and `LUNE` to the Rojo 7.7.1 and Lune 0.11.2 executables. To repeat the client test alone, run `lune run tests/client/smoke.luau`.
 

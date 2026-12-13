@@ -34,6 +34,27 @@ local function map(id, targets, marks)
 	return m
 end
 
+-- The last cell can launch multiple rays but has one recharge cue.
+-- Playback must keep the emitter tint and the initial empty pose.
+do
+	local sim = Combat.new(map(1))
+	sim.ammo = 1
+	assert(sim:act("prism") and sim:act("primary", ahead))
+	local events, cycles = sim:drainEvents(), 0
+	for _, e in events do
+		if e.cycle then
+			cycles += 1
+			S.close(e.cycle, sim.refillLength)
+		end
+	end
+	assert(cycles == 1)
+	local take = Replay.new()
+	take:record(sim, 0, 0, 1/60, events)
+	local snap = take.frames[take.tail]
+	assert(snap.reload == 1 and next(snap.shots))
+	for _, ray in snap.shots do assert(ray.frame == 1) end
+end
+
 -- No amount of opening, inspecting, retrying or visiting a replay
 -- creates gear. A completed exit can pay out exactly once.
 local function win(v, loot, bonus)

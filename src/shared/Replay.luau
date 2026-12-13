@@ -29,7 +29,7 @@ local function copyActors(actors, previous, kind)
 		elseif kind == "shots" then
 			actor.hostile, actor.dx, actor.dy, actor.dz = a.hostile, a.dx, a.dy, a.dz
 			actor.ox, actor.oy, actor.oz, actor.returned = a.ox, a.oy, a.oz, a.returned
-			actor.gun, actor.banked = a.gun, a.banked
+			actor.gun, actor.banked, actor.frame = a.gun, a.banked, a.frame
 			actor.overprint, actor.line = a.overprint, a.line
 		else
 			actor.gun, actor.spin, actor.thrown, actor.moving = a.gun, a.spin, a.thrown, a.moving

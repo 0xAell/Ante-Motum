@@ -115,7 +115,7 @@ local function loadModule(module)
 	end
 	env.Content = { fromObject = function(mesh) return mesh end }
 	env.workspace, env.script, env.require = workspace, module, loadModule
-	env.task = { defer = function(fn)
+	env.task = { wait = noop, defer = function(fn)
 		if modules[scripts.Sentinel] and fn == modules[scripts.Sentinel].prepare then
 			geometry.pauseAt = 4
 			baking = coroutine.create(fn)
@@ -1042,6 +1042,7 @@ do
 	press(nil)
 	tick(12)
 	assert(sim.zoom==1 and sim.worldTime==frozen and camera.FieldOfView<55)
+	assert(not hud("Focus ring").Visible)
 	local sight = workspace.AnteMotumScene["First person"]:FindFirstChild("Sightline")
 	local p = camera.CFrame:PointToObjectSpace(sight.Position)
 	assert(math.abs(p.Y)<.001 and p.Z<-.5,"optic did not line up")
@@ -1135,12 +1136,18 @@ do
 	print("Earned gate drop, portrait collection, focus on all devices, aim release, charged fire and pause input verified")
 end
 
+local loadedShells = 0
+local shells = loadModule(scripts.EmitterShell)
+for id = 0, 4 do
+	if shells.get(id) then loadedShells += 1 end
+end
+assert(loadedShells > 0)
 signalFor(scripts.Main):fire()
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
 print("Frontal return, simultaneous flank warning and client cleanup passed")
 require("./progress")(game,signal,scripts,loadModule)
 
-assert(geometry.live == 0 and geometry.builds == 21, "geometry cache leaked or rebuilt on room change")
+assert(geometry.live == 0 and geometry.builds == 21 + loadedShells, "geometry cache leaked or rebuilt on room change")
 -- Pause the optional pass, fail it, then rebuild in a room already in play.
 do
 	local sentinel = loadModule(scripts.Sentinel)
@@ -1211,6 +1218,8 @@ local sentinel = loadModule(scripts.Sentinel)
 sentinel.prepare()
 assert(not sentinel.ready and geometry.live == 0 and fallbackWarning:find("mesh budget exhausted"))
 print("Partial mesh allocation cleaned up and lightweight fallback activated")
+geometry.limit = nil
+require("./emitters")(workspace, scripts, loadModule, geometry)
 -- Drive the lightweight figure along a straight path. At full stride the
 -- supporting heel stays planted, and both leg segments meet at the knee.
 local art = loadModule(scripts.Art)

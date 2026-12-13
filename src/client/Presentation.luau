@@ -1,5 +1,6 @@
 local Room = require(script.Parent:WaitForChild("Room"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
+local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Art = require(script.Parent:WaitForChild("Art"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Fragments = require(script.Parent:WaitForChild("Fragments"))
@@ -125,7 +126,7 @@ local function reset(self)
 	table.clear(self.flares)
 	table.clear(self.wakes)
 	self.audio:reset()
-	self.kick, self.kickVelocity = 0, 0
+	self.kick, self.kickVelocity, self.twist, self.spring = 0, 0, 0, 26
 	self.reaction, self.coolHit, self.connected = 0, false, false
 	self.lineCount, self.lineAge = 0, 0
 	self.punch, self.grab, self.hit, self.flash, self.stop = 0, 0, 0, 0, 0
@@ -151,7 +152,7 @@ function Presentation.new(level, guiParent, enqueue)
 	fx.Name = "Fragments"
 	fx.Parent = folder
 	local self = setmetatable({
-		folder = folder, fx = fx, level = level, world = Room.build(level, folder), hands = Art.hands(folder),
+		folder = folder, fx = fx, level = level, world = Room.build(level, folder), hands = Art.hands(folder, if level.volley then (if level.item then level.item.frame else 0) else nil),
 		hud = Hud.new(level, guiParent, enqueue), audio = Audio.new(folder), rng = Random.new(407),
 		actors = {}, shots = {}, drops = {}, flares = {}, wakes = {}, launches = {},
 		detailed = Sentinel.ready, decorated = Sentinel.decorated,
@@ -375,13 +376,16 @@ local function newShot(self, hostile)
 	-- legible even when the entire length of its trail is hidden behind it.
 	local diamond = CFrame.Angles(0, 0, math.pi / 4)
 	local hot = if hostile then scarlet else ivory
-	local core = if hostile then 0.257 else 0.17
-	piece("Core", "Part", Vector3.new(core, core, 0.43), CFrame.new(0, 0, 0.058) * diamond, ink)
-	piece("Edge", "Part", Vector3.new(0.203, 0.203, 0.052), CFrame.new(0, 0, -0.17) * diamond, hot, true)
+	local slender = self.level.volley and not hostile
+	local core = if hostile then 0.257 elseif slender then .05 else 0.17
+	piece("Core", "Part", Vector3.new(core, core, 0.43), CFrame.new(0, 0, 0.058) * diamond, if slender then ivory else ink, slender)
+	local width = if slender then .063 else .203
+	piece("Edge", "Part", Vector3.new(width, width, 0.052), CFrame.new(0, 0, -0.17) * diamond, hot, true)
 	local apex = Vector3.new(0, 0, -0.42)
 	local function rim(i)
 		local angle = math.pi * 0.5 * i
-		return Vector3.new(math.sin(angle) * 0.14, math.cos(angle) * 0.14, -0.192)
+		local r=if slender then .044 else .14
+		return Vector3.new(math.sin(angle) * r, math.cos(angle) * r, -.192)
 	end
 	for i = 1, 4 do
 		local color = if hostile then glass[i] else stone[1 + i % 3]
@@ -396,6 +400,9 @@ local function newShot(self, hostile)
 	trail.Transparency = if hostile then 0.18 else 0.40
 	local tail = part(holder, "Part", "FineTrace", if hostile then scarlet else ink, Vector3.new(0.045, 0.045, 1))
 	local thread = part(holder, "Part", "Thread", tail.Color, Vector3.new(0.024, 0.024, 1))
+	if slender then
+		trail.Material,tail.Material,thread.Material=Enum.Material.Neon,Enum.Material.Neon,Enum.Material.Neon
+	end
 	return { folder = holder, parts = parts, offsets = offsets, frames = frames, tip = tip, hostile = hostile,
 		trail = trail, tail = tail, thread = thread }
 end
@@ -418,7 +425,7 @@ local function poseShot(shot, round, actual)
 	local distance = (actual - shot.start).Magnitude
 	local function point(behind)
 		local d = math.max(0, distance - behind)
-		local t = math.max(0, 1 - d / 4.5)
+		local t = math.max(0, 1 - d / math.max(4.5,shot.offset.Magnitude * 1.72))
 		return shot.start + dir * d + shot.offset * (t * t * (3 - 2 * t))
 	end
 	local cf = look(point(0), dir)
@@ -427,6 +434,7 @@ local function poseShot(shot, round, actual)
 	local reach = if round.gun == "triptych" then 14 elseif round.overprint then 20 elseif round.hostile then 7.8 else 5.75
 	local a, b, c = point(0.21), point(reach * 0.33), point(reach * 0.68)
 	local color = if round.gun == "triptych" then amber elseif round.overprint then teal elseif round.hostile then scarlet elseif round.gun == "bank" then amber
+		elseif not round.hostile and round.frame then Shell.style(round.frame).glow
 		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
 	if round.overprint or round.gun == "triptych" then
@@ -543,7 +551,19 @@ local function collide(self, event, position)
 end
 
 local spectrum = {mint, amber, Color3.fromRGB(189,145,255), Color3.fromRGB(255,121,68)}
-local impulse = {23,47,33,39}
+-- Press and recovery are local to the view. Rapid frames settle faster
+-- than the slow floating ones. Use the recorded shot ID for repeatable roll.
+local response = {
+	[0]={36,33,.52}, {32,43,.78}, {50,24,.63}, {43,32,.47}, {48,28,.36},
+}
+local function launch(self, event)
+	local r=response[event.frame or 0]
+	local strong=event.overprint or event.gun=="prism" or event.gun=="bank"
+	self.spring = if strong then 28 else r[2]
+	self.twist = (if event.id%2==0 then -.68 else 1) * r[3]
+	self.kickVelocity = if event.overprint then 59 elseif event.gun=="prism" then 56
+		elseif event.gun=="bank" then 49 else r[1]
+end
 
 local function fire(self, event)
 	local direction = Vector3.new(event.dx, event.dy, event.dz)
@@ -561,12 +581,15 @@ local function fire(self, event)
 		burst(self,muzzle + direction * .17,direction,ivory,.37,.05,amber)
 		return
 	end
+	if self.level.volley and not event.hostile then
+		launch(self,event)
+		if event.cycle then self.audio:cycle(position,event.cycle) end
+	end
 	local split = event.gun == "prism"
 	local focus = event.focus or 0
 	local scale = 1 - .62*focus
 	if event.overprint then
 		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, mint, .85+.43*focus)
-		self.kickVelocity = 58
 		self.audio:note("knock", muzzle, 0.78, 0.37, 0.19, -0.34)
 		self.audio:note("crack", muzzle, 1.38, 0.70, 0.17, -0.46)
 		self.audio:note("air", muzzle, 2.30, 0.31, 0.26, -1.4)
@@ -577,11 +600,9 @@ local function fire(self, event)
 	burst(self, muzzle + direction * 0.19, direction, ivory, if event.hostile then .84 elseif split then .62*scale else .49*scale, if event.hostile then .062 else .047, edge,
 		if not event.hostile and self.level.volley then (if split then .76 else .54)+.30*focus else nil)
 	if not event.hostile then
-		-- Launch the spring from the pose that emitted the light. The hand
-		-- reaches its highest point about 38 ms later on any display.
-		self.kickVelocity = if split then 66 elseif event.gun == "pulse" then impulse[event.frame] or 29 else 48
+		if not self.level.volley then self.kickVelocity = if split then 66 else 48 end
 		if event.gun == "pulse" or event.gun == "bank" then
-			self.audio:release(muzzle, event.frame, event.gun == "bank", focus > .6)
+			self.audio:release(muzzle, event.frame, event.gun == "bank", focus > .6, event.id)
 			return
 		end
 	end
@@ -616,7 +637,7 @@ local function process(self, event)
 	elseif kind == "cancel" then
 		self.audio:note("tone",position,1.73,.27,.2,-.84)
 	elseif kind == "triptych" then
-		self.kickVelocity = 49
+		self.kickVelocity, self.spring, self.twist = 49,26,.27
 		self.flash = math.max(self.flash,.066)
 		self.audio:note("crack",position,.92,.64,.31,-.24)
 		self.audio:note("knock",position,.84,.52,.24,-.32)
@@ -902,7 +923,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.fold *= math.exp(-elapsed * 19)
 	self.flash *= math.exp(-elapsed * 20)
 	-- Closed-form critical spring, stable when a display frame is late.
-	local frequency = 26
+	local frequency = self.spring
 	local tangent = self.kickVelocity + frequency * self.kick
 	local decay = math.exp(-frequency * elapsed)
 	self.kick = (self.kick + tangent * elapsed) * decay
@@ -1047,18 +1068,29 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			held = "fists"
 		end
 	end
+	if sim.item then
+		local swing = math.sin(self.walk)*self.gait
+		sway *= CFrame.Angles(.014*self.gait*math.sin(self.walk*2)-self.lagY*.38,
+			self.lagX*.49, -.021*swing + self.lagX*.87 - .047*self.slide)
+	end
 	local hands = gripView * sway:Lerp(CFrame.identity, focus)
 	local reload = sim.reload or (if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0)
-	local empty = sim.ammo == 0
+	local design = if self.level.volley then (if sim.item then sim.item.frame else 0) else nil
+	if design and Sentinel.decorated and not title then Shell.request(design) end
+	if self.hands.frame ~= design or (design and self.hands.template ~= Shell.get(design)) then
+		self.hands:destroy()
+		self.hands = Art.hands(self.folder,design)
+		self.handFrame = nil
+	end
 	if hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
-		or self.lift ~= self.handLift or empty ~= self.empty or sim.overprint ~= self.primed
+		or self.lift ~= self.handLift or sim.ammo ~= self.handAmmo or sim.overprint ~= self.primed
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
-			empty, sim.overprint, focus, sim.item, reload)
+			sim.ammo, sim.overprint, focus, reload, self.kick * (self.twist or 0))
 		self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
 		self.handFrame,self.held,self.handKick,self.lastPunch,self.lastGrab=hands,held,self.kick,punch,grab
-		self.poseTime,self.handWidth,self.handLift,self.empty,self.primed=renderTime,handWidth,self.lift,empty,sim.overprint
+		self.poseTime,self.handWidth,self.handLift,self.handAmmo,self.primed=renderTime,handWidth,self.lift,sim.ammo,sim.overprint
 		self.handFocus,self.heldItem,self.handReload=focus,sim.item,reload
 	end
 	local aim = { x = dir.X, y = dir.Y, z = dir.Z }
