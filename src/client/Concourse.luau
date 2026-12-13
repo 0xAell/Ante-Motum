@@ -128,7 +128,7 @@ end
 
 -- Keys hit the platen, then the relay answers from the other booth.
 -- An empty chair has no reply. Resuming a visit must never ring twice.
-local function sound(self,dt,eye,focused)
+function Concourse:sound(dt,eye,focused)
 	local s,bank=self.stop,self.audio
 	if not focused then
 		bank:update(0,0,1)
@@ -209,7 +209,7 @@ function Concourse:renderDesk(camera,device,focused)
 	camera.FieldOfView=math.clamp(2*math.deg(math.atan(.6/math.max(.1,aspect))),64,109)
 	camera.CFrame=C(eye)*A(0,-s.yaw,0)*A(s.pitch,0,-.004*sway*math.sin(phase))*C(.025*sway*math.sin(phase),0,0)
 	layout(self,size,device)
-	sound(self,dt,eye,focused)
+	self:sound(dt,eye,focused)
 end
 
 function Concourse:destroy()

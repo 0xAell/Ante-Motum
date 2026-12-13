@@ -2,6 +2,7 @@
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox")
+local Book = require("../../src/shared/Voicebook")
 local directory = assert(process.args[1])
 local path = "dist/Ante-Motum-Audition.rbxl"
 local model = roblox.deserializePlace(fs.readFile("dist/Ante-Motum.rbxl"))
@@ -10,7 +11,7 @@ assert(not storage:FindFirstChild("OfficeRecordings"))
 local pack = roblox.Instance.new("Folder")
 pack.Name, pack.Parent = "OfficeRecordings", storage
 local total = 0
-for name, channels in {Room=2, Motion=2, Pressure=2, Window=1, Materials=1, Air=1, Lobby=1, Transit=1} do
+for name, channels in {Room=2, Motion=2, Pressure=2, Window=1, Materials=1, Air=1, Lobby=1, Transit=1, Voices=1} do
 	local track = roblox.Instance.new("Folder")
 	track.Name, track.Parent = name, pack
 	local data = fs.readFile(directory.."/"..name)
@@ -27,7 +28,7 @@ for name, channels in {Room=2, Motion=2, Pressure=2, Window=1, Materials=1, Air=
 end
 local binary = roblox.serializePlace(model)
 local copy = roblox.deserializePlace(binary):GetService("ReplicatedStorage").OfficeRecordings
-assert(total==2492 and #copy:GetDescendants()==total+#pack:GetChildren())
+assert(total==2492+2*Book.seconds and #copy:GetDescendants()==total+#pack:GetChildren())
 for _,track in pack:GetChildren() do
 	for _,page in track:GetChildren() do
 		assert(copy[track.Name][page.Name].Value==page.Value)

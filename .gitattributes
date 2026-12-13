@@ -13,4 +13,5 @@ src/client/OrnamentData.luau linguist-generated=true
 src/client/Arrangement.luau linguist-generated=true
 src/client/Cues.luau linguist-generated=true
 src/client/Departments.luau linguist-generated=true
+src/shared/Voicebook.luau linguist-generated=true
 docs/** linguist-documentation=true

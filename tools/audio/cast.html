@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Night clerks · Ante Motum</title>
+<style>
+:root{--ink:#122332;--paper:#f7f5eb;--mint:#94f6d7;--red:#f34531;--rule:#c4c8c0;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}body{margin:0;background:#e6e6de;color:var(--ink);font:16px/1.4 Helvetica,Arial,sans-serif}
+header,footer,.controls,nav,.frame{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header,footer,.mono,button,select,small{font:600 12px/1.35 var(--mono);letter-spacing:.035em;text-transform:uppercase}
+main{max-width:1240px;padding:clamp(18px,4vw,60px);margin:auto}
+header{border-bottom:2px solid;padding-bottom:15px}header strong{font:900 16px Arial;letter-spacing:-.02em}
+header strong:before{content:"";background:repeating-linear-gradient(90deg,var(--red) 0 5px,transparent 5px 9px);
+ transform:skew(-23deg);display:inline-block;width:41px;height:15px;margin:0 14px -2px 4px}
+h1{font-size:clamp(56px,7.4vw,100px);letter-spacing:-.075em;line-height:.95;margin:.39em 0 .36em}
+button,select{color:inherit;cursor:pointer;border:0;border-radius:0}button:focus-visible,select:focus-visible{outline:3px solid #168bff;outline-offset:-3px}
+button{background:none;padding:11px 14px}button:hover{background:#d6ded6}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr);gap:clamp(22px,3.2vw,43px)}
+figure{margin:0;position:relative;background:var(--ink);aspect-ratio:800/317;overflow:hidden}
+figure img{position:absolute;width:200%;display:block}
+select{padding:14px 10px;width:100%;background:var(--paper);font-size:14px;text-transform:none;letter-spacing:0}
+.frame{background:var(--ink);color:var(--mint);padding:11px 15px;min-height:44px}
+.frame span:last-child{color:white}#clock{font-variant-numeric:tabular-nums;white-space:nowrap}
+.controls{padding:19px 16px 18px;background:var(--ink);color:white;flex-wrap:wrap}
+#start{background:var(--mint);color:var(--ink);min-height:40px;padding-inline:20px}
+#start:hover{background:white}
+#meter{height:4px;background:#324956;margin:0 17px}#bar{background:var(--mint);height:100%;width:0}
+.player{background:var(--ink)}
+aside p{color:#465258;font-size:14px;margin:16px 0 0;max-width:46ch}
+nav{gap:0;justify-content:flex-start;border-bottom:1px solid var(--ink)}
+nav button{flex:1;padding:14px 6px}
+nav button[aria-pressed=true]{background:var(--ink);color:white}
+#lines{margin:0;padding:0;list-style:none}
+#lines button{position:relative;width:100%;text-align:left;padding:15px 28px 15px 54px;display:block;
+ border-bottom:1px solid var(--rule);text-transform:none;font:500 clamp(16px,1.47vw,20px)/1.28 Helvetica,Arial,sans-serif;letter-spacing:-.02em}
+#lines small{display:block;margin-bottom:6px;font-size:11px;color:#3e565b}
+#lines button:before{content:"▶";position:absolute;top:17px;left:17px;font-size:13px}
+#lines button.playing{background:var(--paper);box-shadow:inset 4px 0 var(--red)}
+#lines button.playing:before{content:"■";color:#b12012}
+#lines .copy small{color:#aa3024}#lines .wire small{color:#175b82}
+footer{margin-top:38px;border-top:1px solid;padding:15px 0;font-size:11px}
+@media(max-width:740px){.grid{grid-template-columns:1fr}header strong{font-size:14px}
+aside p{max-width:none}nav button{font-size:11px}footer{flex-wrap:wrap}
+#lines button{padding:12px 8px 12px 39px}#lines button:before{left:10px;top:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>Ante Motum</strong><span>Office of Hours</span></header>
+<h1>Night clerks</h1>
+<div class="grid">
+<aside>
+<select id="cases" aria-label="Choose a case"></select>
+<div class="player">
+<figure><img alt="" src="data:image/jpeg;base64,CAST_JPG" id="picture"></figure>
+<div class="frame mono"><span id="who"></span><span id="position"></span></div>
+<div id="meter"><div id="bar"></div></div>
+<div class="controls"><button id="start">Play scene</button><span class="mono" id="clock"></span></div>
+</div>
+<p id="help" role="status">Select a line to hear it on its own. The voices play without music or effects. The last case includes the ending.</p>
+</aside>
+<section aria-label="Scene transcript"><nav aria-label="Choose a scene"></nav><ol id="lines"></ol></section>
+</div>
+<footer><span>English · Synthetic cast</span><span>8 clerks &nbsp; / &nbsp; 1 narrator &nbsp; / &nbsp; 94 lines</span></footer>
+</main>
+<script>
+const lines=/* LINES */[];
+const data="VOICES_OGG";
+const byId=id=>document.getElementById(id);
+const names={arrival:'Window',platform:'Dispatch',results:'Clock-out',outside:'Ending'};
+const route={clerk:'Desk',wire:'Staff line',copy:'Red copy',home:'Voice-over'};
+const cases=byId('cases'), list=byId('lines'), nav=document.querySelector('nav');
+const num=n=>String(n).padStart(2,'0');
+const stamp=ms=>Math.floor(ms/60000)+':'+num(Math.floor(ms/1000)%60);
+for(let i=1;i<=8;i++){
+ const lead=lines.find(l=>l.visit===2*i-1);
+ const label=lead.name.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+ cases.add(new Option(num(i)+'    '+label+'   /   '+lead.title,i));
+}
+let context,bank,source,output,frame,version=0,scene=[],active=-1,playing=null,total=0;
+function speaker(person){
+ const n=(person.actor===9 ? Number(cases.value) : person.actor)-1;
+ byId('picture').style.transform='translate('+(-(n%2)*50)+'%,'+(-Math.floor(n/2)*25-3)+'%)';
+ byId('who').textContent=person.name;
+ byId('position').textContent=route[person.path];
+}
+function reset(){
+ version++;
+ cancelAnimationFrame(frame);
+ if(source){
+  const t=context.currentTime;
+  output.gain.cancelScheduledValues(t);
+  output.gain.setTargetAtTime(0,t,.004);
+  source.stop(t+.02);
+  source=null;
+ }
+ if(active>=0)list.children[active].firstChild.classList.remove('playing');
+ playing=null;
+ active=-1;
+ byId('start').textContent='Play scene';
+ byId('bar').style.width='0';
+ byId('clock').textContent='0:00  /  '+stamp(total);
+ speaker(scene[0]);
+}
+async function play(index){
+ const same=playing===index;
+ reset();
+ if(same)return;
+ const token=version;
+ playing=index;
+ byId('start').textContent='Stop';
+ try{
+  context??=new AudioContext();
+  await context.resume();
+  bank??=context.decodeAudioData(Uint8Array.from(atob(data),c=>c.charCodeAt(0)).buffer);
+  const audio=await bank;
+  if(version!==token)return;
+  const first=index<0?0:index, last=index<0?scene.length-1:index;
+  const origin=scene[first].start, length=scene[last].start+scene[last].ms-origin;
+  const begin=context.currentTime+.018;
+  source=context.createBufferSource();
+  output=context.createGain();
+  source.buffer=audio;
+  source.connect(output).connect(context.destination);
+  source.onended=()=>{if(token===version){source=null;reset()}};
+  source.start(begin,origin/1000,length/1000);
+  function paint(){
+   if(token!==version)return;
+   const elapsed=Math.max(0,Math.min(length,(context.currentTime-begin)*1000));
+   let j=first;
+   while(j<last && scene[j+1].start<=origin+elapsed)j++;
+   if(active!==j){
+    if(active>=0)list.children[active].firstChild.classList.remove('playing');
+    active=j;
+    list.children[j].firstChild.classList.add('playing');
+    speaker(scene[j]);
+   }
+   byId('bar').style.width=(elapsed/length*100)+'%';
+   byId('clock').textContent=stamp(elapsed)+'  /  '+stamp(length);
+   frame=requestAnimationFrame(paint);
+  }
+  paint();
+ }catch(e){
+  if(version!==token)return;
+  reset();
+  byId('help').textContent='Audio unavailable. Open this local file in Chrome or another browser with Ogg Vorbis support.';
+ }
+}
+function select(kind){
+ if(scene.length)reset();
+ scene=lines.filter(l=>Math.min(8,Math.ceil(l.visit/2))===Number(cases.value)&&l.scene===kind);
+ total=scene.at(-1).start+scene.at(-1).ms-scene[0].start;
+ nav.replaceChildren();
+ list.replaceChildren();
+ for(const [key,name] of Object.entries(names)){
+  if(key==='outside'&&cases.value!=='8')continue;
+  const b=document.createElement('button');
+  b.textContent=name;
+  b.setAttribute('aria-pressed',key===kind);
+  b.onclick=()=>select(key);
+  nav.append(b);
+ }
+ scene.forEach((line,index)=>{
+  const li=document.createElement('li'),b=document.createElement('button'),label=document.createElement('small');
+  b.className=line.path;
+  label.textContent=line.name+'    /    '+route[line.path];
+  b.append(label,document.createTextNode(line.caption));
+  b.onclick=()=>play(index);
+  li.append(b);
+  list.append(li);
+ });
+ reset();
+}
+cases.onchange=()=>select('arrival');
+byId('start').onclick=()=>playing!==null?reset():play(-1);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')reset()});
+select('arrival');
+</script>
+</body></html>

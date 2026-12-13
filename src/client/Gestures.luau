@@ -159,8 +159,16 @@ function Gestures.sample(p,stop,id,copy,dt)
 	p.brow=brow
 	p.smile=smile
 	p.blink=blink
-	p.mouth=voice*(.12+.88*math.abs(sin((12.1+id*.327)*age+.57*sin(7.1*age))))*
-		(.65+.35*sin(8.35*age+id))
+	-- Follow the recorded vowels between 40 ms samples, including silences.
+	-- Only the speaker mouths the line. Copies already have their own timing.
+	p.mouth=0
+	if speaking and stop.take and age>=0 and age<duration then
+		local shape=stop.take.mouth
+		local pos=age*25
+		local j=math.floor(pos)+1
+		local a,b=string.byte(shape,j,j+1)
+		p.mouth=((a or 65)*(1-pos%1)+(b or 65)*(pos%1)-65)/15
+	end
 	p.height=3.827+.014*sin(t*2.1)+p.shrug
 	p.turn=sign*(.067*offer+turn)
 	p.depart=if copy and stop.platform then ease((stamp-.65)*.81) else 0

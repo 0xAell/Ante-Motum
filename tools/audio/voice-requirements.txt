@@ -1,0 +1,6 @@
+-r requirements.txt
+kokoro-onnx==0.4.9
+pyloudnorm==0.1.1
+onnxruntime==1.32.0
+espeakng-loader==0.2.4
+phonemizer-fork==3.3.2

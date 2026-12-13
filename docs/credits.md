@@ -4,7 +4,9 @@ The project owner supplied the original **Crimson Sentinel** model created with 
 
 **Two Punches, One Minute**, **The Other Window** and the eight department pieces in [Eight Rooms at 17:59](audio.md#eight-rooms-at-1759) are original compositions for Ante Motum. The upright piano, strings, vibraphone and selected percussion use individual CC0 notes from the [Versilian Community Sample Library](https://github.com/sgossner/VCSL) and [VSCO 2 Community Edition](https://versilian-studios.com/vsco-community/). The [manifest](../tools/audio/notes.json) identifies the source and revision of each note. The bass, clock and material sounds combine synthesis, those recordings and original room responses. The [audio guide](audio.md) explains the recordings, the live fallback using Roblox’s built-in sounds and publishing permissions.
 
-The reference walkthroughs informed staging, pacing and color choices. The place contains no footage, score or sound effects from them.
+The [Night Clerks](audio.md#night-clerks) cast uses synthetic English speech. [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) publishes its model weights under Apache 2.0. The [voice renderer](../tools/audio/voices.py) blends its [voice styles](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md) locally through [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). Each role has its own blend, pacing and pitch. The model files stay outside the repository and the game.
+
+The reference walkthroughs informed staging, pacing and color choices. The place contains no footage, dialogue recordings, score or sound effects from them.
 
 ## Before release
 

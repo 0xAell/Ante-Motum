@@ -11,7 +11,17 @@ An upright piano plays E, A, D, C, A. The clerk on the far side of the glass ans
 
 Each listening edition resolves with a twelve-second ending. The four main parts and every department share a 32-bar, 80 BPM loop. The music keeps its pitch as the room slows. Motion brings in a bass line and short strings. Percussion comes forward as the waves build. A hit briefly makes space in the music. At the counter, the other clerk's line comes forward as the card registers. Retries leave the music running. Pausing the tape, losing focus or opening Gear suspends it.
 
-The reel holds 41 takes across 17 families. The latch has a second contact. Glass has a short break, a shower of pieces and a later floor sound. The room returns some of each impact from either side. Repeated taps rotate takes and share a gain limit. **Soft** reduces the level and treble. **Off** silences both the score and the room.
+The effects reel holds 41 takes across 17 families. The latch has a second contact. Glass has a short break, a shower of pieces and a later floor sound. The room returns some of each impact from either side. Repeated taps rotate takes and share a gain limit. **Soft** reduces the level and treble. **Off** silences the score, the room and the voices.
+
+## Night clerks
+
+[Listen to the cast with the score and desk sounds](../audio/listen/night-clerks.mp3) · [Voice credits](credits.md)
+
+When Mara's coat gets a job, listen to who tells her. The woman on the other side of the glass has Mara's voice, doubled a fraction late and slightly sharp. A staff call puts the same person on a narrow telephone line. Ada leaves a long beat before she tells you how old she was. The narrator waits for the chime before reading each case's last line.
+
+The [English voice recording](../audio/Voices.ogg) holds 34 lines from 17 visits, 52 optional replies and eight case endings. The eight clerks and narrator each have a custom blend of synthetic voices. The client plays one line at a time and gently lowers the music. The [timing table](../src/shared/Voicebook.luau) gives each caption a region and the speaker's mouth opening every 40 ms, measured from the voice. No speech model runs on the device.
+
+**Next** skips ahead. **Back** restores the clue silently. Turning off **Voices** in Gear preserves the music, desk sounds and captions. If a recording loads late, the player hears the next complete line. The **Captions Only** label stays up until the recording is ready.
 
 ## Eight rooms at 17:59
 
@@ -32,15 +42,17 @@ Each recording carries a low bed of filtered air, machinery or passing traffic. 
 
 ## How to hear the recordings
 
+- Open **Ante-Motum-Voices.html** locally in Chrome. Pick a case, then play a scene or select an individual line. The player embeds the recording and all 94 captions. It includes the ending.
 - Open **Ante-Motum-Listening-Room.html** locally in Chrome and press Play. Pick rooms with the list or keys 1–8. Press **F** to switch between Still and Flow. The office clock only advances in Flow. The slider seeks through the music. All audio and room pictures are embedded. The page auditions the music on its own, with a fixed late-wave mix in Flow.
-
 - The MP3s above work outside Roblox. The brief scene runs the client's real cue scheduler and local mixer against a scripted sequence. It opens at the desk, crosses the floor, stops time and returns to the counter.
 - The optional **Ante-Motum-Audition.rbxl** contains the recordings. Use local Play in a compatible Studio version with Team Create off. Roblox restricts [AudioStreamWriter](https://create.roblox.com/docs/reference/engine/classes/AudioStreamWriter) to local Studio use. The embedded mix approximates panning, distance, soft mode and peak control. This large file is only for listening tests. Keep it out of publication and performance measurements.
 - **Ante-Motum.rbxl** is the regular build. Until the experience has audio permissions, it plays a live arrangement of the same notes with Roblox's built-in sounds and uses fallback effects. The instrumentation and room sound differ from the recordings.
 
 ## Connect an experience
 
-Import the eight Ogg files below through [Roblox's audio asset workflow](https://create.roblox.com/docs/audio/assets). Keep the leading silence, pitch and loop lengths intact. After moderation, grant the experience access, put the numeric IDs in [Recordings.luau](../src/client/Recordings.luau) and rebuild the regular place. IDs of zero keep the fallback active. The four backing parts start together once all four are loaded. The two department banks and the two effects files can load independently. A missing bank leaves its locations on the live arrangement.
+For dialogue and narration alone, import [Voices.ogg](../audio/Voices.ogg) through [Roblox's audio asset workflow](https://create.roblox.com/docs/audio/assets). Keep the leading silence and timing intact. After moderation, grant the experience access, set `Voices` to the numeric asset ID in [Recordings.luau](../src/client/Recordings.luau) and rebuild the regular place. Zero keeps captions alone.
+
+For the complete mix, follow the same steps with the eight other files below. The four backing parts start together once all four are loaded. The two department banks and the two effects files can load independently. A missing department bank leaves its locations on the live arrangement.
 
 | Field and file | Seconds | Channels | Part |
 | --- | ---: | ---: | --- |
@@ -52,12 +64,13 @@ Import the eight Ogg files below through [Roblox's audio asset workflow](https:/
 | [Transit](../audio/Transit.ogg) | 384 | 1 | Records, Lift, Shuttle, Payroll |
 | [Materials](../audio/Materials.ogg) | 82 | 1 | Isolated two-second slots with silent edges and [cue offsets](../src/client/Cues.luau) |
 | [Air](../audio/Air.ogg) | 12 | 1 | Continuous room air and passing streaks |
+| [Voices](../audio/Voices.ogg) | 267 | 1 | All 94 lines with 120 ms between regions |
 
-All eight run at 48 kHz. Each bank contains four consecutive 96-second loops in the order shown. Matching playback and [loop regions](https://create.roblox.com/docs/reference/engine/classes/Sound#LoopRegion) isolate each part. The client follows the playing position of the main score, including through a room change. The client uses [playback regions](https://create.roblox.com/docs/reference/engine/classes/Sound#PlaybackRegion) to keep a long frame inside the current slot. The optional local build mixes 256-frame blocks and sends two channels of 32-bit floating-point audio. The embedded source pages use 16-bit samples. The ordinary build contains no sample pages.
+All nine run at 48 kHz. Each department bank contains four consecutive 96-second loops in the order shown. Matching playback and [loop regions](https://create.roblox.com/docs/reference/engine/classes/Sound#LoopRegion) isolate each part. The client follows the playing position of the main score, including through a room change. The client uses [playback regions](https://create.roblox.com/docs/reference/engine/classes/Sound#PlaybackRegion) to keep a long frame inside the current slot. The optional local build mixes 256-frame blocks and sends two channels of 32-bit floating-point audio. The embedded source pages use 16-bit samples. The ordinary build contains no sample pages.
 
 ## Rebuild from source
 
-To rebuild just the listening page, run `python3 tools/audio/player.py` from the repository root. It uses the committed assets and the Python standard library. The complete file is `dist/Ante-Motum-Listening-Room.html`.
+To build the voice player, run `python3 tools/audio/cast.py` from the repository root with [Lune](https://lune-org.github.io/docs/) on the path. The complete file is `dist/Ante-Motum-Voices.html`. The music player uses the Python standard library. Run `python3 tools/audio/player.py` to create `dist/Ante-Motum-Listening-Room.html`.
 
 Normal builds already have the score and recordings. To make a local audition from the committed files, use Python 3.12, [Lune](https://lune-org.github.io/docs/) 0.11.2 and a fresh regular build. These commands run from the repository root.
 
@@ -68,6 +81,20 @@ python3 -m venv dist/audio-env
 python -m pip install -r tools/audio/requirements.txt
 python tools/audio/audition.py
 ```
+
+### Direct the voices
+
+To edit the cast, put `kokoro-v1.0.onnx` and `voices-v1.0.bin` from the [v1.0 model release](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) in `dist/voices/`. The [renderer](../tools/audio/voices.py) checks both hashes and reads the [actual dialogue](../tools/audio/lines.luau) with Lune. Review the phrasing, pauses and pickup edits for any changed lines before committing the Ogg and timing table together. The last command recreates the mixed excerpt with FFmpeg and libmp3lame. It also works on its own after an audition build.
+
+```sh
+python -m pip install -r tools/audio/voice-requirements.txt
+python tools/audio/voices.py
+python tools/check.py
+python tools/audio/audition.py
+python tools/audio/cast.py --reel
+```
+
+### Edit the score and effects
 
 To edit the music or effects, fetch the individual instrument notes from the [two credited libraries](credits.md). The fetcher verifies each Git blob against the [pinned manifest](../tools/audio/notes.json). The score renderer writes both lossless listening editions under `dist/` and regenerates the [note list](../src/client/Arrangement.luau). The [department renderer](../tools/audio/floors.py) builds both banks and the [matching Luau parts](../src/client/Departments.luau). The material renderer writes the effects reel, air loop and matching cue offsets. Run the checks again after changing any timing. The last command also needs FFmpeg with libmp3lame.
 

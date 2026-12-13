@@ -36,13 +36,17 @@ Open **Gear** with **G**, the controller’s **View** button or a tap. Choose **
 
 ## Office of Hours
 
+[Hear the night clerks (68 seconds)](audio/listen/night-clerks.mp3) · [Meet the cast](docs/audio.md#night-clerks)
+
+Eight clerks share the night shift with their red copies. Listen for the faint second voice under each copy's reply. A ninth voice reads the last line of each case. The English cast is synthetic. All 86 lines of dialogue and eight closing lines have captions.
+
 [Eight rooms at 17:59](audio/listen/eight-rooms.mp3) · [Listen to a short scene](audio/listen/in-game-mix.mp3) · [Two Punches, One Minute](audio/listen/two-punches.mp3) · [The Other Window](audio/listen/other-window.mp3) · [Effects alone](audio/listen/effects.mp3)
 
 The two clerks play the same five notes in opposite directions. Each department answers in its own way. Stop in Records to hear the piano and the paper, or let time run on the Shuttle to bring the train rhythm to the front.
 
 **Still** and **Flow** on the register follow the office clock. The thin line under the digits shows the fraction of a second that has passed. The hands can breathe while the room stays still. **Steady** turns that movement off.
 
-The regular build plays a live arrangement until Roblox audio IDs are configured. The [audio guide](docs/audio.md) covers the offline listening room, the embedded Studio audition and all eight audio imports.
+The regular build starts with a live arrangement and captions. The [audio guide](docs/audio.md) covers both offline players, the embedded Studio audition and all nine audio imports. You can enable the voices with a single Roblox audio ID.
 
 ## Build and test
 

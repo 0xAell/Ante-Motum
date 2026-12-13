@@ -79,8 +79,9 @@ local function build(self)
 	self.frameAction=text(canvas,"Gun description",0,307,542,44,17,paper)
 	self.frameAction.TextWrapped=true
 	self.stats=text(canvas,"Statistics",0,350,548,25,17,faint)
-	self.motion=button(canvas,self.send,"motionMode",0,384,267,58,"",sky,slate,17)
-	self.sound=button(canvas,self.send,"soundMode",281,384,267,58,"",sky,slate,17)
+	self.motion=button(canvas,self.send,"motionMode",0,384,204,58,"",sky,slate,14)
+	self.sound=button(canvas,self.send,"soundMode",213,384,163,58,"",sky,slate,14)
+	self.voices=button(canvas,self.send,"voiceMode",385,384,163,58,"",sky,slate,14)
 	block(canvas,"Rule",0,452,548,1,line)
 	self.files=button(canvas,self.send,"cards",0,460,548,48,"",mint,slate,16)
 	local plate=block(canvas,"Order",582,0,378,508)
@@ -676,6 +677,12 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 		self.sound.Text=(if touch then "" elseif pad then "LT   " else "K   ").."SOUND   /   "..sound
 		self.motion.TextColor3=if steady then mint else sky
 		self.sound.TextColor3=if sound=="OFF" then faint elseif sound=="SOFT" then mint else sky
+		local ready=run.comfort and run.comfort:hasVoices()
+		local voices=ready and run.comfort.voices
+		self.voices.AutoButtonColor=ready==true
+		self.voices.Text=if ready then (if touch then "" elseif pad then "R3   " else "L   ")..
+			"VOICES   /   "..(if voices then "ON" else "OFF") else "CAPTIONS ONLY"
+		self.voices.TextColor3=if voices and sound~="OFF" then sky else faint
 		showcase(self,v,run)
 		if not self.veil.Visible or self.lastSlot~=v.cursor or self.lastVersion~=v.revision
 			or size~=self.size or self.device~=device or self.saved~=v.status or self.records~=v.records then

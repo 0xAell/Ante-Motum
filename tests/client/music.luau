@@ -145,7 +145,7 @@ return function(scripts,loadModule)
 
 	-- A block that straddles both a page edge and the end of the loop.
 	local folder=r.Instance.new("Folder")
-	for _,name in {"Room","Motion","Pressure","Window","Materials","Air","Lobby","Transit"} do
+	for _,name in {"Room","Motion","Pressure","Window","Materials","Air","Lobby","Transit","Voices"} do
 		local x=r.Instance.new("Folder")
 		x.Name,x.Parent=name,folder
 	end
@@ -193,6 +193,21 @@ return function(scripts,loadModule)
 	monitor.writer=writer
 	assert(monitor:render(music,nil) and writer.frames==2048)
 	assert(monitor:render(music,nil) and writer.frames==2048)
+	-- A voice spans two half-second PCM pages and ends halfway through
+	-- the output block. Adjacent speech must never bleed across a cue.
+	local first,second=buffer.create(48000),buffer.create(48000)
+	buffer.writei16(first,47998,22000)
+	buffer.writei16(second,0,-22000)
+	buffer.writei16(second,2,22000)
+	monitor.voices.cache={[0]=first,[1]=second}
+	monitor.gains=table.create(12,0)
+	music.levels=table.create(12,0)
+	music.speech.cursor,music.speech.limit=23999,24001/48000
+	comfort:mix(1)
+	lft,rgt=monitor:mix(music,nil,r.CFrame.identity)
+	assert(buffer.readf32(lft,0)>.1 and buffer.readf32(lft,4)<-.1)
+	assert(buffer.readf32(lft,8)==0 and buffer.tostring(lft)==buffer.tostring(rgt))
+	assert(music.speech.cursor==24001)
 	folder:Destroy()
 	music:destroy()
 	assert(comfort.music==nil)

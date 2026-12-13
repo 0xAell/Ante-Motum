@@ -3,6 +3,7 @@
 local notes = require(script.Parent:WaitForChild("Arrangement"))
 local departments = require(script.Parent:WaitForChild("Departments"))
 local ids = require(script.Parent:WaitForChild("Recordings"))
+local Speech = require(script.Parent:WaitForChild("Speech"))
 local Music = {}
 Music.__index = Music
 local cycle = 96
@@ -107,9 +108,10 @@ function Music.new(comfort)
 		comfort=comfort, folder=folder, pool={}, stems={}, loads={}, cursor=0,
 		index=pickup(notes), partIndex=pickup(departments.parts), rooms={}, tracking={},
 		time=0, starting=true, levels=table.create(4+#departments.locations,0),
-		targets=table.create(4+#departments.locations,0), duck=0, check=0, roomCheck=0,
+		targets=table.create(4+#departments.locations,0), duck=0, dialogue=0, check=0, roomCheck=0,
 	},Music)
 	comfort.music=self
+	self.speech=Speech.new(if ids.Voices>0 then player(folder,comfort.bus,"Voices",ids.Voices) else nil)
 	local pack=game:GetService("ReplicatedStorage"):FindFirstChild("OfficeRecordings")
 	if pack and game:GetService("RunService"):IsStudio() then
 		local preview=require(script.Parent:WaitForChild("Audition"))
@@ -265,9 +267,14 @@ function Music:update(run,frame,audio,dt,events)
 	local paused=dt<=0 or run.vault.open or (mode=="replay" and run.paused)
 	mute(self,paused)
 	if paused then
+		self.speech:stop()
 		if self.preview then self.preview:pause() end
 		return
 	end
+	local speaking=self.speech:update(run,self.preview~=nil,self.comfort.voices~=false and self.comfort.sound~="OFF")
+	-- Lower the score under speech without changing the rhythm or the desk sounds.
+	local depth=if speaking then .46 else 0
+	self.dialogue+=(depth-self.dialogue)*(1-math.exp(-dt*(if speaking then 15 else 3.2)))
 	local before=self.time
 	self.time=(before+dt)%cycle
 	local wrapped=self.time<before or self.starting
@@ -299,7 +306,7 @@ function Music:update(run,frame,audio,dt,events)
 	-- follow the same harmony, even on a return in the middle of a bar.
 	targets[4]=if desk then (if reply then .254 else .136) elseif mode=="results" then .274 else 0
 	for i,level in self.levels do
-		local goal=targets[i]*(1-self.duck)
+		local goal=targets[i]*(1-self.duck)*(1-self.dialogue)
 		local speed=if i>4 then (if goal>level then 3.9 else 3.1) elseif i==4 or (i==1 and desk) then 1.65 elseif i==1 then 4.5 elseif goal<level then 7 else 3
 		self.levels[i]=level+(goal-level)*(1-math.exp(-dt*speed))
 	end
@@ -314,6 +321,7 @@ function Music:update(run,frame,audio,dt,events)
 end
 
 function Music:destroy()
+	self.speech:stop()
 	if self.preview then self.preview:destroy() end
 	for _,v in self.pool do v.sound:Stop() end
 	for _,s in self.stems do s:Stop() end

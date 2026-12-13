@@ -80,9 +80,9 @@ At 18:01, Ivo tries the line about Mara’s coat again. This time she’s keepin
 
 These are base intervals. Overlap keeps its early entrance. An arrival that has to move away from the player keeps its minimum warning time. The player can freeze the room.
 
-Conversations use elapsed time while focused. A stamp sounds at 98 ms, the right latch answers at 378 ms, the blind starts lifting at 418 ms and the next caption appears at 942 ms on arrival. The second line stays up. A second press or the skip command works immediately. On the platform the other clerk withdraws and the blind falls. On the return trip to desk zero the blind is already down.
+Conversations use elapsed time while focused. On arrival, pressing the button sounds the stamp at 98 ms. The right latch answers at 378 ms, the blind starts lifting at 418 ms and the next caption appears at 942 ms. Walking up to the desk stamps the card automatically and gives the speaker time to finish the greeting before the reply. The lift stays open and the voice fades as you cross the threshold. A second press or the skip command works immediately. On the platform the other clerk withdraws and the blind falls. On the return trip to desk zero the blind is already down.
 
-The optional lines share a clock with the faces, hands, lamps and sound cues. One ring starts a complete exchange. Each line holds for at least 1.83 seconds. The final line gets another 1.62 seconds before the clue returns. **Next** advances one turn even on the frame of an automatic change. **Back** restores the clue silently. The usual lift and skip controls work throughout.
+The optional lines share a clock with the faces, hands, lamps and sound cues. One ring starts a complete exchange. Each line stays up for at least 1.83 seconds and leaves at least 220 ms after the voice finishes, even with sound off. The final line gets another 1.62 seconds before the clue returns. **Next** advances one turn even on the frame of an automatic change. **Back** restores the clue silently. The usual lift and skip controls work throughout.
 
 The prepared room spends no simulation time, replay entries, points or charges until the crossing. A room retry bypasses its visit. Leaving for the title and resuming during the same session restores a conversation where it stopped. Story progress inside the concourse is transient.
 

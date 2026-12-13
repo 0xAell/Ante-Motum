@@ -28,7 +28,7 @@ function Comfort.new()
 	compressor.Priority, compressor.Parent = 2, bus
 	local reduced = GuiService.ReducedMotionEnabled == true
 	local self = setmetatable({
-		bus = bus, tone = tone, compressor = compressor, steady = reduced, system = reduced,
+		bus = bus, tone = tone, compressor = compressor, steady = reduced, system = reduced, voices = true,
 	}, Comfort)
 	self:mix(1)
 	bus.Parent = game:GetService("SoundService")
@@ -44,11 +44,17 @@ function Comfort:update()
 	end
 end
 
+function Comfort:hasVoices()
+	return self.music and self.music.speech:ready(self.music.preview~=nil)
+end
+
 function Comfort:change(action)
 	if action == "soundMode" then
 		self:mix(self.index % #modes + 1)
 	elseif action == "motionMode" then
 		self.steady = not self.steady
+	elseif action == "voiceMode" and self:hasVoices() then
+		self.voices = not self.voices
 	end
 end
 

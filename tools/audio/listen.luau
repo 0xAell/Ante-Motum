@@ -31,6 +31,10 @@ local mix = process.args[1]=="mix"
 local eye, V = roblox.CFrame.identity, roblox.Vector3
 local center, right = V.new(.28,-.3,-.62), V.new(3,0,-4)
 local run, state = {mode="play", vault={}, level={scene="loom"}, shift={concourse={}}}, {wave=3}
+if process.args[1]=="cast" then
+	require("./cast")(scripts,storage.AnteMotum,loadModule,music,audio)
+	return
+end
 if process.args[1]=="tour" then
 	local tour={"bindery","lightwell","eclipse","press","loom","gallery","skyline","express"}
 	local out=buffer.create(96*48000*8)

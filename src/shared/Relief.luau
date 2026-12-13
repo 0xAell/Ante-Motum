@@ -2,6 +2,7 @@
 -- who punches in. What the passenger says changes when the card moves.
 -- No office time, gear, random draws or replay slots are spent here.
 local Card = if script then require(script.Parent:WaitForChild("Timecard")) else require("./Timecard")
+local Book = if script then require(script.Parent:WaitForChild("Voicebook")) else require("./Voicebook")
 local Relief = {}
 Relief.__index = Relief
 
@@ -174,8 +175,11 @@ local function present(self,turn,at)
 		self.hiredAt=at
 	end
 	local length=utf8.len(self.caption) or #self.caption
-	self.talkFor=math.clamp(.28+length*.049,.66,3.6)
-	self.nextAt=if part then at+math.max(1.83,.88+length*.061)
+	-- Preserve the same reading time with the volume off. Never move on
+	-- mid-word in an unattended call, even for a very short caption.
+	self.take=Book.lines[self.caption]
+	self.talkFor=if self.take then self.take.ms/1000 else math.clamp(.28+length*.049,.66,3.6)
+	self.nextAt=if part then at+math.max(1.83,.88+length*.061,self.talkFor+.22)
 		+(if turn==#self.exchange then 1.62 else 0) else nil
 	self.bell=if self.page==1 then nil elseif not part then "BELL"
 		elseif turn==#self.exchange then "BACK" else "NEXT"
@@ -189,6 +193,7 @@ local function advanceCall(self,at)
 	if self.turn==#self.exchange then
 		-- Restore the original clue without making the clerk say it again.
 		present(self,0,at)
+		self.take=nil
 		self.talkFor=0
 	else
 		present(self,self.turn+1,at)
@@ -280,7 +285,12 @@ function Relief:step(dt,x,z,dx,dy,actions)
 	local distance=math.sqrt((nextX-px)^2+(nextZ-pz)^2)
 	self.stride+=distance
 	self.speed=math.min(1,distance/(dt*7.4))
-	if not self.read and self.z<=4.55 then self:confirm() end
+	if not self.read and self.z<=4.55 then
+		-- Coming up to the desk isn't a request to skip the greeting.
+		-- Stamp now, let the clerk finish, and leave the lift open.
+		self.response=math.max(self.response,self.talkFor+.16-self.time)
+		self:confirm()
+	end
 	return self.read and self.z<=-7.84
 end
 

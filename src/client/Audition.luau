@@ -33,7 +33,7 @@ function Audition.new(pack)
 	end
 	return setmetatable({
 		layers=layers,
-		materials=track(pack,"Materials"), wind=track(pack,"Air"),
+		materials=track(pack,"Materials"), wind=track(pack,"Air"), voices=track(pack,"Voices"),
 		left=buffer.create(4*block),right=buffer.create(4*block),
 		scratchL=table.create(block,0),scratchR=table.create(block,0),
 		gains=table.create(#layers,0),cursor=0,lowL=0,lowR=0,stalled=0,
@@ -106,6 +106,28 @@ local function addPoint(self,track,state,sound,point,eye,looped)
 	state.prevL,state.prevR,state.at=a,b,at/rate
 end
 
+-- A dry centre keeps speech clear on one speaker. Never read the next
+-- line's page when a 256-frame block straddles the end of the current cue.
+local function addSpeech(self,speech)
+	if not speech or not speech.cursor then return end
+	local p=speech.cursor
+	local left,right=self.scratchL,self.scratchR
+	local n=math.min(block,math.round(speech.limit*rate)-p)
+	local last,pcm=-1,nil
+	for i=1,n do
+		local j=p//page
+		if last~=j then
+			pcm=data(self.voices,j)
+			last=j
+		end
+		local sample=read(pcm,(p%page)*2)*speech.gain
+		left[i]+=sample
+		right[i]+=sample
+		p+=1
+	end
+	speech.cursor=p
+end
+
 local function saturate(x)
 	return .998*x/math.sqrt(1+x*x)
 end
@@ -114,6 +136,7 @@ function Audition:mix(music,audio,eye)
 	local left,right=self.scratchL,self.scratchR
 	for i=1,block do left[i],right[i]=0,0 end
 	for i=1,#self.layers do addBed(self,i,music.levels[i] or 0) end
+	addSpeech(self,music.speech)
 	if audio then
 		if self.owner~=audio then
 			self.owner,self.air,self.pass=audio,{},{}

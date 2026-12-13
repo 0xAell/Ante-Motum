@@ -169,6 +169,8 @@ function Controls.new(guiParent, onAction)
 			onAction("motionMode")
 		elseif self.inVault and (input.KeyCode == Enum.KeyCode.K or input.KeyCode == Enum.KeyCode.ButtonL2) then
 			onAction("soundMode")
+		elseif self.inVault and (input.KeyCode == Enum.KeyCode.L or input.KeyCode == Enum.KeyCode.ButtonR3) then
+			onAction("voiceMode")
 		elseif self.inVault and input.KeyCode == Enum.KeyCode.ButtonX then
 			onAction("hud")
 		elseif self.inVault and (input.KeyCode == Enum.KeyCode.Up or input.KeyCode == Enum.KeyCode.Down) then

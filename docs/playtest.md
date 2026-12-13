@@ -24,6 +24,8 @@ Record elapsed seconds, leaving a dash for unseen events. Use session numbers on
 
 ## Sound and motion
 
+Let Mara finish her first sentence before punching the card. Ring the bell and listen for her copy. Check that only the speaking face moves its mouth, the music dips under each line and the last word clears before the next turn. Try **Next** mid-sentence, **Back**, a pause and a quick exit into the lift. Listen for stray syllables. At the end of the case, compare the narration with the text. Turn **Voices** off in Gear and repeat. Captions, music and the two clicks should remain. A regular build with no voice ID should show **Captions Only**.
+
 For the [recorded mix](audio.md), compare the local audition with a permissioned regular build. At the counter, listen for the reply after the second click. Keep moving, stop in Payroll and then move again. The bass and percussion should recede and return without a pitch change. Listen across the 96-second loop and retry twice. Check the close and distant glass, a rapid sequence, a paused tape and the **Off** setting. Try headphones and the laptop speakers at the same comfortable setting. Note any clicks, missing notes, dropouts or masked cues.
 
 After the first unassisted run, ask players to choose a comfortable listening level. Keep that level fixed for both mixes. Try the same room once with **On** and once with **Soft**. Alternate the order between players. Ask which cue they heard after several hits, whether they noticed an incoming shot, and which mix they would keep. Check that Off also mutes the desk, wind and replay.

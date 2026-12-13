@@ -34,7 +34,7 @@ run.frontDesk,run.orientation=true,true
 local actions = {}
 local view
 local function enqueue(action)
-	if action=="soundMode" or action=="motionMode" then
+	if action=="soundMode" or action=="motionMode" or action=="voiceMode" then
 		if vault.open and not vault.file then run.comfort:change(action) end
 		return
 	end

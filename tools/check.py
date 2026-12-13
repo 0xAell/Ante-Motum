@@ -110,10 +110,8 @@ def check_place(place, sources):
 
 def check_audio():
     """Verify the exact loop and sample-bank boundaries without audio dependencies."""
-    tracks = {"Room": (96, 2), "Motion": (96, 2), "Pressure": (96, 2),
-              "Window": (96, 1), "Materials": (82, 1), "Air": (12, 1),
-              "Lobby": (384, 1), "Transit": (384, 1)}
-    for name, (seconds, channels) in tracks.items():
+    from audio.masters import TRACKS
+    for name, (seconds, channels) in TRACKS.items():
         path = Path("audio") / (name + ".ogg")
         data = path.read_bytes()
         header = data.find(b"\x01vorbis")
@@ -124,7 +122,7 @@ def check_audio():
         frames, = struct.unpack_from("<Q", data, end+6)
         if audio_format != (channels, 48000) or frames != seconds*48000 or data[end+5] & 4 == 0:
             raise RuntimeError(f"Channels, sample rate or end frame do not match the client for {path}")
-    print("Verified eight 48 kHz Vorbis recordings and exact loop lengths", flush=True)
+    print(f"Verified {len(TRACKS)} 48 kHz Vorbis recordings and exact durations", flush=True)
 
 
 def main():
