@@ -15,6 +15,30 @@ local function lane()
 	return level
 end
 
+-- A spread counts as one sound. A bench lower than the source leaves
+-- that side open. Turning around exchanges the returns.
+do
+	local map=lane()
+	map.bounds.maxX=23
+	map.walls={{x=-4,z=0,w=2,d=3,h=5},{x=5,z=0,w=2,d=3,h=1.8}}
+	for _,sign in {-1,1} do
+		local sim=Combat.new(map)
+		assert(sim:act("prism") and sim:act("primary",{x=0,y=.32,z=sign}))
+		local n=0
+		for _,e in sim:drainEvents() do
+			if e.kind~="fire" then continue end
+			n+=1
+			if e.side then
+				assert(not e.left and not e.right)
+			else
+				S.close(e.left,if sign<0 then 3 else 23)
+				S.close(e.right,if sign<0 then 23 else 3)
+			end
+		end
+		assert(n==3)
+	end
+end
+
 -- No render-rate-dependent cooldown or free shot on release. A press can
 -- stop on contact, while a continued hold advances the room between bursts.
 local function burst(hz)

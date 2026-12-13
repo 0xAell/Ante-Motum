@@ -720,7 +720,17 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 		self.shots[id] = {id = id, x = x, y = y, z = z, ox = x, oy = y, oz = z,
 			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId, gun = gun, group = group, frame = frame, mod = item and item.mod,
 			overprint = overprint, counter = counter, volley = volley}
+		-- Record the side walls once for the central ray. A replay uses
+		-- the recorded room reflections even with the camera facing away.
+		local left,right
+		if group and i==0 then
+			local scale = 40/math.max(.001,length(dx,dz))
+			local a = solidAt(self.level,x,y,z,dz*scale,0,-dx*scale)
+			local b = solidAt(self.level,x,y,z,-dz*scale,0,dx*scale)
+			left,right = 40*math.min(1,a),40*math.min(1,b)
+		end
 		event(self, "fire", x, y, z, {
+			left=left,right=right,
 			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun, frame = frame, focus = not hostile and self.zoom or 0,
 			cells = if gun=="noon" then self.solar elseif group and i==0 then self.ammo else nil,
 			cycle = if gun~="noon" and group and i==0 and self.ammo==0 then self.refillLength else nil,

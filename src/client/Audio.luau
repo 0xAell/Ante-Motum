@@ -6,6 +6,7 @@ local carriers = {
 	click = { file = "action_footsteps_plastic.mp3", attack = 1.228, voices = 3, gain = 3.8, bands = {-9, 4, 6} },
 	cloth = { file = "action_get_up.mp3", attack = .106, voices = 1, gain = 3.3, bands = {-8, 0, 1} },
 	knock = { file = "action_jump_land.mp3", attack = 0.037, voices = 4, gain = 2.6, bands = {5, 2, -5} },
+	reflection = { file = "impact_explosion_03.mp3", attack = .731, voices = 6, gain = 1.5, bands = {3,-3,-14} },
 	crack = { file = "impact_explosion_03.mp3", attack = 0.043, voices = 3, gain = 0.72, bands = {0, -1, -3} },
 	glass = { file = "volume_slider.ogg", attack = 0, voices = 5, gain = 0.95, bands = {-12, -2, 3} },
 	grit = { file = "impact_water.mp3", attack = 0.073, voices = 3, gain = 0.76, bands = {-22, -6, 2} },
@@ -59,13 +60,18 @@ function Audio.new(parent)
 	return self
 end
 
+local function volume(voice, envelope)
+	local ramp=if voice.soft then math.min(1, (1-envelope)*12) else 1
+	return voice.gain * envelope * envelope * ramp
+end
+
 local function soundVoice(voice, offset, rate)
 	local envelope = math.max(0, 1 - offset / voice.duration)
 	voice.remaining = voice.duration * envelope
 	if envelope == 0 then return end
 	local sound = voice.sound
 	sound.PlaybackSpeed = (voice.pitch + voice.bend * (1 - envelope)) * rate
-	sound.Volume = voice.gain * envelope * envelope
+	sound.Volume = volume(voice,envelope)
 	sound:Play()
 	sound.TimePosition = voice.start + offset * voice.pitch
 end
@@ -79,6 +85,7 @@ function Audio:note(kind, position, pitch, gain, duration, bend, delay)
 	voice.origin.Position = position
 	voice.remaining, voice.delay = 0, delay or 0
 	voice.duration = duration
+	voice.soft = kind=="reflection"
 	voice.start = carriers[kind].attack
 	voice.pitch = pitch
 	voice.bend = bend
@@ -97,6 +104,29 @@ local registers = {
 	{1.38, .86, 2.07, .17},
 	{1.016, .68, 1.61, .265},
 }
+
+-- Two quiet returns from the sides of the room. Use a softer region of
+-- the sample, decorrelate left and right, and leave the center dry.
+function Audio:reflections(position, direction, event)
+	if not event.left or not event.right then return end
+	local side = Vector3.new(-direction.Z,0,direction.X)
+	side = if side.Magnitude<.001 then Vector3.xAxis else side.Unit
+	local frame = event.frame or 0
+	local duration = if event.overprint then .362 else registers[frame][4]*1.74
+	local level = if event.overprint then .132 elseif frame==5 then .153 elseif frame==1 then .051 else .089
+	-- Three pairs rotate through the pool. Limit the longest tail on
+	-- the fastest roll so it fades out before a pair is needed again.
+	local window = if frame==1 then .185 elseif frame==3 then .28 elseif frame==0 then .35 else .60
+	local pitch = .86+registers[frame][2]*.37
+	for sign=-1,1,2 do
+		local distance = if sign<0 then event.left else event.right
+		local width = math.min(7,distance)
+		local delay = .014 + distance*.0021 + (if sign>0 then .007 else 0)
+		local tail = math.min(window-delay,duration+math.min(.07,distance*.0021))
+		local gain = level/(1+.021*distance)
+		self:note("reflection",position+side*(sign*width),pitch+.089*sign,gain,tail,-.36,delay)
+	end
+end
 
 function Audio:focus(position, enter)
 	-- A short rustle changes register as the hands lift or lower.
@@ -228,7 +258,7 @@ function Audio:update(dt, clock, rate)
 				if envelope == 0 then
 					voice.sound:Stop()
 				else
-					voice.sound.Volume = voice.gain * envelope * envelope
+					voice.sound.Volume = volume(voice,envelope)
 					voice.sound.PlaybackSpeed = (voice.pitch + voice.bend * (1 - envelope)) * rate
 				end
 			end

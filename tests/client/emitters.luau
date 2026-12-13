@@ -70,7 +70,44 @@ local function response(workspace,scripts,loadModule,shell)
 	print("Six discharge responses, 27-shot overlaps, frozen cells, pause and reset agree at 20–240 Hz")
 end
 
+local function reflections(workspace,scripts,loadModule)
+	local group=roblox.Instance.new("Folder")
+	group.Parent=workspace
+	local audio=loadModule(scripts.Audio).new(group)
+	local bank=audio.banks.reflection
+	local count=#group:GetDescendants()
+	assert(#bank==6)
+	audio:reflections(V.zero,-V.zAxis,{frame=5,left=3,right=23})
+	local near,far=bank[1],bank[2]
+	assert(near.origin.Position.X==-3 and far.origin.Position.X==7)
+	assert(near.delay<far.delay and near.gain>far.gain)
+	audio:update(.04,0,1)
+	assert(near.sound.Playing and not far.sound.Playing)
+	local t=near.remaining
+	audio:update(0,0,1)
+	assert(not near.sound.Playing and near.remaining==t)
+	audio:update(.06,0,1)
+	assert(near.sound.Playing and far.sound.Playing)
+	audio:reset()
+	-- The maximum-rate Spindle still leaves room for its own echoes.
+	for i=1,27 do
+		local pair=audio.cursor.reflection%#bank+1
+		for j=pair,pair+1 do
+			assert(bank[j].remaining==0 and bank[j].delay<=0)
+		end
+		audio:reflections(V.zero,-V.zAxis,{frame=1,left=40,right=2,overprint=i%4==0})
+		for _=1,8 do audio:update(1/120,1,1) end
+	end
+	audio:reset()
+	audio:update(1,0,1)
+	for _,v in bank do assert(not v.sound.Playing and v.delay==0) end
+	assert(count==#group:GetDescendants())
+	group:Destroy()
+	print("Stereo returns, pause, 27-shot reuse and reset verified")
+end
+
 return function(workspace, scripts, loadModule, geometry)
+	reflections(workspace,scripts,loadModule)
 	local art = loadModule(scripts.Art)
 	local shell = loadModule(scripts.EmitterShell)
 	response(workspace,scripts,loadModule,shell)

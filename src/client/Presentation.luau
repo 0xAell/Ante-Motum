@@ -643,6 +643,7 @@ local function fire(self, event)
 	if self.level.volley and not event.hostile then
 		local light = if event.counter or event.gun=="bank" then amber elseif event.overprint then mint
 			else spectrum[event.frame or 0]
+		self.audio:reflections(position,direction,event)
 		self.discharge:launch(event,Shell.style(event.frame or 0),light)
 		self.sparks:launch(event,muzzle+direction*.09,direction,light)
 		if event.cycle then self.audio:cycle(position,event.cycle) end

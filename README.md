@@ -205,6 +205,8 @@ In the detailed models, Spindle's vents open on a burst, Meridian's second hand 
 
 `Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. The spring carries any remaining motion into the next shot and settles even if the room is frozen. In focus the frame can move a little behind the center dot. The simulation always uses the player's look direction.
 
+The stereo mix measures the distance to cover on either side at release. A nearby wall gives a quick, stronger return. An open side gives a softer, later one. Each Prism fan produces one pair. A pool of six voices handles a continuous Spindle burst and resets on a retry or replay seek.
+
 ### Masks and room details
 
 The optional second pass adds 3,558 triangles across five shared templates. The Prism and Jackal heads replace the normal head on its existing joint. Their crests fracture into separate pieces. The hourglass turns and pours sand on the room clock. The swift and scarab lift as their doors slide open. Rewinding restores the poses, including a collected seal.
