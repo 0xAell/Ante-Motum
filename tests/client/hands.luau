@@ -10,6 +10,11 @@ return function(session,camera,V2,key,device,keys,input,press,switch,tick,run,gu
 		switch(device.Keyboard)
 		press(k)
 	end
+	local function startWith(id)
+		send(key.R) tick(4)
+		if id~=0 then send(if id==5 then key.V else key.Two) tick(22) end
+		assert(view.hands.frame==id)
+	end
 	local function observe()
 		local held=view.grip
 		local palms,liners,cuffs={},{},{}
@@ -29,7 +34,8 @@ return function(session,camera,V2,key,device,keys,input,press,switch,tick,run,gu
 			for palm,rest in palms do
 				if locked then
 					local localPose=view.grip:ToObjectSpace(palm.CFrame)
-					assert((localPose.Position-rest.Position).Magnitude<.0001 and localPose.LookVector:Dot(rest.LookVector)>.9999,
+					assert((localPose.Position-rest.Position).Magnitude<.0001 and localPose.LookVector:Dot(rest.LookVector)>.9999
+						and localPose.UpVector:Dot(rest.UpVector)>.9999,
 						"palm slipped on the grip")
 				end
 				local p=camera.CFrame:ToObjectSpace(palm.CFrame)
@@ -43,8 +49,7 @@ return function(session,camera,V2,key,device,keys,input,press,switch,tick,run,gu
 	end
 	send(key.Space) tick(4)
 	for _,id in {0,2,5} do
-		send(key.R) tick(4)
-		if id~=0 then send(if id==5 then key.V else key.Two) tick(21) end
+		startWith(id)
 		moveMouse(V2.new(1.427/.0027,0)) tick(12)
 		local check=observe()
 		keys[key.W]=true
@@ -71,8 +76,7 @@ return function(session,camera,V2,key,device,keys,input,press,switch,tick,run,gu
 	assert(session.level.scene=="eclipse")
 	send(key.Space) tick(4)
 	for _,id in {0,2,5} do
-		send(key.R) tick(4)
-		if id~=0 then send(if id==2 then key.Two else key.V) tick(22) end
+		startWith(id)
 		if id==2 then switch(device.MouseButton2) press(nil) tick(18) end
 		local check=observe()
 		keys[key.W]=true
@@ -97,8 +101,59 @@ return function(session,camera,V2,key,device,keys,input,press,switch,tick,run,gu
 		if id==2 then input.InputEnded:fire({UserInputType=device.MouseButton2}) end
 		assert(peak>.86 and fired and glass and session.sim.shotsFired==1)
 	end
+	-- In Lightwell the opening shot arrives on axis. Follow the same
+	-- grip through focus, impact, the fall, reverse and a fresh duck.
+	-- Compare in camera space so the camera roll can't hide a wrist snap.
 	send(key.M) tick()
-	for _=1,3 do send(key.Left) tick() end
+	send(key.Left) tick()
+	send(key.Space) tick(4)
+	local samples=0
+	for _,rate in {30,60,120,240} do
+		-- Allow the wider roll on the way down. Use limits per second
+		-- so a one-frame jump is easier to catch at high frame rates.
+		local turn,roll=math.cos(math.rad(210)/rate),math.cos(math.rad(270)/rate)
+		for _,id in {0,2,5} do
+			startWith(id)
+			tick(35)
+			local check=observe()
+			local prior=camera.CFrame:ToObjectSpace(view.grip)
+			local function follow(seconds,untilLoss)
+				for _=1,math.floor(seconds*rate) do
+					run.callback(1/rate)
+					check(true)
+					local pose=camera.CFrame:ToObjectSpace(view.grip)
+					assert(view.hands.frame==id and (pose.Position-prior.Position).Magnitude*rate<12,
+						"grip jumped during Retake")
+					assert(pose.LookVector:Dot(prior.LookVector)>turn and pose.UpVector:Dot(prior.UpVector)>roll,
+						"grip snapped during Retake")
+					prior=pose
+					samples+=1
+					if untilLoss and session.mode=="dead" then break end
+				end
+			end
+			switch(device.MouseButton2) press(nil)
+			follow(.35)
+			keys[key.Space]=true
+			follow(3,true)
+			assert(session.mode=="dead" and session.retake)
+			keys[key.Space]=nil
+			input.InputEnded:fire({UserInputType=device.MouseButton2})
+			follow(.65)
+			send(key.F)
+			follow(1)
+			assert(session.waiting)
+			switch(device.MouseButton2) press(nil)
+			follow(.33)
+			keys[key.C]=true
+			follow(.12)
+			assert(not session.waiting and session.mode=="play" and session.sim.crouch>0)
+			keys[key.C]=nil
+			input.InputEnded:fire({UserInputType=device.MouseButton2})
+		end
+	end
+	print("Retake |",samples,"frames of palm contact and wrist travel on three grips at 30–240 Hz")
+	send(key.M) tick()
+	for _=1,2 do send(key.Left) tick() end
 	send(key.Space) tick(4)
 	local size=camera.ViewportSize
 	camera.ViewportSize=V2.new(390,844)
