@@ -14,6 +14,7 @@ local Controls = require(script.Parent:WaitForChild("Controls"))
 local Presentation = require(script.Parent:WaitForChild("Presentation"))
 local Concourse = require(script.Parent:WaitForChild("Concourse"))
 
+local Comfort = require(script.Parent:WaitForChild("Comfort"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 task.defer(Sentinel.prepare)
@@ -22,6 +23,7 @@ local gui = Players.LocalPlayer:WaitForChild("PlayerGui")
 local run = Director.new(Levels, Combat, Replay, NightShift, os.time())
 local meter = require(shared:WaitForChild("Meter")).new()
 local vault = Vault.new(run.seed)
+run.comfort = Comfort.new()
 run:attachVault(vault)
 local profile = Profile.new(vault, function() run:applyItem() end)
 -- A fresh title defaults to Mara. Picking a room is always explicit,
@@ -30,6 +32,10 @@ run.frontDesk,run.orientation=true,true
 local actions = {}
 local view
 local function enqueue(action)
+	if action=="soundMode" or action=="motionMode" then
+		if vault.open and not vault.file then run.comfort:change(action) end
+		return
+	end
 	if action == "meter" then
 		meter:toggle()
 		return
@@ -61,7 +67,7 @@ local controls = Controls.new(gui, function(action)
 		enqueue(action)
 	end
 end)
-view = Presentation.new(run.level, gui, enqueue)
+view = Presentation.new(run.level, gui, enqueue, run.comfort)
 local stepName = "AnteMotumEncounter"
 
 RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, function(delta)
@@ -69,6 +75,7 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	local camera = workspace.CurrentCamera
 	if not camera then return end
 	camera.CameraType = Enum.CameraType.Scriptable
+	run.comfort:update()
 	local focused = controls:available()
 	local dt = if focused then math.min(delta, 0.20) else 0
 	local visiting = run.mode == "concourse"
@@ -101,7 +108,7 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	end
 	if oldLevel ~= run.level or visiting~=atDesk then
 		view:destroy()
-		view = if atDesk then Concourse.new(run.shift.concourse, gui) else Presentation.new(run.level, gui, enqueue)
+		view = if atDesk then Concourse.new(run.shift.concourse, gui, run.comfort) else Presentation.new(run.level, gui, enqueue, run.comfort)
 	end
 	if run.orientation and run.mode=="play" and (not run.shift or run.shift.number~=1 or run.sim.wave>1) then
 		run.orientation=false
@@ -132,6 +139,7 @@ script.Destroying:Connect(function()
 	profile:destroy()
 	controls:destroy()
 	view:destroy()
+	run.comfort:destroy()
 	Shell.clear()
 	Sentinel.clear()
 end)

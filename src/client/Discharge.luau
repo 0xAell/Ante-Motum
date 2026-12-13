@@ -167,9 +167,10 @@ end
 -- The look direction for gameplay never passes through this transform.
 -- Render both the room and the grip from the displaced eye and reproject
 -- the aim reference once, including when playing back at quarter speed.
-function Discharge:camera(focus)
-	local weight=1-.46*focus
-	return A(math.clamp(self.pitch,-.008,.044)*weight,self.yaw*weight,-self.yaw*.48)
+function Discharge:camera(focus,amount)
+	amount=amount or 1
+	local weight=(1-.46*focus)*amount
+	return A(math.clamp(self.pitch,-.008,.044)*weight,self.yaw*weight,-self.yaw*.48*amount)
 end
 
 function Discharge:triptych()

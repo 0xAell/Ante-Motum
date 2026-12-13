@@ -22,6 +22,12 @@ Say only **“See if you can help Mara get home.”** Leave the menus and camera
 
 Record elapsed seconds, leaving a dash for unseen events. Use session numbers only. Afterwards ask what changed when they stopped, how they could tell a figure was armored, and what they expected the two doors to do. If two players stall at the same step, revise that interaction first and test with fresh players.
 
+## Sound and motion
+
+After the first unassisted run, ask players to choose a comfortable listening level. Keep that level fixed for both mixes. Try the same room once with **On** and once with **Soft**. Alternate the order between players. Ask which cue they heard after several hits, whether they noticed an incoming shot, and which mix they would keep. Check that Off also mutes the desk, wind and replay.
+
+Compare **Full** and **Steady** while turning, moving into a slide and reviewing a hit. Check that focus still works, the red body stays visible through a burst and changing the setting leaves the shot path alone. Ask about glare, unwanted movement or tiring sounds. Stop the comparison if a player feels uncomfortable.
+
 ## Second pass
 
 1. Try Carbon in Reception. Stamp one direction, turn, fire and replay. Ask the player to explain the second break. Check that solid cover blocks the stamped path.

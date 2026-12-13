@@ -202,7 +202,7 @@ function Angle.plan(sim, take, aspect)
 	return best
 end
 
-function Angle.sample(plan, time)
+function Angle.sample(plan, time, steady)
 	local take = plan.take
 	local t = math.clamp((time - take.start) / math.max(0.001, take.finish - take.start), 0, 1)
 	if take.clash then
@@ -215,7 +215,7 @@ function Angle.sample(plan, time)
 		local start=sweep(take.start)
 		t=math.clamp((sweep(time)-start)/math.max(.001,sweep(take.finish)-start),0,1)
 	end
-	local u = t * t * (3 - 2 * t) - 0.5
+	local u = if steady then 0 else t * t * (3 - 2 * t) - 0.5
 	if plan.arc then return CFrame.lookAt(orbit(plan, u), plan.target), plan.fov end
 	return CFrame.lookAt(plan.eye + plan.walk * u, plan.target + plan.lead * u), plan.fov
 end

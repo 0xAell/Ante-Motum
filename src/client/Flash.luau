@@ -53,7 +53,7 @@ function Flash.emit(scene, event, mount, tint, obtain)
 		jet(side,angle+.024,span*.79,width*.86,.24,power*.79,true)
 		jet(side,angle+reach,span*.69,width*1.19,.66,power*.88,false)
 		jet(side,angle+reach+.046,span*.53,width*.54,.34,power*.66,true)
-		if not scene.lean then
+		if not scene.lean and not scene.steady then
 			jet(side,angle-reach*.93,span*.73,width*.59,.54,power*.73,false)
 			jet(side,angle-.09,span*1.18,width*.28,.81,power*.91,true)
 			jet(side,angle+reach*1.64,span*.45,width*.33,.27,power*.62,true)
@@ -64,7 +64,7 @@ end
 -- A tapered wedge has its tall edge at +Z. Let that edge leave the
 -- hand as pressure falls. Reconstruct each pose from absolute age,
 -- so pausing and sampling the same motion at a higher rate agree.
-local function draw(f,tip,axis,x,y,unit,offset,aspect)
+local function draw(f,tip,axis,x,y,unit,offset,aspect,steady)
 	local u=1-f.remaining/f.duration
 	local out=x*f.sx+y*f.sy
 	local side=axis:Cross(out)
@@ -88,13 +88,13 @@ local function draw(f,tip,axis,x,y,unit,offset,aspect)
 	end
 	local length=head-foot
 	local p=f.part
-	if f.light then f.light.Brightness=2.25*strength*strength end
+	if f.light then f.light.Brightness=if steady then 0 else 1.38*strength*strength end
 	if length<1 then
 		p.Transparency=1
 		if f.light then p.CFrame=CFrame.new(tip) end
 		return
 	end
-	strength*=math.min(1,length/24)
+	strength*=math.min(1,length/24)*(if steady then .31 else .84)
 	local flight=out+axis*f.depth
 	local line=flight.Unit
 	local root=tip+axis*.043+flight*(unit*foot)
@@ -109,7 +109,7 @@ local function draw(f,tip,axis,x,y,unit,offset,aspect)
 	p.Transparency=1-strength*(if f.heat then .99 else .68)
 end
 
-function Flash.update(flares,tip,camera,axis,grip)
+function Flash.update(flares,tip,camera,axis,grip,steady)
 	local delta=tip-camera.CFrame.Position
 	local unit=math.max(.5,delta:Dot(axis))*math.tan(math.rad(camera.FieldOfView*.5))/360
 	local y=grip.RightVector:Cross(axis)
@@ -121,7 +121,7 @@ function Flash.update(flares,tip,camera,axis,grip)
 	for _,f in flares do
 		if f.jet then
 			f.mount=tip
-			draw(f,tip,axis,x,y,unit,offset,aspect)
+			draw(f,tip,axis,x,y,unit,offset,aspect,steady)
 		end
 	end
 end

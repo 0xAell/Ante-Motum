@@ -3,10 +3,10 @@
 local Shoulder={}
 local C,A=CFrame.new,CFrame.Angles
 
-function Shoulder.pose(h,focus,power,width,noon,rise,lift,dip)
+function Shoulder.pose(h,focus,power,width,noon,rise,lift,dip,steady)
 	local hip=1-focus
 	-- Limit the remaining travel in screen space through stronger lenses.
-	local weight=hip+.108*focus/power
+	local weight=(hip+.108*focus/power)*(if steady then .30 else 1)
 	local turn,tilt=h.turn*weight,h.tilt*weight
 	local side,brake=h.side*weight,h.brake*weight
 	local bank=h.bank*weight
@@ -28,7 +28,7 @@ function Shoulder.pose(h,focus,power,width,noon,rise,lift,dip)
 	end
 	local carry=h.cruise*hip*(1-slide)
 	if carry>0 then
-		local step=math.sin(h.phase+.74)
+		local step=math.sin(h.phase+.74)*(if steady then .21 else 1)
 		local lead=h.lead*hip*(1-slide)
 		if noon then
 			shift*=C(.072*step*carry*width,(-.117+.056*step*step)*carry,.082*carry)
@@ -44,7 +44,7 @@ function Shoulder.pose(h,focus,power,width,noon,rise,lift,dip)
 	end
 	-- Keep the hands coupled as the front elbow takes the impact.
 	-- The raised sight, including the projected dot, stays on axis.
-	local brace=h.brace*hip*hip
+	local brace=h.brace*hip*hip*(if steady then .4 else 1)
 	if brace~=0 then
 		local a=brace*(1-.36*slide)
 		shift*=C(-.038*width*a,.086*a,.153*a)

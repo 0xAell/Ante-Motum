@@ -135,7 +135,7 @@ end
 
 local function obtainFlare(self, lit)
 	if #self.flares >= 96 then return nil end
-	if lit and self.lean and self.lightCount-#self.litPool >= 2 then lit=false end
+	if self.steady or (lit and self.lean and self.lightCount-#self.litPool >= 2) then lit=false end
 	local pool = if lit then self.litPool else self.flatPool
 	local flare = table.remove(pool)
 	if flare then return flare end
@@ -188,7 +188,7 @@ local function reset(self)
 	self.rng = Random.new(407)
 end
 
-function Presentation.new(level, guiParent, enqueue)
+function Presentation.new(level, guiParent, enqueue, comfort)
 	local folder = Instance.new("Folder")
 	folder.Name = "AnteMotumScene"
 	folder.Parent = workspace
@@ -197,7 +197,7 @@ function Presentation.new(level, guiParent, enqueue)
 	fx.Parent = folder
 	local self = setmetatable({
 		folder = folder, fx = fx, level = level, world = Room.build(level, folder), hands = Art.hands(folder, if level.volley then (if level.item then level.item.frame else 0) else nil),
-		hud = Hud.new(level, guiParent, enqueue), audio = Audio.new(folder), rng = Random.new(407),
+		hud = Hud.new(level, guiParent, enqueue), audio = Audio.new(folder,comfort), rng = Random.new(407),
 		actors = {}, shots = {}, drops = {}, flares = {}, wakes = {}, launches = {},
 		detailed = Sentinel.ready, decorated = Sentinel.decorated,
 		rigs = {sidearm = {}, prism = {}, runner = {}},
@@ -633,9 +633,9 @@ local function burst(self, position, direction, color, radius, duration, rays)
 		if not flare then return end
 		local face = flare.part
 		face.Color, face.Size, face.CFrame = tint, size, cf
-		face.Transparency = 0
+		face.Transparency = if self.steady then .54 else .12
 		if flare.light then
-			flare.light.Color, flare.light.Range, flare.light.Brightness = color, 5 * radius, 1.9
+			flare.light.Color, flare.light.Range, flare.light.Brightness = color, 5 * radius, 1.24
 		end
 		flare.duration, flare.remaining = duration, duration
 		face.Parent = self.fx
@@ -1244,6 +1244,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.hud.collection:update(sim,camera,device,run,0,events)
 		return
 	end
+	local steady = run.comfort and run.comfort.steady or false
+	self.steady = steady
 	local playing = run.mode == "play"
 	self.crossing=run.feature and run.feature.clash
 	local focus = run.combat.focus(sim)
@@ -1258,7 +1260,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.landing = math.min(1, self.landing + elapsed)
 	self.reaction *= math.exp(-elapsed * 24)
 	self.fold *= math.exp(-elapsed * 19)
-	self.flash *= math.exp(-elapsed * 20)
+	self.flash *= math.exp(-elapsed * 15)
 	if self.discharge then
 		self.discharge:advance(elapsed)
 	else
@@ -1278,8 +1280,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			table.remove(self.flares, i)
 		else
 			local remaining = flare.remaining / flare.duration
-			flare.part.Transparency = 1 - remaining
-			if flare.light then flare.light.Brightness = 1.9 * remaining * remaining end
+			flare.part.Transparency = 1 - remaining * (if steady then .46 else .88)
+			if flare.light then flare.light.Brightness = if steady then 0 else 1.24 * remaining * remaining end
 		end
 	end
 	-- Use absolute world time for both the live pose and a sampled tape.
@@ -1306,7 +1308,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local position, origin = nil, eye
 	if cut and cut.reverse then self.audio:rewind(eye, run.retake.length) end
 	if cut and cut.resume then self.audio:resumeTake(eye, sim) end
-	local trimChanged = self.cantor and self.cantor.lean ~= self.lean
+	local trimChanged = (self.cantor and self.cantor.lean ~= self.lean) or self.handSteady~=steady
 	local refresh = self.time ~= renderTime or #events > 0 or (self.wasTitle and not title) or trimChanged
 	if refresh then
 		expose(self, renderTime)
@@ -1364,19 +1366,19 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		local entry, spawn = self.level.waves[1][1], self.level.spawn
 		local portrait = aspect < 0.92
 		local winged = self.level.cantor==1
-		local orbit = ({0.47, if winged then -.47 else -0.36, 0.69, -0.53, 0.43, -0.55, 0.53})[run.index] + 0.075 * math.sin(run.age * 0.43)
+		local orbit = ({0.47, if winged then -.47 else -0.36, 0.69, -0.53, 0.43, -0.55, 0.53})[run.index] + (if steady then 0 else .061 * math.sin(run.age * .40))
 		-- Only the foreground figure tracks the menu camera. Invalidate
 		-- that pose so Enter restores the frozen simulation immediately.
 		for _, actor in self.actors do
 			if actor.z == entry.z and actor.x == entry.x then
 				actor.rig:pose(entry.x, entry.z, actor.yaw, 0, 0, 0, actor.gun,
-					0, 0, 0, false, 0, actor.shell, run.age, orbit)
+					0, 0, 0, false, 0, actor.shell, if steady then 0 else run.age, orbit)
 				actor.preview = true
 				break
 			end
 		end
 		local toSpawn = math.atan2(spawn.x - entry.x, spawn.z - entry.z)
-		local radius = (if portrait then 5.2 else 4.29) + math.exp(-run.age * 2) * 0.5
+		local radius = (if portrait then 5.2 else 4.29) + (if steady then 0 else math.exp(-run.age * 2) * .36)
 		-- The press has a glazed partition four studs from the first mask.
 		-- Move the lens inside it and widen the angle to keep the same framing.
 		local distance = if self.level.scene == "press" then math.min(radius, 3.84) else radius
@@ -1409,8 +1411,13 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		local fall = if run.mode == "dead" then 1 - math.exp(-run.age * 6)
 			elseif self.reversing then run.retake.fall * (1-run.retake.progress)^2 else 0
 		local side = if fall>0 and math.sin(run.impactAngle)<-.12 then -1 else 1
-		eye += dir * self.reaction - Vector3.new(0, math.min(1.12,eye.Y*.47) * fall + 0.125 * dip, 0)
-		local roll = CFrame.Angles(0, 0, (-self.kick * 0.012 - self.roll) * (1 - .87 * focus) + fall * .17 * side)
+		-- Player movement and focus always own the eye. Only the smaller
+		-- secondary motion is optional, including during a replay or Retake.
+		if not steady then
+			eye += dir * (.62*self.reaction) - Vector3.new(0, math.min(.88,eye.Y*.42) * fall + .088*dip, 0)
+		end
+		local roll = if steady then CFrame.identity else CFrame.Angles(0, 0,
+			(-self.kick * .007 - self.roll * .74) * (1 - .87 * focus) + fall * .103 * side)
 		view = look(eye, dir) * roll
 		gripView = if sim.aimYaw then CFrame.new(eye) * CFrame.Angles(0, -aimYaw, 0) * CFrame.Angles(aimPitch, 0, 0) * roll else view
 		if fall>0 then
@@ -1419,14 +1426,17 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			gripView *= CFrame.new(side*(.23*sink-.082*flex),-.72*sink+.039*flex,.111*flex)
 				* CFrame.Angles(-.31*sink+.11*flex,side*.14*sink,side*(-.46*sink-.08*flex))
 		end
-		if self.discharge and not sim.aimYaw and (playing or replaying or run.mode=="dead" or self.reversing) and not run.feature then
-			view *= self.discharge:camera(focus)
+		if not steady and self.discharge and not sim.aimYaw and (playing or replaying or run.mode=="dead" or self.reversing) and not run.feature then
+			view *= self.discharge:camera(focus,.69)
 		end
 		local field=if power==1 then 76 else math.deg(2*math.atan(halfView/power))
 		field += (76-field)*fall*fall*(3-2*fall)
-		if self.reversing then field+=5*math.sin(math.pi*run.retake.progress)^2 end
-		camera.FieldOfView = field + (self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 + self.lift * 1.8) * (1 - .8 * focus)
-			- run.focus * 7 + self.fold * 6
+		if not steady then
+			if self.reversing then field+=2.4*math.sin(math.pi*run.retake.progress)^2 end
+			local travel = self.kick*.82 + self.gait*.86 + self.slide*1.79 + self.lift*1.14
+			field += math.min(2.8,travel)*(1-.8*focus) - run.focus*4 + self.fold*3.55
+		end
+		camera.FieldOfView = field
 	end
 	if run.feature then
 		if self.taking~=run.feature or self.angleAspect~=aspect then
@@ -1434,7 +1444,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			self.angle = Angle.plan(run.sim, run.feature, aspect)
 		end
 		if self.angle then
-			view, camera.FieldOfView = Angle.sample(self.angle, run.tape.time)
+			view, camera.FieldOfView = Angle.sample(self.angle, run.tape.time, steady)
 			eye, gripView = view.Position, CFrame.new(0, -30, 0)
 		end
 	end
@@ -1494,9 +1504,10 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local hands
 	if handling then
 		local pivot=if motion then gripView*motion else gripView
-		hands=pivot*Shoulder.pose(handling,focus,power,handWidth,noon,rise,self.lift,dip)
+		hands=pivot*Shoulder.pose(handling,focus,power,handWidth,noon,rise,self.lift,dip,steady)
 	else
 		local sway=CFrame.new(math.sin(self.walk)*.028*self.gait-self.lagX,math.cos(self.walk*2)*.018*self.gait-self.lagY,0)
+		if steady then sway=CFrame.identity:Lerp(sway,.24) end
 		hands=gripView*sway*CFrame.new(0,-.085*rise-.075*dip,.055*self.lift)*CFrame.Angles(-.04*rise,0,-.053*self.lift)
 	end
 	local chorus = held=="pulse" and sim.chord==3
@@ -1569,13 +1580,17 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		or self.lift ~= self.handLift or self.handChord ~= sim.chord or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or primed ~= self.primed
 		or self.discharge and (self.handHeat ~= self.discharge.heat or self.handEnergy ~= self.discharge.energy or self.handCollect ~= self.discharge.collect)
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
-		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
-			ammo, primed, focus, reload, self.twist, sim.counterReady and held=="pulse", sim.charge, self.discharge,
+		-- Keep the grip, both wrists and the dial on the same reduced arc.
+		local impulse = if steady then .56 else 1
+		local kick = self.kick*impulse
+		self.handSteady=steady
+		self.grip = self.hands:pose(hands, held, kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
+			ammo, primed, focus, reload, self.twist*impulse, sim.counterReady and held=="pulse", sim.charge, self.discharge,
 			gripView, if handling then math.max(handling.cruise,handling.slide)*(1-focus)*(1-transfer) else 0, transfer, viewing)
 		self.wasInspecting=viewing~=nil
 		if self.cantor then
 			local mount=if held=="pulse" then self.grip else nil
-			self.cantor:attune(mount,Shell.style(design),sim.chord,focus,self.kick,self.discharge.heat,front)
+			self.cantor:attune(mount,Shell.style(design),sim.chord,focus,kick,self.discharge.heat,front)
 		end
 		self.handWind,self.handZenith=winding,sim.zenith
 		self.handChord,self.handWorld=sim.chord,front
@@ -1609,7 +1624,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		fire(self,event,if design==event.frame then mount else nil)
 	end
 	table.clear(self.releases)
-	if mount and self.grip then Flash.update(self.flares,mount,camera,dir,self.grip) end
+	if mount and self.grip then Flash.update(self.flares,mount,camera,dir,self.grip,steady) end
 	-- The lens can still be moving while the room is stopped.
 	if position then self.flightPosition=position end
 	if position or ((self.flightFov~=camera.FieldOfView or self.flightLean~=self.lean) and next(sim.shots) and self.flightPosition) then
@@ -1642,7 +1657,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 		self.hud:align(camera,dir,sim,aim,counter,targetId)
 	end
-	self.hud:update(sim, camera, device, run, self.hit, self.flash, target, counter, strike, self.coolHit,
+	local exposure = if steady then 0 else math.min(.09,self.flash*.38)
+	self.hud:update(sim, camera, device, run, self.hit, exposure, target, counter, strike, self.coolHit,
 		self.shots, count, if self.lineAge > 0 then self.lineCount else 0, elapsed, events, contact, viewing~=nil and not viewing.release)
 end
 

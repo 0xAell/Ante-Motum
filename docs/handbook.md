@@ -77,6 +77,13 @@ After the eighth employee’s fifth floor, choose a perk and take the **Last Tra
 | Lev Ivic | Extra Time | Close Call | Corona |
 | Ada Pike | Two Signatures | Two finishes with one Prism fan | Overprint |
 
+## Sound and motion
+
+Open **Gear** to change these two settings independently. They last for the session, including retries, replays and visits to the returns desk. They leave the collection and chapter code alone.
+
+- **Motion** starts with the player’s [Roblox reduced motion preference](https://create.roblox.com/docs/reference/engine/classes/GuiService#ReducedMotionEnabled). **Full** includes a small shoulder response and camera tilt. **Steady** keeps the horizon level, removes the automatic changes in field of view and holds the highlight camera still. It softens the hand movement and local bursts and removes the full-screen flash. Walking, jumping, focusing and turning still move the view.
+- **Sound** cycles through **On**, **Soft** and **Off**. Soft brings down the entire game and reduces the gap between quiet details and loud impacts. Off mutes the office, the score and the action together. Captions, glints, armor breaks and hit indicators stay visible in every mode.
+
 ## Controls
 
 | Action | Keyboard & Mouse | Gamepad | Touch |
@@ -116,6 +123,8 @@ On the title screen, **Space** or **A** clocks you in. To start a practice run, 
 | Revisit a filed shift from the title | `R` then `Enter` | `Y` then `LB` | `Revisit` then `Load` |
 | Choose starter / Rotate 3D preview | `Arrows` + `Enter` / `R` | `D-pad` + `A` / `Y` | `Gun` + `Start with` / Tap model |
 | Inspect weapon while time is stopped | `T` | `D-pad Up` | Tap ammo count |
+| Change motion in Gear | `J` | `RB` | `Motion` |
+| Change sound in Gear | `K` | `LT` | `Sound` |
 | Toggle Minimal / Full HUD | `H` | `X` in Gear | `HUD` in Gear |
 | Show frame times and mesh status | `P` | — | — |
 | Open Night Shift code keypad / Load | `V` / `0–9`, `Backspace`, `Enter` | `LB` / `D-pad`, `A`, `X`, `LB` | `Code` / Keypad / `Load` |

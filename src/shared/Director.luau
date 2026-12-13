@@ -212,7 +212,7 @@ local function playbackStep(self, dt)
 		setMode(self, "results")
 		return self.sim, {{kind = "reset"}}
 	end
-	if self.review and tape.duration - tape.time <= window then
+	if self.review and tape.duration - tape.time <= window and not (self.comfort and self.comfort.steady) then
 		local fatal = self.sim.fatal
 		local subject = if done then nil else frame.shots[fatal.id] or frame.enemies[fatal.id] or frame.enemies[fatal.owner]
 		local angle = if subject then math.atan2(subject.x - frame.renderX, frame.renderZ - subject.z) else fatal.yaw

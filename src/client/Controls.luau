@@ -165,6 +165,10 @@ function Controls.new(guiParent, onAction)
 			onAction("compose")
 		elseif self.captured and self.volley and (input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.DPadRight) then
 			onAction("noon")
+		elseif self.inVault and (input.KeyCode == Enum.KeyCode.J or input.KeyCode == Enum.KeyCode.ButtonR1) then
+			onAction("motionMode")
+		elseif self.inVault and (input.KeyCode == Enum.KeyCode.K or input.KeyCode == Enum.KeyCode.ButtonL2) then
+			onAction("soundMode")
 		elseif self.inVault and input.KeyCode == Enum.KeyCode.ButtonX then
 			onAction("hud")
 		elseif self.inVault and (input.KeyCode == Enum.KeyCode.Up or input.KeyCode == Enum.KeyCode.Down) then

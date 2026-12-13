@@ -74,11 +74,13 @@ local function build(self)
 	button(canvas,self.send,"rotate",0,62,548,193,"",paper)
 	self.rotate=text(canvas,"Rotate",338,70,194,18,13,ink,nil,right)
 	self.rail=block(canvas,"Grade",0,254,548,3,sky)
-	self.name=text(canvas,"Frame",0,271,372,55,46,paper,nil,left,heavy)
-	self.trait=text(canvas,"Role",366,285,182,32,18,sky,nil,right,bold)
-	self.frameAction=text(canvas,"Gun description",0,334,542,56,19,paper)
+	self.name=text(canvas,"Frame",0,262,362,44,37,paper,nil,left,heavy)
+	self.trait=text(canvas,"Role",366,269,182,30,18,sky,nil,right,bold)
+	self.frameAction=text(canvas,"Gun description",0,307,542,44,17,paper)
 	self.frameAction.TextWrapped=true
-	self.stats=text(canvas,"Statistics",0,400,548,32,18,faint)
+	self.stats=text(canvas,"Statistics",0,350,548,25,17,faint)
+	self.motion=button(canvas,self.send,"motionMode",0,384,267,58,"",sky,slate,17)
+	self.sound=button(canvas,self.send,"soundMode",281,384,267,58,"",sky,slate,17)
 	block(canvas,"Rule",0,452,548,1,line)
 	self.files=button(canvas,self.send,"cards",0,460,548,48,"",mint,slate,16)
 	local plate=block(canvas,"Order",582,0,378,508)
@@ -228,8 +230,9 @@ local function reveal(self,v,run,size,device)
 	end
 	exhibit(self,ui.stage,item)
 	local t=math.max(0,run.age-ui.changed)
-	local enter=math.max(0,1-t/.72)^3
-	local a=.19+.19*math.sin(t*.94)-.82*enter
+	local steady=run.comfort and run.comfort.steady
+	local enter=if steady then 0 else math.max(0,1-t/.72)^3
+	local a=if steady then .19 else .15+.14*math.sin(t*.84)-.59*enter
 	local eye=Vector3.new(-math.cos(a),.18-.12*math.sin(a),math.sin(a))
 	local style=Shell.style(item.frame)
 	local point=style.display
@@ -251,7 +254,7 @@ local function showcase(self,v,run)
 		self.step,self.turn = step,now
 	end
 	if not self.turn then return end
-	local t = math.min(1,(now-self.turn)/.42)
+	local t = if run.comfort and run.comfort.steady then 1 else math.min(1,(now-self.turn)/.48)
 	local angle = self.from+(self.target-self.from)*t*t*(3-2*t)
 	-- Flatten the orbit as the long tail approaches the lens.
 	local tail = math.sin(angle)
@@ -666,6 +669,13 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 	elseif visible then
 		local key = if touch then "" elseif device=="gamepad" then "X   " else "H   "
 		self.hudSwitch.Text = key .. (if run.fullHud then "HUD   /   FULL" else "HUD   /   MINIMAL")
+		local pad=device=="gamepad"
+		local steady=run.comfort and run.comfort.steady
+		local sound=if run.comfort then run.comfort.sound else "ON"
+		self.motion.Text=(if touch then "" elseif pad then "RB   " else "J   ").."MOTION   /   "..(if steady then "STEADY" else "FULL")
+		self.sound.Text=(if touch then "" elseif pad then "LT   " else "K   ").."SOUND   /   "..sound
+		self.motion.TextColor3=if steady then mint else sky
+		self.sound.TextColor3=if sound=="OFF" then faint elseif sound=="SOFT" then mint else sky
 		showcase(self,v,run)
 		if not self.veil.Visible or self.lastSlot~=v.cursor or self.lastVersion~=v.revision
 			or size~=self.size or self.device~=device or self.saved~=v.status or self.records~=v.records then

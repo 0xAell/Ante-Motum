@@ -106,7 +106,7 @@ local function layout(self,size,device)
 	self.words.Text=s.caption
 end
 
-function Concourse.new(stop,parent)
+function Concourse.new(stop,parent,comfort)
 	local folder=Instance.new("Folder")
 	folder.Name,folder.Parent="AnteMotumScene",workspace
 	local hall=Instance.new("Model")
@@ -119,7 +119,7 @@ function Concourse.new(stop,parent)
 	local add,letter=Room.fixtures(hall)
 	local self=setmetatable({
 		stop=stop,folder=folder,move=Returns.build(add,letter,stop),
-		bloom=bloom,grade=grade,saved=saved,audio=Audio.new(folder),
+		bloom=bloom,grade=grade,saved=saved,audio=Audio.new(folder,comfort),comfort=comfort,
 		last=stop.time,punch=stop.read,heard=stop.cue,step=math.floor(stop.stride/2.55),
 	},Concourse)
 	display(self,parent)
@@ -134,6 +134,9 @@ local function sound(self,dt,eye,focused)
 		bank:update(0,0,1)
 		return
 	end
+	-- Resume before dispatching new cues. Advancing a just-issued note
+	-- by the entire preceding frame used to eat its attack on a slow phone.
+	if dt>0 then bank:update(dt,if s.platform then .168 else .062,1) end
 	local left,right=V(-3.84,3.5,-6.3),V(3.84,3.5,-6.3)
 	if not self.rang then
 		self.rang=true
@@ -188,7 +191,6 @@ local function sound(self,dt,eye,focused)
 		self.step=index
 		bank:note("click",eye-V(0,3,0),if index%2==0 then .82 else .92,.092,.123,-.24)
 	end
-	if dt>0 then bank:update(dt,if s.platform then .168 else .062,1) end
 end
 
 function Concourse:renderDesk(camera,device,focused)
@@ -196,15 +198,16 @@ function Concourse:renderDesk(camera,device,focused)
 	local dt=s.time-self.last
 	self.last=s.time
 	self.move()
-	local tilt=math.min(1,dt*12)
+	local tilt=1-math.exp(-dt*12)
 	self.sway=(self.sway or 0)+(s.speed-(self.sway or 0))*tilt
+	local sway=if self.comfort and self.comfort.steady then 0 else self.sway*.75
 	local phase=s.stride*math.pi/2.55
-	local eye=V(s.x,3.881-.045*self.sway*math.cos(phase*2),s.z)
+	local eye=V(s.x,3.881-.045*sway*math.cos(phase*2),s.z)
 	local size=camera.ViewportSize
 	-- Keep both faces inside the frustum at the call line in portrait.
 	local aspect=size.X/math.max(1,size.Y)
 	camera.FieldOfView=math.clamp(2*math.deg(math.atan(.6/math.max(.1,aspect))),64,109)
-	camera.CFrame=C(eye)*A(0,-s.yaw,0)*A(s.pitch,0,-.004*self.sway*math.sin(phase))*C(.025*self.sway*math.sin(phase),0,0)
+	camera.CFrame=C(eye)*A(0,-s.yaw,0)*A(s.pitch,0,-.004*sway*math.sin(phase))*C(.025*sway*math.sin(phase),0,0)
 	layout(self,size,device)
 	sound(self,dt,eye,focused)
 end

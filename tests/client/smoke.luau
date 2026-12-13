@@ -244,11 +244,15 @@ do
 	print("Crimson Sentinel swapped on a stopped clock,", parts, "pieces per figure, shared templates, soles and replay verified")
 end
 assert(hud("Cover").Visible)
+local comfortCheck=require("./comfort")
+comfortCheck.routed(workspace.AnteMotumScene,session.comfort.bus)
+comfortCheck.gear(session,camera,services,hud,tap,press,switch,tick)
 do
 	assert(session.frontDesk and hud("night").Text:find("SPACE"))
 	switch(device.Keyboard)
 	press(key.Space) tick(60)
 	assert(session.mode=="concourse")
+	comfortCheck.routed(workspace.AnteMotumScene,session.comfort.bus)
 	press(key.Space) tick(95)
 	press(key.Space) tick(15)
 	assert(session.guided and session.mode=="play" and session.sim.worldTime==0)
@@ -264,7 +268,14 @@ do
 		tick()
 		assert(hud("Instruction").Size.X.Offset<wh.X)
 	end
-	switch(device.MouseButton1) press(nil) tick(16)
+	comfortCheck.routed(workspace.AnteMotumScene,session.comfort.bus)
+	assert(session.comfort.steady and session.comfort.sound=="SOFT")
+	local fixed=camera.CFrame
+	switch(device.MouseButton1) press(nil)
+	for _=1,16 do
+		tick()
+		assert(camera.CFrame==fixed and camera.FieldOfView==76 and hud("Exposure").BackgroundTransparency==1)
+	end
 	input.InputEnded:fire({UserInputType=device.MouseButton1}) tick(14)
 	assert(session.sim.kills==1 and session.sim.clock==0 and hud("Controls").Text:find("dodge"))
 	assert(touch.jump.Visible and touch.grab.Visible and hud("fold").Visible)
@@ -272,6 +283,12 @@ do
 	assert(session.mode=="title" and session.savedShift and session.index==1)
 	-- The rest of the fixture starts from a clean unsaved ticket.
 	session.savedShift=nil
+	press(key.G) tick()
+	press(key.J) press(key.K) tick()
+	assert(session.comfort.bus.Volume==0)
+	press(key.K) tick()
+	press(key.G) tick()
+	assert(not session.comfort.steady and session.comfort.sound=="ON")
 	print("First visit | Clock In, Mara, one cue, touch reveal, red figure and frozen follow-through")
 end
 -- The first glass pane used to pass through the model during the menu orbit.
@@ -2070,6 +2087,8 @@ for id = 0, 6 do
 end
 assert(loadedShells==7)
 signalFor(scripts.Main):fire()
+assert(not game:GetService("SoundService"):FindFirstChild("Office of Hours"),"sound group leak")
+comfortCheck.mix(scripts,loadModule)
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
 assert(lighting.FogStart == oldFog[1] and lighting.FogEnd == oldFog[2] and lighting.FogColor == oldFog[3])
 print("Frontal return, simultaneous flank warning and client cleanup passed")

@@ -28,6 +28,8 @@ A single-player Roblox game about making time for other people. Stop moving and 
 | Switch primary | Wheel or 1 and 2 | D-pad left | Spare gun |
 | Restart or return to title | R or M | Y or B | Retry or Menu |
 
+Open **Gear** with **G**, the controller’s **View** button or a tap. Choose **Steady** to keep the camera level and disable full-screen flashes. **Soft** lowers the volume and takes the sharp edge off repeated sounds. You can also turn sound off.
+
 **Practice** lets you choose a department. Press **Z** or tap the mode name to try **Carbon**. Face one red figure and press **F** to stamp that direction. Turn to another and fire once. Break both with the same press to earn the shot back.
 
 [Full controls and replay](docs/handbook.md#controls) · [The eight cases](docs/narrative.md) · [The building](docs/environment.md)
