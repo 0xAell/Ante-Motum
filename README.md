@@ -12,6 +12,8 @@ A single-player Roblox shooter set in a printworks. Moving runs the clock. Stop 
 
 Press **H** or open **Gear** and select **HUD** to switch to Full. This restores floating damage numbers, the second gun's charge, bonus previews and the replay timeline. The setting lasts for the session.
 
+**Inspect a gun.** In Pulse or Night Shift, stand still and release focus. When time stops, press **T**, press **D-pad up** or tap the ammo count. Each gun turns in your hand. Try Noon after a shot to see which of its three shutters closed. Press the same control to lower the gun early. Firing or switching guns interrupts the pose immediately. Inspections stay out of the replay.
+
 ## Pulse
 
 Click **Enter** to start a room with a full charge. Tap or hold fire with any pattern. Switch patterns while holding fire to change the next shot. Select the active pattern again to return to Pulse.
@@ -128,7 +130,7 @@ Each gun remembers its cells, recharge and pattern. Both recharge even while tim
 
 **Duet.** Land a precision finish with each gun across one switch, within a second on the room clock. Either shot can land first. You can stop to aim. Each Duet primes a piercing Overprint and adds 250 base points in Night Shift.
 
-**Listen for the refill.** A higher click and amber numbers warn you when two cells remain. At zero the view opens and the gun dips as the support hand moves. Keep holding focus to bring the sight back up. Tap fire in the final 100 ms to fire when the charge returns. The shot follows your aim at that instant. Switching patterns, changing guns or leaving play cancels the tap.
+**Listen for the refill.** A higher click and amber numbers warn you when two cells remain. At zero the view opens. Your other hand lifts out a dark power cell. Watch three white lines light up in time with a rising note. The cell clicks back into place as the gun settles. Keep holding focus to bring the sight back up. Tap fire in the final 100 ms to fire when the charge returns. The shot follows your aim at that instant. Switching patterns, changing guns or leaving play cancels the tap.
 
 ### Automatic upgrades
 
@@ -222,6 +224,7 @@ Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause t
 | Arm or cancel Triptych | X | L3 | Power or Cancel |
 | Spend the meter on Zenith before setting a shot | X then V | L3 then D-pad right | Power, then Zenith |
 | Open or close the loadout | G | View / Select | Gear or Back |
+| Inspect while time is stopped | T | D-pad up | Tap ammo count |
 | Switch Minimal and Full HUD | H | X in Gear | HUD in Gear |
 | Choose your starting gun | Arrows / Enter | D-pad / A | Gun / Start with |
 | Turn the model | R | Y | Tap the model |
@@ -261,7 +264,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 `GunShapes.luau` defines three original black silhouettes. Origin has a longer profile and a clear sight window. Meridian has an open sight and a short moving upper section. Noon has a heavier profile and three white reserve marks. Grades and abilities leave the finish black. The HUD carries the ammunition, grade and power information.
 
-`EmitterShell.luau` draws each silhouette immediately with solid parts. When mesh access and memory allow, it builds the detailed version on demand. The rifle uses one mesh with 9,624 triangles. The pistols use two each so the top can move independently of the grip. Meridian totals 5,096 triangles and Noon 5,692. If the second mesh fails, the first is released and the complete solid version stays on screen. No external model or texture IDs are needed.
+`EmitterShell.luau` draws each silhouette immediately with solid parts. When mesh access and memory allow, it builds the detailed version on demand. Origin uses two meshes with 9,880 triangles in total. Meridian uses three with 5,640 triangles. Noon uses two with 5,692 triangles. Each primary has a separate power cell. If any mesh fails or a build is cancelled, all partial results are released and the solid version stays on screen. No external model or texture IDs are needed.
 
 Each primary and Noon has a distinct sight. Hold focus to bring up the illuminated marks. They spread when you shoot and close on the center point as the frame recovers, even when the room is frozen. Gate lettering fades out of the sight picture. Counter prompts take priority. `Optic.luau` reuses eight pairs of marks across all three models.
 
@@ -277,7 +280,9 @@ Replays store the visible movement, including the short settling motion after th
 | Meridian | 2.59× | 217 ms | 183 ms |
 | Noon | 1.70× | 150 ms | 117 ms |
 
-`Viewmodel.luau` samples the pose from the current kick, focus and recharge progress. The level can stop while the hands finish moving. A replay seek restores the same pose. The left glove moves below the frame and returns on recharge. The final click follows the recharge progress, so an instant refill interrupts it.
+`Viewmodel.luau` samples the pose from the current kick, focus and recharge progress. The level can stop while the hands finish moving. A replay seek restores the same pose. In `Cell.luau`, the glove and the power cell share a single point of contact through the lift and return. The sound follows the cell. A bonus refill during the animation credits the shot immediately, silences the pending click and eases the hand back to the grip.
+
+`Inspection.luau` projects the widest points of each gun into the view and tilts it upright on a phone. The hands use the same foreground layer as they do near walls. Each gun has its own wrist turn and timing. The effect runs locally while the room is frozen.
 
 `Holster.luau` stores the two primary states. Drawing Origin takes 26 hand ticks (217 ms). Meridian takes 32 (267 ms). The outgoing glove opens as the gun drops, and the second grip comes up from the left. The lens opens through the crossover. The camera settles and spent cells keep falling past the handoff. Fractional hand time smooths the pose on fast displays without changing the firing deadline.
 
@@ -323,6 +328,8 @@ The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with 
 
 - `tests/shootingRoutes.luau` clears each of the seven Pulse rooms with each primary alone at 30, 60 and 144 Hz.
 - `tests/client/emitters.luau` checks the three silhouettes at every grade, all mesh colors, the full turn in the loadout viewer, motion during recharge, reserve marks, fallback geometry and interrupted mesh builds.
+- `tests/recharge.luau` checks fractional poses at 240 Hz, early and late refunds, immediate follow-up shots, swaps and replay.
+- `tests/client/inspection.luau` checks all three input schemes, portrait and landscape framing, interruptions and the stopped replay clock.
 - `tests/loadout.luau` and `tests/pair.luau` cover the starting order, switching under fire, delayed hits, Duets and replay. The client checks touch, controller, mouse wheel and number keys.
 - `tests/vault.luau` checks the two marks totals, upgrade boundaries, one payout per clear and older progress. A fresh record uses 13 characters. Migrated saves keep the original 29, 35 or 38 characters as a suffix. Origin inherits the earlier automatic and burst totals. Meridian inherits the precision and Eclipse totals. Each path retains at least its highest previous grade.
 - `tests/support/Frames.luau` preserves earlier combinations as stress cases. This fixture is excluded from the place. Only Origin and Meridian can be awarded marks, equipped or loaded as primaries.

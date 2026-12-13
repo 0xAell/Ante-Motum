@@ -2,6 +2,7 @@ local Room = require(script.Parent:WaitForChild("Room"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Discharge = require(script.Parent:WaitForChild("Discharge"))
+local Inspection = require(script.Parent:WaitForChild("Inspection"))
 local Shoulder = require(script.Parent:WaitForChild("Shoulder"))
 local Foreground = require(script.Parent:WaitForChild("Foreground"))
 local Crown = require(script.Parent:WaitForChild("Crown"))
@@ -162,6 +163,7 @@ local function reset(self)
 	self.gait = 0
 	self.slide = 0
 	self.lift, self.landing, self.weight = 0, 1, 0
+	self.inspection,self.inspectRequested=nil,nil
 	self.muzzleLocal, self.grip = nil, nil
 	self.zooming,self.aligned=false,false
 	self.offHand, self.roll, self.lagX, self.lagY = false, 0, 0, 0
@@ -1139,6 +1141,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	-- Only the catalogue can change when covered. Pause audio once,
 	-- keep the current pose and avoid moving every part underneath it.
 	if run.vault and run.vault.open then
+		self.inspection,self.inspectRequested=nil,nil
 		self.audio:update(0,0,1)
 		self.hud.collection:update(sim,camera,device,run,0,events)
 		return
@@ -1191,7 +1194,6 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.debris.born = event.time or renderTime
 		process(self, event, renderTime)
 	end
-	self.audio:turn(sim)
 	self.sunburst:update(sim.suns,renderTime,self.lean,sim.constellation)
 	local draw=sim.handDraw or sim.draw or 0
 	if self.discharge then
@@ -1388,7 +1390,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.discharge.zenith=if noon then sim.zenith else nil
 	end
 	local ammo = if noon then sim.zenith or sim.solar elseif chorus then sim.capacity else sim.ammo
-	local reload = if noon or chorus then 0 else sim.reload or (if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0)
+	local reload = if noon or chorus then 0 else run.combat.rechargePose(sim)
 	local design = if noon then 5 elseif self.level.volley then (if sim.item then sim.item.frame else 0) else nil
 	if previous then
 		design=previous.frame
@@ -1425,26 +1427,32 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	end
 	local shownItem=if previous then previous.item else sim.item
 	self.hands.grade=if shownItem and not noon then shownItem.grade else nil
+	local viewing=self.inspection
+	if viewing or self.inspectRequested then
+		viewing=if playing then Inspection.step(viewing,self.inspectRequested,sim,camera,elapsed,self.audio) else nil
+		self.inspection,self.inspectRequested=viewing,nil
+	end
 	local front
 	if self.foreground then
 		local shown=not title and not run.feature and not sim.aimYaw
 		if hands~=self.handFrame or renderTime~=self.poseTime or focus~=self.handFocus or self.frontShown~=shown
-			or self.frontFov~=camera.FieldOfView or #events>0 then
-			front=self.foreground:bind(camera,hands,focus,sim.enemies,shown,self.hands,self.discharge)
+			or self.frontFov~=camera.FieldOfView or #events>0 or self.wasInspecting~=(viewing~=nil) then
+			front=self.foreground:bind(camera,hands,focus,sim.enemies,shown,self.hands,self.discharge,viewing~=nil)
 			self.frontShown,self.frontFov=shown,camera.FieldOfView
 		else
 			front=self.handWorld
 		end
 	end
 	local primed = if held=="prism" then sim.corona else sim.overprint
-	if self.handWind~=winding or self.handZenith~=sim.zenith or front~=self.handWorld or trimChanged or unfolding or hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
+	if viewing or self.wasInspecting or self.handWind~=winding or self.handZenith~=sim.zenith or front~=self.handWorld or trimChanged or unfolding or hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
 		or self.lift ~= self.handLift or self.handChord ~= sim.chord or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or primed ~= self.primed
 		or self.discharge and (self.handHeat ~= self.discharge.heat or self.handEnergy ~= self.discharge.energy or self.handCollect ~= self.discharge.collect)
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
 			ammo, primed, focus, reload, self.twist, sim.counterReady and held=="pulse", sim.charge, self.discharge,
-			gripView, if handling and draw==0 then math.max(handling.cruise,handling.slide)*(1-focus) else 0, transfer)
+			gripView, if handling and draw==0 then math.max(handling.cruise,handling.slide)*(1-focus) else 0, transfer, viewing)
+		self.wasInspecting=viewing~=nil
 		if self.cantor then
 			local mount=if held=="pulse" then self.grip else nil
 			self.cantor:attune(mount,Shell.style(design),sim.chord,focus,self.kick,self.discharge.heat,front)
@@ -1461,6 +1469,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.poseTime,self.handWidth,self.handLift,self.handAmmo,self.primed=renderTime,handWidth,self.lift,ammo,primed
 		self.handFocus,self.heldItem,self.handReload=focus,sim.item,reload
 	end
+	self.audio:turn(sim,self.hands.cellPoint)
 	if self.discharge then
 		self.discharge:render(gripView, self.grip, playing or (replaying and not run.feature))
 	end
@@ -1500,7 +1509,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.hud:align(camera,dir,sim,aim,counter,targetId)
 	end
 	self.hud:update(sim, camera, device, run, self.hit, self.flash, target, counter, strike, self.coolHit,
-		self.shots, count, if self.lineAge > 0 then self.lineCount else 0, elapsed, events, contact)
+		self.shots, count, if self.lineAge > 0 then self.lineCount else 0, elapsed, events, contact, viewing~=nil and not viewing.release)
 end
 
 function Presentation:destroy()

@@ -107,9 +107,9 @@ local function redraw(self,v,size,device)
 	self.scale.Scale=math.min(1.56,(size.X-30)/w,(size.Y-44)/h)
 	self.status.Text=v.status
 	local pad,touch=device=="gamepad",device=="touch"
-	self.guide.Text=if touch then "Tap the other gun to switch during play."
-		elseif pad then "D-PAD LEFT   Switch     D-PAD RIGHT   Noon"
-		else "1 / 2   Select      WHEEL   Switch      V   Noon"
+	self.guide.Text=if touch then "Tap ammo to inspect. Tap the other gun to switch."
+		elseif pad then "←   Switch      →   Noon      ↑   Inspect"
+		else "1 / 2   Select     V   Noon     T   Inspect"
 	self.rotate.Text=if touch then "TAP TO TURN" elseif pad then "Y   ROTATE" else "R   ROTATE"
 	for i,id in v.ids do
 		local p,item=self.slot[id],v:get(id)

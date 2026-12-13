@@ -521,20 +521,57 @@ end
 function Art.exhibit(parent, item)
 	local root,bone,add,place,commit,bind = puppet(parent,"Exhibit",false)
 	local rig = Viewmodel.new(item.frame,bone,add,bind,place)
-	local aim = rig:pose(CFrame.identity,"pulse",0,1,0,0,0,0,item.capacity,item.frame==4,false,0,nil,item.grade)
+	local aim = rig:pose(CFrame.identity,"pulse",0,1,0,0,0,0,item.capacity,item.frame==4,false,0,nil,nil)
 	commit(aim:Inverse())
 	return root
 end
 
 -- Monochrome padded cuff. Values match the rubber on both silhouettes.
-local function gauntlet(add,forearm,palm)
+local function gauntlet(add,forearm)
 	for i=-2,2 do
 		local f=A(0,.77*i,0)*C(0,-.608,.139)*A(.097,0,0)
 		add(forearm,"Cuff panel",V(.101,.188,.025),f,Shell.shade(31))
 		add(forearm,"Stitch",V(.069,.014,.012),f*C(0,.06,.014),Shell.shade(45))
 	end
-	for i=-1,1 do
-		add(palm,"Guard",V(.061,.023,.113),C(.064*i,.106,.063)*A(-.073,0,-i*.16),Shell.shade(36))
+end
+
+-- Hand space follows the slant of the held prop. Each fingertip
+-- overlaps its knuckle around the curved face, including at full flex.
+local function gripHand(frame,palm,bone,add,place)
+	local black,cloth,guard,seam=Shell.shade(14),Shell.shade(31),Shell.shade(44),Shell.shade(61)
+	local rifle=frame==0
+	local width=if frame==5 then .107 else .088
+	local depth=if rifle then .096 else .122
+	local function cap(group,name,size,pose,color)
+		local p=add(group,name,size,pose*A(0,0,math.pi/2),color)
+		p.Shape=Enum.PartType.Cylinder
+	end
+	-- The wrist reference sits behind the padded side of the palm.
+	local center=C(-.057,0,-.046)
+	cap(palm,"Cuff",V(.245,.221,.235),C(.014,-.011,.104),black)
+	add(palm,"Palm",V(.103,.263,depth*1.96),center*C(width+.037,0,.002),cloth)
+	add(palm,"Plate",V(.028,.189,depth*1.37),center*C(width+.09,.006,.01)*A(.07,0,-.07),guard)
+	add(palm,"Seam",V(.011,.147,.02),center*C(width+.105,.006,.036)*A(.07,0,-.07),seam)
+	cap(palm,"Heel",V(.246,.205,.155),center*C(.019,-.005,depth+.024),cloth)
+
+	local tips=bone()
+	for i=1,4 do
+		local y=.063*(i-2.5)
+		local fit=math.abs(2.4-i)*.009
+		local h=if i==1 then .052 else .055
+		cap(palm,"Knuckle",V(h,.102,.094),center*C(width+.026,y,-depth+.016),black)
+		add(palm,"Digit",V(2*width+.039,h,.077),center*C(.009,y,-depth-.025)*A(0,.025,.012*i),cloth)
+		cap(tips,"Pad",V(h,.088,.155-fit),C(-width-.024,y,-depth+.029+fit)*A(0,.27,0),if i==4 then guard else cloth)
+	end
+	local thumb=bone()
+	add(thumb,"Thumb",V(.092,.091,.228),C(0,0,-.061)*A(.12,.16,0),cloth)
+	add(thumb,"Thumb pad",V(.075,.083,.11),C(-.012,.013,-.187)*A(-.17,-.19,0),black)
+	add(thumb,"Seam",V(.011,.052,.105),C(-.051,.007,-.074)*A(.12,.16,0),guard)
+	return function(hand,pressure,flex)
+		local cf=hand*center
+		place(tips,cf*C(.007*pressure-.006*flex,0,.009*pressure-.012*flex))
+		local base=cf*C(-width-.043,.108,depth+.02)
+		place(thumb,base*A(.09*pressure+.206*flex,.068*flex,0))
 	end
 end
 
@@ -557,7 +594,9 @@ function Art.hands(parent, frame)
 			local armor=Shell.style(frame)
 			local liner=add(forearm,"Sleeve",V(1.79,.218,.218),A(0,0,math.pi/2),black)
 			liner.Shape=Enum.PartType.Cylinder
-			local sleeve=add(forearm,"Sleeve",V(.96,.353,.353),C(0,.43,0)*A(0,0,math.pi/2),glove)
+			-- Extend only the cloth behind the elbow. The cuff and plates
+			-- remain rigid, even when a tall viewport pulls the prop away.
+			local sleeve=add(forearm,"Sleeve",V(3.72,.353,.353),C(0,1.81,0)*A(0,0,math.pi/2),glove)
 			sleeve.Shape=Enum.PartType.Cylinder
 			for j=1,3 do
 				local w=.221+.033*j
@@ -585,8 +624,13 @@ function Art.hands(parent, frame)
 			arms[side]={forearm,palm,close}
 			continue
 		end
+		if emitter then
+			if frame==5 then gauntlet(add,forearm) end
+			arms[side]={forearm,palm,gripHand(frame,palm,bone,add,place)}
+			continue
+		end
 		add(palm, "Cuff", V(0.213, 0.181, 0.147), C(0, -0.015, 0.17) * A(0.15, 0, 0), ink)
-		add(palm, "Ribbon", V(0.215, 0.187, 0.023), C(0, -0.021, 0.21) * A(0.15, 0, 0), if emitter then Shell.style(frame).trim else steel)
+		add(palm, "Ribbon", V(0.215, 0.187, 0.023), C(0, -0.021, 0.21) * A(0.15, 0, 0), steel)
 		add(palm, "Palm", V(0.24, 0.194, 0.267), C(), glove)
 		add(palm, "Plate", V(0.198, 0.039, 0.222), C(0.008 * side, 0.093, -0.007) * A(-0.08, 0, 0), steel, "WedgePart")
 		for i = 1, 3 do
@@ -599,11 +643,10 @@ function Art.hands(parent, frame)
 		end
 		add(palm, "Thumb", V(0.088, 0.119, 0.181),
 			C(-side * 0.115, -0.009, -0.05) * A(-0.35, side * 0.27, 0), black)
-		if frame==5 then gauntlet(add,forearm,palm) end
 		arms[side] = { forearm, palm }
 	end
 	local rig = {model=root,frame=frame,template=emitter and emitter.shell}
-	function rig:pose(cameraCFrame,equipped,kick,punch,grab,time,offHand,width,lift,ammo,primed,focus,reload,roll,counter,charge,discharge,torso,carry,transfer)
+	function rig:pose(cameraCFrame,equipped,kick,punch,grab,time,offHand,width,lift,ammo,primed,focus,reload,roll,counter,charge,discharge,torso,carry,transfer,viewing)
 		kick = math.clamp(kick or 0, if emitter then -.13 else 0, 1)
 		punch = math.clamp(punch or 0, 0, 1)
 		grab = math.clamp(grab or 0, 0, 1)
@@ -615,7 +658,8 @@ function Art.hands(parent, frame)
 		local pitch = .015+kick*.36
 		local held,left,right
 		if emitter then
-			held,left,right=emitter:pose(camera,equipped,focus,width,kick,roll,grab,reload,ammo,primed,counter,charge,discharge,self.grade)
+			held,left,right=emitter:pose(camera,equipped,focus,width,kick,roll,grab,reload,ammo,primed,counter,charge,discharge,viewing)
+			self.cellPoint=emitter.cellPoint
 			currentMuzzle=emitter.tip
 		else
 			held=camera*C(hold)*A(pitch,.125*width,-.045)
@@ -624,6 +668,7 @@ function Art.hands(parent, frame)
 			place(fan,if equipped=="prism" then held else hidden)
 			currentMuzzle=if equipped=="prism" then prismTip else muzzle
 		end
+		if emitter and transfer then transfer*=1-emitter.reach end
 		for _,side in {-1,1} do
 			if not arms[side] then continue end
 			local hand
@@ -652,6 +697,10 @@ function Art.hands(parent, frame)
 			end
 			local elbow=if emitter and side<0 then V(-.567*width,-1.18,-.274)
 				else V(side*.67*width,-1.01+(if side==1 then kick*.05 else 0),-.15)
+			if viewing then
+				local spread=viewing.weight*(1-width)
+				elbow+=V(side*1.24*spread,0,0)
+			end
 			if carry and carry>0 and side<0 and emitter and emitter.reach==0 then
 				-- The wrist turns with the case. Lead with the elbow below
 				-- the left shoulder so it does not cross the other arm.
@@ -664,7 +713,9 @@ function Art.hands(parent, frame)
 			local base = cuff + (elbow - cuff).Unit * (if emitter then 1.79 else 1.02)
 			place(arm[1], camera * segment(base, cuff))
 			place(arm[2], hand)
-			if arm[3] then
+			if side==1 and arm[3] then
+				arm[3](hand,math.max(0,kick),if viewing then viewing.weight*viewing.flex else 0)
+			elseif arm[3] then
 				local open=transfer or 0
 				arm[3](hand,math.max(open,emitter.reach),emitter.grasp*(1-open))
 			end

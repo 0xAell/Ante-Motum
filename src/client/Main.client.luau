@@ -24,14 +24,19 @@ local vault = Vault.new(run.seed)
 run:attachVault(vault)
 local profile = Profile.new(vault, function() run:applyItem() end)
 local actions = {}
+local view
 local function enqueue(action)
 	if action == "meter" then meter:toggle() return end
 	-- One preference across retries, rooms and replay. It never enters the input tape or save.
 	if action == "hud" then run.fullHud = not run.fullHud return end
+	if action=="inspect" then
+		if run.mode=="play" and run.level.volley and not vault.open then view.inspectRequested=true end
+		return
+	end
 	table.insert(actions, action)
 end
 local controls = Controls.new(gui, enqueue)
-local view = Presentation.new(run.level, gui, enqueue)
+view = Presentation.new(run.level, gui, enqueue)
 local stepName = "AnteMotumEncounter"
 
 RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, function(delta)

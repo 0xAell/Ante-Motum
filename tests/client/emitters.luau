@@ -160,7 +160,9 @@ local function reflections(workspace,scripts,loadModule)
 		audio:turn(s)
 		local click,knock=audio.cursor.click,audio.cursor.knock
 		s.refill=.41
-		audio:turn(s)
+		local cell=V.new(-.33,-.45,-.87)
+		audio:turn(s,cell)
+		assert((audio.banks.ring[audio.cursor.ring].origin.Position-cell).Magnitude<.0001,"misplaced cell sound")
 		if frame==1 then assert(audio.cursor.click~=click) end
 		local hold=audio.cursor.ring
 		audio:turn(s)
@@ -397,23 +399,42 @@ return function(workspace,scripts,loadModule,geometry)
 			end
 			if id==5 then
 				for n=0,3 do
-					pose(width,1,0,n,0,.82)
-					for j=1,3 do assert((model["Sun "..j].Material==roblox.Enum.Material.Neon)==(j<=n)) end
+					pose(width,1,0,n,0,0)
+					for j=1,3 do
+						assert((model["Sun "..j].Material==roblox.Enum.Material.Neon)==(j<=n))
+						local strip,cover=model["Reserve "..j],model["Shutter "..j]
+						assert((strip.Color.R>.5)==(j<=n))
+						local relative=strip.CFrame:ToObjectSpace(cover.CFrame)
+						assert((relative.LookVector.Y>.2)==(j<=n))
+					end
 				end
 			else
 				for _,zoom in {0,1} do
-					local last,mid
-					local hand=model["Thumb tip"]
+					local last,mid,contact
+					local hand,trace=model["Thumb tip"],model["Cell trace 2"]
+					local home=pose(width,zoom,0,3,0,0)
+					local seat=home:PointToObjectSpace(trace.Position)
+					assert(trace.Transparency==1)
 					for j=0,120 do
 						local root=pose(width,zoom,0,0,1-j/120,0)
 						local v=root:PointToObjectSpace(hand.Position)
 						if last then assert((v-last).Magnitude<.088,"jump in hand pose") end
-						if j==60 then mid=hand.CFrame end
+						if j>=34 and j<=90 then
+							local link=trace.CFrame:ToObjectSpace(hand.CFrame)
+							contact=contact or link
+							assert((link.Position-contact.Position).Magnitude<.0001 and (link.UpVector-contact.UpVector).Magnitude<.0001)
+						end
+						if j==60 then
+							mid=hand.CFrame
+							assert(trace.Transparency<.1 and (root:PointToObjectSpace(trace.Position)-seat).Magnitude>.36)
+						end
 						assert(v.Y<-.24)
 						last=v
 					end
 					pose(width,zoom,0,0,.5,0)
 					assert(hand.CFrame==mid)
+					local back=pose(width,zoom,0,3,0,0)
+					assert(trace.Transparency==1 and (back:PointToObjectSpace(trace.Position)-seat).Magnitude<.00001)
 				end
 			end
 		end
@@ -518,11 +539,13 @@ return function(workspace,scripts,loadModule,geometry)
 	assert(not shell.get(2) and geometry.live==0)
 	shell.clear()
 	geometry.limit=nil
-	geometry.pauseAt=geometry.builds+2
-	local second=coroutine.create(function() shell.request(5) end)
-	assert(coroutine.resume(second) and not shell.get(5) and geometry.live==2)
-	shell.clear()
-	assert(coroutine.resume(second) and geometry.live==0 and not shell.get(5))
+	for id,count in {[5]=2,[2]=3} do
+		geometry.pauseAt=geometry.builds+count
+		local pending=coroutine.create(function() shell.request(id) end)
+		assert(coroutine.resume(pending) and not shell.get(id) and geometry.live==count)
+		shell.clear()
+		assert(coroutine.resume(pending) and geometry.live==0 and not shell.get(id))
+	end
 	geometry.pauseAt=nil
 	local start=geometry.builds
 	for _,id in designs do
@@ -538,7 +561,7 @@ return function(workspace,scripts,loadModule,geometry)
 		shell.request(old)
 		assert(not shell.get(old) and not shell.style(old))
 	end
-	assert(geometry.builds==start+5 and geometry.live==5)
+	assert(geometry.builds==start+7 and geometry.live==7)
 	shell.clear()
 	assert(geometry.live==0)
 	print("Three monochrome silhouettes, visible sights, timed movement, replays, loadout framing and solid fallbacks verified")

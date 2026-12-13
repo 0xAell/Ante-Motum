@@ -43,14 +43,22 @@ function SupportHand.new(style,detail,palm,bone,add,place)
 		local release=reach-grasp
 		for i,pair in fingers do
 			local x=i-2.5
-			local turn=.2+.06*x+.52*grasp-.27*release
+			local turn=.2+.06*x+.39*grasp-.27*release
 			local joint=hand*C(.049*x,0,-.083)*A(-turn,-.067*x*release,0)
 			place(pair[1],joint)
 			place(pair[2],joint*C(0,0,-pair[3])*A(-.89+.52*release,0,0))
 		end
-		local root=hand*C(.078,.011,-.016)*A(.38+.36*grasp,-.38-.45*release,-.14)
-		place(thumb,root)
-		place(tip,root*C(0,0,-.079)*A(-.48+.31*grasp,.18+.89*grasp,0))
+		local root=C(.078,.011,-.016)*A(.38+.36*grasp,-.38-.45*release,-.14)
+		local bend=A(-.48+.31*grasp,.18+.89*grasp,0)
+		if grasp>0 then
+			-- Oppose the fingers across the exposed face. Leave the
+			-- top clear so the charge marks still read at full curl.
+			local long=style.kind=="ASSAULT RIFLE"
+			root=root:Lerp(C(.076,-.006,if long then .108 else .048)*A(.26,-.115,0)*A(0,math.pi,0),grasp)
+			bend=bend:Lerp(A(-.955,.127,0),grasp)
+		end
+		place(thumb,hand*root)
+		place(tip,hand*root*C(0,0,-.079)*bend)
 	end
 end
 

@@ -24,14 +24,15 @@ local profiles={
 		carry=V(.552,-.238,-1.409),cant=.093,tip=V(0,-.151,-1.089),port=V(.115,-.161,-.29),
 		display=V(0,-.44,-.424),distance=2.97},
 }
-for _,s in profiles do
+for id,s in profiles do
+	s.seat,s.window=Shapes.seat[id],Shapes.window[id]
 	s.paint,s.trim,s.glow=shade(32),shade(60),shade(231)
 end
 function Shell.style(id)
 	return profiles[id]
 end
 
-local function sculpt(mesh,id,owner,lower)
+local function sculpt(mesh,id,owner,group)
 	-- Spread the initial geometry work across frames. Leave the current
 	-- solid model in place until the complete shell can take its place.
 	local deadline=os.clock()+.0015
@@ -98,7 +99,9 @@ local function sculpt(mesh,id,owner,lower)
 		cap(front,true,tint)
 		cap(back,false,tint)
 	end
-	if lower then Shapes.lower(id,slab,true) else Shapes.draw(id,slab,true) end
+	if group=="cell" then Shapes.cell(id,slab,true)
+	elseif group=="grip" then Shapes.lower(id,slab,true)
+	else Shapes.draw(id,slab,true) end
 	local center=(low+high)*.5
 	local handles={}
 	for i,v in verts do
@@ -123,19 +126,20 @@ end
 
 local function release(record)
 	if record.lower then release(record.lower) end
+	if record.cell then release(record.cell) end
 	if record.part then record.part:Destroy() end
 	if record.mesh then record.mesh:Destroy() end
 end
 
-local function bake(record,id,owner,lower)
+local function bake(record,id,owner,group)
 	local mesh = assert(AssetService:CreateEditableMesh(),"no mesh memory")
 	record.mesh=mesh
-	local cf,size,faces=sculpt(mesh,id,owner,lower)
+	local cf,size,faces=sculpt(mesh,id,owner,group)
 	record.offset,record.faces=cf,faces
 	local p=AssetService:CreateMeshPartAsync(Content.fromObject(mesh),{CollisionFidelity=Enum.CollisionFidelity.Box})
 	record.part=p
-	p.Name,p.Size,p.Color=profiles[id].name..(if lower then " grip" else " shell"),size,Color3.new(1,1,1)
-	p.Material=if lower then Enum.Material.SmoothPlastic else Enum.Material.Metal
+	p.Name,p.Size,p.Color=profiles[id].name.." "..group,size,Color3.new(1,1,1)
+	p.Material=if group=="grip" then Enum.Material.SmoothPlastic else Enum.Material.Metal
 	p.Reflectance=.006
 	p.Anchored,p.CanCollide,p.CanQuery,p.CanTouch=true,false,false,false
 end
@@ -152,13 +156,18 @@ function Shell.request(id)
 		if owner~=cache then return end
 		local record={}
 		local ok,problem=pcall(function()
-			bake(record,id,owner,false)
-			-- Only the two pistols have a separate moving top. Publish both
-			-- pieces atomically so a failed allocation cannot leave a gap.
+			-- All rigid pieces share a lifetime. Keep the solid fallback
+			-- intact until every group is ready, even across deferred yields.
+			bake(record,id,owner,"shell")
 			if id~=0 and cache==owner then
 				record.lower={}
-				bake(record.lower,id,owner,true)
+				bake(record.lower,id,owner,"grip")
 				record.faces+=record.lower.faces
+			end
+			if profiles[id].seat and cache==owner then
+				record.cell={}
+				bake(record.cell,id,owner,"cell")
+				record.faces+=record.cell.faces
 			end
 		end)
 		if not ok or cache~=owner then
@@ -191,14 +200,16 @@ local function solid(group,add)
 	end
 end
 
-function Shell.attach(id,group,base,add,bind)
+function Shell.attach(id,group,base,cell,add,bind)
 	local record=Shell.get(id)
 	if record then
 		bind(group,record.part:Clone(),record.offset)
 		if record.lower then bind(base,record.lower.part:Clone(),record.lower.offset) end
+		if record.cell then bind(cell,record.cell.part:Clone(),record.cell.offset) end
 	else
 		Shapes.draw(id,solid(group,add),false)
 		if id~=0 then Shapes.lower(id,solid(base,add),false) end
+		if cell then Shapes.cell(id,solid(cell,add),false) end
 	end
 end
 return Shell

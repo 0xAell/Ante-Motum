@@ -11,6 +11,7 @@ Combat.clearView, Combat.bankPath = Trace.clearView, Trace.bankPath
 Combat.alignment = Trace.alignment
 Combat.magnification = Lens.magnification
 Combat.fanRay = Lens.fanRay
+Combat.rechargePose = Holster.pose
 Combat.__index = Combat
 
 Combat.incomingSpeed = 31
@@ -376,6 +377,7 @@ function Combat:reset()
 	self.charge, self.triptychs, self.marks = 0, 0, nil
 	self.solar, self.draw, self.stowed, self.sunKills = 2, 0, nil, 0
 	self.exchange,self.partner,self.handDraw=nil,nil,nil
+	self.recall=nil
 	self.switches,self.duets,self.leadFrame=0,0,nil
 	self.zenith, self.winding = nil, 0
 	self.suns, self.swept = {}, {}
@@ -447,7 +449,13 @@ end
 
 -- A late Echo, Crown or Bank refund follows its original frame, even
 -- if the other grip is up by the time the projectile arrives.
-local function restore(self, count, frame:number?)
+type Ammo = {item:{frame:number}, ammo:number, capacity:number, refill:number}
+type ChargeState = {
+	partner:Ammo?, item:{frame:number}?, level:{volley:boolean?},
+	ammo:number, capacity:number, refill:number, refillLength:number, weapon:string,
+	recall:{from:number,target:number,span:number,age:number}?,
+}
+local function restore(self:ChargeState, count:number, frame:number?): ()
 	local other=self.partner
 	if frame~=nil and other and other.item.frame==frame then
 		other.ammo=math.min(other.capacity,other.ammo+count)
@@ -457,6 +465,7 @@ local function restore(self, count, frame:number?)
 	-- An inventory change may have removed the original frame entirely.
 	if frame~=nil and frame~=5 and self.item and frame~=self.item.frame then return end
 	if not self.level.volley or self.ammo == self.capacity then return end
+	Holster.refund(self)
 	self.ammo = math.min(self.capacity, self.ammo + count)
 	if self.ammo == self.capacity then self.refill = 0 end
 end
@@ -915,6 +924,7 @@ end
 
 local function fire(self, x: number, y: number, z: number, dx: number, dy: number, dz: number, gun: string, enemyId: number?): ()
 	local hostile = enemyId ~= nil
+	if not hostile then self.recall=nil end
 	local overprint = not hostile and gun == "pulse" and self.overprint
 	local corona = not hostile and gun == "prism" and self.corona
 	if corona then self.corona = false end
@@ -1570,7 +1580,7 @@ local function stepHands(self, dt: number): ()
 			elseif left==50 then 4 elseif left==29 then 5 elseif left==0 then 6 else nil
 		if stage then event(self,"wind",self.x,self.eye,self.z,{stage=stage}) end
 	end
-	if self.partner then Holster.advance(self.partner,dt) end
+	Holster.advance(self,dt)
 	if self.draw>0 then
 		local ticks=if self.exchange then self.exchange.ticks else 20
 		self.draw-=dt/(ticks*STEP)
@@ -1775,7 +1785,8 @@ function Combat:advance(dt: number, intent: Motion,
 	self.handRemainder = math.max(0, elapsed + STEP - handsAt)
 	-- Sample the moving hands between deadlines. Keep the firing gate on
 	-- fixed ticks even on displays faster than the simulation.
-	self.handDraw=if self.exchange then math.max(0,self.draw-self.handRemainder/(STEP*self.exchange.ticks)) else nil
+	local ticks=if self.exchange then self.exchange.ticks else 20
+	self.handDraw=if self.draw>0 then math.max(0,self.draw-self.handRemainder/(STEP*ticks)) else nil
 	if self.handRemainder>past and self.phase~="dead" and self.phase~="won" then
 		self.zoom = Lens.sample(self,self.handRemainder-past,past)
 	end

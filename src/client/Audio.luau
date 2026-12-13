@@ -309,15 +309,15 @@ function Audio:cycle(position,duration,frame)
 	self.dial={position=position,duration=duration,frame=frame or 0,progress=0}
 end
 
-function Audio:turn(sim)
+function Audio:turn(sim,cell)
 	local dial=self.dial
 	if not dial then return end
 	if sim.ammo~=0 or sim.chord==3 or sim.weapon=="noon" then self.dial=nil return end
-	local progress=1-(sim.reload or sim.refill/dial.duration)
+	local progress=1-(sim.reload or (sim.refill-(sim.handRemainder or 0))/dial.duration)
 	local prev=dial.progress
 	if progress<=prev then return end
 	dial.progress=progress
-	local frame,p=dial.frame,dial.position
+	local frame,p=dial.frame,cell or dial.position
 	local r=registers[frame]
 	if prev<.13 and progress>=.13 then
 		self:note("grit",p,1.12+.41*r.speed,.24,.13,-.81)
@@ -339,6 +339,12 @@ function Audio:turn(sim)
 		else
 			self:note("click",p,1.61,.21,.084,-.37)
 		end
+	end
+	-- A brief rise from the moving cell. Trigger on the crossing rather
+	-- than scheduling ahead, so a refund or a paused hand stays quiet.
+	if cell and prev<.505 and progress>=.505 and progress<.78 then
+		self:note("tone",cell,r.key*.88,.092,.153,.21)
+		self:note("ring",cell,r.key*1.13,.136,.128,.18)
 	end
 	if frame==1 and prev<.515 and progress>=.515 then self:note("click",p,3.16,.29,.061,-.48) end
 	if prev<.78 and progress>=.78 then self:note("knock",p,r.weight*1.14,.33,.105,-.48) end

@@ -65,8 +65,10 @@ function Foreground:covered(pose,focus,enemies,frame)
 	return false
 end
 
-function Foreground:bind(camera,hands,focus,enemies,shown,rig,discharge)
-	local use=shown and self:covered(hands,focus,enemies,rig.frame) or false
+function Foreground:bind(camera,hands,focus,enemies,shown,rig,discharge,inspecting)
+	-- The long axis sweeps sideways during an inspection. A forward
+	-- ray alone cannot exclude a nearby column or suspended figure.
+	local use=shown and (inspecting or self:covered(hands,focus,enemies,rig.frame)) or false
 	if use and not self.canvas then create(self) end
 	if use then
 		if self.lens.CFrame~=camera.CFrame then self.lens.CFrame=camera.CFrame end

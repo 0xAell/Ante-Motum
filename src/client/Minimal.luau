@@ -42,8 +42,8 @@ end
 
 -- Screen time, independent of the frozen world. Never prompt for a
 -- stalled shot until it has actually been sitting still for a moment.
-function Minimal:step(sim,dt,events)
-	if sim.clock>0 or sim.marks then self.rest=0 else self.rest+=dt end
+function Minimal:step(sim,dt,events,inspecting)
+	if inspecting or sim.clock>0 or sim.marks then self.rest=0 else self.rest+=dt end
 	for _,e in events do
 		if e.kind=="reset" or e.kind=="fire" or e.kind=="swap" then self.rest=0 end
 		if e.kind=="reset" then self.wave,self.lift=nil,0 end

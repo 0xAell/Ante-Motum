@@ -521,7 +521,12 @@ function Hud.new(level, guiParent, enqueue)
 			table.insert(self.pips, mark(self.ammo, "Charge", stock, 72 + i * 8, 16, 4, 12, 12))
 		end
 	end
-	if level.volley then self.minimal=Minimal.new(gui,box,label,mark) end
+	if level.volley then
+		self.minimal=Minimal.new(gui,box,label,mark)
+		self.inspect=action(self.ammo,enqueue,"inspect",0,0,0,0,ink,14)
+		self.inspect.Size,self.inspect.BackgroundTransparency=fill,1
+		self.inspect.AutoButtonColor=false
+	end
 	self.lesson = box(gui, "Instruction", ink, UDim2.new(0.5, 0, 1, -26), at(450, 58), 0.1)
 	self.lesson.AnchorPoint = Vector2.new(0.5, 1)
 	self.help = label(self.lesson, "Controls", 10, 0, 430, 58, 15, mono, stock)
@@ -929,7 +934,7 @@ function Hud:align(camera,dir,sim,aim,counter,targetId)
 	self.alignedRays,self.edgeGems=self.optic:fan(sim,aim,camera,scale,x,y,counter,targetId)
 end
 
-function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events, contact)
+function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events, contact, inspecting)
 	local size = camera.ViewportSize
 	local active, touch = run.mode == "play", device == "touch"
 	local result = run.mode == "results" or run.mode == "dead"
@@ -948,9 +953,10 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	local corner = quiet and not touch and not sim.marks and wind==0
 	if self.minimal then
 		self.minimal.base.Visible=corner==true
-		if active then self.minimal:step(sim,dt or 0,events or {}) end
+		self.inspect.Visible=touch and active and not sim.marks and wind==0
+		if active then self.minimal:step(sim,dt or 0,events or {},inspecting) end
 	end
-	self.sight.Visible = active and wind==0
+	self.sight.Visible = active and wind==0 and not inspecting
 	self.strip.Visible = active and (not corner or (run.shift~=nil and sim.phase=="exit"))
 	self.ammo.Visible = active and not corner and sim.weapon ~= "fists"
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
@@ -1176,7 +1182,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	-- plan, the short room lesson can return until its usual deadline.
 	local motion=sim.handling
 	local fade=if motion then math.clamp(math.max(motion.gait,motion.slide,motion.cruise,motion.lift)*2-.12,0,1) else 0
-	if (openingLesson or fanLesson) and fade<1 and not sim.marks and wind==0 and not sim.aiming and (sim.zoom or 0)<.16
+	if not inspecting and (openingLesson or fanLesson) and fade<1 and not sim.marks and wind==0 and not sim.aiming and (sim.zoom or 0)<.16
 		and not (run.vault and run.vault.age and run.vault.age<3.85) and width>=260 and sim.phase=="play" then
 		self.lesson.Visible = true
 		self.lesson.BackgroundTransparency=.1+.9*fade

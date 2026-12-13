@@ -1,6 +1,7 @@
 -- Record world time, keeping actions and shortening the time spent planning a turn.
 -- A circular buffer caps memory even if a player never leaves the room.
 local Handling = if script then require(script.Parent:WaitForChild("Handling")) else require("./Handling")
+local Holster = if script then require(script.Parent:WaitForChild("Holster")) else require("./Holster")
 local Replay = {}
 Replay.__index = Replay
 local CAPACITY = 2700
@@ -58,7 +59,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	local winding = prev and prev.winding ~= sim.winding
 	local settled = prev and ((sim.crouch ~= prev.crouch and (sim.crouch == 0 or sim.crouch == 1))
 		or (prev.vy > 0 and sim.vy == 0))
-	local reload = if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0
+	local reload = Holster.pose(sim)
 	local interval = 1/60 - 1e-6
 	local follow = 0
 	if prev and prev.handling and sim.handling and elapsed < interval and elapsed + self.idle >= interval
@@ -322,7 +323,12 @@ function Replay:sample(dt)
 	if a.handling and b.handling then
 		frame.handling=Handling.blend(a.handling,b.handling,playerT)
 	end
-	frame.reload = if b.reload <= a.reload then interpolate(a.reload, b.reload, t) else a.reload
+	-- Never animate through a whole empty cycle on a new shot, a
+	-- handoff or the last frame of a cancelled reach.
+	if a.reload>0 and a.item==b.item and not (a.ammo>0 and b.ammo==0) then
+		local goal=if b.reload==0 and a.reload>.52 then 1 else b.reload
+		frame.reload=interpolate(a.reload,goal,t)
+	end
 	if a.winding and b.winding and b.winding<=a.winding then frame.winding=interpolate(a.winding,b.winding,t) end
 	if a.draw and b.draw and b.draw <= a.draw then frame.draw = interpolate(a.draw,b.draw,t) end
 	frame.zoom = interpolate(a.zoom or 0, b.zoom or 0, t)

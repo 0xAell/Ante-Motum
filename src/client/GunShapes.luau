@@ -68,11 +68,6 @@ local function rifle(box,rich)
 	-- Lower silhouettes, intentionally broad and readable in motion.
 	panel(0,-.451,-.164,.224,.135,.418,rubber)
 	box(C(0,-.488,-.181)*A(.086,0,0),.24,.049,.404,body,.014)
-	local bottom=C(0,-.675,-.213)*A(.244,0,0)
-	box(bottom,.178,.367,.314,body,.021)
-	local heel=bottom*C(0,-.193,-.017)*A(.167,0,0)
-	box(heel,.181,.137,.321,body,.021)
-	box(heel*C(0,-.06,0),.202,.052,.342,black,.013)
 	local handle=C(0,-.594,.317)*A(-.367,0,0)
 	box(handle,.166,.406,.186,rubber,.029)
 	box(handle*C(0,-.196,0),.18,.039,.208,black,.015)
@@ -111,11 +106,6 @@ local function rifle(box,rich)
 			pin(.129,-.41,.297,.034)
 			pin(.132,-.324,.387,.037)
 			pin(.118,-.331,1.22,.038)
-			for i=0,3 do
-				local plane=bottom*C(side*.089,-.016,-.103+.068*i)*A(0,side*half,0)
-				box(plane,.032,.206,.009,rubber,.009,0)
-				box(plane*C(0,.008,.005),.017,.177,.004,black,.004,0)
-			end
 			for i=-3,3 do
 				box(handle*C(side*.084,.039*i+.008,0)*A(0,side*half,0),.131,.017,.009,body,.005,0)
 			end
@@ -214,6 +204,63 @@ local function pistol(box,rich,heavy)
 	end
 end
 
+-- Origin and Meridian carry a removable clock cell. Geometry is local
+-- to the underside of the cell, also the contact frame for the palm.
+local spine=C(0,-.675,-.213)*A(.244,0,0)
+local foot=spine*C(0,-.193,-.017)*A(.167,0,0)
+local short=C(0,-.24,.08)*C(0,-.464*.57,-.049)*A(-.28,0,0)
+Shapes.seat={
+	[0]=foot*C(0,-.086,0),
+	[2]=short*C(0,-.464*.523-.0205,0),
+}
+
+Shapes.window={
+	[0]=Shapes.seat[0]:ToObjectSpace(spine)*C(0,.128,0),
+	[2]=C(0,.284,0),
+}
+
+function Shapes.cell(id,box,rich)
+	if id==0 then
+		local bottom=Shapes.seat[0]:ToObjectSpace(spine)
+		box(bottom,.178,.367,.314,body,.021)
+		box(C(0,.086,0),.181,.137,.321,body,.021)
+		box(C(0,.026,0),.202,.052,.342,black,.013)
+		box(bottom*C(0,.204,0),.138,.045,.245,rubber,.012)
+		if rich then
+			for side=-1,1,2 do
+				for i=0,3 do
+					local plane=bottom*C(side*.089,-.016,-.103+.068*i)*A(0,side*half,0)
+					box(plane,.032,.206,.009,rubber,.009,0)
+					box(plane*C(0,.008,.005),.017,.177,.004,black,.004,0)
+				end
+			end
+			local back=bottom*C(0,-.036,.157)
+			box(back,.123,.202,.008,black,.009,0)
+			box(back*C(0,0,.006),.095,.176,.007,rubber,.006,0)
+			for i=-1,1 do box(back*C(.03*i,.016,.01),.009,.104,.005,steel,.002,0) end
+			box(bottom*C(0,.229,0),.119,.012,.211,edge,.006,0)
+			box(C(0,.048,.171),.09,.017,.003,steel,.004,0)
+		end
+	else
+		box(C(0,.0205,0),.196,.041,.274,black,.013,.012)
+		box(C(0,.203,0),.132,.326,.177,body,.018)
+		box(C(0,.366,0),.129,.03,.174,black,.011)
+		if rich then
+			box(C(0,.382,0),.103,.008,.136,edge,.005,0)
+			for side=-1,1,2 do
+				local f=C(side*.066,.187,0)*A(0,side*half,0)
+				box(f,.123,.239,.006,black,.013,0)
+				for j=-1,1 do
+					box(f*C(.037*j,0,.004),.021,.206,.006,rubber,.005,0)
+				end
+			end
+			box(C(0,.141,.088),.111,.175,.007,black,.019,.002)
+			for i=-1,1 do box(C(0,.133+.029*i,.093),.076,.013,.005,steel,.003,0) end
+			box(C(0,.019,.137),.105,.014,.004,steel,.004,0)
+		end
+	end
+end
+
 function Shapes.draw(id,box,rich)
 	if id==0 then rifle(box,rich) else pistol(box,rich,id==5) end
 end
@@ -234,7 +281,7 @@ function Shapes.lower(id,box,rich)
 	local handle=head*C(0,-h*.57,-.049)*A(-.28,0,0)
 	box(handle,width,h,.234,23,.043,.016)
 	box(handle*C(0,-h*.46,0),width+.009,.04,.254,31,.015)
-	box(handle*C(0,-h*.523,0),width+.023,.041,.274,15,.013,.012)
+	if heavy then box(handle*C(0,-h*.523,0),width+.023,.041,.274,15,.013,.012) end
 	box(handle*C(0,.005,.111),width*.71,h*.762,.053,16)
 	box(head*C(0,-.258,-.221)*A(.027,0,0),.087,.027,.278,24,.008)
 	box(head*C(0,-.157,-.382)*A(-.064,0,0),.084,.145,.029,25,.008)

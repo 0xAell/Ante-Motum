@@ -36,6 +36,7 @@ end
 -- second gun added in mid-fight needs one charge first. Repeated visits
 -- to the Vault, including swapping the order, cannot generate cells.
 function Holster.fit(s,item,second,fresh:boolean)
+	if fresh or item~=s.item then s.recall=nil end
 	local live=putAway(s)
 	local saved=s.partner
 	local limit=capacity(s,item)
@@ -68,8 +69,39 @@ function Holster.fit(s,item,second,fresh:boolean)
 	s.leadFrame=nil
 end
 
-function Holster.advance(slot,dt:number)
-	if slot.refill<=0 then return end
+-- A bonus can return a cell while the glove is away. Give the player
+-- credit immediately, then close the shorter half of the gesture. This
+-- cosmetic tail cannot hold a trigger, start a cue or change the dial.
+function Holster.refund(s)
+	if s.ammo~=0 or s.refill<=0 or s.weapon=="noon" then return end
+	local from=s.refill/s.refillLength
+	local target=if from>.52 then 1 else 0
+	local span=math.min(.155,math.abs(from-target)*s.refillLength)
+	if span>EPS then s.recall={from=from,target=target,age=0,span=span} end
+end
+
+function Holster.pose(s): number
+	if s.reload~=nil then return s.reload end -- Already sampled on tape.
+	local fraction=s.handRemainder or 0
+	local recall=s.recall
+	if recall then
+		local t=(recall.age+fraction)/recall.span
+		if t>=1 then return 0 end
+		local u=t*t*(3-2*t)
+		return recall.from+(recall.target-recall.from)*u
+	end
+	if s.ammo~=0 or not s.refillLength or s.refillLength<=0 then return 0 end
+	return math.max(0,s.refill-fraction)/s.refillLength
+end
+
+function Holster.advance(s,dt:number)
+	local recall=s.recall
+	if recall then
+		recall.age+=dt
+		if recall.age>=recall.span then s.recall=nil end
+	end
+	local slot=s.partner
+	if not slot or slot.refill<=0 then return end
 	slot.refill-=dt
 	if slot.refill<=EPS then slot.ammo,slot.refill=slot.capacity,0 end
 end
@@ -84,9 +116,10 @@ function Holster.exchange(s): boolean
 	local frame=if noon then 5 else old.item.frame
 	s.exchange={
 		frame=frame, item=old.item, weapon=s.weapon, ammo=if noon then s.zenith or s.solar else s.ammo,
-		capacity=s.capacity, reload=if s.ammo==0 and s.refillLength>0 then s.refill/s.refillLength else 0,
+		capacity=s.capacity, reload=Holster.pose(s),
 		ticks=ticks[nextSlot.item.frame],
 	}
+	s.recall=nil
 	s.partner=old
 	hold(s,nextSlot)
 	s.weapon,s.stowed=nextSlot.pattern,nil

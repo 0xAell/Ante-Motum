@@ -260,6 +260,7 @@ end
 camera.ViewportSize = V2.new(1366, 768)
 tap("left")
 require("./minimal")(session,camera,V2,key,device,input,hud,tap,press,switch,tick)
+require("./inspection")(session,camera,V2,key,device,input,hud,tap,press,switch,tick,gui,geometry)
 do
 	local vault, before = session.vault, session.vault:pack()
 	tap("vault")
@@ -1988,9 +1989,9 @@ local loadedShells = 0
 local shells = loadModule(scripts.EmitterShell)
 for id = 0, 6 do
 	local record=shells.get(id)
-	if record then loadedShells+=if record.lower then 2 else 1 end
+	if record then loadedShells+=1+(if record.lower then 1 else 0)+(if record.cell then 1 else 0) end
 end
-assert(loadedShells==5)
+assert(loadedShells==7)
 signalFor(scripts.Main):fire()
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
 assert(lighting.FogStart == oldFog[1] and lighting.FogEnd == oldFog[2] and lighting.FogColor == oldFog[3])
