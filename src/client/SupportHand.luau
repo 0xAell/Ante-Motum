@@ -1,7 +1,6 @@
--- The support hand leaves the front guard and cups the moving light.
--- Fingertips close behind the disc and the thumb stays on the near face.
+-- The fingers flex independently on a swap or a recharge.
 local V,C,A,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
-local black,slate,steel=rgb(17,18,23),rgb(39,45,52),rgb(73,84,91)
+local black,slate,steel=rgb(15,15,15),rgb(31,31,31),rgb(45,45,45)
 local SupportHand={}
 
 function SupportHand.new(style,detail,palm,bone,add,place)
@@ -16,7 +15,7 @@ function SupportHand.new(style,detail,palm,bone,add,place)
 			local f=C(.062*j,.057,.018)*A(-.11,0,-.27*j)
 			add(palm,"Brace",V(.067,.03,.148),f,style.paint)
 			add(palm,"Inset",V(.048,.011,.127),f*C(0,.018,0),black)
-			add(palm,"Stitch",V(.016,.006,.083),f*C(0,.026,.006),if j==0 then style.glow else steel)
+			add(palm,"Stitch",V(.016,.006,.083),f*C(0,.026,.006),steel)
 		end
 	end
 	local fingers={}

@@ -4,9 +4,9 @@ local Zenith={}
 Zenith.__index=Zenith
 local V,C,A,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local tau=math.pi*2
-local midnight,slate,carbon=rgb(18,16,41),rgb(53,57,84),rgb(11,17,29)
-local bronze,gold,ivory=rgb(162,75,17),rgb(250,169,53),rgb(255,238,177)
-local blue,sky=rgb(49,103,196),rgb(74,236,255)
+local rubber,slate,carbon=rgb(17,17,17),rgb(41,41,41),rgb(12,12,12)
+local graphite,edge,ivory=rgb(34,34,34),rgb(69,69,69),rgb(218,218,218)
+local steel,nickel=rgb(47,47,47),rgb(136,136,136)
 local function ease(t,a,b)
 	local f=math.clamp((t-a)/(b-a),0,1)
 	return f*f*(3-2*f)
@@ -50,18 +50,18 @@ local function wheel(puppet)
 		local f=A(0,0,(j-.5)*tau/6)
 		for k=-1,1 do
 			local arc=f*A(0,0,k*tau/18)
-			add(ring,"Rim",V(.051,.025,.029),arc*C(0,.139,0),midnight)
-			add(ring,"Binding",V(.048,.006,.034),arc*C(0,.15,0),gold)
-			add(ring,"Inside",V(.046,.005,.035),arc*C(0,.129,0),bronze)
+			add(ring,"Rim",V(.051,.025,.029),arc*C(0,.139,0),rubber)
+			add(ring,"Binding",V(.048,.006,.034),arc*C(0,.15,0),edge)
+			add(ring,"Inside",V(.046,.005,.035),arc*C(0,.129,0),graphite)
 		end
-		add(disc,"Bridge",V(.038,.048,.03),C(0,.008,0),bronze)
-		add(disc,"Cameo",V(.052,.067,.038),C(0,.022,0)*A(0,0,.7854),midnight)
-		add(disc,"Claw",V(.043,.059,.041),C(0,.022,0)*A(0,0,.7854),gold)
+		add(disc,"Bridge",V(.038,.048,.03),C(0,.008,0),graphite)
+		add(disc,"Cameo",V(.052,.067,.038),C(0,.022,0)*A(0,0,.7854),rubber)
+		add(disc,"Claw",V(.043,.059,.041),C(0,.022,0)*A(0,0,.7854),edge)
 		add(disc,"Enamel",V(.035,.045,.044),C(0,.022,0)*A(0,0,.7854),carbon)
-		local lens=lamp(disc,"Hour "..j,V(.025,.034,.047),C(0,.022,0)*A(0,0,.7854),sky)
+		local lens=lamp(disc,"Hour "..j,V(.025,.034,.047),C(0,.022,0)*A(0,0,.7854),nickel)
 		local shard=lamp(disc,"Ray",V(.014,.065,.021),C(0,.065,0)*A(.07,0,0),ivory)
-		local ray=add(disc,"Ray tip",V(.025,.029,.019),C(0,.099,0)*A(0,0,.7854),gold)
-		local dash=lamp(ring,"Index",V(.019,.007,.038),f*A(0,0,tau/18)*C(0,.139,0),sky)
+		local ray=add(disc,"Ray tip",V(.025,.029,.019),C(0,.099,0)*A(0,0,.7854),edge)
+		local dash=lamp(ring,"Index",V(.019,.007,.038),f*A(0,0,tau/18)*C(0,.139,0),nickel)
 		fins[j]={bone=disc,base=f,lens=lens,tip=ray,shard=shard,dash=dash}
 	end
 	return {root=root,place=place,commit=commit,ring=ring,fins=fins}
@@ -79,34 +79,34 @@ local function glove(puppet)
 	end
 	cylinder("Sleeve",C(0,-.59,0),1.22,.274,carbon)
 	for j=0,2 do
-		cylinder("Guard",C(0,-.214-j*.15,0),.164,.33+j*.024,if j==1 then bronze else midnight)
-		cylinder("Hem",C(0,-.155-j*.15,0),.028,.34+j*.024,if j==0 then ivory else gold)
+		cylinder("Guard",C(0,-.214-j*.15,0),.164,.33+j*.024,if j==1 then graphite else rubber)
+		cylinder("Hem",C(0,-.155-j*.15,0),.028,.34+j*.024,if j==0 then ivory else edge)
 	end
 	for j=-2,2 do
 		local f=A(0,j*.57,0)*C(0,-.267,.16)
 		add(cuff,"Plate",V(.085,.226,.031),f,if j==0 then ivory else slate)
 		add(cuff,"Channel",V(.054,.191,.014),f*C(0,0,.021),carbon)
-		local c=add(cuff,"Glass",V(.018,.149,.016),f*C(0,0,.031),if j==0 then sky else gold)
+		local c=add(cuff,"Glass",V(.018,.149,.016),f*C(0,0,.031),if j==0 then nickel else edge)
 		c.Material=Enum.Material.Neon
 	end
 	add(back,"Palm",V(.221,.208,.114),C(),carbon)
 	add(back,"Guard",V(.2,.13,.042),C(0,-.021,.065),slate)
-	add(back,"Welt",V(.184,.018,.055),C(0,-.072,.063),gold)
+	add(back,"Welt",V(.184,.018,.055),C(0,-.072,.063),edge)
 	for j=-1,1 do
-		add(back,"Ridge",V(.031,.055,.036),C(j*.041,.005,.09)*A(0,0,-.32),if j==0 then ivory else gold)
+		add(back,"Ridge",V(.031,.055,.036),C(j*.041,.005,.09)*A(0,0,-.32),if j==0 then ivory else edge)
 	end
 	for j=1,4 do
 		local finger,tip=bone(),bone()
 		local h=.102-math.abs(j-2.5)*.012
 		add(finger,"Finger",V(.051,h,.073),C(0,h*.5,0),carbon)
-		add(finger,"Knuckle",V(.049,.068,.035),C(0,.038,.04),if j%2==1 then ivory else bronze)
-		add(tip,"Pad",V(.049,.089,.064),C(0,.044,0),midnight)
+		add(finger,"Knuckle",V(.049,.068,.035),C(0,.038,.04),if j%2==1 then ivory else graphite)
+		add(tip,"Pad",V(.049,.089,.064),C(0,.044,0),rubber)
 		add(tip,"Band",V(.052,.024,.067),C(0,.028,0),slate)
 		fingers[j]={finger,tip,h}
 	end
 	local thumb=bone()
 	add(thumb,"Thumb",V(.073,.17,.083),C(0,.059,0),carbon)
-	add(thumb,"Plate",V(.069,.087,.041),C(0,.065,.036),gold)
+	add(thumb,"Plate",V(.069,.087,.041),C(0,.065,.036),edge)
 	add(thumb,"Ridge",V(.042,.048,.025),C(0,.056,.058),slate)
 	return {root=root,back=back,cuff=cuff,thumb=thumb,fingers=fingers,place=place,commit=commit}
 end
@@ -168,12 +168,12 @@ function Zenith:pose(camera,hub,width,fx,world,focus)
 	for j,fin in d.fins do
 		local loaded=j<=loadedCells
 		if paint then
-			local tint=if j%2==1 then sky else ivory
+			local tint=if j%2==1 then nickel else ivory
 			if loaded then tint=tint:Lerp(Color3.new(1,1,1),fx.heat) end
 			fin.lens.Color=if loaded then tint else slate
-			fin.dash.Color=if loaded then tint else bronze
-			fin.shard.Color=if loaded then (if j%2==1 then blue else gold) else midnight
-			fin.tip.Color=if loaded then tint else bronze
+			fin.dash.Color=if loaded then tint else graphite
+			fin.shard.Color=if loaded then (if j%2==1 then steel else edge) else rubber
+			fin.tip.Color=if loaded then tint else graphite
 		end
 		local extend=(if loaded then .012 else 0)+.057*unfold+.014*fx.heat
 		-- Fold the rays down alongside the sight when it comes to the eye.

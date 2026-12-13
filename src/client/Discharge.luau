@@ -47,10 +47,10 @@ local function cell(parent)
 		p.Parent=model
 		return p
 	end
-	local core=make(V(.115,.032,.032),rgb(222,190,137))
-	local seal=make(V(.023,.039,.039),rgb(41,47,57))
-	local cap=make(V(.012,.046,.046),rgb(245,193,111))
-	local light=make(V(.019,.034,.034),rgb(255,249,195))
+	local core=make(V(.115,.032,.032),rgb(86,86,86))
+	local seal=make(V(.023,.039,.039),rgb(38,38,38))
+	local cap=make(V(.012,.046,.046),rgb(127,127,127))
+	local light=make(V(.019,.034,.034),rgb(219,219,219))
 	light.Material=Enum.Material.Neon
 	model.Parent=parent
 	return {core=core,seal=seal,cap=cap,light=light,parts={core,seal,cap,light}}
@@ -181,8 +181,8 @@ function Discharge:launch(event,style,hue)
 	local slot=self.slots[self.index]
 	hide(slot)
 	slot.time,slot.origin=0,nil
-	slot.light.Color=if (event.zenith or event.corona or event.beat==3) and hue then hue elseif event.counter or event.chorus then rgb(255,174,42) elseif event.overprint then rgb(121,255,215) else style.glow
-	slot.shift=style.body*.51
+	slot.light.Color=style.glow
+	slot.port=style.port
 	local j=(event.id*17%29)/29
 	slot.drift=V(6.8+.9*j,1.65+j*1.39,.87+.5*j)
 	slot.turn=(if j<.5 then 1 else -1)*(20+14*j)
@@ -194,7 +194,7 @@ function Discharge:render(camera,grip,visible)
 		if not t then continue end
 		if not visible or not grip or t>=.165 then hide(slot) continue end
 		if not slot.origin then
-			slot.origin=camera:PointToObjectSpace(grip*V(slot.shift,-.267,.093))
+			slot.origin=camera:PointToObjectSpace(grip*slot.port)
 		end
 		-- A tiny light capsule crosses the outer edge of the screen.
 		-- The projection is local to the recorded view, including on replay.

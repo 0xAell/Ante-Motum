@@ -132,21 +132,15 @@ function Cantor:update(sim,actors,time,lean)
 	if #self.parts>0 then World:BulkMoveTo(self.parts,self.frames,Enum.BulkMoveMode.FireCFrameChanged) end
 end
 
--- Each chime brings one matching pair to the sight. These parts belong
--- to the room so swapping any of the five primaries keeps the same prize.
-local function feather(self,tier,side)
+-- Each chime seats a pair of small white notches below the sight.
+local function notch(self,tier)
 	local group=model(self,"Chorus "..tier)
-	local h=.18+.024*tier
-	local center=C(0,.5*h,0)
-	panel(group,"Quill",V(.048,h,.062),center,ink)
-	panel(group,"Fletching",V(.055,h*.92,.043),C(side*.022,.59*h,0)*A(math.pi,side*math.pi*.5,0),brass,false,true,true)
-	panel(group,"Rail",V(.013,h*.87,.069),C(-.017*side,.53*h,0),sun)
-	group.light=panel(group,"Inlay",V(.009,.57*h,.071),C(.005*side,.56*h,0),pearl,true)
-	panel(group,"Tip",V(.044,.047,.075),C(0,h,0)*A(0,0,math.pi*.25),edge,true,false,true)
+	panel(group,"Base",V(.024,.013,.019),C(),Color3.fromRGB(22,22,22))
+	group.light=panel(group,"Index",V(.014,.005,.004),C(0,0,.011),Color3.fromRGB(154,154,154),true)
 	return group
 end
 
--- The hinges live on the same clock as the hand. A silent tape seek
+-- The notches move on the same clock as the hand. A silent tape seek
 -- installs the final pose directly, without playing the catch again.
 function Cantor:advance(dt)
 	if dt==0 or not next(self.opening) then return false end
@@ -161,24 +155,23 @@ function Cantor:attune(mount,style,chord,focus,kick,heat,space)
 	if count==0 and not self.trim[1] then return end
 	table.clear(self.parts)
 	table.clear(self.frames)
-	local heatColor=edge:Lerp(pearl,heat)
+	local heatColor=Color3.new(.62,.62,.62):Lerp(Color3.new(1,1,1),heat)
 	for tier=1,3 do
 		local pair=self.trim[tier]
 		if tier<=count then
 			if not pair then
-				pair={[-1]=feather(self,tier,-1),[1]=feather(self,tier,1)}
+				pair={[-1]=notch(self,tier),[1]=notch(self,tier)}
 				self.trim[tier]=pair
 			end
 			local lift=math.max(0,kick)
 			local age=self.opening[tier]
 			local tuck=if age then math.cos(25*age)*math.exp(-age*16)*(1-age/.24) else 0
-			local angle=1.83-tier*.325+.27*lift+.43*tuck
-			local y=-style.height*.86-.073+.019*tier
-			local z=.035-.014*tier+.051*lift
 			for side,group in pair do
 				group.light.Color=if age and age<.065 then Color3.new(1,1,1) else heatColor
-				local base=mount*C(side*(style.width-.014+.029*focus),y,z)
-				pose(self,group,base*A(-.32-.23*lift,side*(.62-.5*focus+tuck*.96),-side*angle),space)
+				local x=side*(style.width*.88-.017*(tier-1))
+				local y=if style.width>.1 then -.112 else -.078
+				local base=mount*C(x,y-.027*tuck,.141+.008*lift)
+				pose(self,group,base*A(0,0,tuck*side),space)
 			end
 		elseif pair then
 			for _,group in pair do pose(self,group,nil) end

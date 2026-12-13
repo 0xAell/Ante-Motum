@@ -37,28 +37,28 @@ return function(workspace,scripts,loadModule)
 	figure.armor=600
 	art:update(sim,actors,0,false)
 	assert(wing.light.CFrame==rest and #holder:GetDescendants()==count)
-	for _,frame in {0,1,2,3,4,6} do
+	for _,frame in {0,2} do
 		local style=shell.style(frame)
 		art.opening[3]=0
 		art:attune(C.identity,style,3,1,0,0)
-		local quill=art.trim[3][1].light
-		local folded=quill.CFrame
+		local notch=art.trim[3][1].light
+		local folded=notch.CFrame
 		assert(not art:advance(0) and art:advance(.12))
 		art:attune(C.identity,style,3,1,0,0)
-		assert(folded~=quill.CFrame and art:advance(.13) and not art:advance(.13))
+		assert(folded~=notch.CFrame and art:advance(.13) and not art:advance(.13))
 		art:attune(C.identity,style,3,1,0,0)
-		local locked=quill.CFrame
-		assert(quill.Position.X>style.width and math.abs(quill.Position.Y)<.21)
+		local locked=notch.CFrame
+		assert(notch.Position.X>0 and notch.Position.X<style.width and notch.Position.Y<-.05)
 		art:attune(nil,nil,0,0,0,0)
 		assert(not art.trim[3][1].root.Parent)
 		art:attune(C.identity,style,3,1,0,0)
-		assert(locked==quill.CFrame and #art.models==13)
+		assert(locked==notch.CFrame and #art.models==13)
 	end
 	art:update(sim,actors,0,true)
-	art:attune(C.identity,shell.style(1),3,0,.3,1)
+	art:attune(C.identity,shell.style(0),3,0,.3,1)
 	assert(#holder:GetDescendants()<=66)
 	art:destroy()
 	assert(#holder:GetChildren()==0)
 	holder:Destroy()
-	print("Cantor rewind, ring alignment, pooled hinges and light mode passed for all six primaries")
+	print("Cantor rewind, ring alignment, reused marks and light mode passed for both primaries")
 end

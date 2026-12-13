@@ -267,7 +267,7 @@ do
 	tap("slot:2")
 	local exhibit, orbit = hud("Exhibit"), hud("Orbit")
 	local original = orbit.CFrame
-	assert(hud("equip").Text=="START WITH MERIDIAN" and #exhibit:GetChildren()>60)
+	assert(hud("equip").Text=="START WITH MERIDIAN" and hud("Role").Text=="PISTOL" and exhibit:FindFirstChild("Meridian grip"))
 	assert(vault.open and session.mode=="title")
 	local shell = assert(exhibit:FindFirstChildWhichIsA("MeshPart"))
 	local points = {}
@@ -366,7 +366,7 @@ do
 		assert(math.abs(light.Position.X.Offset)>math.abs(center.X.Offset))
 		-- Project a point on the actual look direction through the moving
 		-- camera. The center stays on the shot throughout recoil, independent
-		-- of the larger motion of the case and its glass.
+		-- of the larger motion of the gun.
 		local yaw,pitch=session.yaw,session.pitch
 		local dir=V3.new(math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch))
 		local function checkProjection()
@@ -434,7 +434,7 @@ do
 	print("Origin, Meridian and Noon sights, clear center, projected recoil and frozen return verified")
 end
 do
-	-- Measure the glass on the packed rig after an identical mouse sweep.
+	-- Measure sight drift on the packed rig after an identical mouse sweep.
 	-- Normalize to a 720-line image so viewport changes do not change this
 	-- measurement. Only the housing should follow the turn.
 	local function sight()
@@ -457,7 +457,7 @@ do
 			run.callback(1/hz)
 		end
 		local delta=sight()-start
-		assert(math.abs(math.abs(delta.X)-10.61)<.09)
+		assert(math.abs(math.abs(delta.X)-8.52)<.09)
 		assert(not expected or (delta-expected).Magnitude<.04)
 		expected=delta
 		assert(session.sim.worldTime==0)
@@ -687,15 +687,15 @@ do
 	end
 	assert(not scene:FindFirstChild("Hanging chime") and hud("Trait").Text=="CHORUS")
 	assert(hud("Remaining").Text=="∞" and hud("Capacity").Text=="")
-	local readout=scene["First person"].Readout
-	local savedSize=readout.Size
+	local casing=scene["First person"]:FindFirstChildWhichIsA("MeshPart")
+	local trim=scene["Chorus 3"]
 	switch(device.Keyboard)
 	press(key.E)
 	tick(12)
-	assert(not scene:FindFirstChild("Chorus 1") and hud("Remaining").Text=="08" and readout.Size~=savedSize)
+	assert(not scene:FindFirstChild("Chorus 1") and hud("Remaining").Text=="08" and not trim.Parent)
 	press(key.E)
 	tick(12)
-	assert(scene:FindFirstChild("Chorus 3") and hud("Remaining").Text=="∞" and readout.Size==savedSize)
+	assert(scene:FindFirstChild("Chorus 3") and hud("Remaining").Text=="∞" and scene["Chorus 3"]==trim and scene["First person"]:FindFirstChildWhichIsA("MeshPart")==casing)
 	local previous=sim.shotsFired
 	burst(8,3.61,8,15)
 	assert(sim.shotsFired==previous+3 and sim.ammo==sim.capacity and sim.kills>=2)
@@ -1954,9 +1954,10 @@ end
 local loadedShells = 0
 local shells = loadModule(scripts.EmitterShell)
 for id = 0, 6 do
-	if shells.get(id) then loadedShells += 1 end
+	local record=shells.get(id)
+	if record then loadedShells+=if record.lower then 2 else 1 end
 end
-assert(loadedShells > 0)
+assert(loadedShells==5)
 signalFor(scripts.Main):fire()
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
 assert(lighting.FogStart == oldFog[1] and lighting.FogEnd == oldFog[2] and lighting.FogColor == oldFog[3])

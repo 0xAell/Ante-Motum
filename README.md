@@ -2,7 +2,7 @@
 
 A single-player Roblox shooter set in a printworks. Moving runs the clock. Stop to line up a shot while red figures and flying glass hang in the air. A tap advances the room briefly. Hold fire to sustain a burst, then let go and stand still to freeze the action. Hold **Flow** to advance time without shooting.
 
-**Start shooting.** Click **Enter** on Counterproof. Hold fire with **Origin** for a steady stream. Press **2** for **Meridian**, hold the right mouse button to bring the round sight up and tap when the dot turns gold. Both guns are yours from the first room. **1** brings Origin back. Flick the wheel to switch between them.
+**Start shooting.** Click **Enter** on Counterproof. Hold fire with **Origin**, the black assault rifle. Press **2** for **Meridian**, the compact pistol. Hold the right mouse button to focus and tap when the dot turns gold. Both guns are available from the first room. **1** brings Origin back. Flick the wheel to switch between them.
 
 **Try a Duet.** In Counterproof, aim just above the first mask at the diamond inside its halo. Use Origin to break it, switch to Meridian and hit the second mask on the left. Stand still while you line up the second hit. Hold **Space** to move the shots through the air. Watch the mint strip under the spare gun.
 
@@ -10,7 +10,7 @@ A single-player Roblox shooter set in a printworks. Moving runs the clock. Stop 
 
 ## Pulse
 
-Click **Enter** to start a room with a full emitter. Tap or hold fire with any pattern. Switch patterns while holding fire to change the next shot. Select the active pattern again to return to Pulse.
+Click **Enter** to start a room with a full charge. Tap or hold fire with any pattern. Switch patterns while holding fire to change the next shot. Select the active pattern again to return to Pulse.
 
 | Pattern | What it does |
 | --- | --- |
@@ -24,19 +24,19 @@ A gold halo absorbs one ordinary hit. A **rebounded** shot bypasses it and retur
 
 **Try a Crown shot.** Start Counterproof, hold focus and raise the dot above the first mask until it reads **CROWN**. Hit the small diamond inside the halo. The gold rim splits outward, the red mask breaks below it and one cell returns to the primary, up to capacity. The rim itself is decorative. A Crown deals 300 damage. A piercing Overprint deals 600 against an ordinary figure and 300 against armor.
 
-A short chord and a sweep of gold across the glass confirm the hit. On Noon, the crest lights up while the three reserve lights continue to show the actual count. The light travels on the hand clock, so you can hold the pieces in midair and still see it reach the dial.
+A chord and a burst of gold around the diamond confirm the hit. On Noon, three white marks on the back show how many charges you have left.
 
-The starting Origin shares eight cells across all three patterns. An empty emitter refills in 0.58 seconds. Leave a partial charge alone for 0.74 seconds and it fills too, even while the room is frozen. Shoot an incoming red projectile to refill immediately.
+The starting Origin shares eight cells across all three patterns. An empty rifle refills in 0.58 seconds. Leave a partial charge alone for 0.74 seconds and it fills too, even while the room is frozen. Shoot an incoming red projectile to refill immediately.
 
-On wide screens, each edge of the diamond beside the ammo counter lights up for one consecutive hit. The compact HUD uses four bars beside the pattern name. Every fourth hit refills the emitter and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
+On wide screens, each edge of the diamond beside the ammo counter lights up for one consecutive hit. The compact HUD uses four bars beside the pattern name. Every fourth hit refills your gun and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
 
 **Read the dot.** Red means the center ray meets a figure. Gold means a precision hit. Cyan means a halo would block the hit. White with **CROWN** means the ray meets the diamond. Glass lets the ray through. Solid cover stops it. The sight reads the current pose, so targets can still move out of the way once the room starts running.
 
-**Fire out of a slide.** Play Whiteout with Origin. Hold **W** to run, then hold **C** to slide. Shoot as the case swings across your chest. The dot still marks where the shot will go. Let go of movement to pause mid-slide, then press **2** and hold focus for the next mask.
+**Fire out of a slide.** Play Whiteout with Origin. Hold **W** to run, then hold **C** to slide. Shoot as the rifle swings across your chest. The dot still marks where the shot will go. Let go of movement to pause mid-slide, then press **2** and hold focus for the next mask.
 
 ### Corona
 
-Two finishes on different rays of **one Prism fan** store a Corona. The cuffs and two fins shine violet when it’s ready. Your next Prism spends one cell to fire three piercing rays through halos, glass and ordinary figures. Change patterns or swap to Noon to hold the charge. Your Pulse Overprint stays separate. Corona cannot charge itself.
+Two finishes on different rays of **one Prism fan** store a Corona. Look for **CORONA READY** on the HUD. Your next Prism spends one cell to fire three piercing rays through halos, glass and ordinary figures. Change patterns or swap to Noon to hold the charge. Your Pulse Overprint stays separate. Corona cannot charge itself.
 
 **Try it in Totality.** Press right three times from Counterproof. Enter, then press **2** for Meridian.
 
@@ -49,7 +49,7 @@ The sight counts distinct exposed figures in their current poses. A moving targe
 
 ### Noon
 
-Every Pulse loadout carries **Noon**, a limited special with a gold clock face and three illuminated sockets. Press **V** to draw it without advancing the room. You start each room with two charges. Finish a figure with a precision hit or a rebound from your primary, or intercept a red shot with it, to earn another. The limit is three.
+Every Pulse loadout carries **Noon**, a heavy black pistol with three white charge marks. It has its own limited reserve. Press **V** to draw it without advancing the room. You start each room with two charges. Finish a figure with a precision hit or a rebound from your primary, or intercept a red shot with it, to earn another. The limit is three.
 
 **Try this in Counterproof.** Draw Noon and aim just above the middle of the first red mask. Tap once. A precision hit passes through the halo and deals 300 damage. Stop to hold the expanding gold ring in midair. Turn left and hold **Space** to see it catch the second figure. This **Sunburst** breaks glass and deals 200 damage once to each other figure it reaches within 11 studs. Solid cover blocks the wave. Each Sunburst finish returns two primary cells and starts at 240 points in Night Shift.
 
@@ -59,7 +59,7 @@ Press **V** again to return to your previous pattern. Your primary recharges whi
 
 Intercept a red shot or land four consecutive hits to store one Overprint. The next Pulse fires it for one cell. Hold fire to spend it immediately, or release the trigger and look for a better angle. You can keep the charge while using Prism or Bank. Select that pattern again to return to Pulse.
 
-Two pale fins open around the mint light and the rings on both sleeves glow. When the sight says **3 IN LINE**, one shot can reach all three figures in their current poses. It passes through halos, glass, figures and incoming shots. Solid cover stops it. A long shot can hang between hits. Hold Flow or move to let it continue.
+A mint **Overprint** indicator appears on the HUD. When the sight says **3 IN LINE**, one shot can reach all three figures in their current poses. It passes through halos, glass, figures and incoming shots. Solid cover stops it. A long shot can hang between hits. Hold Flow or move to let it continue.
 
 In Night Shift the first figure in a line earns 200 points, the second 300, the third 400 and so on, before multipliers. The whole line counts as one hit toward the next charge. Extra charges do not stack. Skyline opens with one ready.
 
@@ -75,7 +75,7 @@ Each wave lights one of two tracks. A front can catch red shots for a cell each,
 
 Let a red shot approach until its brackets turn gold. Stop to choose your move. Duck, jump or take a short sidestep and let the shot pass just outside your silhouette. A flash comes from the side it passed on. The sound rises higher for an overhead pass. A shot aimed wide, a shot stopped by cover and a Fold earn nothing. Each incoming fan can pay once.
 
-A Close Call adds one Triptych segment and turns the next Pulse into a countershot, even if you already had Overprint. The cuffs and the counter on the gun light up gold. The gold and mint trail follows the shot through every hit. It keeps Overprint's piercing effect and earns 275 base points on the first ordinary Night Shift finish, then 100 more per additional figure in the line. A countershot finish also earns bonus marks on clear.
+A Close Call adds one Triptych segment and turns the next Pulse into a countershot, even if you already had Overprint. The HUD reads **Counter**. The gold and mint trail follows the shot through every hit. It keeps Overprint's piercing effect and earns 275 base points on the first ordinary Night Shift finish, then 100 more per additional figure in the line. A countershot finish also earns bonus marks on clear.
 
 **Try it in Lightwell.** Enter in Pulse and hold **Space** until the first shot gets gold brackets. Release Space. Hold **C** and briefly hold **Space** again until **Close Call** appears. Stay low, aim at the center figure and tap Fire. Let the shot hang in the air, then hold Space to finish the flight.
 
@@ -85,8 +85,8 @@ Select **Roller Room** in Pulse to meet the Cantor immediately. Each pair of win
 
 | Chimes hit | What changes |
 | --- | --- |
-| One | The sight unfolds its first gold fins. Noon gains one charge if it has room. |
-| Two | A second pair opens and arms Overprint. |
+| One | Two small white marks appear below the sight. Noon gains one charge if it has room. |
+| Two | A second pair appears and arms Overprint. |
 | Three | The third pair completes **Chorus**. Pulse fires faster with unlimited energy for the rest of the room. The counter changes to ∞. |
 
 Chorus takes Origin from 8 to 10 shots per second and Meridian from 4 to 5. Switch patterns and the counter shows the actual reserve for Prism or Bank. Return to Pulse to hear the three rising notes again. Retry or leave the room to reset the effect.
@@ -95,7 +95,7 @@ Completing the set also guarantees bonus marks on clear and increases the bonus 
 
 ### Triptych and Zenith
 
-Four lights on the side of every frame show your stored **Power**. Each segment glows gold as it fills. At four they turn ivory. A direct finish fills one segment of the gold meter. A precision finish, a rebound finish or a midair interception fills two. At four, press **X**. The room freezes, even if you are sliding or a red shot is about to land.
+The four bars under **Power** show your stored energy. Each segment glows gold as it fills. At four they turn ivory. A direct finish fills one segment of the gold meter. A precision finish, a rebound finish or a midair interception fills two. At four, press **X**. The room freezes, even if you are sliding or a red shot is about to land.
 
 **Triptych** lets you set three shots in advance. Look in three directions and tap Fire once at each. The third tap sends all three rays together. Press **X** again before the third tap to cancel for free.
 
@@ -109,10 +109,14 @@ Fire once for gold, then again for blue. A gold shot needs a precision hit to tr
 
 ## Two guns, one choice
 
+![The Origin rifle, Meridian pistol and Noon heavy pistol](docs/loadout.png)
+
+The preview shows the three game models rendered offline. **Origin** and **Meridian** are your two primaries. **Noon** uses the limited special reserve.
+
 | Gun | Pulse | Starting cells | Sight | Best for |
 | --- | --- | --- | --- | --- |
-| **1 · Origin** | 8/s | 8 | 1.52× | Following a moving group and chaining hits into Overprint. |
-| **2 · Meridian** | 4/s | 7 | 2.59× | Picking out a mask behind a halo. Precision hits pierce the ring for 300 damage. Focus tightens the Prism fan. |
+| **1 · Origin** · Assault rifle | 8/s | 8 | 1.52× | Following a moving group and chaining hits into Overprint. |
+| **2 · Meridian** · Pistol | 4/s | 7 | 2.59× | Picking out a mask behind a halo. Precision hits pierce the ring for 300 damage. Focus tightens the Prism fan. |
 
 Press **G** to open the loadout. Pick a gun with the arrows or **1** / **2**, press **R** to turn the model and **Enter** to save your starter. The new order takes effect at the next room start or retry. Classic keeps its original equipment.
 
@@ -120,7 +124,7 @@ Each gun remembers its cells, recharge and pattern. Both recharge even while tim
 
 **Duet.** Land a precision finish with each gun across one switch, within a second on the room clock. Either shot can land first. You can stop to aim. Each Duet primes a piercing Overprint and adds 250 base points in Night Shift.
 
-**Listen for the refill.** A higher click and amber numbers warn you when two cells remain. At zero the view opens and the support hand turns the dial. Keep holding focus to bring the sight back up. Tap fire in the final 100 ms to fire as the dial seats. The shot follows your aim at that instant. Switching patterns, changing guns or leaving play cancels the tap.
+**Listen for the refill.** A higher click and amber numbers warn you when two cells remain. At zero the view opens and the gun dips as the support hand moves. Keep holding focus to bring the sight back up. Tap fire in the final 100 ms to fire when the charge returns. The shot follows your aim at that instant. Switching patterns, changing guns or leaving play cancels the tap.
 
 ### Automatic upgrades
 
@@ -248,15 +252,15 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 ### First-person models
 
-`src/client/EmitterShell.luau` builds the two playable primary shells from contours and colored surfaces in Luau. Both start with a solid version that keeps the moving plate, dial, counter and sight when mesh access or memory is limited. The client builds extra detail on first use after the Sentinel loads, then caches it across rooms. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. No external model or texture IDs are needed. The loadout screen poses one model in a ViewportFrame and rotates the camera around it. Closing the screen releases that copy.
+`GunShapes.luau` defines three original black silhouettes. Origin has a longer profile and a clear sight window. Meridian has an open sight and a short moving upper section. Noon has a heavier profile and three white reserve marks. Grades and abilities leave the finish black. The HUD carries the ammunition, grade and power information.
 
-Both primary cases sit below and ahead of the glass. Each has a separate mount, so the rear panels stay out of the sight picture during focus. Origin's seven gold links advance through an arc over a dark wheel. They reverse while the player winds the dial. The simple model keeps the same movement.
+`EmitterShell.luau` draws each silhouette immediately with solid parts. When mesh access and memory allow, it builds the detailed version on demand. The rifle uses one mesh with 9,624 triangles. The pistols use two each so the top can move independently of the grip. Meridian totals 5,096 triangles and Noon 5,692. If the second mesh fails, the first is released and the complete solid version stays on screen. No external model or texture IDs are needed.
 
-Each primary and Noon has a distinct sight. Hold focus to bring up the illuminated marks. They spread when you shoot and close on the center point as the frame recovers, even when the room is frozen. Gate lettering fades out of the glass. Counter prompts take priority. `Optic.luau` reuses eight pairs of marks across all three models.
+Each primary and Noon has a distinct sight. Hold focus to bring up the illuminated marks. They spread when you shoot and close on the center point as the frame recovers, even when the room is frozen. Gate lettering fades out of the sight picture. Counter prompts take priority. `Optic.luau` reuses eight pairs of marks across all three models.
 
 `src/shared/Handling.luau` gives each frame its own response when you turn or stop. Origin settles quickly. Meridian follows through longer. `src/client/Shoulder.luau` moves both hands around the wrists, leaving the aim direction independent. Ground travel sets the stride. Jumping, sliding and pushing against a wall add no steps. Firing brings the wrist in first, then the elbow. The flash follows the moving hand for its brief lifetime while the trail stays where it began.
 
-Replays store the visible movement, including the short settling motion after the world stops. The packed client test turns Origin through 0.32 radians horizontally and 0.168 vertically in 200 ms. The center of its sight housing moves about 10.6 pixels horizontally at 720p across simulated 20, 30, 60, 120 and 240 Hz. This measures motion consistency. Rendering speed still needs a device test.
+Replays store the visible movement, including the short settling motion after the world stops. The packed client test turns Origin through 0.32 radians horizontally and 0.168 vertically in 200 ms. The center of its sight housing moves about 8.5 pixels horizontally at 720p across simulated 20, 30, 60, 120 and 240 Hz. This measures motion consistency. Rendering speed still needs a device test.
 
 `src/shared/Lens.luau` defines the optical motion. Magnification measures the change in projected size at screen center. The camera and input sensitivity follow the same curve between hand ticks, including a mid-lift reversal. The view blends between powers when you swap to Noon while holding focus. The lift and click follow each frame's sound, with an extra glass note on Meridian.
 
@@ -266,27 +270,23 @@ Replays store the visible movement, including the short settling motion after th
 | Meridian | 2.59× | 217 ms | 183 ms |
 | Noon | 1.70× | 150 ms | 117 ms |
 
-When a primary runs dry, `SupportHand.luau` closes the fingers around its dial. Each gun has its own reach, turn and sound. The last click follows the dial's progress, so an instant refill interrupts it.
+`Viewmodel.luau` samples the pose from the current kick, focus and recharge progress. The level can stop while the hands finish moving. A replay seek restores the same pose. The left glove moves below the frame and returns on recharge. The final click follows the recharge progress, so an instant refill interrupts it.
 
-The sidearm in `Noon.luau` uses a separate one-handed pose, a moving shutter, a rotating dial and three lights tied to the reserve. The detailed shell has 6,156 triangles. A switch takes 20 hand ticks, seven to lower the old frame and thirteen to raise the new one. The client can keep both stowed models outside the scene unless reduced detail is active.
+`Holster.luau` stores the two primary states. Drawing Origin takes 26 hand ticks (217 ms). Meridian takes 32 (267 ms). The outgoing glove opens as the gun drops, and the second grip comes up from the left. The lens opens through the crossover. The camera settles and spent cells keep falling past the handoff. Fractional hand time smooths the pose on fast displays without changing the firing deadline.
 
-`Holster.luau` stores the two primary states. Drawing Origin takes 26 hand ticks (217 ms). Meridian takes 32 (267 ms). The outgoing glove opens as the case drops, and the second grip comes up from the left. The lens opens through the crossover. The camera settles and spent cells keep falling past the handoff. Fractional hand time smooths the pose on fast displays without changing the firing deadline.
-
-Both guns show their grade in the metal beside the cell count. Look for one pair of blue inlays on Rare, two violet pairs on Epic or three gold pairs on Solar. The same six pieces carry the light from a discharge across the panel. The loadout screen, results screen, replay and live gun all use the same finish.
+The loadout and reward screens use the same models as play. Each gun has its own framing and turn radius. The camera moves around a single copy, which is released when the player leaves the screen.
 
 `Zenith.luau` builds a six-light ring and a second glove on first use. The turn takes 144 hand ticks (1.2 seconds), plus the draw if Noon was stowed. The ring, grip, sound and ammo readout follow the same three stops. Focusing folds the rays under the sight. The first-person motion leaves the simulated direction unchanged.
 
-When a wall or a figure gets too close, `Foreground.luau` moves the existing hands, light cells and fins into one transparent viewport under the HUD. Its camera follows the current view and field of view. A small margin keeps the model there through the sway of a step. In open space the layer switches off. The simulation still decides what each shot hits.
+When a wall or a figure gets too close, `Foreground.luau` moves the existing hands, spent cells and sight marks into one transparent viewport under the HUD. Its camera follows the current view and field of view. A small margin keeps the model there through the sway of a step. In open space the layer switches off. The simulation still decides what each shot hits.
 
-The Cantor's wings and chimes move on the room clock. The fins unfold on the hand clock so the reward still lands when the room stops. All six primary frames reuse the same six fins. The two digits below the glass rearrange their existing fourteen segments into the infinity sign. Light mode hides decorative surfaces and keeps the silhouette, lit spines and targeting centers.
+The Cantor's wings and chimes move on the room clock. Each chime adds a pair of white marks on the hand clock. Both primaries reuse the same six marks. At three chimes the HUD changes the cell count to ∞.
 
 `Sunburst.luau` uses the recorded impact time and 36 distances to nearby walls to reconstruct the wave. All active waves share up to 108 pieces, or 42 in light mode. Pausing holds the same pose. Seeking restores it without replaying damage.
 
-`Sparks.luau` draws brief streaks along ballistic arcs and stops them at the first wall, bench or floor. Launch sparks and colored reflections on the glass fade on the hand clock. Impact sparks stop with the shards and return on replay seeks. At most 64 streaks are active at once, or 24 in light mode.
+`Sparks.luau` draws brief streaks along ballistic arcs and stops them at the first wall, bench or floor. Launch sparks fade on the hand clock. Impact sparks stop with the shards and return on replay seeks. At most 64 streaks are active at once, or 24 in light mode.
 
-`Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. Separate springs model hand motion and the slower movement of the shoulder. They carry momentum into the next shot and settle even if the room is frozen. Noon pivots up and to the right as the rear dial drops. During a run it rides upright while the primaries swing low. The HUD projects the original look direction through the moving camera, so the dot follows the actual shot without adding spread or steering the aim.
-
-The vents and the final click share a timer. Each new shot adds light and restarts the timer. In the detailed models, three pairs of chevrons light up as the plate settles. The fallback uses the existing vents. Neither path changes shot timing or stored Triptych energy.
+`Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. Separate springs model hand motion and the slower movement of the shoulder. They carry momentum into the next shot and settle even if the room is frozen. Noon pivots up and to the right during the strongest kick. During a run it rides upright while the primaries swing low. The HUD projects the original look direction through the moving camera, so the dot follows the actual shot without adding spread or steering the aim.
 
 `Audio.luau` layers sounds bundled with Roblox. Separate voices keep the player's attack, low body and trailing hiss audible during a cluster of impacts. The shot ID controls small variations in pitch and texture. Prism and Overprint keep the equipped frame's sound. A fan plays one attack and a single pair of echoes. Six voices handle reflections from nearby walls, with a stronger, quicker return on the closer side.
 
@@ -315,6 +315,7 @@ For a headless build run `python3 tools/check.py` from the repository root. It c
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Keyboard and mouse inputs clear all seven rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. A Totality run switches to Meridian and breaks three Crowns with one focused fan. Rendering, sound quality and performance still need a Roblox playtest.
 
 - `tests/shootingRoutes.luau` clears each of the seven Pulse rooms with each primary alone at 30, 60 and 144 Hz.
+- `tests/client/emitters.luau` checks the three silhouettes at every grade, all mesh colors, the full turn in the loadout viewer, motion during recharge, reserve marks, fallback geometry and interrupted mesh builds.
 - `tests/loadout.luau` and `tests/pair.luau` cover the starting order, switching under fire, delayed hits, Duets and replay. The client checks touch, controller, mouse wheel and number keys.
 - `tests/vault.luau` checks the two marks totals, upgrade boundaries, one payout per clear and older progress. A fresh record uses 13 characters. Migrated saves keep the original 29, 35 or 38 characters as a suffix. Origin inherits the earlier automatic and burst totals. Meridian inherits the precision and Eclipse totals. Each path retains at least its highest previous grade.
 - `tests/support/Frames.luau` preserves earlier combinations as stress cases. This fixture is excluded from the place. Only Origin and Meridian can be awarded marks, equipped or loaded as primaries.

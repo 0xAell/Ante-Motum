@@ -10,7 +10,7 @@ local models = {
 	[0] = {name="ORIGIN", role="AUTO", ticks=15, capacity=8, refill=.74, empty=.58,
 		ability="Hold fire for a steady stream. Four hits refill the cells. The next shot pierces."},
 	[2] = {name="MERIDIAN", role="PRECISION", ticks=30, capacity=7, refill=.56, empty=.4368,
-		ability="Focus through the round sight. Precision hits pierce halos and deal 300 damage."},
+		ability="Precision hits pierce halos for 300 damage. Focus to tighten the Prism fan."},
 }
 
 function Vault.item(id:number, marks:number)

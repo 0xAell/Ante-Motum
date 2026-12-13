@@ -61,15 +61,15 @@ local function build(self)
 	for i=0,4 do block(canvas,"Blade",5+i*7,7,4,23,coral,24) end
 	text(canvas,"Heading",51,0,225,38,32,paper,"LOADOUT",left,heavy)
 	button(canvas,self.send,"vault",436,0,112,38,"BACK",paper,slate)
-	self.stage=piece(canvas,"ViewportFrame","Display",0,62,548,193,slate)
-	self.stage.Ambient=rgb(149,159,175)
-	self.stage.LightColor=rgb(255,242,208)
+	self.stage=piece(canvas,"ViewportFrame","Display",0,62,548,193,rgb(203,207,211))
+	self.stage.Ambient=rgb(186,186,186)
+	self.stage.LightColor=rgb(255,255,255)
 	self.stage.LightDirection=Vector3.new(.66,-.7,-.45)
 	local orbit=Instance.new("Camera")
 	orbit.Name,orbit.FieldOfView,orbit.Parent="Orbit",22,self.stage
 	self.orbit,self.stage.CurrentCamera=orbit,orbit
 	button(canvas,self.send,"rotate",0,62,548,193,"",paper)
-	self.rotate=text(canvas,"Rotate",338,230,194,18,13,faint,nil,right)
+	self.rotate=text(canvas,"Rotate",338,70,194,18,13,ink,nil,right)
 	self.rail=block(canvas,"Grade",0,254,548,3,sky)
 	self.name=text(canvas,"Frame",0,271,372,55,46,paper,nil,left,heavy)
 	self.trait=text(canvas,"Role",366,285,182,32,18,sky,nil,right,bold)
@@ -128,7 +128,7 @@ local function redraw(self,v,size,device)
 	local item=v:get(v.cursor)
 	local tint=colors[item.grade]
 	self.rail.BackgroundColor3,self.trait.TextColor3=tint,tint
-	self.name.Text,self.trait.Text=item.name,item.trait
+	self.name.Text,self.trait.Text=item.name,Shell.style(item.frame).kind
 	self.frameAction.Text=item.ability
 	self.stats.Text=string.format("%02d CELLS    %.1f / S    %.2f S RECHARGE",item.capacity,120/item.ticks,item.refill)
 	self.next.Text=if item.grade==3 then "Solar reached. Extra marks count toward your career total."
@@ -165,8 +165,8 @@ local function buildReward(self)
 		tabs[i]={tab=tab,bar=bar,source=source,name=name}
 	end
 	local stage=piece(area,"ViewportFrame","Prize",0,79,540,222,frost)
-	stage.Ambient=rgb(144,155,176)
-	stage.LightColor=rgb(255,240,208)
+	stage.Ambient=rgb(186,186,186)
+	stage.LightColor=rgb(255,255,255)
 	stage.LightDirection=Vector3.new(.67,-.74,-.44)
 	local camera=Instance.new("Camera")
 	camera.Name,camera.FieldOfView,camera.Parent="Reveal",22,stage
@@ -227,8 +227,9 @@ local function reveal(self,v,run,size,device)
 	local enter=math.max(0,1-t/.72)^3
 	local a=.19+.19*math.sin(t*.94)-.82*enter
 	local eye=Vector3.new(-math.cos(a),.18-.12*math.sin(a),math.sin(a))
-	local point=Vector3.new(0,-.394,-.02)
-	ui.camera.CFrame=CFrame.lookAt(point+eye*(3.85+enter*.85),point)*CFrame.Angles(0,0,.09)
+	local style=Shell.style(item.frame)
+	local point=style.display
+	ui.camera.CFrame=CFrame.lookAt(point+eye*(style.distance*1.12+enter*.85),point)*CFrame.Angles(0,0,.09)
 end
 
 -- Move just the viewport camera. Hold still at each stop so an idle
@@ -250,9 +251,10 @@ local function showcase(self,v,run)
 	local angle = self.from+(self.target-self.from)*t*t*(3-2*t)
 	-- Flatten the orbit as the long tail approaches the lens.
 	local tail = math.sin(angle)
-	local centerPoint = Vector3.new(0,-.394,-.02)
+	local style=Shell.style(item.frame)
+	local centerPoint=style.display
 	local eye = Vector3.new(-math.cos(angle),.156-.128*math.max(0,tail),tail)
-	self.orbit.CFrame = CFrame.lookAt(centerPoint+eye*3.26,centerPoint)
+	self.orbit.CFrame = CFrame.lookAt(centerPoint+eye*style.distance,centerPoint)
 	self.angle = angle
 	if t==1 or self.from==self.target then self.turn=nil end
 end

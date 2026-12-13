@@ -43,12 +43,13 @@ end
 -- Test the full grip and the outer edges of the leading hand against
 -- the same solid silhouettes as gameplay. A longer release distance
 -- keeps a small camera bob from alternating between layers.
-function Foreground:covered(pose,focus,enemies)
+function Foreground:covered(pose,focus,enemies,frame)
 	local start=pose.Position
-	-- Keep the long forward-set case inside the protected distance
-	-- even at the farthest portrait eye position.
-	local reach=(if self.active then 3.64 else 3.35)-focus*.24
-	local offset=.83*(1-focus)
+	-- The rifle reaches furthest mid-lift in portrait. The pistols
+	-- move forward during focus. Allow a small margin for camera sway.
+	local reach=if frame==2 then 2.32+.39*focus elseif frame==5 then 2.65+.29*focus else 3.52-.11*focus
+	if self.active then reach+=.29 end
+	local offset=.34*(1-focus)
 	local tip=start+pose.LookVector*reach+pose.RightVector*offset-pose.UpVector*.37
 	if not Combat.clearView(self,start,tip)
 		or not Combat.clearView(self,start,tip+pose.RightVector*.36-pose.UpVector*.38)
@@ -65,7 +66,7 @@ function Foreground:covered(pose,focus,enemies)
 end
 
 function Foreground:bind(camera,hands,focus,enemies,shown,rig,discharge)
-	local use=shown and self:covered(hands,focus,enemies) or false
+	local use=shown and self:covered(hands,focus,enemies,rig.frame) or false
 	if use and not self.canvas then create(self) end
 	if use then
 		if self.lens.CFrame~=camera.CFrame then self.lens.CFrame=camera.CFrame end

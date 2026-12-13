@@ -41,9 +41,12 @@ return function(workspace,scripts,loadModule)
 	assert(not controller:covered(C.new(0,3.35,4),1,{{x=.3,z=6}}))
 	local world=assert(bind(first,0,0,true))
 	-- In between the two thresholds, preserve the previous decision.
-	assert(bind(first,.22,0,true)==world)
-	assert(not bind(first,1,0,true) and not bind(first,.22,0,true))
-	for id=0,6 do
+	assert(bind(first,.48,0,true)==world)
+	assert(not bind(first,1,0,true) and not bind(first,.48,0,true))
+	-- The short pistol should only incur the extra viewport cost close up.
+	assert(not controller:covered(C.new(0,3.35,0),0,{},2))
+	assert(controller:covered(C.new(0,3.35,0),.5,{},0))
+	for _,id in {0,2,5} do
 		local rig=if id==0 then first else art.hands(scene,id)
 		assert(bind(rig,-2,1,true)==world)
 		local count=#world:GetDescendants()
@@ -58,5 +61,5 @@ return function(workspace,scripts,loadModule)
 	scene:Destroy()
 	gui:Destroy()
 	camera:Destroy()
-	print("Near cover, focus, sidearms, trim and a single reusable foreground across all seven models verified")
+	print("Near cover, focus, sidearms, trim and a single reusable foreground across the rifle and both pistols verified")
 end

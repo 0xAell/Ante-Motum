@@ -145,7 +145,8 @@ local function limb(add, group, name, length, topWidth, bottomWidth, depth, colo
 	end
 end
 
-local function firearm(add, group)
+local function firearm(add,group)
+	local black,ink,steel,chalk=Shell.shade(13),Shell.shade(24),Shell.shade(46),Shell.shade(155)
 	add(group, "Grip", V(0.19, 0.36, 0.23), C(0, 0.015, 0.005) * A(-0.19, 0, 0), black)
 	add(group, "Receiver", V(0.245, 0.16, 0.71), C(0, 0.196, -0.205), ink)
 	add(group, "Slide", V(0.24, 0.17, 0.83), C(0, 0.325, -0.232), steel)
@@ -166,19 +167,17 @@ local function firearm(add, group)
 	return muzzle
 end
 
--- A hovering triangular fan, shared by the pickup, an armed figure and the player's hands.
-local function prism(add, group)
-	local center
-	for side = -1, 1 do
-		local base = C(side * 0.19, 0.23, -0.24) * A(0, -side * 0.16, math.pi / 4)
-		add(group, "Facet", V(0.15, 0.15, 0.78), base, black)
-		add(group, "Silvered point", V(0.15, 0.14, 0.23), base * C(0, 0, -0.48) * A(math.pi, 0, 0), steel, "WedgePart")
-		local light = add(group, "Split light", V(0.156, 0.156, 0.067), base * C(0, 0, -0.33), rgb(134, 225, 255))
-		light.Material = Enum.Material.Neon
-		if side == 0 then center = light end
+-- Compact variants for Classic pickups and distant actors. The three
+-- stepped cuts distinguish the fan silhouette without a glowing skin.
+local function prism(add,group)
+	local tip=firearm(add,group)
+	add(group,"Shield",V(.263,.204,.371),C(0,.292,-.432),Shell.shade(23))
+	for side=-1,1,2 do
+		for j=0,2 do
+			add(group,"Facet",V(.012,.125,.041),C(.132*side,.296,-.361-.082*j)*A(-.31,0,0),Shell.shade(52))
+		end
 	end
-	add(group, "Socket", V(0.35, 0.31, 0.33), C(0, 0.075, 0), ink)
-	return center
+	return tip
 end
 
 function Art.gun(parent, kind)
@@ -527,30 +526,16 @@ function Art.exhibit(parent, item)
 	return root
 end
 
--- The right cuff is exposed in the one-handed pose. Layer small plates
--- around the sleeve rather than following the camera with a flat panel.
+-- Monochrome padded cuff. Values match the rubber on both silhouettes.
 local function gauntlet(add,forearm,palm)
-	local ochre,ivory,indigo=rgb(189,116,49),rgb(239,231,196),rgb(35,39,64)
-	for j=-2,2 do
-		local angle=j*.72
-		local p=A(0,angle,0)*C(0,-.637,.144)*A(.105,0,0)
-		local coat=if j==0 then ivory elseif math.abs(j)==1 then indigo else ink
-		add(forearm,"Vambrace",V(.094,.229,.025),p,coat)
-		add(forearm,"Inset",V(.074,.198,.017),p*C(0,0,.01),black)
-		add(forearm,"Pinstripe",V(.035,.168,.008),p*C(0,0,.021),ochre)
-		add(forearm,"Tip",V(.041,.035,.009),p*C(0,-.071,.023),ivory)
+	for i=-2,2 do
+		local f=A(0,.77*i,0)*C(0,-.608,.139)*A(.097,0,0)
+		add(forearm,"Cuff panel",V(.101,.188,.025),f,Shell.shade(31))
+		add(forearm,"Stitch",V(.069,.014,.012),f*C(0,.06,.014),Shell.shade(45))
 	end
-	local root=C(0,-.015,.185)*A(.15,0,0)
-	for j=-1,1 do
-		local cuff=root*C(.068*j,.091,0)*A(-.29,0,-j*.53)
-		add(palm,"Guard",V(.063,.048,.155),cuff,indigo)
-		add(palm,"Clasp",V(.053,.011,.083),cuff*C(0,.026,-.016),steel)
-		add(palm,"Clasp",V(.045,.016,.019),cuff*C(0,.029,.033),ochre)
+	for i=-1,1 do
+		add(palm,"Guard",V(.061,.023,.113),C(.064*i,.106,.063)*A(-.073,0,-i*.16),Shell.shade(36))
 	end
-	local thumb=C(-.113,.025,.047)*A(-.48,.25,-.27)
-	add(palm,"Thumb guard",V(.092,.111,.167),thumb,indigo)
-	add(palm,"Knuckle guard",V(.087,.071,.103),thumb*C(-.014,.027,-.068)*A(-.39,0,0),steel)
-	add(palm,"Joint",V(.018,.066,.091),thumb*C(-.044,-.008,.023),ochre)
 end
 
 function Art.hands(parent, frame)
@@ -563,8 +548,8 @@ function Art.hands(parent, frame)
 		muzzle,prismTip=firearm(add,weapon),prism(add,fan)
 	end
 	local currentMuzzle=muzzle
-	local arms, bands = {}, {}
-	local glove = rgb(48, 55, 64)
+	local arms={}
+	local black,ink,steel,glove,concrete=Shell.shade(14),Shell.shade(23),Shell.shade(44),Shell.shade(31),Shell.shade(58)
 	for _, side in ipairs({ -1, 1 }) do
 		if frame==5 and side<0 then continue end
 		local forearm, palm = bone(), bone()
@@ -577,11 +562,10 @@ function Art.hands(parent, frame)
 			for j=1,3 do
 				local w=.221+.033*j
 				local f=C(0,-.845+j*.145,0)*A(-.12,0,0)
-				local guard=add(forearm,"Porcelain",V(.137,w,w*1.09),f*A(0,0,math.pi/2),if j==2 then steel elseif j==1 then armor.paint else ink)
+				local guard=add(forearm,"Wrist",V(.137,w,w*1.09),f*A(0,0,math.pi/2),if j==2 then steel elseif j==1 then armor.paint else ink)
 				guard.Shape=Enum.PartType.Cylinder
 				local seam=add(forearm,"Ring",V(.021,w+.009,w*1.09+.009),f*C(0,-.062,0)*A(0,0,math.pi/2),if j==2 then armor.trim else black)
 				seam.Shape=Enum.PartType.Cylinder
-				table.insert(bands,{seam,seam.Color})
 			end
 			for j=1,3 do
 				local w=.31+j*.021
@@ -602,7 +586,7 @@ function Art.hands(parent, frame)
 			continue
 		end
 		add(palm, "Cuff", V(0.213, 0.181, 0.147), C(0, -0.015, 0.17) * A(0.15, 0, 0), ink)
-		add(palm, "Ribbon", V(0.215, 0.187, 0.023), C(0, -0.021, 0.21) * A(0.15, 0, 0), if emitter then Shell.style(frame).trim else red)
+		add(palm, "Ribbon", V(0.215, 0.187, 0.023), C(0, -0.021, 0.21) * A(0.15, 0, 0), if emitter then Shell.style(frame).trim else steel)
 		add(palm, "Palm", V(0.24, 0.194, 0.267), C(), glove)
 		add(palm, "Plate", V(0.198, 0.039, 0.222), C(0.008 * side, 0.093, -0.007) * A(-0.08, 0, 0), steel, "WedgePart")
 		for i = 1, 3 do
@@ -632,15 +616,6 @@ function Art.hands(parent, frame)
 		local held,left,right
 		if emitter then
 			held,left,right=emitter:pose(camera,equipped,focus,width,kick,roll,grab,reload,ammo,primed,counter,charge,discharge,self.grade)
-			local fan = primed and equipped=="prism"
-			local full = fan or (primed and equipped=="pulse")
-			if full~=self.full or counter~=self.counter or fan~=self.fan then
-				for _,band in bands do
-					band[1].Material = if full then Enum.Material.Neon else Enum.Material.SmoothPlastic
-					band[1].Color = if fan then rgb(205,143,255) elseif full then (if counter then rgb(255,190,71) else rgb(101,255,207)) else band[2]
-				end
-				self.full,self.counter,self.fan=full,counter,fan
-			end
 			currentMuzzle=emitter.tip
 		else
 			held=camera*C(hold)*A(pitch,.125*width,-.045)
@@ -675,13 +650,8 @@ function Art.hands(parent, frame)
 				hand=camera*C(wrist)*A((if armed then -.10 else .32)+(if side==1 then pitch else 0),
 					side*(if armed then .14 else .38),side*(if armed then -.12 else -.68))
 			end
-			local elbow = if emitter and side<0 then V(((.371-.55*focus)*(1-emitter.reach)-.76*emitter.reach)*width,-1.15,-.57)
+			local elbow=if emitter and side<0 then V(-.567*width,-1.18,-.274)
 				else V(side*.67*width,-1.01+(if side==1 then kick*.05 else 0),-.15)
-			if frame==0 and side<0 then
-				-- Pass under the clock instead of through its exposed face.
-				local hanging=held*Shell.style(0).seat*V(-.59,-2.06,.45)
-				elbow=elbow:Lerp(camera:PointToObjectSpace(hanging),1-emitter.reach)
-			end
 			if carry and carry>0 and side<0 and emitter and emitter.reach==0 then
 				-- The wrist turns with the case. Lead with the elbow below
 				-- the left shoulder so it does not cross the other arm.
