@@ -645,7 +645,7 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 	local narrow = thin and touch and size.X < 480
 	local top = if narrow then 140 elseif thin then 96 else 57
 	local compact = touch and size.Y < 560
-	self.usesHeader = false
+	self.header = nil
 	local live = play and not visible and run.level.volley == true
 	local quiet = live and not run.fullHud
 	self.open.Visible = (touch or not live or (not quiet and sim.zoom < .16)) and v ~= nil and not visible and not run.codeInput and (live or run.mode=="title" or run.mode=="results" or run.mode=="dead")
@@ -726,7 +726,7 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 	local bar=curator and not mounted
 	self.boss.Visible=bar==true or chord==true
 	if self.boss.Visible then
-		self.usesHeader = compact
+		if compact then self.header=self.boss end
 		self.boss.Position = if compact then at(math.min(size.X*.5,size.X-328),16) else UDim2.new(.5,0,0,top)
 		if bar then
 			local title=if singer then "CANTOR" elseif curator.enraged then "CURATOR   /   BREACH" else "CURATOR"
@@ -785,7 +785,7 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 			local y = if narrow then 175 elseif thin then 101 else 73
 			if thin and size.Y<500 then y = 60 end
 			if compact then
-				self.usesHeader = true
+				self.header = p.root
 				p.root.Position = at(math.min(size.X*.5+124,size.X-202),2-64*shift)
 			else
 				p.root.Position = UDim2.new(1,-16+275*shift,0,y+(i-1)*60)

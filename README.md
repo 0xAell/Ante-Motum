@@ -6,17 +6,27 @@
 
 ![Ante Motum title screen with the Crimson Sentinel in Reception](docs/clock-in.jpg)
 
-A single-player Roblox game about making time for other people. Stop moving and the office freezes. Look around. A red figure is halfway through the glass. Another has already fired.
+In this Roblox game you have your own clock and share the last bus home. Stop moving and the office freezes. Look around. A red figure is halfway through the glass. Another has already fired. Elsewhere on your server, someone may have just got another clerk out.
 
 ## Your first shift
 
 1. Choose **Clock In** or press **Space** or **A**. Walk up to Mara, then into the lift. Two more taps work too.
 2. In Payroll, hold fire on the red figure. Release and stand still to freeze the room. Turn freely while you decide where to move.
-3. Clear the floor. Walk through a blue door for the safer route or an amber door for double points. Every fifth floor closes a case.
+3. Clear the floor. Compare the next rooms, their rewards and their optional stamps. Take the blue door for a safer route or amber for double points.
+4. Meet Mara again after floor three. On floor five, try her card once for free if you haven't pinned one. Three stamps give you an extra perk to choose from. No stamps are needed to get her home.
+5. Watch a short highlight or skip to clock-out. Take a perk into Ivo’s case. **Replay** still plays the whole recording.
 
 ![Clocking in, Payroll, a Carbon pair and the last moments of a break](docs/suspended.jpg)
 
-*Offline renders from the packaged game. Roblox lighting and performance vary by device.*
+*Offline renders from the packaged game. Some screens show earlier menu wording. Roblox lighting and performance vary by device.*
+
+## The 18:02
+
+![The Office of Hours bus with eight lit windows numbered for the clerks](docs/last-bus.jpg)
+
+Look left at the returns window. The seat marked **014** belongs to Mara. Each clerk who clocks out lights a different window for everyone in the server. Fill all eight and the doors close. You can do it alone, or follow different cases with friends. Everyone keeps their own pace, cards and rewards.
+
+The bus belongs to this server. Your collection travels with you when cloud saves are available. After it loads, **Clock In** takes you to the first missing clerk. File all eight cards and the next shift opens in **Overtime** at 18:01.
 
 ## Controls
 

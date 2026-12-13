@@ -9,6 +9,7 @@ return function(session,workspace,gui,camera,V2,key,device,keys,hud,press,switch
 	assert(session.mode=="concourse")
 	local visit=session.shift.concourse
 	assert(visit.file==session.level.case and not visit.read)
+	assert(hud("Lift destination").Text:find("PAYROLL") and hud("Lift destination").Text:find("1 OF 5"))
 	local scene=workspace.AnteMotumScene
 	local hall=scene.Returns
 	local shutter
@@ -128,6 +129,7 @@ return function(session,workspace,gui,camera,V2,key,device,keys,hud,press,switch
 		local v=set.concourse
 		assert(v and (if i==9 then v.final else v.platform))
 		if i<9 then
+			assert(hud("Lift destination").Text:find("4 OF 5"))
 			assert(room:FindFirstChild("Dispatch board") and room:FindFirstChild(evidence[i]))
 		else
 			assert(not room:FindFirstChild("Cheek") and room:FindFirstChild("Chair back"))

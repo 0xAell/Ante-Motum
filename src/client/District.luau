@@ -1,6 +1,7 @@
 -- The lift, skyline and the commuter line belong to the same complex.
 -- Everything past the glazing is scenery. Distant forms are broad slabs,
 -- with reveals and mechanical detail reserved for the nearest facades.
+local Card=require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Timecard"))
 local District={}
 local C,A=CFrame.new,CFrame.Angles
 local rgb=Color3.fromRGB
@@ -52,13 +53,27 @@ function District.sky(add,base,r,sky,horizon)
 	add("Street level",base*C(0,-r,0),r*2,.72,r*2,horizon)
 end
 
--- The last minute repeats until clock-out. Finish the current sweep
--- from its exact position, including when seeking through a replay.
-function District.seconds(t,exitTime)
+function District.overtime(level)
+	return (level.night or 0)>Card.size*Card.length
+end
+
+-- The dials measure seconds from 17:59. After the last departure the
+-- office repeats 18:01, even when a door opens at the end of a set.
+function District.seconds(t,exitTime,level)
+	if level then
+		if District.overtime(level) then return 120+t%60 end
+		if level.case and level.floor~=Card.length then return t%60 end
+	end
 	if not exitTime or t<exitTime then return t%60 end
 	local from=exitTime%60
 	local u=math.min(1,(t-exitTime)/.38)
 	return from+(60-from)*u*u*(3-2*u)
+end
+
+function District.readout(whole)
+	if whole>=120 then return string.format("18:01:%02d",whole%60) end
+	if whole==60 then return "18:00:00" end
+	return string.format("17:59:%02d",whole)
 end
 
 -- The office seal is a pair of bars and a dot. The same silhouette

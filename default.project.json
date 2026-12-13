@@ -4,10 +4,12 @@
     "$className": "DataModel",
     "ReplicatedStorage": {
       "AnteMotumVault": { "$className": "RemoteEvent" },
+      "AnteMotumDepartures": { "$className": "RemoteEvent" },
       "AnteMotum": { "$path": "src/shared" }
     },
     "ServerScriptService": {
-      "Session": { "$path": "src/server/Session.server.luau" }
+      "Session": { "$path": "src/server/Session.server.luau" },
+      "Departures": { "$path": "src/server/Departures.server.luau" }
     },
     "Players": {
       "$className": "Players",

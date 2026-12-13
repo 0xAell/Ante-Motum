@@ -18,6 +18,8 @@ Walk through the lift when you're ready. On future runs, you can cross the blue 
 
 After the third floor, come back on the platform side. Check the chair. Read the paper pinned behind Mara. The new information is in the room even if you've already read the conversation.
 
+Before you leave, look left. The bus is due at 18:02. Mara's desk number, 014, is printed on the glass beside her seat. After her fifth floor, look for that number again when you meet Ivo. Someone else playing in the same server might have got him a seat already.
+
 ## What the office wants
 
 The Office of Hours always has a volunteer for the next shift. Every time someone leaves, the office makes a carbon copy of their signature. A red replacement takes the vacant post. The employees first notice this outside work. A driver remembers a passenger he never picked up. A key turns in an empty flat. A child draws her mother twice.
@@ -27,6 +29,8 @@ The player carries the evidence between desks. Rina learns that a sheet between 
 Ada Pike at desk zero has worked out what the office needs next. If someone signs the last slip, she can go home and the next clerk inherits the job. **Void** is the usual punch with the signature left blank. This time the second machine stays silent. The player still has two floors left before the office lets Ada go.
 
 At 18:01 both windows are empty. The chime has a third note. The clock across the viaduct has moved, too.
+
+The player takes the train. The staff have their own way home. When the last of eight desk numbers lights up, the doors on the 18:02 slide shut. The lift still works if you want to stay and watch it go. In Overtime the clock stays in the minute after six, the staff are off duty and the Boardroom meeting has finally adjourned.
 
 ## Eight ways back in
 

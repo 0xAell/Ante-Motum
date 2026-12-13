@@ -41,6 +41,7 @@ local function display(self,parent)
 	caption.BackgroundTransparency=.05
 	caption.AnchorPoint=Vector2.new(.5,1)
 	self.chapter=text(page,"Chapter",Enum.Font.GothamBold,cream)
+	self.floor=text(page,"Lift destination",Enum.Font.Code,mint)
 	self.mic=text(caption,"Speaker",Enum.Font.GothamBold,mint)
 	self.words=text(caption,"Message",Enum.Font.GothamMedium,cream)
 	self.words.TextWrapped=true
@@ -49,10 +50,10 @@ local function display(self,parent)
 	self.page,self.caption,self.gui=page,caption,gui
 	gui.Parent=parent
 end
-local function layout(self,size,device)
+local function layout(self,size,device,departing)
 	local s=self.stop
-	if size==self.size and self.device==device and self.read==s.read and self.cue==s.cue then return end
-	self.cue=s.cue
+	if size==self.size and self.device==device and self.read==s.read and self.cue==s.cue and self.departing==departing then return end
+	self.cue,self.departing=s.cue,departing
 	self.size,self.device,self.read=size,device,s.read
 	local touch,controller=device=="touch",device=="gamepad"
 	local small=size.X<800 or size.Y<500
@@ -63,12 +64,18 @@ local function layout(self,size,device)
 	local h=if w<382 then 123 elseif w<501 then 103 elseif compact then 86 else 94
 	local topWidth=math.min(if touch then size.X-132 else size.X-34,if small then 286 else 383)
 	self.page.Position=at(y,if portrait then 56 else y)
-	self.page.Size=at(topWidth,if small then 31 else 40)
+	local titleHeight=if small then 29 else 36
+	self.page.Size=at(topWidth,titleHeight+20)
 	self.chapter.TextSize=if small then 12 else 16
 	self.chapter.Position=at(15,0)
-	self.chapter.Size=UDim2.new(1,-22,1,0)
+	self.chapter.Size=UDim2.new(1,-22,0,titleHeight)
 	self.chapter.Text=if s.final then "18:01    /    ONE MINUTE PAST"
 		else string.format("%02d    /    %s",s.id,string.upper(s.title))
+	self.floor.TextSize=if small then 11 else 14
+	self.floor.Position=at(15,titleHeight-4)
+	self.floor.Size=UDim2.new(1,-22,0,20)
+	self.floor.Text=if departing then "‹   LAST BUS LEAVING" elseif s.final then "LAST TRAIN    /    OVERTIME"
+		else string.format("LIFT   /   %s   %d OF 5",string.upper(self.level.title),self.level.floor)
 	-- Leave the thumb areas clear, including on a narrow portrait display.
 	local margin=if touch then 169 else y
 	if touch and not portrait and size.Y<450 then
@@ -106,7 +113,7 @@ local function layout(self,size,device)
 	self.words.Text=s.caption
 end
 
-function Concourse.new(stop,parent,comfort)
+function Concourse.new(stop,parent,comfort,level)
 	local folder=Instance.new("Folder")
 	folder.Name,folder.Parent="AnteMotumScene",workspace
 	local hall=Instance.new("Model")
@@ -118,7 +125,7 @@ function Concourse.new(stop,parent,comfort)
 	local bloom,grade=Daylight.apply(Lighting,if stop.platform or stop.final then "eclipse" else "gallery")
 	local add,letter=Room.fixtures(hall)
 	local self=setmetatable({
-		stop=stop,folder=folder,move=Returns.build(add,letter,stop),
+		stop=stop,folder=folder,move=Returns.build(add,letter,stop),level=level,
 		bloom=bloom,grade=grade,saved=saved,audio=Audio.new(folder,comfort),comfort=comfort,
 		last=stop.time,punch=stop.read,heard=stop.cue,step=math.floor(stop.stride/2.55),
 	},Concourse)
@@ -193,11 +200,13 @@ function Concourse:sound(dt,eye,focused)
 	end
 end
 
-function Concourse:renderDesk(camera,device,focused)
+function Concourse:renderDesk(camera,device,focused,busMask,bus)
 	local s=self.stop
 	local dt=s.time-self.last
 	self.last=s.time
-	self.move()
+	local previous=bus and bus.elapsed or 0
+	local elapsed=bus and bus:atStop(busMask,if focused then dt else 0)
+	self.move(busMask or 0,elapsed,bus and bus.departed)
 	local tilt=1-math.exp(-dt*12)
 	self.sway=(self.sway or 0)+(s.speed-(self.sway or 0))*tilt
 	local sway=if self.comfort and self.comfort.steady then 0 else self.sway*.75
@@ -208,8 +217,13 @@ function Concourse:renderDesk(camera,device,focused)
 	local aspect=size.X/math.max(1,size.Y)
 	camera.FieldOfView=math.clamp(2*math.deg(math.atan(.6/math.max(.1,aspect))),64,109)
 	camera.CFrame=C(eye)*A(0,-s.yaw,0)*A(s.pitch,0,-.004*sway*math.sin(phase))*C(.025*sway*math.sin(phase),0,0)
-	layout(self,size,device)
+	layout(self,size,device,elapsed and not bus.departed)
 	self:sound(dt,eye,focused)
+	if elapsed and focused then
+		local window=V(-16.6,3,-5.91)
+		if previous<.83 and elapsed>=.83 then self.audio:note("air",window,.68,.22,.68,-.08) end
+		if previous<1.64 and elapsed>=1.64 then self.audio:note("latch",window,.78,.21,.19,-.05) end
+	end
 end
 
 function Concourse:destroy()

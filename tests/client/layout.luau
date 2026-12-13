@@ -52,6 +52,10 @@ return function(gui,camera,session,tick,V2,switch,device)
 			vault.age = if step=="award" then 1 elseif step=="second" then 2.3 else 6
 			tick()
 			audit(step)
+			if size.Y<560 and (step=="award" or step=="second" or step=="boss") then
+				local clock=gui.AnteMotumHUD:FindFirstChild("Room clock",true)
+				assert(clock.Parent.Visible and clock.Parent.Name==(if step=="boss" then "Curator" else "Award"))
+			end
 		end
 	end
 	-- Keep both gates, the seal count and the compact meter clear of

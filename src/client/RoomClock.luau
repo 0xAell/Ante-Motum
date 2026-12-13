@@ -26,16 +26,17 @@ function Clock:show(parent,corner,level,sim,dt,waiting)
 	if self.base.Parent~=parent or self.corner~=corner then
 		self.corner=corner
 		self.base.Parent=parent
-		self.base.Position=if corner then at(0,44) else UDim2.new(.5,-72,1,0)
+		self.base.Position=if corner then at(0,44)
+			elseif parent.Name=="Award" or parent.Name=="Curator" then UDim2.new(1,-144,1,0)
+			else UDim2.new(.5,-72,1,0)
 		self.base.Size=if corner then UDim2.new(1,0,0,19) else at(144,19)
 	end
-	local exit=if not level.case or level.floor==5 then sim.exitTime else nil
-	local t=District.seconds(sim.renderTime or sim.worldTime,exit)
-	local out=t>=60
+	local t=District.seconds(sim.renderTime or sim.worldTime,sim.exitTime,level)
+	local out=t==60
 	local whole=math.floor(t)
 	if self.whole~=whole then
 		self.whole=whole
-		self.digits.Text=if out then "18:00:00" else string.format("17:59:%02d",whole)
+		self.digits.Text=District.readout(whole)
 	end
 	local flow=dt>0 and not waiting and not sim.marks and (sim.winding or 0)==0 and sim.clock>0
 	local mode=if out then "OUT" elseif flow then "FLOW" else "STILL"

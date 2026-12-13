@@ -10,6 +10,7 @@ local Replay = require(shared:WaitForChild("Replay"))
 local NightShift = require(shared:WaitForChild("NightShift"))
 local Vault = require(shared:WaitForChild("Vault"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
+local DeparturesClient = require(script.Parent:WaitForChild("DeparturesClient"))
 local Controls = require(script.Parent:WaitForChild("Controls"))
 local Presentation = require(script.Parent:WaitForChild("Presentation"))
 local Concourse = require(script.Parent:WaitForChild("Concourse"))
@@ -28,6 +29,7 @@ run.comfort = Comfort.new()
 local music = Music.new(run.comfort)
 run:attachVault(vault)
 local profile = Profile.new(vault, function() run:applyItem() end)
+local bus = DeparturesClient.new()
 -- A fresh title defaults to Mara. Picking a room is always explicit,
 -- including tapping its button while Night Shift has keyboard focus.
 run.frontDesk,run.orientation=true,true
@@ -94,6 +96,8 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	local frame, events = run:step(dt, simDt, move.X, move.Y, look.X, look.Y, flow,
 		actions, low, controls.trigger ~= nil, controls.aimHold ~= nil)
 	profile:sync()
+	run.busMask=bus:update(vault)
+	run.sharedBus,run.busDeparted=bus.storage~=nil,bus.departed
 	controls.inVault = vault.open
 	table.clear(actions)
 	if item~=run.sim.item or noon ~= (run.sim.weapon=="noon") or composing or run.sim.marks or not playing or run.mode ~= "play" or run.age == 0 and run.sim.worldTime == 0 then controls.trigger = nil end
@@ -110,17 +114,18 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	end
 	if oldLevel ~= run.level or visiting~=atDesk then
 		view:destroy()
-		view = if atDesk then Concourse.new(run.shift.concourse, gui, run.comfort) else Presentation.new(run.level, gui, enqueue, run.comfort)
+		view = if atDesk then Concourse.new(run.shift.concourse, gui, run.comfort,run.level) else Presentation.new(run.level, gui, enqueue, run.comfort)
 	end
-	if run.orientation and run.mode=="play" and (not run.shift or run.shift.number~=1 or run.sim.wave>1) then
+	if run.orientation and run.mode=="play" and run.shift and run.shift.number==1 and run.sim.wave>1 then
 		run.orientation=false
 	end
-	run.guided=run.orientation and run.mode=="play" and run.shift~=nil and not run.fullHud and not vault.open
+	run.guided=run.orientation and run.mode=="play" and run.shift~=nil and run.shift.number==1
+		and not run.fullHud and not vault.open
 		and not run.sim.anchor and run.sim.folds>0 and not run.rescued
 	if not atDesk then controls:guidance(run.guided and run.sim.shotsFired==0) end
 	if atDesk then
 		controls:deskBell(run.shift.concourse.bell)
-		view:renderDesk(camera,controls.device,focused)
+		view:renderDesk(camera,controls.device,focused,run.busMask,bus)
 		music:update(run,frame,view.audio,dt,events)
 		return
 	end

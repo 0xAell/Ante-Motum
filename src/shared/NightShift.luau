@@ -147,8 +147,18 @@ end
 
 -- The same chapter can be compared across clients without a server or
 -- account. Milliseconds, timezone and session start never enter the ticket.
-function Shift.daily(unix)
-	return Shift.new(math.floor(unix / 86400) * 1723 + 907).code
+function Shift.daily(unix, chapter)
+	local day = math.floor(unix / 86400)
+	local seed = day * 1723 + 907
+	if not chapter or chapter == 1 then return Shift.new(seed).code end
+	-- Returning staff rotate through all eight departments. Start with
+	-- a blue-door rule and the same basic perk as an explicit revisit.
+	local ticket = {
+		index = (day + chapter - 2) % 8 + 1,
+		rule = names[(day + chapter - 2) % 3 + 1],
+		seed = seed,
+	}
+	return encode(chapter, ticket, 1)
 end
 
 function Shift:chapterNumber()
@@ -318,7 +328,10 @@ function Shift:build(levels)
 	level.floor=floor
 	if not level.overlap then level.pauses=pauses[floor] end
 	level.punches=self.punches
-	level.notice=level.case.notes[floor] or ("CLOCK OUT   /   "..level.case.name)
+	level.overtime=self.number>Card.size*Card.length
+	level.notice=if level.overtime then (if floor==Card.length then "FILED   /   "..level.case.pass.title
+		else string.format("OVERTIME   /   %d OF %d",floor,Card.length))
+		else level.case.notes[floor] or ("CLOCK OUT   /   "..level.case.name)
 	if ticket.rule == "glass" then
 		for _, side in {-1, 1} do
 			table.insert(level.panes, {x = side * 4.2, z = level.bounds.minZ + 4.7, w = 8.4, d = 0.08, h = 4.6})

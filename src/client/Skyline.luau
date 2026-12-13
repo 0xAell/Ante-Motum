@@ -143,10 +143,10 @@ local function skyline(room, level, part)
 	end
 	local previous,closed
 	return function(t,sim)
-		local exit=if not level.case or level.floor==5 then sim.exitTime else nil
+		local exit=sim.exitTime
 		if previous==t and closed==exit then return end
 		previous,closed=t,exit
-		local seconds=District.seconds(t,exit)
+		local seconds=District.seconds(t,exit,level)
 		poses[short],poses[long]=dialPose(seconds)
 		for _, span in spans do
 			local y = (span.base.Y - t * 8 + 96) % 192 - 96

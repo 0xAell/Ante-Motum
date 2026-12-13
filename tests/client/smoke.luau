@@ -249,6 +249,22 @@ comfortCheck.routed(workspace.AnteMotumScene,session.comfort.bus)
 comfortCheck.gear(session,camera,services,hud,tap,press,switch,tick)
 do
 	assert(session.frontDesk and hud("night").Text:find("SPACE"))
+	assert(hud("Prompt").Text:find("last bus") and hud("Prompt").Text:find("stop time"))
+	-- A detour through Practice must not spend Mara's introduction.
+	tap("primary")
+	assert(session.mode=="play" and not session.shift and session.orientation)
+	press(key.M) tick()
+	assert(session.mode=="title" and session.orientation and not session.guided)
+	session.savedShift=session.night.load(session.night.revisit(2))
+	press(key.N) tick()
+	press(key.R) tick()
+	assert(session.mode=="play" and session.level.case.id==2 and not session.guided and session.orientation)
+	press(key.M) tick()
+	session.savedShift=nil
+	press(key.N) tick()
+	assert(session.mode=="concourse")
+	press(key.M) tick()
+	assert(session.frontDesk and session.savedShift and hud("night").Text:find("MARA"))
 	switch(device.Keyboard)
 	press(key.Space) tick(60)
 	assert(session.mode=="concourse")
@@ -289,6 +305,7 @@ do
 	assert(session.mode=="title" and session.savedShift and session.index==1)
 	-- The rest of the fixture starts from a clean unsaved ticket.
 	session.savedShift=nil
+	session.orientation=false
 	press(key.G) tick()
 	press(key.J) press(key.K) tick()
 	assert(session.comfort.bus.Volume==0)
@@ -2117,7 +2134,9 @@ assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstC
 assert(lighting.FogStart == oldFog[1] and lighting.FogEnd == oldFog[2] and lighting.FogColor == oldFog[3])
 print("Frontal return, simultaneous flank warning and client cleanup passed")
 require("./architecture")(game,scripts,loadModule,roblox)
+require("./lastBus")(game,scripts,loadModule,roblox)
 require("./progress")(game,signal,scripts,loadModule)
+require("./departures")(game,signal,scripts,loadModule)
 
 assert(geometry.live == 0 and geometry.builds == 19 + loadedShells, "geometry cache leaked or rebuilt on room change")
 -- Pause the optional pass, fail it, then rebuild in a room already in play.

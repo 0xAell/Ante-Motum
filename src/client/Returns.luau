@@ -1,6 +1,7 @@
 -- The public entrance, service platform and the last departure share
 -- one address. Leave the lane from the blue line to the lift entirely clear.
 local District=require(script.Parent:WaitForChild("District"))
+local LastBus=require(script.Parent:WaitForChild("LastBus"))
 local Clerk=require(script.Parent:WaitForChild("Clerk"))
 local Furniture=require(script.Parent:WaitForChild("Furnishings"))
 local Card=require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Timecard"))
@@ -391,16 +392,33 @@ local function lift(add,letter,stop,tone)
 	-- The same eight windows stay visible from both sides of the case.
 	local board=C(0,8.853,-6.9)
 	add("Roster",board,24.035,2.132,1.277,rubber)
-	local lights={}
+	local lights,desks={},{}
+	local rail=board*C(0,1.637,0)
+	add("Departure board",rail,24.035,1.143,1.277,night)
+	letter(add("Coach stop",rail*C(-7.67,0,.657),7.14,.766,.067,night),"‹   LAST BUS",butter)
+	local count=letter(add("Seats",rail*C(.818,0,.657),7.23,.724,.067,night),"",mint)
+	letter(add("Timetable",rail*C(8.726,0,.657),4.126,.794,.067,night),"18:02",porcelain)
 	for i=1,Card.size do
 		local ticket=board*C((i-4.5)*2.887,0,.661)
-		local left=i<stop.id or stop.final
-		local lamp=if left then mint elseif i==stop.id then butter else steel
-		lights[i]=add("Attendance lamp",ticket*C(0,-.585,0),2.24,.164,.101,lamp,if left or i==stop.id then neon else nil)
-		letter(add("Desk number",ticket*C(0,.225,0),2.163,.817,.133,rubber),Card.file(i).desk,lamp)
+		lights[i]=add("Attendance lamp",ticket*C(0,-.585,0),2.24,.164,.101,steel)
+		desks[i]=letter(add("Desk number",ticket*C(0,.225,0),2.163,.817,.133,rubber),Card.file(i).desk,steel)
 	end
-	local previous
-	return function()
+	local previous,roster,gone
+	return function(mask,departed)
+		-- The number in amber is the current counter. Only a completed
+		-- case can light its bar, even when a code jumps to a later desk.
+		if roster~=mask or gone~=departed then
+			roster,gone=mask,departed
+			local total=0
+			for i,p in lights do
+				local aboard=Card.has(mask,i)
+				if aboard then total+=1 end
+				p.Color=if aboard then mint else slate
+				p.Material=if aboard then neon else Enum.Material.SmoothPlastic
+				desks[i].TextColor3=if i==stop.id and not stop.final then butter elseif aboard then mint else steel
+			end
+			count.Text=if departed then "DEPARTED" elseif total==Card.size then "ALL ABOARD" else string.format("%d / %d ABOARD",total,Card.size)
+		end
 		local u=ease((stop.elapsed-.102)/.534)
 		if previous~=u then
 			-- Crop the panels at the pocket behind each jamb. Moving a
@@ -416,7 +434,6 @@ local function lift(add,letter,stop,tone)
 			previous=u
 		end
 		signal.Text=if stop.read then (if stop.final then "LAST TRAIN" else "ENTER") else stop.task
-		if stop.read then lights[stop.id].Color=mint end
 	end
 end
 
@@ -476,17 +493,21 @@ end
 function Returns.build(add,letter,stop)
 	local tone=if stop.final then pine elseif stop.platform then indigo else cobalt
 	local outside=hall(add,letter,stop,tone)
-	local last
+	local bus=LastBus.build(add,letter,stop)
+	local last,roster
 	local left=kiosk(add,letter,stop,-1,tone)
 	local right=kiosk(add,letter,stop,1,tone)
 	local open=lift(add,letter,stop,tone)
 	local call=service(add,stop)
-	return function()
-		if last==stop.time then return end
+	return function(mask,elapsed,departed)
+		mask=mask or 0
+		if last==stop.time and mask==roster then return end
+		roster=mask
 		last=stop.time
 		left()
 		right()
-		open()
+		open(mask,departed)
+		bus(stop.time,mask,elapsed)
 		call()
 		outside(stop.time,0)
 	end

@@ -35,7 +35,7 @@ You carry both primaries. Switch after a center finish and land another with the
 
 ## At the returns window
 
-Two short, playable scenes frame each of eight cases. At the first window, a red copy picks up the clerk’s habits a fraction late. On the platform after floor three, a colleague answers over the intercom. Look for a light above the lift and a new notice behind the clerk. Dialogue is captioned. The counter and lift make spatial sounds. There is no voice track.
+Two short, playable scenes frame each of eight cases. At the first window, a red copy picks up the clerk’s habits a fraction late. On the platform after floor three, a colleague answers over the intercom. Look for a light above the lift and a new notice behind the clerk. The counter and lift make spatial sounds. The [English voices](audio.md#night-clerks) play in the local audition or with a configured voice recording. Captions stay on in either case.
 
 **Ring once, then watch.** As soon as the second caption appears, press **Q** or right-click, pull **LT**, or tap **Bell**. The whole exchange plays automatically. Use **Next** to speed it up or **Back** on the last line to restore the clue. Ring again to replay it. All 17 conversations are optional, including one at the last stop. You can enter the lift mid-sentence.
 
@@ -45,7 +45,15 @@ Two short, playable scenes frame each of eight cases. At the first window, a red
 
 The story clock pauses when focus leaves the game. Returning from the menu with **N** restores your position and the conversation during that session. A retry in the room goes straight back to the fight. Chapter codes restart at the beginning of a case. They do not carry over progress inside a scene.
 
-After the eighth employee’s fifth floor, choose a perk and take the **Last Train**. The office has one more stop. Continue into **Overtime** for further routes, cards and rewards without repeat conversations. Loading a ninth chapter code starts directly in Overtime.
+On a fresh connection, wait for **Cloud** in Gear to see your saved collection. The title offers the first unfiled case, even if you completed later cases by code. A card counts even with no stamps. You start at floor one of that case with a fresh score. The opening department for returning staff changes daily.
+
+After Ada’s fifth floor, choose a perk and take the **Last Train**. The office has one more stop. Continue into **Overtime** at 18:01 for further routes, cards and rewards without repeat conversations. Loading a ninth chapter code starts directly in Overtime, as does returning with all eight cards filed.
+
+### The last bus
+
+Match the number above the lift to a seat outside the left window. Finishing a case lights that seat for everyone on this server. Clocking out twice for the same clerk still fills one seat. A saved card, a pin change or a replay cannot fill it. The counter on your results screen shows how many have boarded.
+
+Try different [case codes](narrative.md#eight-ways-back-in) with friends. Your runs can be on different floors and your clocks stop independently. Once all eight seats light up, each player can see the bus pull away on their next visit to the window. It never holds up the lift. A new server starts empty. In a local place you can fill the same eight seats on your own.
 
 ## Timecards
 
@@ -60,7 +68,9 @@ After the eighth employee’s fifth floor, choose a perk and take the **Last Tra
 | 3 | Break two layers of Cantor armor. |
 | 5 | Chain four hits, finish twice with Noon or intercept a shot. |
 
-**Three stamps in one chapter** unlock a third perk choice. A gold star marks it on the results screen. The rare option rotates between starting each floor with Overprint, two Power segments or Corona. The two standard choices draw from extra Folds, longer chains, extra cells and restoration on kills. Choose one with the arrows and press **Next Shift**.
+**Try a card on floor five.** Leave your pin empty to borrow the current clerk’s perk once on the last floor of their story. A pinned card takes priority. Clocking out files the card in Personnel even if you never used the perk.
+
+**Three stamps in one chapter** unlock a third perk choice. A gold star marks it on the results screen. The rare option rotates between starting each floor with Overprint, two Power segments or Corona. The two standard choices draw from extra Folds, longer chains, extra cells and restoration on kills. After a short highlight, choose one with the arrows and confirm the next destination. **Replay** plays the whole recording.
 
 ![Mara’s clock-out and her card in Personnel](timecards.jpg)
 

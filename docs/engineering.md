@@ -7,8 +7,8 @@ To run offline, point `LUAU_BIN_DIR` at the folder containing Luau, luau-compile
 ## What the check covers
 
 1. Compile all scripts and tests. Run luau-analyze on the shared modules, test helpers and simulation suites. Generate a Rojo sourcemap and run luau-lsp against the full game, including both entry points. Flight, Handling, Lens, Meter, Timecard and Trace currently use strict mode.
-2. Run 45 simulation suites. The [body tests](../tests/body.luau) compare the sight, collision and replay at several frame rates. The [Carbon tests](../tests/carbon.luau) check paired shots, obstructions and charge refunds.
-3. Build an XML place and match each of its 83 scripts to source by name, class and content. Build the binary place. Run the [Lune harness](../tests/client/smoke.luau) against that file. The 25 client test files cover controls, layouts, animation, replay, rendering budgets and save recovery. The harness substitutes engine services. [Real device checks](playtest.md) are separate.
+2. Run every simulation suite. The [body tests](../tests/body.luau) compare the sight, collision and replay at several frame rates. The [return tests](../tests/returning.luau) cover gaps in the collection, daily routes, loans, live conversations and the final train.
+3. Build an XML place and match each script to source by name, class and content. Build the binary place. Run the [Lune harness](../tests/client/smoke.luau) against that file. The client tests cover controls, layouts, animation, replay, rendering budgets and save recovery. The harness substitutes engine services. [Real device checks](playtest.md) are separate.
 
 The [comfort checks](../tests/client/comfort.luau) exercise the mix, overlapping cues and camera at different frame rates. The [session preferences](../src/client/Comfort.luau) own one [SoundGroup](https://create.roblox.com/docs/reference/engine/classes/SoundGroup) for the entire client. [Audio](../src/client/Audio.luau) attenuates closely spaced layers when their notes start. A paused frame leaves pending notes untouched. The harness checks routing, timings and gains. It cannot reproduce speaker response or Roblox’s final mix.
 
@@ -38,6 +38,12 @@ luau tests/shift.luau -a gates
 | Collection and persistence | [Vault](../src/shared/Vault.luau), [server session](../src/server/Session.server.luau) |
 
 The client owns a solo encounter. Its collection is personal and cannot be traded. The server validates and merges updates for the sending player. Studio and unpublished sessions keep changes in memory. After a failed cloud read, one worker waits 2, 6, 15 and then 45 seconds between attempts, repeating the last delay. The server withholds writes until it has a valid base record. Malformed or incompatible saves stay protected.
+
+### Last Bus
+
+[DeparturesClient](../src/client/DeparturesClient.luau) observes new clock-out receipts. A hosted client sends one clerk number at a time. [Departures](../src/server/Departures.server.luau) accepts at most one report per player per second and replicates the eight occupied seats as the `Seats` attribute on `AnteMotumDepartures`. The roster lasts for one server. Local sessions use just their own receipts.
+
+The server checks the type and range of the clerk number. A client can still claim a seat it hasn't earned. Keep this display cosmetic. No reward, progression check or save reads the shared roster. Each player sees [the departure](../src/client/LastBus.luau) once on their own visit clock, even across menu visits. The [replication tests](../tests/client/departures.luau) use simulated clients and a delayed remote. The [vehicle tests](../tests/client/lastBus.luau) check motion, pauses, reentry and the part budget.
 
 ## Rebuilding the art
 

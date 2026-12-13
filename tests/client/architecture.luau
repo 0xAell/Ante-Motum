@@ -10,6 +10,17 @@ return function(game,scripts,loadModule,rbx)
 	local room=loadModule(scripts.Room)
 	local Office=loadModule(scripts.Office)
 	local District=loadModule(scripts.District)
+	local RoomClock=loadModule(scripts.RoomClock)
+	local function field() return {} end
+	local register=RoomClock.new({},field,field)
+	local function display(level,sim)
+		register:show({},true,level,sim,1/60,false)
+		return register.digits.Text
+	end
+	assert(display({night=40,case={},floor=5},{worldTime=5,exitTime=4,clock=1})=="18:00:00")
+	assert(register.state.Text=="OUT")
+	assert(display({night=41,case={},floor=1},{worldTime=0,clock=0})=="18:01:00")
+	assert(register.state.Text=="STILL")
 	for _,finish in {.01,17.4,59.83,83.25} do
 		assert(District.seconds(finish-.01,finish)==District.seconds(finish-.01,nil))
 		local last=District.seconds(finish,nil)
@@ -48,8 +59,48 @@ return function(game,scripts,loadModule,rbx)
 		local wallHand=model:FindFirstChild("Minute",true)
 		local function checkTime()
 			if hands then assert(math.abs(wallHand.CFrame.UpVector.Y-hands.CFrame.UpVector.Y)<1e-5) end
+			if (level.night or 0)>40 then
+				local t=(sim.renderTime or sim.worldTime)%60
+				local expected=string.format("18:01:%02d",math.floor(t))
+				assert(display(level,sim)==expected)
+				assert(model["Clock display"]:FindFirstChildWhichIsA("TextLabel",true).Text==expected)
+				-- The minute hand must be on the other side of twelve.
+				assert(math.abs(wallHand.CFrame.UpVector.X-math.sin((61+t/60)*math.pi/30))<1e-5)
+			end
 		end
+		sim.clock=0
 		checkTime()
+		if (level.night or 0)>40 then
+			local function printed(name)
+				return model[name]:FindFirstChildWhichIsA("TextLabel",true).Text
+			end
+			assert(printed("Identity")=="OVERTIME" and printed("Staff name")=="STAFF OFF DUTY")
+			assert(not model:FindFirstChild("Overcoat"))
+			if scene=="eclipse" then assert(printed("Policy")=="MEETING ADJOURNED") end
+			local lights={}
+			for _,p in model:GetChildren() do
+				if p.Name=="Card position" then table.insert(lights,p) end
+			end
+			table.sort(lights,function(l,r) return l.CFrame.X<r.CFrame.X end)
+			local gold,mint=rbx.Color3.fromRGB(254,181,43),rbx.Color3.fromRGB(143,255,205)
+			assert(#lights==5 and lights[1].Color==mint and lights[2].Color==gold)
+			assert(lights[3].Color==mint and lights[4].Color==gold and lights[5].Color~=gold)
+			sim.clock,sim.sealed=1,true
+			seek(59.75)
+			checkTime()
+			assert(lights[5].Color==gold and register.state.Text=="FLOW" and register.sweep.Size.X.Scale==.75)
+			sim.clock,sim.exitTime,sim.renderTime=0,59,59.75
+			seek(61)
+			checkTime()
+			assert(register.state.Text=="STILL" and printed("Desk record")=="FILED")
+			sim.renderTime=nil
+			seek(60.25)
+			checkTime()
+			assert(register.sweep.Size.X.Scale==.25)
+			sim.sealed,sim.exitTime=false,nil
+			seek(.25)
+			assert(lights[5].Color~=gold and printed("Identity")=="OVERTIME")
+		end
 		local position,minute=tram and tram.CFrame,hands and hands.CFrame
 		local nodes=model:GetDescendants()
 		for _,p in nodes do
@@ -147,6 +198,10 @@ return function(game,scripts,loadModule,rbx)
 			assert(level.mirror==(seed==4011))
 			inspect(level)
 		end
+		-- Stamps on two and four must stay in those slots on the last floor.
+		local overtime=shift.new(18)
+		overtime.number,overtime.ticket.index,overtime.punches=45,i,10
+		inspect(overtime:build(levels))
 	end
 	print("Architecture |",total,"rooms,",gates,"openings, peak",peak,"parts,",cast,"casting,",glass,"transparent, freeze and seek verified")
 end

@@ -6,6 +6,7 @@ local Daylight=require(script.Parent:WaitForChild("Daylight"))
 local District=require(script.Parent:WaitForChild("District"))
 local Pavilion=require(script.Parent:WaitForChild("Pavilion"))
 local Furniture=require(script.Parent:WaitForChild("Furnishings"))
+local Card=require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Timecard"))
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local rgb=Color3.fromRGB
 local pi=math.pi
@@ -212,6 +213,7 @@ end
 -- sampled tape so a rewind can switch the wall display back to 17:59.
 function Office.build(room,level,part,letter,model)
 	local scene,scheme=level.scene,Office.palette(level.scene)
+	local overtime=District.overtime(level)
 	local h,paint=scheme.h,scheme.paint
 	local b=level.bounds
 	local w,d=b.maxX-b.minX,b.maxZ-b.minZ
@@ -245,7 +247,7 @@ function Office.build(room,level,part,letter,model)
 				Pavilion.window(add,frame,d,h,0)
 			else
 				local height=if open then 10.42 else h
-				corridor(add,frame,d,height,scheme,scene,if side==-1 and level.case then level.case.prop else nil)
+				corridor(add,frame,d,height,scheme,scene,if side==-1 and level.case and not overtime then level.case.prop else nil)
 				glazing(add,frame,d,height,paint)
 				Operations.wall(add,letter,frame,d,scheme,scene,side)
 				if not records then Furniture.plant(add,frame*C(-d*.329,0,-1.9)) end
@@ -257,7 +259,8 @@ function Office.build(room,level,part,letter,model)
 		add("Personnel",back*C(0,h/2,-.399),w,h,.74,rear)
 		add("Office band",back*C(0,4.81,.027),w,2.69,.078,paint)
 		insignia(add,back*C(-w*.325,4.81,.102),1.68,ivory)
-		letter(add("Policy",back*C(0,4.81,.079),math.min(19,w*.68),.98,.037,paint),scheme.notice,paper)
+		local policy=if overtime and board then "MEETING ADJOURNED" else scheme.notice
+		letter(add("Policy",back*C(0,4.81,.079),math.min(19,w*.68),.98,.037,paint),policy,paper)
 		for i=-1,1,2 do
 			local door=back*C(w*.377*i,0,.158)
 			add("Staff door",door*C(0,3.62,0),4.42,7.24,.174,ink)
@@ -281,18 +284,21 @@ function Office.build(room,level,part,letter,model)
 	-- Keep the dial above its silhouette, clear of the aim line.
 	if level.scene=="loom" then clockAt=clockAt*C(0,1.08,0) end
 	local animate=clock(add,clockAt,if level.scene=="loom" then 1.27 else 1.923,paint)
-	local readout=letter(add("Clock display",machine*C(0,-2.53,.192),4.18,.81,.06,ink),"17:59",mint)
+	local readout=letter(add("Clock display",machine*C(0,-2.53,.192),4.18,.81,.06,ink),
+		if overtime then District.readout(120) else "17:59",mint)
 	local case=level.case
 	local punches={}
 	local tag=letter(add("Desk record",machine*C(0,2.96,.191),4.93,.705,.071,paint),
 		if case then "DESK "..case.desk else "TIME OFFICE",paper)
 	if case then
-		for i=1,5 do
+		for i=1,Card.length do
 			local led=machine*C((i-3)*.798,-1.952,.201)
-			punches[i]=add("Card position",led,.644,.145,.072,if i<level.floor then mint else slate)
+			local tint=if i>=level.floor then slate elseif Card.has(level.punches or 0,i) then gold else mint
+			punches[i]=add("Card position",led,.644,.145,.072,tint)
 		end
 		-- The passing doors keep the same personnel record for all five stops.
-		letter(add("Staff name",machine*C(0,-3.434,.198),4.82,.576,.061,ink),case.name,ivory)
+		letter(add("Staff name",machine*C(0,-3.434,.198),4.82,.576,.061,ink),
+			if overtime then "STAFF OFF DUTY" else case.name,ivory)
 	end
 	if not level.gates then
 		local marker=front*C(if position<0 and level.exit.x<=2 then -position else w*.32,0,.41)
@@ -311,24 +317,30 @@ function Office.build(room,level,part,letter,model)
 	elseif board then
 		watch=add("Meeting light",front*C(0,9.379,.422),11.44,.32,.134,warm,luminous)
 	end
-	local last,complete,credited
+	local last,complete,credited,whole
 	return function(t,sim)
 		local clear=sim.exitTime~=nil
 		local stamped=sim.sealed==true
 		if last==t and complete==clear and credited==stamped and not watch then return end
 		last=t
-		local six=clear and (not case or level.floor==5)
-		local seconds=District.seconds(t,if six then sim.exitTime else nil)
+		local seconds=District.seconds(t,sim.exitTime,level)
 		animate(seconds)
 		if district then district(t,seconds) end
+		if overtime and whole~=math.floor(seconds) then
+			whole=math.floor(seconds)
+			readout.Text=District.readout(whole)
+		end
 		if complete~=clear or credited~=stamped then
-			readout.Text=if six then "18:00" else "17:59"
+			if not overtime then
+				readout.Text=if clear and (not case or level.floor==Card.length) then "18:00" else "17:59"
+			end
 			readout.TextColor3=if clear then gold else mint
 			if case then
 				punches[level.floor].Color=if stamped then gold elseif clear then mint else ivory
-				header.Text=if clear then level.notice else "OFFICE OF HOURS"
+				header.Text=if clear then level.notice elseif overtime then "OVERTIME" else "OFFICE OF HOURS"
 				header.TextColor3=if clear then warm else paper
-				tag.Text=if clear and level.floor==5 then "CLOCKED OUT" elseif stamped then "STAMPED" else "DESK "..case.desk
+				tag.Text=if clear and level.floor==Card.length then (if overtime then "FILED" else "CLOCKED OUT")
+					elseif stamped then "STAMPED" else "DESK "..case.desk
 				tag.TextColor3=if stamped then gold else paper
 			end
 			complete,credited=clear,stamped

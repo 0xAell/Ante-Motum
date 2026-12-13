@@ -1,3 +1,5 @@
+local Guide = require(script.Parent:WaitForChild("ShiftGuide"))
+local RouteChoice = require(script.Parent:WaitForChild("RouteChoice"))
 local Collection = require(script.Parent:WaitForChild("Collection"))
 local Zenith = require(script.Parent:WaitForChild("Zenith"))
 local Optic = require(script.Parent:WaitForChild("Optic"))
@@ -93,6 +95,11 @@ local function menu(self, gui, enqueue)
 	self.style = action(typeArea, enqueue, "style", 280, -1, 124, 36, cyan, 13)
 	self.style.TextColor3 = ink
 	self.first = label(typeArea, "FirstLine", -5, 38, 417, 100, 100, display, stock)
+	self.bus=label(typeArea,"Last bus",0,128,404,24,14,mono,mint)
+	self.seats={}
+	for i=1,Card.size do
+		self.seats[i]=box(self.bus,"Seat "..i,jade,at(244+20*(i-1),7),at(16,10))
+	end
 	self.receipt = action(typeArea,enqueue,"cards",240,55,164,66,mint,14)
 	self.receipt.Name,self.receipt.TextColor3,self.receipt.Visible="File reward",ink,false
 	self.second = label(typeArea, "SecondLine", -5, 138, 423, 100, 100, display, stock)
@@ -347,7 +354,8 @@ local function showNight(self, size, run, device)
 		self.turn.BackgroundTransparency = 1 - u
 		self.turnTitle.TextTransparency = 1 - u
 		self.turnTitle.TextColor3 = if shift.next.risk then amber else cyan
-		self.turnTitle.Text = string.format("%02d    /    %s", shift.number + 1, string.upper(shift.next.title))
+		self.turnTitle.TextSize = math.clamp(math.floor(size.X/21),15,24)
+		self.turnTitle.Text = Guide.transition(shift)
 	end
 	self.score.Visible = active
 	self.fold.Visible = active and run.sim.folds > 0
@@ -363,7 +371,7 @@ local function showNight(self, size, run, device)
 	local pass=run.level.pass
 	self.pin.Visible=pass~=nil
 	if pass then
-		self.pin.Text=string.format("%02d x%d",pass.id,sim.passLeft)
+		self.pin.Text=if pass.loan then "TRY ×"..sim.passLeft else string.format("%02d x%d",pass.id,sim.passLeft)
 		self.pin.BackgroundColor3=if sim.passLeft==0 then muted elseif pass.uses==2 then brass else mint
 	end
 	self.chain.TextColor3, self.fuse.BackgroundColor3 = chainColor, chainColor
@@ -378,47 +386,7 @@ local function showNight(self, size, run, device)
 		elseif self.wide then at(36,126) elseif not run.fullHud and self.minimal then at(14,112)
 		else UDim2.new(0,20,1,-116)
 	if sim.phase ~= "exit" then return end
-	local landscape = touch and size.Y < 600
-	local width = math.min(210, (size.X - (if landscape and size.X >= 640 then 360 else 32)) / 2)
-	local offset = if landscape and size.X >= 640 then -45 else 0
-	for i, gate in run.level.gates do
-		local panel = self.routes[i]
-		local selected=if sim.gateShot then sim.gateShot.door else self.gate
-		local locked=selected==i
-		local power=locked and (if sim.gateShot then sim.gateShot.power else self.gateCenter and sim.level.gatePower)
-		local color=if power then mint elseif i==2 then amber else cyan
-		panel.rail.BackgroundColor3=color
-		panel.rail.Size=UDim2.new(1,0,0,if locked then 6 else 3)
-		panel.title.TextColor3=if locked then color else stock
-		panel.frame.BackgroundTransparency=if selected and not locked then .36 else .06
-		panel.frame.Position = UDim2.new(0.5, offset + (if i == 1 then -5 else 5),
-			1, if touch and not landscape then -268 elseif landscape and size.X < 640 then -165 else -20)
-		local loot = run.level.offers and run.level.offers.doors[i]
-		panel.frame.Size = at(width, if loot then 98 else 58)
-		panel.item.Visible, panel.rarity.Visible = loot ~= nil, loot ~= nil
-		if loot then
-			local tint = if loot.grade == 1 then cyan elseif loot.grade == 2 then Color3.fromRGB(208,159,255) else amber
-			panel.item.Text = loot.name
-			panel.item.TextSize = math.clamp(math.floor(width / 14), 10, 14)
-			panel.item.Size, panel.rarity.Size = at(width,22), at(width,21)
-			panel.rarity.TextColor3 = tint
-			local marks="+"..loot.grade..(if loot.grade==1 then " MARK" else " MARKS")
-			panel.rarity.Text = marks
-			if gate.job then
-				panel.item.Text = loot.name.."  "..marks
-				panel.item.TextSize = math.clamp(math.floor(width / math.max(14,#panel.item.Text*.72)),10,14)
-				panel.rarity.Text = gate.job.label.."  x"..gate.job.target
-				panel.item.TextColor3,panel.rarity.TextColor3=tint,stock
-				panel.rarity.TextSize=if width<175 then 11 else 13
-			end
-		end
-		panel.title.Size, panel.rule.Size = at(width, 23), at(width, 24)
-		panel.title.TextSize = if width < 192 then 13 else 16
-		local name = string.upper(gate.title)
-		panel.title.Text = if locked then "›   "..name.."   ‹" elseif i == 1 then "‹   " .. name else name .. "   ›"
-		panel.rule.Text = string.upper(gate.label) .. (if gate.risk then "   2X" else "")
-	end
-	if size.X < 880 then self.score.Visible, self.fold.Visible, self.ammo.Visible = false, false, false end
+	RouteChoice.show(self,size,run,device)
 end
 
 -- A larger instrument for wide screens. Each edge of the diamond is a
@@ -534,8 +502,8 @@ function Hud.new(level, guiParent, enqueue)
 		self.card.TextXAlignment=Enum.TextXAlignment.Center
 		self.card.BackgroundTransparency,self.card.BackgroundColor3=0,office
 		self.punches={}
-		for i=1,3 do
-			self.punches[i]=box(self.strip,"Punch",jade,at(177+13*(i-1),10),at(9,9))
+		for i=1,Card.length do
+			self.punches[i]=box(self.strip,"Punch",jade,at(166+12*(i-1),10),at(8,9))
 		end
 	end
 	self.ammo = box(gui, "Equipment", ink, at(0, 0), at(118, 32), 0.12)
@@ -680,9 +648,25 @@ local function showMenu(self, size, run, device)
 	self.roomName.TextSize = if choosing then 17 else 20
 	self.roomName.TextColor3 = if choosing and run.shift.choice==3 then brass else stock
 	self.description.TextSize = if title or choosing then 17 else 20
+	self.first.Size = at(417,if choosing then 86 else 100)
+	self.second.Size = at(423,if choosing then 36 else 100)
+	self.bus.Visible = choosing
+	if choosing then
+		local mask=run.busMask or 0
+		local count=0
+		for i,seat in self.seats do
+			local aboard=Card.has(mask,i)
+			if aboard then count+=1 end
+			seat.BackgroundColor3=if aboard then brass else jade
+		end
+		self.bus.Text=if run.busDeparted then "LAST BUS   /   DEPARTED"
+			elseif count==Card.size then "LAST BUS   /   ALL ABOARD"
+			elseif run.sharedBus then string.format("LAST BUS  /  SERVER  %d OF %d",count,Card.size)
+			else string.format("LAST BUS   /   %d OF %d ABOARD",count,Card.size)
+	end
 	self.enter.BackgroundColor3 = if title then jade else brass
 	self.enter.TextColor3 = if title then stock else ink
-	self.second.Position = at(-5, if choosing then 118 elseif title then 119 else 138)
+	self.second.Position = at(-5, if choosing then 158 elseif title then 119 else 138)
 	local row = if choosing then 263 else 332
 	local best = run.mode == "results" and run.tape.feature ~= nil
 	self.highlight.Visible = best
@@ -709,20 +693,11 @@ local function showMenu(self, size, run, device)
 		self.night.TextColor3=if lobby then ink else stock
 		self.enter.BackgroundColor3=if lobby then jade else brass
 		self.enter.TextColor3=if lobby then stock else ink
-		self.night.Text = nightKey .. (if run.savedShift then string.format("RESUME   /   FLOOR %02d",
-			run.savedShift.number + (if run.savedShift.done then 1 else 0)) else "CLOCK IN   /   NIGHT SHIFT")
-		self.edition.Text = "OFFICE OF HOURS"
-		if run.savedShift and run.savedShift.code then
-			self.edition.Text = "CODE   " .. (run.savedShift:nextCode() or run.savedShift.code)
-		end
+		local heading,action,prompt=Guide.title(run)
+		self.night.Text = nightKey..action
+		self.edition.Text = heading
 		self.first.Text, self.second.Text = "ANTE", "MOTUM"
-		local saved=run.savedShift
-		local chapter=if saved then saved:chapterNumber() + (if saved.options then 1 else 0) else 1
-		local file=Card.file(chapter)
-		self.description.Text = if not lobby and run.carbon then "Stamp a shot. Look somewhere else.\nFire once to send both."
-			elseif not lobby then "Practice one department.\nStand still to stop time."
-			elseif saved then file.name.."    /    DESK "..file.desk.."\n"..file.notes[1]
-			else "17:59. Nobody has clocked out.\nMeet Mara at the returns window."
+		self.description.Text = prompt
 		self.roomName.Text = string.format("%02d    %s",run.index,string.upper(run.level.title))
 			..(if recordTime then string.format("   %.2fs",recordTime) else "")
 		self.enter.Text = (if lobby then "" else trigger) .. (if run.carbon then "PRACTICE   /   CARBON" else "PRACTICE   /   PULSE")
@@ -731,11 +706,12 @@ local function showMenu(self, size, run, device)
 		self.edition.Text = "NEXT CODE    " .. (shift:nextCode() or "–")
 		local file=Card.file(shift:chapterNumber())
 		self.first.TextSize, self.second.TextSize = if receipt then 73 else 83, 23
-		self.first.Text = "18:00"
+		self.first.Text = if run.level.overtime then "18:01" else "18:00"
 		self.second.Text = string.format("CHOOSE A PERK    %d / %d", shift.choice, #shift.options)
-		self.description.Text = file.home..string.format("\n%d/5 stamps    %d pts    Next  /  %s",shift.chapterSeals,shift.score,shift.next.title)
+		local message=if run.level.overtime then "Overtime   /   "..file.pass.title.." filed." else file.home
+		self.description.Text = message..string.format("\n%d/5 stamps    %d pts    Next  /  %s",shift.chapterSeals,shift.score,shift.next.title)
 		self.roomName.Text = (if shift.choice==3 then "★  " else "")..string.upper(shift:plateName())
-		self.enter.Text = trigger .. (if shift.number==Card.size*Card.length then "LAST TRAIN" else "NEXT SHIFT")
+		self.enter.Text = trigger .. Guide.next(shift)
 	else
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
@@ -809,8 +785,8 @@ local function hintText(sim, device, target, counter, strike, waiting, quiet)
 		if sim.level.volley then
 			if not Gate.safe(sim) then return if waiting then "RED SHOT IN FLIGHT" else "" end
 			if sim.draw>0 or sim.recovery>1e-7 then return "" end
-			if not Gate.ready(sim) then return "RECHARGING" end
-			return "SHOOT THE DIAMOND"
+			if not Gate.ready(sim) then return if sim.level.gates then "WALK TO A DOOR" else "WALK TO THE EXIT" end
+			return if sim.level.gates then "WALK OR SHOOT ◇" else "SHOOT THE DIAMOND"
 		end
 		return "REACH THE EXIT"
 	end
@@ -1075,7 +1051,10 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	if self.score then showNight(self, size, run, device) end
 	closeCall(self, sim, camera, run, dt or 0, events or {})
 	self.collection:update(sim,camera,device,run,dt or 0,events or {},corner)
-	if self.collection.usesHeader then self.strip.Visible=false end
+	if self.collection.header then
+		self.strip.Visible=false
+		if self.score and size.X<560 then self.score.Visible=false end
+	end
 	if self.stamp then
 		local label=if touch then "" elseif device=="gamepad" then "↓   " else "F   "
 		self.stamp.Visible=active and sim.phase=="play" and not (run.vault and run.vault.open)
@@ -1107,18 +1086,21 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.card.BackgroundColor3=if used then brass else office
 		self.card.TextColor3=if used then ink else stock
 		self.card.Text=if used then self.passName elseif sim.phase=="exit" then run.level.notice
+			elseif run.level.overtime then string.format("OVERTIME   /   FLOOR %d OF 5",run.level.floor)
 			else string.format("%s   /   FLOOR %d OF 5",run.level.case.name,run.level.floor)
 		if large then self.strip.Position=UDim2.new(.5,-114,0,24) end
 		local punchCount=run.shift.chapterSeals+(if sim.sealed and not run.shift.done then 1 else 0)
 		local job=run.level.job
 		local exit=sim.phase=="exit"
 		local punches=not sim.arrivals and not exit and not (used and not large)
-		self.caption.Size=at(if punches then 172 else 228,29)
+		self.caption.Size=at(if punches then 165 else 228,29)
 		self.caption.TextSize=if punches then 13 else 14
 		self.caption.TextColor3=if punches and sim.sealed then mint else stock
 		for i,p in self.punches do
 			p.Visible=punches
-			p.BackgroundColor3=if i<=punchCount then brass else jade
+			local stamped=Card.has(run.level.punches,i) or (i==run.level.floor and sim.sealed)
+			p.BackgroundColor3=if stamped then brass elseif i==run.level.floor then stock
+				elseif i<run.level.floor then mint else jade
 		end
 		if exit then
 			self.caption.Text = if sim.gateShot and sim.gateShot.power then "+1 POWER NEXT FLOOR"
@@ -1133,7 +1115,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 	local teaching=run.guided and (sim.shotsFired==0 or not corner) and not inspecting and sim.phase=="play"
 		and not run.waiting and wind==0 and not sim.marks
-	local dock=if teaching then self.lesson elseif corner then self.minimal.base else self.strip
+	local dock=if teaching then self.lesson elseif corner then self.minimal.base else self.collection.header or self.strip
 	self.timepiece:show(dock,corner==true and not teaching,self.level,sim,dt or 0,run.waiting)
 	self.clock.Size = UDim2.new(if sim.marks or wind>0 then 0 else sim.clock, 0, 0, 2)
 	self.ammo.Position = if self.wide then UDim2.new(0,278,1,-35) else UDim2.new(1, if touch then -82 else -21, 1, if touch then -177 else -21)
@@ -1362,29 +1344,45 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.help.Text=firstShift(sim,device)
 		return
 	end
-	local stacked = touch and size.X < 605 and size.Y >= 600
+	local stacked = touch and size.X < 605 and size.Y >= 550
 	local offset = if touch and not stacked then -45 else 0
 	local width = math.min(500, size.X - (if touch and not stacked then 350 else 32))
 	if corner then width=math.min(width,size.X-(if self.wide then 506 else 460)) end
 	if run.shift and not touch and size.X >= 720 then width = math.min(width, size.X - 448) end
-	local openingLesson = sim.kills==0 and run.age<8 and sim.worldTime<1.4
+	local openingLesson = not run.shift and sim.kills==0 and run.age<8 and sim.worldTime<1.4
 	if quiet then openingLesson=openingLesson and self.minimal.rest>=.95 and sim.shotsFired==0 end
+	-- Leave the floor clear during play. Let the assignment reappear
+	-- when someone has stopped to think, even after the first wave.
+	local assignment=run.shift and not sim.sealed and not sim.arrivals and not opening
+		and self.minimal.rest>=1.2 and (sim.shotsFired==0 or self.minimal.rest>=3.5)
+		and not next(sim.shots) and (sim.shotsFired==0 or not self.prime.Visible)
+	local grant=assignment and run.level.pass and run.level.pass.loan and sim.passLeft>0
+		and sim.shotsFired==0 and self.minimal.rest<(if stacked then 7.5 else 4.75)
 	local fanLesson = run.level.scene=="eclipse" and sim.corona and sim.wave<=2 and sim.worldTime<2.8 and run.age<14
 	-- Let the first move reveal the arms. When the player stops to
 	-- plan, the short room lesson can return until its usual deadline.
 	local motion=sim.handling
 	local fade=if motion then math.clamp(math.max(motion.gait,motion.slide,motion.cruise,motion.lift)*2-.12,0,1) else 0
-	if not inspecting and not run.rescued and (openingLesson or fanLesson) and fade<1 and not sim.marks and wind==0 and not sim.aiming and (sim.zoom or 0)<.16
-		and not (run.vault and run.vault.age and run.vault.age<3.85) and width>=260 and sim.phase=="play" then
+	local reward=run.vault and run.vault.age and run.vault.age<3.85
+	if not inspecting and not run.rescued and (assignment or openingLesson or fanLesson) and fade<1 and not sim.marks and wind==0 and not sim.aiming and (sim.zoom or 0)<.16
+		and (not reward or assignment and not stacked) and width>=(if touch then 210 else 260) and sim.phase=="play" then
 		self.lesson.Visible = true
 		self.lesson.BackgroundTransparency=.1+.9*fade
 		self.help.TextTransparency=fade
-		local y = if stacked then -319 elseif run.shift and not touch and size.X < 720 then -126 else -26
+		local y = if stacked then (if size.Y<810 then 242-size.Y else -319)
+			elseif run.shift and not touch and size.X < 720 then -126 else -26
 		self.lesson.Position = UDim2.new(0.5, offset, 1, y)
 		self.lesson.Size = at(width, 62)
 		self.help.Size = at(width - 16, 62)
-		self.help.TextSize = if width < 440 then 12 else 15
-		self.help.Text = tutorial(run, device, count)
+		self.help.TextSize = if width < 270 then 11 elseif width < 440 then 12 else 15
+		if grant then
+			local file=run.level.case
+			self.help.Text=file.name.."   /   CARD ON LOAN\n"..file.pass.action.."  →  "..file.pass.grant
+		elseif assignment then
+			self.help.Text=Guide.assignment(run,device)
+		else
+			self.help.Text = tutorial(run, device, count)
+		end
 	end
 end
 

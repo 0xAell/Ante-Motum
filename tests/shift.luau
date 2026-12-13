@@ -147,8 +147,15 @@ while pages < (if paired or duet then 100 else #doors) or (marathon and total < 
 			assert(run.mode == "clear" and #run.level.waves == 4)
 			input(0.5, 0, 0, 0, {})
 			assert(run.mode == "replay")
+			assert(run.feature and run.feature.finish-run.feature.start<=2.4 and not run.slow)
 			tap("primary")
 			assert(run.mode == "results")
+			if page==5 then
+				tap("watch")
+				assert(run.mode=="replay" and not run.feature and run.tape.startTime==0)
+				tap("primary")
+				assert(run.mode=="results" and shift.score==score and vault.clears==page)
+			end
 			local code = shift:nextCode()
 			tap("right")
 			assert(shift:nextCode() ~= code)

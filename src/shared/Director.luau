@@ -12,6 +12,17 @@ local function setMode(self, mode)
 	self.paused, self.slow, self.playbackDelta = false, false, 0
 end
 
+-- The clerk lends a card for the last floor. The real card only enters
+-- Personnel once the player clocks out. An explicit pin always wins.
+local function floorCard(self,level)
+	if not self.shift then return nil end
+	local pass=self.vault:pass()
+	if not pass and level.floor==Card.length and level.night<=Card.length*Card.size then
+		return {id=level.case.id,uses=1,loan=true}
+	end
+	return pass
+end
+
 -- Roll once per room. The same offer survives retry and the same input
 -- tape can be reviewed indefinitely without touching the collection.
 local function outfit(self)
@@ -20,7 +31,7 @@ local function outfit(self)
 	local level = table.clone(self.level)
 	local shift = self.shift
 	level.item, level.partner = vault:current(), vault:second()
-	level.pass = if shift then vault:pass() else nil
+	level.pass = floorCard(self,level)
 	level.offers = vault:offers(level, self.index, shift and shift.ticket.seed)
 	level.curator = shift and shift.number % self.night.chapter == 0
 	self.level = level
@@ -145,6 +156,23 @@ function Director.new(levels, combat, replay, night, seed)
 	return self
 end
 
+-- Resolve the title and its action against the same progress. Only a
+-- live shift can carry a choice, a conversation or the final departure.
+function Director:destination()
+	local shift = self.savedShift or self.shift
+	if shift then
+		local number = shift.number + (if shift.done then 1 else 0)
+		local final = shift.visited ~= number and Relief.stop(number, shift.clears) == "outside"
+		return math.ceil(number / Card.length), number, final
+	end
+	-- A zero-stamp card is still filed. Codes can leave gaps, so start
+	-- at the first missing clerk, or the first Overtime floor after Ada.
+	local cards = self.vault and self.vault.cards
+	local chapter = 1
+	while cards and chapter <= Card.size and cards[chapter] ~= nil do chapter += 1 end
+	return chapter, (chapter - 1) * Card.length + 1, false
+end
+
 local function nextPage(self)
 	local shift = self.shift
 	if shift.done then shift:advance() else shift:resetRoom() end
@@ -158,7 +186,7 @@ local function start(self, index)
 	if index == self.index then
 		if self.vault and self.level.volley then
 			self.level.item,self.level.partner=self.vault:current(),self.vault:second()
-			self.level.pass=if self.shift then self.vault:pass() else nil
+			self.level.pass=floorCard(self,self.level)
 		end
 		self.sim:reset()
 		self.tape = self.replay.new()
@@ -182,6 +210,26 @@ local function bestShot(self, take)
 	if not self.tape:highlight(take) then return end
 	setMode(self, "replay")
 	self.feature, self.slow = take or self.tape.feature, true
+end
+
+-- A case should go from the last impact to the person's clock-out.
+-- Index the complete tape once, then show a single short take. Keeping
+-- the full index lets Replay and Next work just as they do in Practice.
+local function clockOut(self)
+	playBack(self)
+	local best
+	for _,take in self.tape.takes do
+		if take.finish-take.start<=2.4 and (not best or take.rank>=best.rank) then best=take end
+	end
+	if best then
+		bestShot(self,best)
+		self.slow=false
+		return true
+	end
+	-- A short tape containing only the exit can play as it stands.
+	if self.tape.duration>0 and self.tape.duration<=2.4 then return true end
+	setMode(self,"results")
+	return false
 end
 
 -- A failed attempt is opt-in. Keep the original view until the last fraction
@@ -274,7 +322,9 @@ local function navigate(self, action)
 		elseif action == "watch" and self.night then
 			self.codeInput, self.digit, self.invalid = "", 0, false
 		elseif action == "night" and self.night then
-			self.shift = self.savedShift or self.night.new(self.seed)
+			local chapter = self:destination()
+			self.shift = self.savedShift or (if chapter == 1 then self.night.new(self.seed)
+				else self.night.load(self.night.daily(os.time(), chapter)))
 			self.savedShift, self.bookmark = nil, self.index
 			nextPage(self)
 		elseif enter then
@@ -469,7 +519,14 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low,
 		record(self, 0, events)
 		return self.sim, events
 	end
-	if self.mode == "clear" and self.age > 0.42 then playBack(self) end
+	if self.mode == "clear" and self.age > 0.42 then
+		if self.shift then
+			if clockOut(self) then return playbackStep(self,0) end
+			return self.sim,{{kind="reset"}}
+		else
+			playBack(self)
+		end
+	end
 	if self.mode == "replay" then
 		return playbackStep(self, dt)
 	end

@@ -37,6 +37,8 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	for i,gate in s.level.gates do
 		local panel=view.hud.routes[i]
 		assert(panel.frame.Visible and panel.title.Text:find(string.upper(gate.title),1,true))
+		assert(panel.rule.Text:find(if gate.risk then "2× POINTS" else "SAFER",1,true))
+		assert(panel.rarity.Text:find("STAMP",1,true))
 		assert(panel.rarity.Text:find(gate.job.label,1,true))
 		assert(panel.item.Text:find(s.level.offers.doors[i].name,1,true) and panel.item.Text:find("MARK"))
 	end
@@ -50,17 +52,42 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 		tick()
 	end
 	local door=s.level.gates[1]
+	point(s.level.gates[2])
+	local blue,amber=view.hud.routes[1],view.hud.routes[2]
+	assert(amber.rail.Size.Y.Offset>blue.rail.Size.Y.Offset)
+	assert(blue.frame.BackgroundTransparency>amber.frame.BackgroundTransparency)
 	point(door,.6)
 	assert(view.hud.gate==1 and not view.hud.gateCenter and hud("Binding").Text=="FIRE TO ENTER")
+	local normal=blue.rail.BackgroundColor3
 	point(door)
 	assert(view.hud.gate==1 and view.hud.gateCenter and hud("Binding").Text:find("+1 POWER",1,true))
+	assert(blue.rail.BackgroundColor3~=normal and blue.rail.Size.Y.Offset>amber.rail.Size.Y.Offset)
 	local ammo,shots,clears=s.ammo,s.shotsFired,session.vault.clears
 	switch(device.Touch)
 	local original=camera.ViewportSize
-	for _,size in {V2.new(568,320),V2.new(667,375),V2.new(844,390),V2.new(390,844)} do
+	for _,size in {V2.new(480,320),V2.new(568,320),V2.new(667,375),V2.new(844,390),V2.new(320,568),V2.new(390,844)} do
 		camera.ViewportSize=size
 		tick()
 		assert(view.hud.gateCenter)
+		local controls=gui.AnteMotumControls.TouchControls
+		for _,panel in view.hud.routes do
+			local f=panel.frame
+			local x=size.X*.5+f.Position.X.Offset-f.AnchorPoint.X*f.Size.X.Offset
+			local bottom=size.Y+f.Position.Y.Offset
+			local top=bottom-f.Size.Y.Offset
+			assert(top>=0 and bottom<=size.Y and x>=0 and x+f.Size.X.Offset<=size.X)
+			assert(top>=size.Y*.5+16 or x>=size.X*.5+16 or x+f.Size.X.Offset<=size.X*.5-16)
+			for _,control in controls:GetChildren() do
+				if control.Visible then
+					local w,h=control.Size.X.Offset,control.Size.Y.Offset
+					local left=control.Position.X.Scale*size.X+control.Position.X.Offset-control.AnchorPoint.X*w
+					local y=control.Position.Y.Scale*size.Y+control.Position.Y.Offset-control.AnchorPoint.Y*h
+					assert(left>=x+f.Size.X.Offset or left+w<=x or y>=bottom or y+h<=top, control.Name)
+				end
+			end
+			assert(panel.item.Visible and panel.rarity.Visible and not f.Active)
+			assert(panel.rarity.Position.Y.Offset+panel.rarity.Size.Y.Offset<=f.Size.Y.Offset)
+		end
 		if size.Y<500 then
 			assert(hud("Register").Visible and not hud("Action").Visible)
 			assert(view.hud.caption.Text:find("+1 POWER",1,true))

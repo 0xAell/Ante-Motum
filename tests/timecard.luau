@@ -75,7 +75,12 @@ for seed=0,15 do
 			local level=shift:build(Levels)
 			rooms[level.title]=true
 			assert(level.floor==floor and level.case==file and #level.notice<=27)
-			assert(level.notice==(file.notes[floor] or "CLOCK OUT   /   "..file.name))
+			assert(level.overtime==(chapter>Card.size))
+			if level.overtime then
+				assert(level.notice:find(if floor==Card.length then file.pass.title else "OVERTIME",1,true))
+			else
+				assert(level.notice==(file.notes[floor] or "CLOCK OUT   /   "..file.name))
+			end
 			if promised then assert(level.job==promised) end
 			if floor==3 then assert(level.cantor and level.job.stat=="chord") end
 			local job=level.job

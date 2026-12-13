@@ -33,6 +33,27 @@ return function(session,camera,V2,key,device,keys,hud,tap,press,switch,tick,keyb
 			send(key.ButtonA,device.Gamepad1)
 			assert(session.mode=="play" and session.sim.worldTime==0 and session.sim.shotsFired==0)
 		end
+		if i==5 then
+			assert(not v.cards[1] and session.level.pass.id==1 and session.level.pass.loan)
+			switch(device.Keyboard)
+			tick(115)
+			assert(hud("Instruction").Visible and hud("Controls").Text:find("CARD ON LOAN"))
+			local viewport=camera.ViewportSize
+			switch(device.Touch)
+			tick(123)
+			for _,size in {V2.new(320,568),V2.new(375,667),V2.new(390,844),V2.new(568,320)} do
+				camera.ViewportSize=size
+				tick()
+				local band=hud("Instruction")
+				local bottom=size.Y+band.Position.Y.Offset
+				assert(band.Visible and hud("Controls").Text:find("CARD ON LOAN"))
+				assert(bottom<size.Y/2-24 or bottom-band.Size.Y.Offset>size.Y/2+24)
+			end
+			switch(device.Keyboard)
+			camera.ViewportSize=viewport
+			tick(60)
+			assert(hud("Controls").Text:find("OPTIONAL STAMP"))
+		end
 		for attempt=0,18 do
 			if session.mode=="dead" then send(key.R) end
 			for n=0,1450 do
@@ -55,6 +76,7 @@ return function(session,camera,V2,key,device,keys,hud,tap,press,switch,tick,keyb
 		end
 	end
 	assert(session.mode=="results" and hud("File reward").Visible and hud("File reward").Text:find("LAST BUS"))
+	assert(session.busMask==1 and hud("Last bus").Text:find("1 OF 8") and hud("primary").Text:find("IVO"))
 	send(key.N)
 	assert(v.file==1 and hud("Personnel").Visible and hud("Stamped").Text:find("/ 5"))
 	local stamp=v.cards[1]

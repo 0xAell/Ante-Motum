@@ -8,6 +8,13 @@
 - For the detailed Sentinel, check the publishing account’s eligibility and **Experience Settings → Security → Allow Mesh & Image APIs** against Roblox’s [EditableMesh requirements](https://create.roblox.com/docs/reference/engine/classes/EditableMesh). With a keyboard connected, press **P** after the first room loads. Record **MESH** or **PARTS**. Check both paths for recognizable silhouettes, readable armor and a clear view of the next figure during a break.
 - Check saves separately with a published test account. Earn a card, pin it, change the starting weapon, wait for save confirmation and rejoin. Verify all three changes. Studio sessions do not write cloud data.
 
+## One server, two clocks
+
+1. Use two accounts in the same published test server. Start Mara and Ivo with the [case codes](narrative.md#eight-ways-back-in). Leave one room frozen while the other player moves. Verify that the stopped clock, enemies and score stay still.
+2. Clock out for Mara. Look for 014 on both departure boards and in the left window. Confirm the other account gained no card or marks. Replaying the clip or finishing Mara again must leave the count unchanged.
+3. Join that server late. Check the occupied seats before playing. Complete the other cases in any order. At eight seats, watch the doors shut, leave for the menu and return. The bus should continue its trip once. Check the lift still opens.
+4. Rejoin a fresh server after the collection saves. Check for an empty bus and the first missing case, including a saved card with zero stamps. With all eight filed, check for Overtime at 18:01.
+
 ## First five minutes
 
 Say only **“See if you can help Mara get home.”** Leave the menus and camera alone. Start the timer at the title. Let players decide when to stop. If someone asks for help, record their words and the time before helping. Mark the rest of that run as assisted.
