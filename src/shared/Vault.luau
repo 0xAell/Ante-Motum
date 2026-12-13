@@ -129,6 +129,17 @@ function Vault.bonusGrade(sim)
 	return math.min(3, sim.level.offers.bonus.grade + steps)
 end
 
+-- Preview only the guaranteed door award. A bonus goes to the other frame.
+function Vault:forecast(door)
+	local current=self.marks[door.id]
+	local after=math.min(MAX,current+door.grade)
+	local target=if current<Vault.epic then Vault.epic elseif current<Vault.solar then Vault.solar else nil
+	local label=if not target then "SOLAR MAX"
+		elseif after>=target then (if target==Vault.epic then "EPIC +1 CELL" else "SOLAR FASTER")
+		else string.format("%s %d/%d",if target==Vault.epic then "EPIC" else "SOLAR",after,target)
+	return after-current,label,target~=nil and after>=target
+end
+
 local function gain(self,id,amount)
 	local before=self:get(id)
 	self.marks[id]=math.min(MAX,before.marks+amount)

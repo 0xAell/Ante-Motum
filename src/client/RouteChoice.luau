@@ -34,37 +34,39 @@ end
 local function row(label,w,y,h,text,limit)
 	local chars=utf8.len(text) or #text
 	local split=text:find("\n",1,true)
-	if split then chars=math.max(split-1,#text-split) end
+	if split then chars=math.max(utf8.len(text,1,split-1) or 0,utf8.len(text,split+1) or 0) end
 	label.Size,label.Position=at(w,h),at(0,y)
 	label.TextSize=math.clamp(math.floor((w-7)*1.6/chars),10,limit)
 	label.Text=text
 end
 
-local function describe(panel,gate,loot,width,short)
+local function describe(panel,gate,loot,width,short,vault)
 	local compact=width<182
 	local route=if gate.risk then "2× POINTS" else "SAFER"
 	local effect=effects[gate.rule] or string.upper(gate.label)
 	local rule=route..(if compact then "\n" else " / ")..effect
-	local top=if short then 22 elseif compact then 25 else 29
-	local line=if short then 15 elseif compact then 17 else 21
+	local top=if short and width<152 then 19 elseif short then 22 elseif compact then 25 else 29
+	local line=if short and width<152 then 13 elseif short then 15 elseif compact then 17 else 21
 	local y=top+(if compact then line*2 else line)
 	row(panel.rule,width,top,y-top,rule,if compact then 12 else 14)
 	panel.rule.TextColor3=if gate.risk then amber else blue
 	panel.item.Visible=loot~=nil
 	panel.rarity.Visible=gate.job~=nil
 	if loot then
-		local marks=if width<108 then " MK" elseif loot.grade==1 then " MARK" else " MARKS"
-		local text=loot.name.." +"..loot.grade..marks
-		panel.item.TextColor3=if loot.grade==1 then blue elseif loot.grade==2 then violet else amber
+		local gain,forecast,upgrade=vault:forecast(loot)
+		local marks=if width<118 then " MK" elseif loot.grade==1 then " MARK" else " MARKS"
+		local text=loot.name.." +"..gain..marks.."\n"..forecast
+		panel.item.TextColor3=if upgrade then mint elseif loot.grade==1 then blue elseif loot.grade==2 then violet else amber
 		panel.item.Font=if compact then Enum.Font.Code else Enum.Font.GothamBold
-		row(panel.item,width,y,line,text,if compact then 12 else 14)
-		y+=line
+		row(panel.item,width,y,line*2,text,if compact then 12 else 14)
+		y+=line*2
 	end
 	local job=gate.job
 	if job then
 		-- A fan of two is one achievement. Asking for it twice would
 		-- misstate the actual bestFan threshold.
 		local goal=if job.target==1 or job.stat=="bestFan" then job.label else job.target.." "..job.label
+		if width<110 and job.stat=="criticals" then goal=job.target.." PRECISION" end
 		local text=if width<152 then goal else "STAMP / "..goal
 		row(panel.rarity,width,y,line,text,if compact then 12 else 13)
 		panel.rarity.TextColor3=paper
@@ -84,10 +86,12 @@ function RouteChoice.show(hud,size,run,device)
 		local power=locked and (if sim.gateShot then sim.gateShot.power else hud.gateCenter and level.gatePower)
 		local color=if power then mint elseif gate.risk then amber else blue
 		local loot=level.offers and level.offers.doors[i]
-		if panel.gate~=gate or panel.loot~=loot or panel.viewport~=size or panel.device~=device then
+		local marks=if loot then run.vault.marks[loot.id] else nil
+		if panel.marks~=marks or panel.gate~=gate or panel.loot~=loot or panel.viewport~=size or panel.device~=device then
 			panel.gate,panel.loot,panel.viewport,panel.device=gate,loot,size,device
 			panel.frame.Position=UDim2.new(.5,offset+(if i==1 then -gap else gap),1,-bottom)
-			describe(panel,gate,loot,width,short)
+			panel.marks=marks
+			describe(panel,gate,loot,width,short,run.vault)
 			panel.locked=nil
 		end
 		if panel.selected~=selected or panel.tint~=color or panel.locked==nil then

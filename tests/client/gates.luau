@@ -42,6 +42,16 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 		assert(panel.rarity.Text:find(gate.job.label,1,true))
 		assert(panel.item.Text:find(s.level.offers.doors[i].name,1,true) and panel.item.Text:find("MARK"))
 	end
+	local offer=s.level.offers.doors[1]
+	local marks=session.vault.marks
+	local previous=marks[offer.id]
+	for _,case in {{11,"EPIC +1 CELL"},{35,"SOLAR FASTER"},{36,"SOLAR MAX"}} do
+		marks[offer.id]=case[1]
+		tick()
+		assert(view.hud.routes[1].item.Text:find(case[2],1,true))
+	end
+	marks[offer.id]=previous
+	tick()
 	local function point(g,dy)
 		local dx,dz=g.x-s.x,g.z-s.z
 		local yaw=math.atan2(dx,-dz)
@@ -65,7 +75,7 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	local ammo,shots,clears=s.ammo,s.shotsFired,session.vault.clears
 	switch(device.Touch)
 	local original=camera.ViewportSize
-	for _,size in {V2.new(480,320),V2.new(568,320),V2.new(667,375),V2.new(844,390),V2.new(320,568),V2.new(390,844)} do
+	for _,size in {V2.new(480,320),V2.new(540,320),V2.new(568,320),V2.new(667,375),V2.new(844,390),V2.new(320,568),V2.new(390,844)} do
 		camera.ViewportSize=size
 		tick()
 		assert(view.hud.gateCenter)
@@ -85,6 +95,7 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 					assert(left>=x+f.Size.X.Offset or left+w<=x or y>=bottom or y+h<=top, control.Name)
 				end
 			end
+			assert(panel.item.Text:find("\n") and panel.item.Size.Y.Offset>=panel.item.TextSize*2)
 			assert(panel.item.Visible and panel.rarity.Visible and not f.Active)
 			assert(panel.rarity.Position.Y.Offset+panel.rarity.Size.Y.Offset<=f.Size.Y.Offset)
 		end

@@ -1,4 +1,19 @@
 local Vault = require("../src/shared/Vault")
+for _,id in Vault.ids do
+	for grade=1,3 do
+		for _,start in {0,8,9,10,11,12,32,33,34,35,36,99998,99999} do
+			local vault=Vault.new(1)
+			vault.marks[id]=start
+			local door={id=id,grade=grade}
+			local gain,label,upgrade=vault:forecast(door)
+			assert(vault.marks[id]==start and not vault.recent)
+			local drops=vault:bank({phase="won",level={offers={doors={door}}},exitChoice=1,banks=0,criticals=0})
+			assert(drops and drops[1].gain==gain and upgrade==(drops[1].note=="UPGRADED"))
+			if start<12 and not upgrade then assert(label=="EPIC "..drops[1].marks.."/12") end
+			if start>=12 and start<36 and not upgrade then assert(label=="SOLAR "..drops[1].marks.."/36") end
+		end
+	end
+end
 local Meter = require("../src/shared/Meter")
 do
 	local m=Meter.new()
