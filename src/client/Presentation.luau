@@ -617,10 +617,12 @@ local function process(self, event)
 		self.audio:note("tone",position,1.73,.27,.2,-.84)
 	elseif kind == "triptych" then
 		self.kickVelocity = 49
-		self.flash = math.max(self.flash,.12)
+		self.flash = math.max(self.flash,.066)
 		self.audio:note("crack",position,.92,.64,.31,-.24)
 		self.audio:note("knock",position,.84,.52,.24,-.32)
 		self.audio:note("air",position,2.38,.34,.33,-1.63)
+		self.audio:note("tone",position,.91,.37,.44,-.18,.122)
+		self.audio:note("knock",position,.64,.26,.29,-.25,.133)
 		for i=1,3 do self.audio:note("ring",position,1.65 * 2^(i/4),.28,.25,-.6,i*.029) end
 	elseif kind == "pattern" then
 		self.grab = 0.6

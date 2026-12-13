@@ -1093,6 +1093,8 @@ do
 	press(key.ButtonL3)
 	tick()
 	assert(sim.marks and hud("Triptych").Visible)
+	local glow = hud("Afterglow")
+	assert(not glow.Visible and #glow:GetChildren() == 24)
 	press(key.ButtonR2)
 	tick(21)
 	assert(#sim.marks==1 and sim.shotsFired==0 and sim.worldTime==frozen)
@@ -1110,6 +1112,11 @@ do
 	end
 	tick(4)
 	assert(sim.shotsFired==3 and sim.triptychs==1 and not hud("Triptych").Visible)
+	assert(glow.Visible and glow == hud("Afterglow"))
+	local arc = hud("Corona")
+	local rising = arc.BackgroundTransparency
+	tick(4)
+	assert(arc.BackgroundTransparency < rising and arc.BackgroundTransparency < .8)
 	switch(device.MouseButton2)
 	press(nil)
 	tick(10)
@@ -1117,7 +1124,7 @@ do
 	tick()
 	input.WindowFocused:fire()
 	tick(12)
-	assert(sim.zoom==0)
+	assert(sim.zoom==0 and not glow.Visible)
 	print("Earned gate drop, portrait collection, focus on all devices, aim release, charged fire and pause input verified")
 end
 

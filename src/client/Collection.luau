@@ -314,6 +314,50 @@ local function feedback(self, camera, dt, events, visible)
 	end
 end
 
+-- The ordinary contact flash is three frames long. Triptych gives an
+-- immediate cue and a slower second pulse that peaks eight frames later.
+-- Keep the middle open. The three arcs follow the playback clock too.
+local function corona(self, size, dt, events, active)
+	if self.phase then self.phase += dt end
+	for _,event in events do
+		if event.kind=="reset" then self.phase=nil end
+		if event.kind=="triptych" then self.phase=0 end
+	end
+	local t = self.phase
+	if not self.corona and (self.composition.Visible or t) then
+		self.arc = {}
+		self.corona = block(self.gui,"Afterglow",0,0,0,0)
+		self.corona.Position = UDim2.fromScale(.5,.5)
+		for i=1,24 do
+			local segment = block(self.corona,"Corona",0,0,1,1,if i%8 == 0 then paper else gold)
+			segment.AnchorPoint = center
+			self.arc[i] = segment
+		end
+	end
+	if not active or not t or t >= .32 then
+		if self.corona then self.corona.Visible=false end
+		if t and t>=.32 then self.phase=nil end
+		return
+	end
+	self.corona.Visible = true
+	local u = math.clamp((t-.035)/.098,0,1)
+	local attack = u*u*(3-2*u)
+	local fade = math.max(0,(t-.133)/.187)
+	local envelope = attack*(1-fade)^2
+	local span = math.min(size.X,size.Y)
+	for i,segment in self.arc do
+		local j,band = i%8, math.floor((i-1)/8)
+		local phi = (band*120 - 80 + j*9.8 + 54*t)*math.pi/180
+		local radius = span*(.071+.128*attack+.24*fade+.017*math.sin(j*2.1))
+		local length = radius*(if j==0 then .32 else .159)
+		local thickness = math.clamp(span*.006,2,7)
+		segment.Position = at(radius*math.cos(phi),radius*math.sin(phi))
+		segment.Size = at(length,thickness*(if j==0 then 1.2 elseif j==7 then .9 else .3+.07*j))
+		segment.Rotation = math.deg(phi) + (if j==0 then 0 else 90)
+		segment.BackgroundTransparency = 1-envelope*(if j==0 then .97 else .29+.09*j)
+	end
+end
+
 function Collection:update(sim,camera,device,run,dt,events)
 	local v,size = run.vault,camera.ViewportSize
 	local play,touch = run.mode=="play",device=="touch"
@@ -341,6 +385,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 	if self.veil then self.veil.Visible = visible == true end
 
 	project(self,sim,camera,device,live,run.mode=="replay")
+	corona(self,size,dt,events,live or run.mode=="replay")
 	local curator
 	if live then
 		for _,enemy in sim.enemies do
