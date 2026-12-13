@@ -1,6 +1,7 @@
 local Collection = require(script.Parent:WaitForChild("Collection"))
 local Zenith = require(script.Parent:WaitForChild("Zenith"))
 local Optic = require(script.Parent:WaitForChild("Optic"))
+local Minimal = require(script.Parent:WaitForChild("Minimal"))
 local Hud = {}
 Hud.__index = Hud
 
@@ -128,7 +129,11 @@ end
 local function film(self, gui, enqueue)
 	local screen = box(gui, "Playback", ink, at(0, 0), fill, 1)
 	self.film = screen
+	self.wake = action(screen, function() self.filmSince=nil end, "Show playback", 0,0,0,0,ink,14)
+	self.wake.Size,self.wake.BackgroundTransparency=fill,1
+	self.wake.AutoButtonColor=false
 	local top = box(screen, "Top", ink, at(0, 0), UDim2.new(1, 0, 0, 46))
+	self.filmTop = top
 	self.filmTitle = label(top, "Title", 0, 0, 224, 46, 15, mono, stock)
 	self.filmTitle.TextXAlignment = Enum.TextXAlignment.Center
 	self.timecode = label(top, "Timecode", 0, 0, 206, 46, 14, mono, muted)
@@ -147,7 +152,7 @@ local function film(self, gui, enqueue)
 	end
 end
 
-local function showFilm(self, size, device, run)
+local function showFilm(self, size, device, run, events)
 	local tape = run.tape
 	local start = if run.feature then run.feature.start else tape.startTime
 	local stop = if run.feature then run.feature.finish else tape.duration
@@ -227,6 +232,20 @@ local function showFilm(self, size, device, run)
 		button.Position = UDim2.new(0.5, (index - 1 - slots / 2) * width / slots + 2, 0, 12)
 		button.Size = at(width / slots - 4, height)
 	end
+	-- Use presentation time for the transport, including quarter-speed
+	-- playback. A new cut, a seek or a speed change brings it back.
+	local cut=events and events[1] and events[1].kind=="reset"
+	if not self.filmSince or cut or run.age==0 or run.paused or run.fullHud
+		or self.filmDevice~=device or self.filmSlow~=run.slow then
+		self.filmSince=run.age
+	end
+	self.filmSlow,self.filmDevice=run.slow,device
+	local t=math.clamp((run.age-self.filmSince-(if touch then 1.45 else .85))/.23,0,1)
+	local slide=t*t*(3-2*t)
+	self.filmTop.Position=at(0,-46*slide)
+	self.foot.Position=UDim2.new(0,0,1,slide*(self.foot.Size.Y.Offset+36))
+	self.filmTop.Visible,self.foot.Visible=t<1,t<1
+	self.wake.Visible=touch and t>0
 end
 
 local function sights(self, gui)
@@ -324,7 +343,8 @@ local function showNight(self, size, run, device)
 	local life = math.clamp(1 - (sim.worldTime - shift.chainTime) / shift.window, 0, 1)
 	local color = if shift.ticket.risk then amber else cyan
 	self.score.Position = if touch then at(12, if size.Y<366 then 58 elseif size.X < 480 then 50 elseif small then 92 else 68)
-		elseif self.wide then at(36,70) else UDim2.new(0, 20, 1, -71)
+		elseif self.wide then at(36,70) elseif not run.fullHud and self.minimal and sim.phase~="exit" then at(14,58)
+		else UDim2.new(0,20,1,-71)
 	self.total.Text = string.format("%07d  PTS", shift.score + shift.points)
 	self.chain.TextColor3, self.fuse.BackgroundColor3 = color, color
 	self.chain.Text = if life > 0 then string.format("x%d   %s  +%d", shift.multiplier, shift.last, shift.lastGain)
@@ -335,7 +355,8 @@ local function showNight(self, size, run, device)
 	self.fold.Text = key .. (fold or "") .. (if fold == "MARK" then "  " .. sim.folds else "")
 	self.fold.TextColor3 = if fold == "BLOCKED" then amber elseif fold == "LAND" then muted else cyan
 	self.fold.Position = if touch then UDim2.new(0,12,1,-166)
-		elseif self.wide then at(36,126) else UDim2.new(0, 20, 1, -116)
+		elseif self.wide then at(36,126) elseif not run.fullHud and self.minimal and sim.phase~="exit" then at(14,112)
+		else UDim2.new(0,20,1,-116)
 	if sim.phase ~= "exit" then return end
 	local landscape = touch and size.Y < 600
 	local width = math.min(210, (size.X - (if landscape and size.X >= 640 then 360 else 32)) / 2)
@@ -500,6 +521,7 @@ function Hud.new(level, guiParent, enqueue)
 			table.insert(self.pips, mark(self.ammo, "Charge", stock, 72 + i * 8, 16, 4, 12, 12))
 		end
 	end
+	if level.volley then self.minimal=Minimal.new(gui,box,label,mark) end
 	self.lesson = box(gui, "Instruction", ink, UDim2.new(0.5, 0, 1, -26), at(450, 58), 0.1)
 	self.lesson.AnchorPoint = Vector2.new(0.5, 1)
 	self.help = label(self.lesson, "Controls", 10, 0, 430, 58, 15, mono, stock)
@@ -706,16 +728,16 @@ local function approach(self, sim, camera, counter, shots)
 	return cx - viewport.X / 2, cy - viewport.Y / 2, radius, opening
 end
 
-local function hintText(sim, device, target, counter, strike)
+local function hintText(sim, device, target, counter, strike, waiting, quiet)
 	local gamepad = device == "gamepad"
 	local touch = device == "touch"
 	if counter then return if touch then "ATTACK TO RETURN" elseif gamepad then "RT  RETURN" else "CLICK  RETURN" end
-	if sim.airborne and sim.clock == 0 then
+	if sim.airborne and sim.clock == 0 and waiting then
 		return if touch then "HOLD FLOW TO LAND" elseif gamepad then "HOLD A TO LAND" else "HOLD SPACE TO LAND"
 	end
 	if sim.phase == "exit" then return if sim.level.gates and sim.level.offers then "" elseif sim.level.gates then "WALK INTO A DOOR" else "REACH THE EXIT" end
 	if sim.level.volley then
-		if sim.clock == 0 then
+		if waiting and sim.clock == 0 then
 			local hanging = false
 			for _, shot in sim.shots do
 				if shot.overprint or (not shot.hostile and shot.gun=="prism" and sim.level.scene=="eclipse") or shot.gun=="noon" or (not shot.hostile and (sim.signal or (sim.chimes and next(sim.chimes)))) then hanging = true break end
@@ -724,7 +746,7 @@ local function hintText(sim, device, target, counter, strike)
 				return if touch then "HOLD FLOW TO ADVANCE" elseif gamepad then "HOLD A TO ADVANCE" else "HOLD SPACE TO ADVANCE"
 			end
 		end
-		if sim.weapon~="noon" and sim.ammo == 0 and not (sim.chord==3 and sim.weapon=="pulse") then return "RECHARGING" end
+		if not quiet and sim.weapon~="noon" and sim.ammo == 0 and not (sim.chord==3 and sim.weapon=="pulse") then return "RECHARGING" end
 		return ""
 	end
 	if strike and strike.gun ~= "fists" then
@@ -915,16 +937,22 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	if self.page.Visible then showMenu(self, size, run, device) end
 	self.flash.BackgroundTransparency = 1 - flash
 	self.film.Visible = run.mode == "replay"
-	if self.film.Visible then showFilm(self, size, device, run) end
+	if self.film.Visible then showFilm(self, size, device, run, events) else self.filmSince=nil end
 	local wind=sim.winding or 0
 	if self.surround then
 		local visible=(active or self.film.Visible and not run.feature) and wind==0 and not sim.aimYaw
 		local frame=if sim.weapon=="noon" then 5 elseif sim.item then sim.item.frame else 0
 		self.surround(if visible then sim.zoom or 0 else 0,frame)
 	end
+	local quiet = active and self.minimal and not run.fullHud and not (run.vault and run.vault.open)
+	local corner = quiet and not touch and not sim.marks and wind==0 and sim.phase=="play"
+	if self.minimal then
+		self.minimal.base.Visible=corner==true
+		if active then self.minimal:step(sim,dt or 0,events or {}) end
+	end
 	self.sight.Visible = active and wind==0
-	self.strip.Visible = active
-	self.ammo.Visible = active and sim.weapon ~= "fists"
+	self.strip.Visible = active and not corner
+	self.ammo.Visible = active and not corner and sim.weapon ~= "fists"
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
 	if self.count then
 		arrange(self,not touch and size.X>=1080 and size.Y>=560)
@@ -932,7 +960,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 	if self.score then showNight(self, size, run, device) end
 	closeCall(self, sim, camera, run, dt or 0, events or {})
-	self.collection:update(sim,camera,device,run,dt or 0,events or {})
+	self.collection:update(sim,camera,device,run,dt or 0,events or {},corner)
 	if self.collection.usesHeader then self.strip.Visible=false end
 	if not active then return end
 	local narrow = size.X < 750
@@ -997,7 +1025,9 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		local triple = (praise and self.rays==3 and self.allGold) or (spread and lined and self.edgeGems==2)
 		local crown = triple or not (praise or spread or count>=2 or line>=2) and (lined or (self.crownTimer or 0)>0)
 		local duet = (self.duetTimer or 0)>0 and not (spread or triple or count>=2 or lined)
-		self.beacon.Visible = duet or crown or praise or spread or count >= 2 or line >= 2
+		local beacon=duet or crown or praise or spread or count>=2 or line>=2
+		local scored=duet or praise or (not spread and count<2 and not lined and (crown or line>=2))
+		self.beacon.Visible=beacon and not (corner and scored)
 		if duet then
 			self.aligned.Text=string.format("DUET ×%d",sim.duets)
 			self.aligned.TextColor3,self.beacon.BackgroundColor3=ink,mint
@@ -1006,7 +1036,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 			self.aligned.Text=if triple then "3 CROWNS" elseif scored then string.format("CROWN ×%d",sim.crowns) else "CROWN"
 			self.aligned.TextColor3=if scored then ink else amber
 			self.beacon.BackgroundColor3=if scored then amber else ink
-		elseif self.beacon.Visible then
+		elseif beacon then
 			self.aligned.Text = if praise then (if self.rays then string.format("%d RAYS",self.rays) else "TRIAD")
 				elseif spread then string.format("%d IN FAN",self.alignedRays)
 				elseif count >= 2 then string.format("%d IN LINE", count) else string.format("%d HITS", line)
@@ -1053,6 +1083,9 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 				pip.BackgroundColor3 = if i>ammo then Color3.fromRGB(71,78,84)
 					elseif zenith then (if i%2==1 then cyan else amber) else color
 			end
+		end
+		if corner then
+			self.minimal:show(self,sim,device,size,dt,ammo,capacity,chorus,streak,scored)
 		end
 	else
 		for i, pip in self.pips do
@@ -1121,7 +1154,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	if self.emptySun then self.emptySun=math.max(0,self.emptySun-dt) end
 	local hint = if opening and sim.clock == 0 and not sim.airborne then "DODGE FOR COUNTER"
 		elseif self.emptySun and self.emptySun>0 and not sim.zenith and sim.solar==0 then "PRECISION FOR NOON"
-		else hintText(sim, device, target, counter, strike)
+		else hintText(sim, device, target, counter, strike, not quiet or self.minimal.rest>=.72, quiet)
 	self.hint.Visible = hint ~= "" and not sim.marks
 	local lift = if counter then 0.145 else 0.235
 	local above = -math.max(53, math.floor(size.Y * lift))
@@ -1134,8 +1167,10 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	local stacked = touch and size.X < 605 and size.Y >= 600
 	local offset = if touch and not stacked then -45 else 0
 	local width = math.min(500, size.X - (if touch and not stacked then 350 else 32))
+	if corner then width=math.min(width,size.X-(if self.wide then 506 else 460)) end
 	if run.shift and not touch and size.X >= 720 then width = math.min(width, size.X - 448) end
 	local openingLesson = sim.kills==0 and run.age<8 and sim.worldTime<1.4
+	if quiet then openingLesson=openingLesson and self.minimal.rest>=.95 and sim.shotsFired==0 end
 	local fanLesson = run.level.scene=="eclipse" and sim.corona and sim.wave<=2 and sim.worldTime<2.8 and run.age<14
 	-- Let the first move reveal the arms. When the player stops to
 	-- plan, the short room lesson can return until its usual deadline.

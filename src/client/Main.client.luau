@@ -26,6 +26,8 @@ local profile = Profile.new(vault, function() run:applyItem() end)
 local actions = {}
 local function enqueue(action)
 	if action == "meter" then meter:toggle() return end
+	-- One preference across retries, rooms and replay. It never enters the input tape or save.
+	if action == "hud" then run.fullHud = not run.fullHud return end
 	table.insert(actions, action)
 end
 local controls = Controls.new(gui, enqueue)

@@ -5,6 +5,7 @@ local Controls = {}
 Controls.__index = Controls
 
 local buttons = {
+	[Enum.KeyCode.H] = "hud",
 	[Enum.KeyCode.P] = "meter", [Enum.KeyCode.X] = "compose", [Enum.KeyCode.G] = "vault", [Enum.KeyCode.ButtonSelect] = "vault",
 	[Enum.KeyCode.E] = "grab", [Enum.KeyCode.Q] = "throw", [Enum.KeyCode.R] = "retry",
 	[Enum.KeyCode.ButtonR2] = "primary", [Enum.KeyCode.ButtonX] = "grab",
@@ -162,6 +163,8 @@ function Controls.new(guiParent, onAction)
 			onAction("compose")
 		elseif self.captured and self.volley and (input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.DPadRight) then
 			onAction("noon")
+		elseif self.inVault and input.KeyCode == Enum.KeyCode.ButtonX then
+			onAction("hud")
 		elseif self.inVault and (input.KeyCode == Enum.KeyCode.Up or input.KeyCode == Enum.KeyCode.Down) then
 			onAction(if input.KeyCode == Enum.KeyCode.Up then "night" else "fold")
 		elseif buttons[input.KeyCode] then

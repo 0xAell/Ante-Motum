@@ -259,6 +259,7 @@ for _, viewport in {V2.new(1366, 768), V2.new(390, 844)} do
 end
 camera.ViewportSize = V2.new(1366, 768)
 tap("left")
+require("./minimal")(session,camera,V2,key,device,input,hud,tap,press,switch,tick)
 do
 	local vault, before = session.vault, session.vault:pack()
 	tap("vault")
@@ -522,7 +523,14 @@ do
 	switch(device.MouseButton1) press(nil) tick()
 	input.InputEnded:fire({UserInputType=device.MouseButton1}) tick(14)
 	assert(s.crowns==1 and s.clock==0 and s.ammo==s.capacity)
-	assert(hud("Aligned").Text=="CROWN ×1" and hud("Drop preview").Text:find("ON CLEAR"))
+	assert(hud("Aligned").Text=="CROWN ×1")
+	assert(not hud("Line").Visible and hud("Callout").Text=="CROWN ×1")
+	assert(not hud("Drop preview").Visible and not hud("Damage").Visible)
+	switch(device.Keyboard)
+	press(key.H) tick()
+	assert(hud("Line").Visible and hud("Drop preview").Visible and hud("Damage").Visible)
+	assert(hud("Drop preview").Text:find("ON CLEAR"))
+	press(key.H) tick()
 	local tape=session.tape
 	tape:begin()
 	local take=assert(tape.feature)
@@ -579,7 +587,10 @@ do
 	local sim = session.sim
 	local scene = workspace.AnteMotumScene
 	local original=scene["First person"]
-	assert(hud("noon").Visible and sim.solar==2)
+	assert(not hud("noon").Visible and sim.solar==2 and hud("Reserve key").Text=="V 2")
+	press(key.H) tick()
+	assert(hud("noon").Visible)
+	press(key.H) tick()
 	press(key.V)
 	tick(1)
 	assert(sim.weapon=="noon" and sim.draw>0 and scene["First person"]==original)
@@ -1288,7 +1299,15 @@ assert(playing[wind] == voice and not paused[wind])
 tick(3)
 assert(math.abs(hud("Elapsed").Size.X.Scale - progress * 13 / 12) < 0.0001)
 tap("speed")
-tick(126)
+tick(108)
+assert(hud("Playback").Visible and not hud("Playback").Top.Visible and not hud("Playback").Bottom.Visible)
+assert(hud("Show playback").Visible)
+tap("Show playback")
+assert(hud("Playback").Top.Visible and hud("Playback").Bottom.Visible and not hud("Show playback").Visible)
+tap("pause") tick(108)
+assert(session.paused and hud("Playback").Top.Visible and hud("Playback").Bottom.Visible)
+tap("pause")
+tick(15)
 assert(hud("Playback").Visible)
 for _ = 1, 160 do
 	if not hud("Playback").Visible then break end
@@ -1621,7 +1640,9 @@ input.InputEnded:fire({UserInputType = active})
 tick(25)
 local activeShot = workspace.AnteMotumScene.Round
 assert(session.sim.kills == 1 and not session.sim.overprint and not hud("Overprint").Visible)
-assert(hud("Binding").Text == "HOLD SPACE TO ADVANCE")
+assert(not hud("Action").Visible)
+tick(36)
+assert(hud("Action").Visible and hud("Binding").Text == "HOLD SPACE TO ADVANCE")
 local wake = workspace.AnteMotumScene.Fragments.Afterlight
 local stillTrail = wake.CFrame
 tick(5)
@@ -1749,8 +1770,11 @@ switch(device.Keyboard)
 assert(session.mode == "title" and not session.classic and session.index == 1)
 print("Skyline lift, three-hit Overprint, Best Shot camera, pause, full replay and touch playback verified")
 require("./rewards")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,function(delta) mouse=delta end)
+-- The detailed display retains the partner bar and bonus previews.
+press(key.H) tick()
 require("./pair")(session,camera,V2,V3,key,device,input,hud,tap,press,switch,tick,function(delta) mouse=delta end,
 	workspace.AnteMotumScene,function(n) keys[key.Space]=true tick(n) keys[key.Space]=nil end)
+press(key.H) tick()
 -- The packed place receives the same ten key presses a player would use.
 assert(hud("night").Visible and hud("Ticket").Visible)
 switch(device.Keyboard)
@@ -1761,6 +1785,15 @@ switch(device.Touch)
 require("./layout")(gui,camera,session,tick,V2)
 switch(device.Keyboard)
 tick()
+assert(hud("Minimal").Visible and hud("Night score").Visible)
+do
+	local size=camera.ViewportSize
+	camera.ViewportSize=V2.new(820,440)
+	tick()
+	assert(hud("fold").Position.Y.Scale==0 and hud("Minimal").Position.Y.Scale==1)
+	camera.ViewportSize=size
+	tick()
+end
 local ticket = session.shift.code
 local loom = workspace.AnteMotumScene.Loom
 local shuttle = loom.Shuttle

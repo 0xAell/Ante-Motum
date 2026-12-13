@@ -60,6 +60,7 @@ local function build(self)
 	self.scale.Parent=canvas
 	for i=0,4 do block(canvas,"Blade",5+i*7,7,4,23,coral,24) end
 	text(canvas,"Heading",51,0,225,38,32,paper,"LOADOUT",left,heavy)
+	self.hudSwitch=button(canvas,self.send,"hud",244,0,180,38,"",sky,slate,13)
 	button(canvas,self.send,"vault",436,0,112,38,"BACK",paper,slate)
 	self.stage=piece(canvas,"ViewportFrame","Display",0,62,548,193,rgb(203,207,211))
 	self.stage.Ambient=rgb(186,186,186)
@@ -451,7 +452,7 @@ local function fitNumber(n, placed, size, x, y, t, scale)
 	return false
 end
 
-local function feedback(self, camera, dt, events, visible)
+local function feedback(self, camera, dt, events, visible, detailed)
 	for _,event in events do
 		local signal=event.kind=="sweep" or event.kind=="catch"
 		if event.kind == "reset" then
@@ -481,7 +482,7 @@ local function feedback(self, camera, dt, events, visible)
 		end
 		local delta = camera.CFrame:PointToObjectSpace(n.p)
 		local k = math.min(1,n.age/.52)
-		n.label.Visible = visible and delta.Z < -.2 and fitNumber(n,self.placed,size,
+		n.label.Visible = visible and (detailed or n.blocked) and delta.Z < -.2 and fitNumber(n,self.placed,size,
 			-delta.X*scale/delta.Z, delta.Y*scale/delta.Z,k,unit)
 		if n.label.Visible then
 			local bounce = 1+.17*math.max(0,1-k*4)^2
@@ -629,7 +630,7 @@ local function meter(self,singer,camera,sim,dt,top)
 	return true
 end
 
-function Collection:update(sim,camera,device,run,dt,events)
+function Collection:update(sim,camera,device,run,dt,events,corner)
 	local v,size = run.vault,camera.ViewportSize
 	local play,touch = run.mode=="play",device=="touch"
 	local visible = v and v.open
@@ -639,7 +640,8 @@ function Collection:update(sim,camera,device,run,dt,events)
 	local compact = touch and size.Y < 560
 	self.usesHeader = false
 	local live = play and not visible and run.level.volley == true
-	self.open.Visible = (touch or not live or sim.zoom < .16) and v ~= nil and not visible and not run.codeInput and (live or run.mode=="title" or run.mode=="results" or run.mode=="dead")
+	local quiet = live and not run.fullHud
+	self.open.Visible = (touch or not live or (not quiet and sim.zoom < .16)) and v ~= nil and not visible and not run.codeInput and (live or run.mode=="title" or run.mode=="results" or run.mode=="dead")
 	if self.open.Visible then
 		self.open.Position = UDim2.new(1,if touch and play then -122 else -18,0,if touch and play then 13 else 18)
 		self.open.Size = at(if touch and play then 74 elseif thin then 103 else 135,36)
@@ -654,6 +656,8 @@ function Collection:update(sim,camera,device,run,dt,events)
 	if self.reward then self.reward.area.Visible=reward end
 	if visible then
 		if not self.veil then build(self) end
+		local key = if touch then "" elseif device=="gamepad" then "X   " else "H   "
+		self.hudSwitch.Text = key .. (if run.fullHud then "HUD   /   FULL" else "HUD   /   MINIMAL")
 		showcase(self,v,run)
 		if not self.veil.Visible or self.lastSlot~=v.cursor or self.lastVersion~=v.revision
 			or size~=self.size or self.device~=device or self.saved~=v.status then
@@ -670,7 +674,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 	end
 	if self.veil then self.veil.Visible = visible == true end
 
-	project(self,sim,camera,device,live,run.mode=="replay")
+	project(self,sim,camera,device,live and not corner,run.mode=="replay")
 	corona(self,size,dt,events,live or run.mode=="replay")
 	local curator
 	if live then
@@ -715,6 +719,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 		and sim.worldTime<sim.leadUntil and sim.phase=="play" and not sim.marks
 		and not thin and size.Y>=500 and not sim.arrivals
 	self.offer.Visible = live and not (compact and size.X<640) and not curator and not chord
+		and (not quiet or sim.phase=="exit" or (touch and lead==true))
 		and (lead==true or (offers~=nil and (sim.phase=="exit" or notice==true)))
 	if self.offer.Visible and lead then
 		local key=if touch then "TAP "..sim.partner.item.name elseif device=="gamepad" then "D-PAD LEFT" else "SWITCH"
@@ -761,7 +766,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 			p.rail.BackgroundColor3,p.outer.BackgroundColor3,p.note.TextColor3 = tint,if (item.crowns or 0)>0 then gold else tint,tint
 		end
 	end
-	feedback(self,camera,dt,events,live)
+	feedback(self,camera,dt,events,live,not quiet)
 end
 
 return Collection

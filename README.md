@@ -8,6 +8,10 @@ A single-player Roblox shooter set in a printworks. Moving runs the clock. Stop 
 
 **Keep going.** Choose **N** on the title screen for Night Shift. Clear the room, pick a gate and walk through. Both guns improve as you play. Open **G** if you want to change which comes up first.
 
+**Choose your HUD.** Pulse and Night Shift start on Minimal. On keyboard and gamepad, the lower-left counter shows remaining cells, recharge progress, Noon's reserve and Power. The red line along the bottom follows the speed of time. Aim to tuck the reserve away. Hit results appear above the counter so you can see the next target. Touch keeps the action buttons on screen.
+
+Press **H** or open **Gear** and select **HUD** to switch to Full. This restores floating damage numbers, the second gun's charge, bonus previews and the replay timeline. The setting lasts for the session.
+
 ## Pulse
 
 Click **Enter** to start a room with a full charge. Tap or hold fire with any pattern. Switch patterns while holding fire to change the next shot. Select the active pattern again to return to Pulse.
@@ -28,7 +32,7 @@ A chord and a burst of gold around the diamond confirm the hit. On Noon, three w
 
 The starting Origin shares eight cells across all three patterns. An empty rifle refills in 0.58 seconds. Leave a partial charge alone for 0.74 seconds and it fills too, even while the room is frozen. Shoot an incoming red projectile to refill immediately.
 
-On wide screens, each edge of the diamond beside the ammo counter lights up for one consecutive hit. The compact HUD uses four bars beside the pattern name. Every fourth hit refills your gun and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
+Four ticks to the left of the ammo count track consecutive hits. Full uses the edges of a diamond on wide screens and four bars beside the pattern name on smaller screens. Every fourth hit refills your gun and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
 
 **Read the dot.** Red means the center ray meets a figure. Gold means a precision hit. Cyan means a halo would block the hit. White with **CROWN** means the ray meets the diamond. Glass lets the ray through. Solid cover stops it. The sight reads the current pose, so targets can still move out of the way once the room starts running.
 
@@ -95,7 +99,7 @@ Completing the set also guarantees bonus marks on clear and increases the bonus 
 
 ### Triptych and Zenith
 
-The four bars under **Power** show your stored energy. Each segment glows gold as it fills. At four they turn ivory. A direct finish fills one segment of the gold meter. A precision finish, a rebound finish or a midair interception fills two. At four, press **X**. The room freezes, even if you are sliding or a red shot is about to land.
+On Minimal, look for **X** or **L3** beside the ammo count. It turns red and reads **MAX** at full Power. On touch and Full, watch the four bars under **Power** fill with gold and turn ivory. A direct finish fills one segment. A precision finish, a rebound finish or a midair interception fills two. At four, press **X**. The room freezes, even if you are sliding or a red shot is about to land.
 
 **Triptych** lets you set three shots in advance. Look in three directions and tap Fire once at each. The third tap sends all three rays together. Press **X** again before the third tap to cancel for free.
 
@@ -176,6 +180,8 @@ Stop after a hit to catch a Sentinel halfway down. The shoulder follows the hips
 
 A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat while your hands keep their original aim. A successful run plays back with idle pauses shortened and quick turns smoothed out. Best times use the room clock and last for the session.
 
+On Minimal, the timeline slides away while the replay runs. Pause, change speed, jump to a hit or tap the screen on touch to bring the controls back. Playback shortcuts stay active throughout.
+
 During playback, jump between the diamonds on the timeline. White marks show hits, amber marks show Close Calls, countershots, crossfire, rebounds and halo breaks, and blue marks show returns, Folds and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
 
 Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The shot with the most finishes wins. Sunburst ties every figure caught in the wave to the original hit and frames them together from above when space permits. Prism and Cadence group all finishes from one trigger press into a single view. A Cadence replay starts before the first pulse, even when its hit arrives last. Violet diamonds stack vertically for simultaneous hits. Crown shots, countershots, multi-ray or burst finishes, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
@@ -216,6 +222,7 @@ Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause t
 | Arm or cancel Triptych | X | L3 | Power or Cancel |
 | Spend the meter on Zenith before setting a shot | X then V | L3 then D-pad right | Power, then Zenith |
 | Open or close the loadout | G | View / Select | Gear or Back |
+| Switch Minimal and Full HUD | H | X in Gear | HUD in Gear |
 | Choose your starting gun | Arrows / Enter | D-pad / A | Gun / Start with |
 | Turn the model | R | Y | Tap the model |
 | Show frame timing | P | — | — |
