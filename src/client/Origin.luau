@@ -5,6 +5,8 @@ local V,C,A,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local ink,steel,shadow=rgb(14,16,25),rgb(64,69,82),rgb(22,24,34)
 local gilt,bronze,ivory=rgb(235,172,78),rgb(141,82,33),rgb(255,233,165)
 local hub=C(-.223,-.585,.12)
+Origin.hub=hub
+Origin.dial=hub*C(0,0,.222)
 local axis=C(-.135,-.554,.244)
 local step=math.pi/11
 

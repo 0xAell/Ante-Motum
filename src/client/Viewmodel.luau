@@ -242,7 +242,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		add(plate,"Vent",V(.039,.009,.012),C(0,.02,.033*j-.101)*A(0,-.22,0),s.trim)
 	end
 	local line=lamp(plate,"Counter light",V(.042,.007,.012),C(0,.018,.113))
-	local center=C(-s.body*.54,-.309,.23)*A(0,-math.pi*.5,0)
+	local center=if id==0 then Origin.dial else C(-s.body*.54,-.309,.23)*A(0,-math.pi*.5,0)
 	local disk=add(rotor,"Flux dial",V(.039,.158,.158),A(0,math.pi*.5,0),s.trim)
 	disk.Shape=Enum.PartType.Cylinder
 	local well=add(rotor,"Well",V(.043,.138,.138),A(0,math.pi*.5,0),black)
@@ -345,7 +345,8 @@ function Viewmodel.new(id,bone,add,bind,place)
 		line.Transparency=.61*(1-travel)
 		place(plate,aim*C(0,-.184+.014*travel,.52+.119*travel+.147*draw))
 		local spin=ease(progress,.15,.83)*2*math.pi*cycle.turn
-		local socket=aim*center*C(0,0,.017*kick)
+		local eject=if id==0 then ease(progress,.048,.214)*(1-ease(progress,.824,.959)) else 0
+		local socket=aim*center*C(0,0,.017*kick+.271*eject)
 		local dial=liftDial(camera,socket,cycle,width,progress,draw)
 		place(rotor,dial*A(0,0,spin+.5*kick))
 		if self.petalReload~=reload then
@@ -379,6 +380,12 @@ function Viewmodel.new(id,bone,add,bind,place)
 			self.grasp=ease(progress,.182,.342)*(1-ease(progress,.694,.838))
 			local catch=dial*C(-.051,-.143,-.038)*A(1.46,-.14,-.13)
 			left=left:Lerp(catch,self.reach)
+			if id==0 then
+				-- Reach around the outside of the wheel, then catch the
+				-- extended dial from below. Retrace the arc on return.
+				local sweep=4*self.reach*(1-self.reach)
+				left+=aim:VectorToWorldSpace(V(-.51,-.327,.19*self.reach))*sweep
+			end
 		end
 		local right=aim*C(.063,-.485,.298)*A(-.25,.1,-.19)
 		return optic,left,right

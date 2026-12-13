@@ -467,10 +467,6 @@ function Art.enemy(parent, kind)
 				wrist = shoulder + A(gaze * reach, 0, 0) * (wrist - shoulder)
 			end
 			local elbow = joint(shoulder, wrist, upperLength, lowerLength, V(side * 0.64, -1, 0.38))
-			if frame==0 and side<0 then
-				-- Pass under the clock instead of through its exposed face.
-				elbow=elbow:Lerp(V((.42-.63*focus)*width,-1.93,-1.16),1-emitter.reach)
-			end
 			local arm = arms[side]
 			place(arm[1], body * armSegment(shoulder, elbow))
 			place(arm[2], body * armSegment(elbow, wrist))
@@ -678,6 +674,11 @@ function Art.hands(parent, frame)
 			end
 			local elbow = if emitter and side<0 then V(((.371-.55*focus)*(1-emitter.reach)-.76*emitter.reach)*width,-1.15,-.57)
 				else V(side*.67*width,-1.01+(if side==1 then kick*.05 else 0),-.15)
+			if frame==0 and side<0 then
+				-- Pass under the clock instead of through its exposed face.
+				local hanging=held*Shell.style(0).seat*V(-.59,-2.06,.45)
+				elbow=elbow:Lerp(camera:PointToObjectSpace(hanging),1-emitter.reach)
+			end
 			local arm = arms[side]
 			-- Forearms meet the cuff even at the end of a full extension.
 			local cuff = camera:PointToObjectSpace(hand:PointToWorldSpace(V(0, -0.016, 0.14)))

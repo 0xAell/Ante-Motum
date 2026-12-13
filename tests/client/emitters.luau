@@ -269,6 +269,24 @@ return function(workspace, scripts, loadModule, geometry)
 			assert(wind(.5,width)==atHalf)
 		end
 		if id==0 then
+			-- Check the swept centers of the left glove and cuff against
+			-- the clock's outer cylinder through the entire recharge.
+			local hub=loadModule(scripts.Origin).hub
+			local limits={Gauntlet=.18,Porcelain=.14,Ring=.14,Palm=.145,["Thumb tip"]=.075}
+			for _,width in {1,.49} do
+				for _,focus in {0,1} do
+					for k=0,120 do
+						local origin=rig:pose(C.identity,"pulse",0,0,0,0,false,width,0,0,false,focus,1-k/120,0,false,0)
+						local face=origin*styles.seat*hub
+						for name,clearance in limits do
+							local p=face:PointToObjectSpace(model:FindFirstChild(name).Position)
+							local radial=math.max(0,math.sqrt(p.X*p.X+p.Y*p.Y)-.216)
+							local depth=math.max(0,math.abs(p.Z)-.19)
+							assert(radial^2+depth^2>clearance^2,"clock clearance "..name.." at "..k)
+						end
+					end
+				end
+			end
 			local links={}
 			local function clock(age,heat)
 				local state={age=age,heat=heat}
