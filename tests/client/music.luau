@@ -18,6 +18,19 @@ return function(scripts,loadModule)
 		used[e[2]]=true
 	end
 	assert(#notes==1040 and used[1] and used[2] and used[3] and used[4])
+	local offices=loadModule(scripts.Departments)
+	local seen={}
+	local previous=0
+	for _,event in offices.parts do
+		local layer=event[2]
+		assert(event[1]<96000 and event[1]>=previous and layer>4 and layer<=12)
+		previous=event[1]
+		seen[layer]=(seen[layer] or 0)+1
+	end
+	assert(#offices.locations==8 and #offices.balances==8)
+	for i,loc in offices.locations do
+		assert(seen[i+4]>100 and loc[2]==(i-1)%4)
+	end
 	local cues=loadModule(scripts.Cues)
 	local occupied={}
 	for _,cue in cues do
@@ -84,6 +97,36 @@ return function(scripts,loadModule)
 	run.paused=false
 	advance(1)
 	assert(not music.stems[2].paused and music.stems[1].started==1)
+	-- The active floor follows the same musical position after a retry,
+	-- a missing recording and an actual pause, including the last bank slot.
+	run.mode="play"
+	frame.clock=0
+	for i,loc in offices.locations do
+		run.level={scene=loc[3]}
+		advance(54)
+		assert(music.levels[i+4]>.12 and music.levels[2]<.002 and music.levels[3]<.002)
+		assert(music.airOn and music.air.Volume>0 and music.air.Playing and music.air.SoundGroup==comfort.bus)
+	end
+	local office=stubStem()
+	office.TimeLength=384
+	music.rooms[12]=office
+	music.stems[1].TimePosition=75
+	advance(1)
+	assert(music.tracking[12] and office.TimePosition==363)
+	advance(145)
+	assert(not music.airOn and not music.air.Playing and office.started==1)
+	run.vault.open=true
+	advance(1)
+	assert(office.paused)
+	run.vault.open=false
+	advance(1)
+	assert(not office.paused)
+	office.IsLoaded=false
+	advance(2)
+	assert(not music.tracking[12] and music.air.Playing and not office.started)
+	run.mode="title"
+	advance(145)
+	assert(not music.airOn)
 	local bank={IsLoaded=true,TimeLength=82,SoundId="rbxassetid://100001"}
 	music.loads.Materials=bank
 	for i=1,5 do
@@ -102,7 +145,7 @@ return function(scripts,loadModule)
 
 	-- A block that straddles both a page edge and the end of the loop.
 	local folder=r.Instance.new("Folder")
-	for _,name in {"Room","Motion","Pressure","Window","Materials","Air"} do
+	for _,name in {"Room","Motion","Pressure","Window","Materials","Air","Lobby","Transit"} do
 		local x=r.Instance.new("Folder")
 		x.Name,x.Parent=name,folder
 	end
@@ -131,6 +174,15 @@ return function(scripts,loadModule)
 	monitor.cursor=0
 	lft,rgt=monitor:mix(music,nil,r.CFrame.identity)
 	assert(buffer.readf32(lft,0)<0 and buffer.tostring(lft)==buffer.tostring(rgt))
+	local officePage=buffer.create(48000)
+	buffer.writei16(officePage,0,20000)
+	monitor.layers[12].cache[576]=officePage
+	music.levels=table.create(12,0)
+	music.levels[12]=1
+	monitor.cursor,monitor.lowL,monitor.lowR=0,0,0
+	monitor.gains[4]=0
+	lft,rgt=monitor:mix(music,nil,r.CFrame.identity)
+	assert(buffer.readf32(lft,0)>0 and buffer.tostring(lft)==buffer.tostring(rgt))
 	local writer={frames=0}
 	function writer:Space() return 4096-self.frames end
 	function writer:Write(buffers)
@@ -146,5 +198,5 @@ return function(scripts,loadModule)
 	assert(comfort.music==nil)
 	comfort:destroy()
 	host:Destroy()
-	print("Score phrases, booth reply, partial imports, 41 cuts, synchronized loops, mute and stereo blocks verified")
+	print("Eight departments, continuous air, score phrases, booth reply, partial imports, 41 cuts, synchronized loops, mute and stereo blocks verified")
 end

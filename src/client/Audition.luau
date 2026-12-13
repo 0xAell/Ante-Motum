@@ -3,13 +3,14 @@
 -- buffer or an AudioStreamWriter. Use the same events, envelopes and score
 -- levels as the regular client. Each loop caches two pages. The shared cue
 -- reel caches up to 7.9 MB to avoid thrashing during overlapping effects.
+local locations = require(script.Parent:WaitForChild("Departments")).locations
 local Encoding = game:GetService("EncodingService")
 local Audition = {}
 Audition.__index = Audition
 local rate, page, block = 48000, 24000, 256
 local read = buffer.readi16
-local function track(pack,name)
-	return {folder=assert(pack:FindFirstChild(name)),cache={},keep=name=="Materials"}
+local function track(pack,name,offset)
+	return {first=offset or 0,folder=assert(pack:FindFirstChild(name)),cache={},keep=name=="Materials"}
 end
 
 local function data(track,index)
@@ -26,18 +27,22 @@ local function data(track,index)
 end
 
 function Audition.new(pack)
+	local layers={track(pack,"Room"),track(pack,"Motion"),track(pack,"Pressure"),track(pack,"Window")}
+	for i,entry in locations do
+		layers[4+i]=track(pack,entry[1],entry[2]*96*rate/page)
+	end
 	return setmetatable({
-		layers={track(pack,"Room"),track(pack,"Motion"),track(pack,"Pressure"),track(pack,"Window")},
+		layers=layers,
 		materials=track(pack,"Materials"), wind=track(pack,"Air"),
 		left=buffer.create(4*block),right=buffer.create(4*block),
 		scratchL=table.create(block,0),scratchR=table.create(block,0),
-		gains={0,0,0,0},cursor=0,lowL=0,lowR=0,stalled=0,
+		gains=table.create(#layers,0),cursor=0,lowL=0,lowR=0,stalled=0,
 	},Audition)
 end
 
 local function addBed(self,index,target)
 	local track=self.layers[index]
-	local stride=if index==4 then 2 else 4
+	local stride=if index>=4 then 2 else 4
 	local p=self.cursor
 	local g=self.gains[index]
 	if g<.00001 and target<.00001 then return end
@@ -47,7 +52,7 @@ local function addBed(self,index,target)
 	for i=1,block do
 		local j=p//page
 		if j~=last then
-			pcm=data(track,j)
+			pcm=data(track,track.first+j)
 			last=j
 		end
 		local start=(p%page)*stride
@@ -108,7 +113,7 @@ end
 function Audition:mix(music,audio,eye)
 	local left,right=self.scratchL,self.scratchR
 	for i=1,block do left[i],right[i]=0,0 end
-	for i=1,#self.layers do addBed(self,i,music.levels[i]) end
+	for i=1,#self.layers do addBed(self,i,music.levels[i] or 0) end
 	if audio then
 		if self.owner~=audio then
 			self.owner,self.air,self.pass=audio,{},{}

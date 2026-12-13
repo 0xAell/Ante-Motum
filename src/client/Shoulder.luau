@@ -3,6 +3,16 @@
 local Shoulder={}
 local C,A=CFrame.new,CFrame.Angles
 
+-- A shorter inhale and a longer release. The wrists move together,
+-- below the lens, without translating the camera or the sight ray.
+function Shoulder.breath(seconds,weight,width)
+	local phase=seconds*(2*math.pi/4.7)
+	local lift=math.sin(phase)+.14*math.sin(2*phase)
+	local drift=math.sin(phase-.43)+.18*math.sin(phase*2+.4)
+	return C(.0046*drift*weight*width,.0125*lift*weight,-.004*lift*weight)
+		*A(.0016*lift*weight,0,-.002*drift*weight)
+end
+
 function Shoulder.pose(h,focus,power,width,noon,rise,lift,dip,steady)
 	local hip=1-focus
 	-- Limit the remaining travel in screen space through stronger lenses.

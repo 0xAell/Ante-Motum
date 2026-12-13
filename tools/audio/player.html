@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Office of Hours · Ante Motum</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#122422;--mint:#a4f6d8;--sheet:#f6f5ed;--orange:#ae351b;--line:#c4c8c0;--muted:#52605b;--accent:#b4341a;--mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+body{margin:0;background:#dfdfd5;color:var(--ink);font:16px "Helvetica Neue",Helvetica,Arial,sans-serif;min-height:100svh;padding:4vh 4vw;display:grid;place-items:center}
+main{max-width:1120px;width:100%;background:var(--sheet);box-shadow:0 18px 54px #23352f14,0 1px 2px #182d281c}
+header,.line,.tools,.clock,.mode,.title,footer,button{display:flex;align-items:center}
+header,footer,.line,.title{justify-content:space-between}
+header{padding:0 3.2%;background:var(--ink);color:var(--sheet);height:60px}
+.logo{display:flex;align-items:center;font-weight:700;font-size:20px;letter-spacing:-.9px;gap:13px}
+.seal{display:inline-block;position:relative;width:26px;height:22px;border-left:6px solid var(--mint)}
+.seal:before,.seal:after{position:absolute;content:"";left:4px;top:0;bottom:0;width:6px;background:var(--mint)}
+.seal:after{left:14px;top:16px}
+.clock{gap:12px;font:500 20px var(--mono);letter-spacing:.04em}
+.clock small,.kicker,.roomNo,.order,footer{font:600 11px var(--mono);letter-spacing:.1em;text-transform:uppercase}
+.clock small{color:var(--mint)}
+.inside{padding:3.1% 3.2% 2.2%}
+.title{align-items:flex-end;margin-bottom:27px}
+h1,h2,p{margin:0}
+h1{font-size:clamp(39px,5.1vw,68px);letter-spacing:-.068em;line-height:1.06;font-weight:650}
+.kicker{color:var(--orange);margin-bottom:10px}
+.title p{font-size:14px;color:var(--muted);line-height:1.5;padding-bottom:4px;text-align:right}
+section{display:grid;grid-template-columns:1.45fr 1fr;gap:3.8%}
+.art{background-image:var(--art);background-size:401% 201%;background-position:var(--x) var(--y);background-color:#dcdad1;aspect-ratio:16/9}
+#view{position:relative;overflow:hidden}
+#tag{position:absolute;bottom:0;left:0;background:var(--ink);color:var(--sheet);padding:10px 16px;font:600 13px var(--mono);letter-spacing:.04em;text-transform:uppercase}
+.details{padding:19px 0 21px}
+h2{font-size:clamp(23px,3vw,34px);letter-spacing:-.048em}
+#description{font-size:15px;line-height:1.45;color:var(--muted);margin-top:5px}
+button{background:transparent;border:0;cursor:pointer;justify-content:center;font-family:inherit;color:inherit;padding:0;font-size:inherit}
+button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+#rooms{border-top:2px solid var(--ink);display:grid;grid-template-rows:repeat(8,1fr)}
+.place{border-bottom:1px solid var(--line);display:grid;grid-template-columns:25px 70px 1fr 16px;gap:10px;align-items:center;text-align:left;padding:7px 12px;min-height:57px}
+.place:hover{background:#e6e9df}
+.order{color:var(--muted);letter-spacing:0;font-size:12px}
+.place strong{display:block;font-size:17px;letter-spacing:-.025em;line-height:1.26}
+.place small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.place[aria-pressed="true"]{background:var(--ink);color:var(--sheet)}
+.place[aria-pressed="true"] small,.place[aria-pressed="true"] .order{color:#c8d6cf}
+.place[aria-pressed="true"]:after{content:"";background:var(--mint);height:9px;width:9px;border-radius:50%;justify-self:end}
+.tools{gap:12px}
+#play{height:48px;flex:1;min-width:110px;gap:9px;background:var(--ink);color:white;font-weight:600;font-size:16px}
+#play:hover{background:#25453e}
+#play svg{width:19px;fill:var(--mint)}
+#play:disabled{opacity:.68;cursor:wait}
+.mode{border:1px solid var(--ink);height:48px;padding:3px}
+.mode button{height:100%;min-width:78px;font-size:14px;font-weight:600}
+.mode button[aria-pressed="true"]{background:#adebcc}
+#line{margin-top:16px;gap:12px;font:12px var(--mono);color:var(--muted)}
+input[type=range]{accent-color:var(--ink);flex:1;min-width:60px;cursor:pointer;height:16px;margin:0}
+footer{border-top:1px solid var(--line);margin-top:26px;padding-top:18px;color:var(--muted);letter-spacing:.065em;font-size:10.5px}
+footer span:last-child{text-align:right}
+#message{color:var(--orange);margin-top:12px;font-weight:600}
+#message:empty{display:none}
+@media(max-width:900px){section{grid-template-columns:1.24fr 1fr;gap:3%}.place{grid-template-columns:20px 51px 1fr 11px;padding:6px 9px;gap:6px;min-height:53px}.place strong{font-size:15px}.place small{font-size:12px}.title p{font-size:13px}.mode button{min-width:60px}}
+@media(max-width:730px){body{display:block;padding:0;background:var(--sheet)}main{box-shadow:none}section{display:block}.inside{padding:20px 5%}header{height:50px;padding:0 5%}.clock{font-size:16px}.logo{font-size:17px}.title{margin-bottom:17px;display:block}.title p{text-align:left;margin-top:8px;line-height:1.3;font-size:13px;padding:0}.title br{display:none}#rooms{margin-top:22px}.details{padding:15px 0}#description{font-size:14px}footer{font-size:9px;gap:12px}.kicker{font-size:10px}.place{grid-template-columns:23px 63px 1fr 13px;gap:9px;min-height:56px}.clock small{font-size:10px}#tag{font-size:11px;padding:7px 10px}}
+</style>
+<main>
+<header><div class="logo"><span class="seal" aria-hidden="true"></span>Ante Motum</div><div class="clock"><small id="state">Still</small><span id="time">17:59:00</span></div></header>
+<div class="inside">
+<div class="title"><div><div class="kicker">Original score &nbsp; / &nbsp; Eight rooms</div><h1>Office of Hours</h1></div>
+<p>Choose a room, then press Play. <br>Switch to Flow to hear the room in motion.</p></div>
+<section>
+<div>
+<div class="art" id="view" role="img"><span id="tag"></span></div>
+<div class="details" aria-live="polite"><h2 id="piece"></h2><p id="description"></p></div>
+<div class="tools">
+<button id="play"><svg aria-hidden="true" viewBox="0 0 20 20"><path id="sign" d="M4 2L18 10L4 18Z"/></svg><span id="label">Play</span></button>
+<div class="mode" role="group" aria-label="Room speed"><button id="still" aria-pressed="true">Still</button><button id="flow" aria-pressed="false">Flow</button></div>
+</div>
+<div class="line" id="line"><span id="elapsed">0:00</span><input type="range" min="0" max="95.99" value="0" step="0.01" aria-label="Musical position in seconds" id="seek"><span>1:36</span></div>
+<p id="message" role="status"></p>
+</div>
+<nav id="rooms" aria-label="Select room"></nav>
+</section>
+<footer><span>80 BPM &nbsp; / &nbsp; D minor</span><span>Office clock stops in Still</span></footer>
+</div></main>
+<!-- ASSETS -->
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const data=/* LOCATIONS */[];
+const desc=[
+ "The station bell calls. A softer piano answers across the hall.",
+ "A second impression lands three sixteenths later, one octave higher.",
+ "Two violas open up under a ceiling of ringing glass.",
+ "Low cellos split into two voices over a heavy wooden desk.",
+ "Piano notes fan out like the leaves of a file.",
+ "The strings climb one floor at a time. A bell marks the landing.",
+ "Short, low strings keep pace with the wheels passing over each joint.",
+ "The adding machine counts in groups of three, three and two."
+];
+const gains=/* BALANCES */[];
+const pad=v=>String(v).padStart(2,"0");
+let selected=4, moving=false, playing=false, ctx, master, filters=[], decoded=[], voices=[];
+let start=0, seconds=0, office=0, before=0;
+document.documentElement.style.setProperty("--art","url(data:image/jpeg;base64,"+$("photo").textContent+")");
+function picture(el,i){
+ el.style.setProperty("--x",((i%4)/3*99.91+.045)+"%");
+ el.style.setProperty("--y",(i<4?.15:99.85)+"%");
+}
+function choose(i){
+ selected=i;
+ picture($("view"),i);
+ $("view").setAttribute("aria-label",data[i][0]+" in Ante Motum");
+ $("tag").textContent=pad(i+1)+"   /   "+data[i][0];
+ $("piece").textContent=data[i][1];
+ $("description").textContent=desc[i];
+ Array.from($("rooms").children).forEach((el,k)=>el.setAttribute("aria-pressed",k===i));
+ mix();
+}
+data.forEach(([room,title],i)=>{
+ const b=document.createElement("button");
+ b.className="place";
+ b.innerHTML='<span class="order">'+pad(i+1)+'</span><span class="art"></span><span><strong>'+room+'</strong><small>'+title+'</small></span>';
+ picture(b.children[1],i);
+ b.onclick=()=>choose(i);
+ $("rooms").append(b);
+});
+function mix(){
+ const values=[moving?.101:.079,moving?.21:0,moving?.2112:0,...gains.map((v,i)=>i===selected?v*(moving?.77:1):0)];
+ filters.forEach((f,i)=>{
+  const t=ctx.currentTime;
+  f.gain.cancelScheduledValues(t);
+  f.gain.setTargetAtTime(values[i],t,i>2?.28:!moving&&i>0?.14:.30);
+ });
+}
+function update(){
+ if(playing){
+  const now=ctx.currentTime;
+  if(moving)office=(office+Math.max(0,now-before))%60;
+  before=now;
+  seconds=(96+now-start)%96;
+  $("seek").value=seconds;
+ }
+ $("elapsed").textContent=Math.floor(seconds/60)+":"+pad(Math.floor(seconds%60));
+ $("time").textContent="17:59:"+pad(Math.floor(office));
+}
+function setFlow(value){
+ update();
+ moving=value;
+ $("flow").setAttribute("aria-pressed",moving);
+ $("still").setAttribute("aria-pressed",!moving);
+ $("state").textContent=moving?"Flow":"Still";
+ mix();
+}
+async function decode(name){
+ const raw=atob($(name).textContent);
+ const bytes=new Uint8Array(raw.length);
+ for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+ const sound=await ctx.decodeAudioData(bytes.buffer);
+ const span=name==="Lobby"||name==="Transit"?384:96;
+ if(Math.abs(sound.duration-span)>.06)throw Error("Unexpected recording length");
+ return sound;
+}
+function restart(position){
+ const now=ctx.currentTime+.022;
+ for(const v of voices)v.stop(now);
+ voices=[];
+ start=now-position;
+ before=now;
+ filters.forEach((gain,i)=>{
+  const source=ctx.createBufferSource();
+  const slot=i<3?0:(i-3)%4;
+  source.buffer=decoded[i<3?i:3+Math.floor((i-3)/4)];
+  source.loop=true;
+  source.loopStart=slot*96;
+  source.loopEnd=(slot+1)*96;
+  source.connect(gain);
+  source.start(now,slot*96+position);
+  voices.push(source);
+ });
+ master.gain.cancelScheduledValues(ctx.currentTime);
+ master.gain.setTargetAtTime(0,ctx.currentTime,.003);
+ master.gain.setTargetAtTime(2.22,now,.016);
+}
+async function toggle(){
+ if($("play").disabled)return;
+ $("play").disabled=true;
+ $("message").textContent="";
+ try{
+  if(!ctx){
+   $("label").textContent="Loading…";
+   ctx=new AudioContext({sampleRate:48000});
+   await ctx.resume();
+   master=ctx.createGain();
+   master.gain.value=0;
+   const limit=ctx.createDynamicsCompressor();
+   limit.threshold.value=-5;
+   limit.knee.value=4;
+   limit.ratio.value=6;
+   master.connect(limit).connect(ctx.destination);
+   decoded=await Promise.all(["Room","Motion","Pressure","Lobby","Transit"].map(decode));
+   filters=Array.from({length:11},()=>{const f=ctx.createGain();f.gain.value=0;f.connect(master);return f});
+   mix();
+  }
+  if(playing){
+   update();
+   playing=false;
+   master.gain.cancelScheduledValues(ctx.currentTime);
+   master.gain.setTargetAtTime(0,ctx.currentTime,.008);
+   await new Promise(resolve=>setTimeout(resolve,55));
+   await ctx.suspend();
+  }else{
+   await ctx.resume();
+   restart(seconds);
+   playing=true;
+  }
+ }catch(e){
+  playing=false;
+  if(ctx)await ctx.close();
+  ctx=null;filters=[];voices=[];decoded=[];
+  $("message").textContent="Audio couldn't start. Open this file in Chrome to play the Ogg recordings.";
+ }finally{
+  $("label").textContent=playing?"Pause":"Play";
+  $("sign").setAttribute("d",playing?"M4 3H8V17H4ZM12 3H16V17H12Z":"M4 2L18 10L4 18Z");
+  $("play").disabled=false;
+ }
+}
+$("play").onclick=toggle;
+$("flow").onclick=()=>setFlow(true);
+$("still").onclick=()=>setFlow(false);
+$("seek").oninput=()=>{seconds=Number($("seek").value);if(playing)restart(seconds);else update()};
+document.onkeydown=e=>{
+ if(e.repeat||e.ctrlKey||e.metaKey||e.altKey)return;
+ if(e.code==="Space"&&e.target.tagName!=="BUTTON"){e.preventDefault();toggle()}
+ if(e.key.toLowerCase()==="f")setFlow(!moving);
+ if(/^[1-8]$/.test(e.key))choose(Number(e.key)-1);
+};
+choose(selected);
+setInterval(update,80);
+</script>
+</html>

@@ -1,5 +1,6 @@
 -- Render a short walk through the office using the actual client cue scheduler.
--- Run after audition.py. Pass "mix" to include the adaptive music.
+-- Run after audition.py. Pass "mix" for the action sequence or "tour"
+-- for the eight locations with the actual Still and Flow envelopes.
 local fs, roblox = require("@lune/fs"), require("@lune/roblox")
 local process, luau = require("@lune/process"), require("@lune/luau")
 local game = roblox.deserializePlace(fs.readFile("dist/Ante-Motum-Audition.rbxl"))
@@ -29,7 +30,28 @@ local audio = loadModule(scripts.Audio).new(game:GetService("Workspace"),comfort
 local mix = process.args[1]=="mix"
 local eye, V = roblox.CFrame.identity, roblox.Vector3
 local center, right = V.new(.28,-.3,-.62), V.new(3,0,-4)
-local run, state = {mode="play", vault={}, level={}, shift={concourse={}}}, {wave=3}
+local run, state = {mode="play", vault={}, level={scene="loom"}, shift={concourse={}}}, {wave=3}
+if process.args[1]=="tour" then
+	local tour={"bindery","lightwell","eclipse","press","loom","gallery","skyline","express"}
+	local out=buffer.create(96*48000*8)
+	for n=0,96*48000-1,256 do
+		local t=n/48000
+		run.level.scene=tour[1+math.floor(t/12)]
+		state.clock=if t%12>4.5 and t%12<9.75 then 1 else 0
+		state.wave=if t<48 then 2 else 3
+		music:update(run,state,nil,256/48000,{})
+		local l,r=monitor:mix(music,nil,eye)
+		for j=0,255 do
+			local fade=math.clamp((96-(n+j)/48000)/1.85,0,1)
+			buffer.writef32(out,(n+j)*8,buffer.readf32(l,j*4)*fade)
+			buffer.writef32(out,(n+j)*8+4,buffer.readf32(r,j*4)*fade)
+		end
+	end
+	assert(monitor.cursor==0)
+	fs.writeFile("dist/Tour.pcm",buffer.tostring(out))
+	print("Eight 12-second room changes, one continuous loop")
+	return
+end
 local timeline = {}
 local function cue(at,kind,...)
 	table.insert(timeline,{t=at,method=kind,args={...}})

@@ -256,6 +256,8 @@ do
 	press(key.Space) tick(95)
 	press(key.Space) tick(15)
 	assert(session.guided and session.mode=="play" and session.sim.worldTime==0)
+	assert(hud("Office time").Text=="17:59:00" and hud("Room state").Text=="STILL")
+	assert(hud("Room clock").Parent==hud("Instruction"))
 	for _,e in session.sim.enemies do assert(not e.shell) end
 	assert(hud("Controls").Text:find("red figure") and not hud("Night score").Visible)
 	switch(device.Touch) tick()
@@ -271,6 +273,10 @@ do
 	comfortCheck.routed(workspace.AnteMotumScene,session.comfort.bus)
 	assert(session.comfort.steady and session.comfort.sound=="SOFT")
 	local fixed=camera.CFrame
+	local shell=workspace.AnteMotumScene:FindFirstChild("Origin shell",true)
+	local steady=shell.CFrame
+	tick(16)
+	assert(shell.CFrame==steady and session.sim.worldTime==0)
 	switch(device.MouseButton1) press(nil)
 	for _=1,16 do
 		tick()
@@ -308,7 +314,7 @@ camera.ViewportSize = V2.new(1366, 768)
 tap("left")
 require("./paper")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,
 	loadModule(scripts.Presentation),function(delta) mouse=delta end)
-require("./minimal")(session,camera,V2,key,device,input,hud,tap,press,switch,tick)
+require("./minimal")(session,camera,V2,key,device,input,hud,tap,press,switch,tick,workspace.AnteMotumScene)
 require("./inspection")(session,camera,V2,key,device,input,hud,tap,press,switch,tick,gui,geometry)
 require("./hands")(session,camera,V2,key,device,keys,input,press,switch,tick,run,gui,geometry,
 	loadModule(scripts.Presentation),function(delta) mouse=delta end)
@@ -1306,11 +1312,27 @@ signalFor(overlay.flow):fire(flow)
 tick(13)
 assert(math.abs(camera.CFrame.Position.Y - 1.55) < 0.001)
 assert(hud("Tempo").Size.X.Scale == 1)
+assert(hud("Room state").Text=="FLOW")
+local partialSecond=hud("Fraction").Size.X.Scale
+assert(partialSecond>0 and partialSecond<1)
 input.TouchEnded:fire(flow)
 tick()
 assert(hud("Tempo").Size.X.Scale == 0)
-input.TouchEnded:fire(low)
+assert(hud("Room state").Text=="STILL")
+-- The last running picture interpolates the preceding world tick. Sample
+-- the settled frame after release, just as the office wall hand does.
+local heldSecond=hud("Fraction").Size.X.Scale
+assert(heldSecond==math.floor((session.sim.renderTime%1)*64)/64)
+assert(heldSecond>=partialSecond and heldSecond-partialSecond<=1/64)
 tick(15)
+assert(hud("Fraction").Size.X.Scale==heldSecond and hud("Room state").Text=="STILL")
+-- Standing up moves the player's eye and correctly spends room time.
+input.TouchEnded:fire(low)
+tick(6)
+assert(hud("Room state").Text=="FLOW" and hud("Fraction").Size.X.Scale~=heldSecond)
+tick(9)
+assert(hud("Room state").Text=="STILL")
+assert(hud("Fraction").Size.X.Scale==math.floor((session.sim.renderTime%1)*64)/64)
 assert(math.abs(camera.CFrame.Position.Y - 3.35) < 0.001)
 print("Keyboard and stick slides, paused height, retry and touch Duck alongside Flow passed")
 print("Touch portrait help, dual drags, retry, pickup and release passed")

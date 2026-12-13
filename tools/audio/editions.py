@@ -12,9 +12,14 @@ DEST = ROOT / "audio" / "listen"
 
 
 def previews(lune):
-    for name, args, duration in [("Effects", [], 18), ("Mix", ["mix"], 24)]:
+    for name, args, duration in [("Effects", [], 18), ("Mix", ["mix"], 24), ("Tour", ["tour"], 96)]:
         subprocess.run([lune, "run", "tools/audio/listen.luau", *args], cwd=ROOT, check=True)
-        pcm = np.fromfile(DIST/(name+".pcm"), dtype="<i2").reshape(-1, 2)/32768.
+        if name == "Tour":
+            pcm = np.fromfile(DIST/"Tour.pcm", dtype="<f4").reshape(-1, 2)
+            if np.min(pcm[:-2*48000].reshape(-1, 4800, 2).std(axis=1)) < .0001:
+                raise ValueError("Unexpected silence in the room preview")
+        else:
+            pcm = np.fromfile(DIST/(name+".pcm"), dtype="<i2").reshape(-1, 2)/32768.
         if len(pcm) != 48000*duration or not .12 < np.max(np.abs(pcm)) < .96:
             raise ValueError(f"Unexpected length or peak for {name}")
         sf.write(DIST/(name+".flac"), pcm*.85/np.max(np.abs(pcm)), 48000, subtype="PCM_24")
@@ -29,9 +34,10 @@ if __name__ == "__main__":
             ("Two Punches, One Minute", "Two Punches, One Minute", "two-punches"),
             ("The Other Window", "The Other Window", "other-window"),
             ("Mix", "From the desk to Payroll", "in-game-mix"),
-            ("Effects", "Office of Hours • Effects", "effects")], 1):
+            ("Effects", "Office of Hours • Effects", "effects"),
+            ("Tour", "Eight Rooms at 17:59", "eight-rooms")], 1):
         subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-y", "-i", DIST/(source+".flac"),
                         "-af", "volume=-0.8dB", "-c:a", "libmp3lame", "-b:a", "256k",
                         "-metadata", "artist=Ante Motum", "-metadata", "album=Office of Hours",
-                        "-metadata", f"title={title}", "-metadata", f"track={i}/4",
+                        "-metadata", f"title={title}", "-metadata", f"track={i}/5",
                         DEST/(stem+".mp3")], check=True)

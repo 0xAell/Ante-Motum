@@ -28,6 +28,8 @@ For the [recorded mix](audio.md), compare the local audition with a permissioned
 
 After the first unassisted run, ask players to choose a comfortable listening level. Keep that level fixed for both mixes. Try the same room once with **On** and once with **Soft**. Alternate the order between players. Ask which cue they heard after several hits, whether they noticed an incoming shot, and which mix they would keep. Check that Off also mutes the desk, wind and replay.
 
+Hold still under the office clock. Check that the register reads **STILL** and the digits, fraction line, paper and figures stop together. Take a single step shorter than one second. The line should advance even if the digits stay put. Watch a full second in **FLOW** and then check that the hand on the wall stops at the same point as the register. Open Gear, switch back, and listen for the same musical phrase. In Boardroom, line up a hit behind breaking glass. Check that the red body remains readable and that nearby streaks and separate lanes are still visible in the replay.
+
 Compare **Full** and **Steady** while turning, moving into a slide and reviewing a hit. Check that focus still works, the red body stays visible through a burst and changing the setting leaves the shot path alone. Ask about glare, unwanted movement or tiring sounds. Stop the comparison if a player feels uncomfortable.
 
 ## Second pass

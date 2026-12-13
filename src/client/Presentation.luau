@@ -175,6 +175,7 @@ local function reset(self)
 	self.time = -1
 	self.angle, self.handFrame, self.taking = nil, nil, nil
 	self.walk = 0
+	self.breathTime,self.breathWeight,self.sinceRelease=0,0,1
 	self.fold = 0
 	self.gait = 0
 	self.slide = 0
@@ -275,7 +276,7 @@ end
 
 -- The break travels out from the actual contact. Plates near it separate
 -- first. The far side is still carried by the turning, folding figure.
-local function shatter(self, event)
+local function shatter(self, event, crowded)
 	local pose, debris = event.pose, self.debris
 	local actor = self.actors[event.id]
 	local borrowed = not actor or actor.form ~= formFor(pose.gun)
@@ -311,19 +312,20 @@ local function shatter(self, event)
 		local fragment = debris:add(cf, size, color, velocity, spin, rng:NextNumber(1.45, 2.2), nil, false, held)
 		if mate then debris:join(fragment, mate, otherSize, color) end
 		face += 1
-		if (not held and charge > .46 and face % 7 == 1) or (held and face % 19 == 1) then
+		if not crowded and ((not held and charge > .46 and face % 7 == 1) or (held and face % 19 == 1)) then
 			fragment.glowAt = if held then held.delay else 0
 			fragment.tint, fragment.hot = color, if event.line then mint elseif event.returned then ice else scarlet
 		end
 	end)
 	if borrowed then releaseRig(self, actor) end
 	debris.born = event.time
-	response:seams(debris, if event.line then mint elseif event.returned then ice else ivory)
+	if not crowded then response:seams(debris, if event.line then mint elseif event.returned then ice else ivory) end
 	-- Throw red splinters across the impact plane before time arrests.
 	debris.born = event.time - 0.033
 	local phase = rng:NextNumber(0, math.pi)
-	for i = 1, 24 do
-		local theta = phase + (i + rng:NextNumber(-0.31, 0.31)) * math.pi / 12
+	local count=if crowded then 6 elseif self.lean then 12 else 18
+	for i = 1, count do
+		local theta = phase + (i + rng:NextNumber(-0.31, 0.31)) * 2 * math.pi / count
 		local tangent = basis.RightVector * math.cos(theta) + basis.UpVector * math.sin(theta)
 		local heading = (tangent - direction * rng:NextNumber(-0.55, 0.85)).Unit
 		local width = rng:NextNumber(0.023, 0.067)
@@ -766,10 +768,10 @@ local function process(self, event, time)
 		if event.debris then
 			for _, prior in event.debris do
 				if event.reverse then self.debris.cut, self.sparks.cut = prior.time, prior.time end
-				self.sparks:contact(prior, if event.reverse then math.max(prior.time,time-event.lead) else time)
+				local crowded=self.sparks:contact(prior, if event.reverse then math.max(prior.time,time-event.lead) else time)
 				self.debris.born = prior.time
 				if prior.kind=="shell" or prior.breach then Carapace.release(self.debris,prior) end
-				if prior.kind == "kill" then shatter(self, prior)
+				if prior.kind == "kill" then shatter(self, prior, crowded)
 				elseif prior.kind == "clash" then self.interception:split(prior,self.debris)
 				elseif prior.kind == "glass" then breakGlass(self, prior)
 				elseif prior.kind == "shed" or prior.kind == "chime" then Cantor.breakApart(self.debris,prior)
@@ -779,7 +781,7 @@ local function process(self, event, time)
 		end
 		return
 	end
-	self.sparks:contact(event,time)
+	local crowded=self.sparks:contact(event,time)
 	if event.kind=="shell" or event.breach then Carapace.release(self.debris,event) end
 	local position = Vector3.new(event.x, event.y, event.z)
 	if event.breach and self.discharge and self.discharge:collectCell() then
@@ -794,6 +796,7 @@ local function process(self, event, time)
 		self.audio:note("air",position,.91,.65,.21,1.67)
 		if event.power then self.audio:note("ring",position,2.18,.64,.19,.65,.041) end
 	elseif kind == "fire" or kind=="dispatch" then
+		if not event.hostile and not event.side then self.sinceRelease=0 end
 		if self.discharge and not event.hostile and event.gun~="triptych" then
 			-- Recoil is needed to pose the arms. Wait for that pose to
 			-- position the light, sound and the start of every ray.
@@ -885,8 +888,10 @@ local function process(self, event, time)
 		self.audio:note("ring",position,2.83,.38,.24,-.18,.052)
 	elseif kind == "shell" then
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
-		burst(self, position, back, scarlet, 0.64, 0.08, ivory)
-		impact(self, event, {scarlet, ivory, scarlet}, 6)
+		if not crowded then
+			burst(self, position, back, scarlet, 0.64, 0.08, ivory)
+			impact(self, event, {scarlet, ivory, scarlet}, 6)
+		end
 		self.audio:note("glass", position, 2.17, 0.47, 0.16, -0.23)
 		self.audio:note("ring", position, 1.94, 0.33, 0.27, -0.46)
 		if not event.hostile then self.hit, self.coolHit = 0.09, true end
@@ -910,8 +915,10 @@ local function process(self, event, time)
 		self.stop=math.max(self.stop,if chord then .054 else .024)
 	elseif kind == "armor" then
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
-		burst(self, position, back, ivory, if event.broken then 1.25 else .4, .052, amber)
-		impact(self, event, {scarlet, glass[2], ivory}, if event.broken then 13 else 4)
+		if not crowded then
+			burst(self, position, back, ivory, if event.broken then 1.05 else .4, .052, amber)
+			impact(self, event, {scarlet, glass[2], ivory}, if event.broken then 9 else 4)
+		end
 		if not event.hostile then
 			self.hit, self.coolHit = .105, true
 			if event.broken then self.stop = math.max(self.stop, .046) end
@@ -997,10 +1004,12 @@ local function process(self, event, time)
 			self.audio:note("grit", position, 1.7, 0.27, 0.18, -0.55)
 		end
 	elseif kind == "kill" then
-		shatter(self, event)
+		shatter(self, event, crowded)
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
 		local edge = if event.corona then lilac elseif event.counter then amber elseif event.line then mint elseif event.crossfire or event.banked then amber elseif event.returned then ice else scarlet
-		burst(self, position, back, ivory, if event.melee then 0.47 else 0.72, 0.062, edge)
+		if not crowded then
+			burst(self, position, back, ivory, if event.melee then 0.47 else 0.72, 0.062, edge)
+		end
 		if event.crossfire then
 			self.audio:note("ring", position, 1.78, 0.28, 0.23, 0.6)
 		else
@@ -1009,10 +1018,10 @@ local function process(self, event, time)
 			self.flash = math.max(self.flash, 0.10)
 			if event.critical and not event.breach then
 				self.audio:note("tone", position, 2.53, .43, .17, .24, .008)
-				impact(self, event, {scarlet, glass[2], glass[3]}, 5)
+				if not crowded then impact(self, event, {scarlet, glass[2], glass[3]}, 5) end
 			end
 			if event.curator then
-				impact(self, event, {amber, ink, amber}, 12)
+				if not crowded then impact(self, event, {amber, ink, amber}, 7) end
 				self.stop = math.max(self.stop, .065)
 				self.audio:note("crack", position, .71, .66, .34, -.28)
 			end
@@ -1253,6 +1262,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local elapsed = math.clamp(if replaying then run.playbackDelta else dt, 0, 0.25)
 	local speed = if replaying and dt > 0 then elapsed / dt else 1
 	self.audio:update(elapsed, if playing then (if sim.marks or (sim.winding or 0)>0 then 0 else sim.clock) elseif replaying then 1 else 0, speed)
+	self.sinceRelease=math.min(1,self.sinceRelease+elapsed)
 	self.punch = math.max(0, self.punch - elapsed * 5.9)
 	self.grab = math.max(0, self.grab - elapsed * 4.9)
 	self.hit = math.max(0, self.hit - elapsed)
@@ -1509,6 +1519,22 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		local sway=CFrame.new(math.sin(self.walk)*.028*self.gait-self.lagX,math.cos(self.walk*2)*.018*self.gait-self.lagY,0)
 		if steady then sway=CFrame.identity:Lerp(sway,.24) end
 		hands=gripView*sway*CFrame.new(0,-.085*rise-.075*dip,.055*self.lift)*CFrame.Angles(-.04*rise,0,-.053*self.lift)
+	end
+	-- A held shot leaves only the player's breathing in motion. Let it
+	-- settle before sight alignment and never add it to the recorded tape.
+	if playing and not steady then
+		-- The first impulse is anchored to the last displayed pose. Do
+		-- not count the time before that impulse as part of its release.
+		local step=if self.sinceRelease==0 then 0 else elapsed
+		self.breathTime+=step
+		local rest=self.sinceRelease>.28 and sim.clock==0 and not sim.airborne and not sim.marks and winding==0
+			and not self.inspection and not self.inspectRequested and not self.lean
+		local target=if rest then 1 else 0
+		self.breathWeight+=(target-self.breathWeight)*(1-math.exp(-step*(if rest then 5 else 12)))
+		local weight=self.breathWeight*(1-focus)^3*(1-draw)^2
+		if weight>.001 then hands*=Shoulder.breath(self.breathTime,weight,handWidth) end
+	else
+		self.breathWeight=0
 	end
 	local chorus = held=="pulse" and sim.chord==3
 	if self.discharge then

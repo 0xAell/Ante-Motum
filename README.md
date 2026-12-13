@@ -36,9 +36,13 @@ Open **Gear** with **G**, the controller’s **View** button or a tap. Choose **
 
 ## Office of Hours
 
-[Listen to a short scene](audio/listen/in-game-mix.mp3) · [Two Punches, One Minute](audio/listen/two-punches.mp3) · [The Other Window](audio/listen/other-window.mp3) · [Effects alone](audio/listen/effects.mp3)
+[Eight rooms at 17:59](audio/listen/eight-rooms.mp3) · [Listen to a short scene](audio/listen/in-game-mix.mp3) · [Two Punches, One Minute](audio/listen/two-punches.mp3) · [The Other Window](audio/listen/other-window.mp3) · [Effects alone](audio/listen/effects.mp3)
 
-The two clerks play the same five notes in opposite directions. The score follows the room clock without changing pitch. The regular build uses a live arrangement until Roblox audio IDs are configured. The [audio guide](docs/audio.md) covers the embedded Studio audition and the six recordings.
+The two clerks play the same five notes in opposite directions. Each department answers in its own way. Stop in Records to hear the piano and the paper, or let time run on the Shuttle to bring the train rhythm to the front.
+
+**Still** and **Flow** on the register follow the office clock. The thin line under the digits shows the fraction of a second that has passed. The hands can breathe while the room stays still. **Steady** turns that movement off.
+
+The regular build plays a live arrangement until Roblox audio IDs are configured. The [audio guide](docs/audio.md) covers the offline listening room, the embedded Studio audition and all eight audio imports.
 
 ## Build and test
 

@@ -12,7 +12,7 @@ local at = UDim2.fromOffset
 
 function Minimal.new(gui,box,label,mark)
 	local self = setmetatable({rest=0, lift=0, cells={}, chain={}}, Minimal)
-	local base = box(gui,"Minimal",paper,at(0,0),at(207,44),.07)
+	local base = box(gui,"Minimal",paper,at(0,0),at(207,63),.07)
 	base.AnchorPoint = Vector2.new(0,1)
 	self.base = base
 	self.digits = label(base,"Rounds",7,0,47,42,30,Enum.Font.GothamBlack,ink)
@@ -92,7 +92,7 @@ function Minimal:show(hud,sim,device,size,dt,ammo,capacity,chorus,streak,scored)
 	self.base.Position=if aboveGates then UDim2.new(1,-163,1,-126) else UDim2.new(0,margin,1,-margin)
 	self.reserve.Visible=not narrow
 	local width=if narrow then 149 else 207
-	self.base.Size=at(width,44)
+	self.base.Size=at(width,63)
 	self.cue.Size=at(width,22)
 	self.note.Size=at(width-12,22)
 	self.digits.Text=if chorus then "∞" else string.format("%02d",ammo)

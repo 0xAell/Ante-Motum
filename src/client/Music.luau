@@ -1,10 +1,14 @@
 -- One conductor for the entire shift. The score never restarts on room
 -- changes and runs independently of the speed of the replay or player's aim.
 local notes = require(script.Parent:WaitForChild("Arrangement"))
+local departments = require(script.Parent:WaitForChild("Departments"))
 local ids = require(script.Parent:WaitForChild("Recordings"))
 local Music = {}
 Music.__index = Music
 local cycle = 96
+local indexByScene = {}
+for i,entry in departments.locations do indexByScene[entry[3]]=4+i end
+local balances = departments.balances
 
 local function player(parent,bus,name,id)
 	local sound=Instance.new("Sound")
@@ -33,6 +37,7 @@ local instruments = {
 local function perform(self,event,late)
 	local layer,id,key = event[2],event[3],event[4]
 	if self.levels[layer]<.002 or late>.1 then return end
+	if (layer<=4 and self.playing) or self.tracking[layer] then return end
 	local spec=instruments[id]
 	local rate=spec[6] or 440/390 * 2^((key-69)/12)
 	local length=math.min(spec[4],.755/rate)
@@ -50,29 +55,40 @@ local function perform(self,event,late)
 	s:Play()
 end
 
+local function pickup(part)
+	local i=#part+1
+	while i>1 and part[i-1][1]>=cycle*1000-20 do i-=1 end
+	return i
+end
+
+-- Each score has its own cursor. No restart or scan through earlier bars
+-- when the player steps through a door in the middle of a phrase.
+local function advance(self,part,index,wrapped)
+	local t=self.time
+	if wrapped then
+		for j=index,#part do
+			local e=part[j]
+			perform(self,e,t+cycle-e[1]/1000)
+		end
+		index=1
+	end
+	while index<=#part and part[index][1]<=t*1000 do
+		local e=part[index]
+		perform(self,e,t-e[1]/1000)
+		index+=1
+	end
+	return index
+end
+
 local function chamber(self,dt,wrapped)
 	for _,v in self.pool do
 		if v.age then v.age+=dt end
 	end
-	local t=self.time
-	-- Lightly anticipated notes can start just before the downbeat.
-	-- Play the part of the previous bar crossed by this frame first.
-	if wrapped then
-		while self.index<=#notes do
-			local e=notes[self.index]
-			perform(self,e,t+cycle-e[1]/1000)
-			self.index+=1
-		end
-		self.index=1
-	end
-	while self.index<=#notes and notes[self.index][1]<=t*1000 do
-		local e=notes[self.index]
-		perform(self,e,t-e[1]/1000)
-		self.index+=1
-	end
+	if not self.playing then self.index=advance(self,notes,self.index,wrapped) end
+	self.partIndex=advance(self,departments.parts,self.partIndex,wrapped)
 	for _,v in self.pool do
 		if v.age then
-			if v.age>=v.length then
+			if v.age>=v.length or self.tracking[v.layer] then
 				v.sound:Stop()
 				v.age=nil
 			else
@@ -88,12 +104,12 @@ function Music.new(comfort)
 	folder.Name="Two Punches, One Minute"
 	folder.Parent=game:GetService("SoundService")
 	local self=setmetatable({
-		comfort=comfort, folder=folder, pool={}, stems={}, loads={}, index=1, cursor=0,
-		time=0, starting=true, levels={0,0,0,0}, targets={0,0,0,0}, duck=0, check=0,
+		comfort=comfort, folder=folder, pool={}, stems={}, loads={}, cursor=0,
+		index=pickup(notes), partIndex=pickup(departments.parts), rooms={}, tracking={},
+		time=0, starting=true, levels=table.create(4+#departments.locations,0),
+		targets=table.create(4+#departments.locations,0), duck=0, check=0, roomCheck=0,
 	},Music)
 	comfort.music=self
-	self.index=#notes+1
-	while self.index>1 and notes[self.index-1][1]>=95980 do self.index-=1 end
 	local pack=game:GetService("ReplicatedStorage"):FindFirstChild("OfficeRecordings")
 	if pack and game:GetService("RunService"):IsStudio() then
 		local preview=require(script.Parent:WaitForChild("Audition"))
@@ -109,6 +125,23 @@ function Music.new(comfort)
 			end
 		end
 	end
+	for i,entry in departments.locations do
+		local name,slot,scene=entry[1],entry[2],entry[3]
+		if ids[name]>0 then
+			local s=player(folder,comfort.bus,scene,ids[name])
+			local section=NumberRange.new(slot*cycle,(slot+1)*cycle)
+			s.PlaybackRegionsEnabled=true
+			s.PlaybackRegion,s.LoopRegion=section,section
+			s.Looped=true
+			self.rooms[4+i]=s
+		end
+	end
+	-- Fallback only. The mastered parts carry their own continuous ambience.
+	local air=player(folder,comfort.bus,"Office air")
+	air.Looped=true
+	local filter=Instance.new("EqualizerSoundEffect")
+	filter.MidGain,filter.HighGain,filter.Parent=-6,-18,air
+	self.air=air
 	for i=1,16 do
 		local sound=player(folder,comfort.bus,"Part "..i)
 		local eq=Instance.new("EqualizerSoundEffect")
@@ -133,6 +166,12 @@ local function mute(self,paused)
 			if paused then v.sound:Pause() else v.sound:Resume() end
 		end
 	end
+	for layer in self.tracking do
+		if paused then self.rooms[layer]:Pause() else self.rooms[layer]:Resume() end
+	end
+	if self.airOn then
+		if paused then self.air:Pause() else self.air:Resume() end
+	end
 	if self.playing then
 		for _,stem in self.stems do
 			if paused then stem:Pause() else stem:Resume() end
@@ -149,7 +188,7 @@ local function recorded(self,dt)
 			if not s.IsLoaded or math.abs(s.TimeLength-cycle)>.12 then return false end
 		end
 		for _,v in self.pool do
-			if v.age then
+			if v.age and v.layer<=4 then
 				v.sound:Stop()
 				v.age=nil
 			end
@@ -171,6 +210,54 @@ local function recorded(self,dt)
 	end
 	if self.check>=1 then self.check=0 end
 	return true
+end
+
+-- Only the current floor and a departing tail may sound. Playback and
+-- loop bounds both isolate each 96-second performance inside its bank.
+local function roomScore(self,dt)
+	self.roomCheck+=dt
+	local position=if self.playing then self.stems[1].TimePosition%cycle else self.time
+	local fallback,speed=0,.7
+	for i,location in departments.locations do
+		local index=i+4
+		local level,s=self.levels[index],self.rooms[index]
+		local ready=level>.0002 and s and s.IsLoaded and math.abs(s.TimeLength-4*cycle)<.15
+		if ready then
+			local start=location[2]*cycle
+			s.Volume=level
+			if not self.tracking[index] then
+				s.TimePosition=start+position
+				s:Play()
+				self.tracking[index]=true
+			elseif self.roomCheck>=1 then
+				local gap=(position-(s.TimePosition-start)+cycle/2)%cycle-cycle/2
+				if math.abs(gap)>.045 then s.TimePosition=start+position end
+			end
+		else
+			if self.tracking[index] then
+				s:Stop()
+				self.tracking[index]=nil
+			end
+			if level>fallback then fallback,speed=level,location[4] end
+		end
+	end
+	if self.roomCheck>=1 then self.roomCheck=0 end
+	local air=self.air
+	if fallback>.0002 then
+		if not self.airOn then
+			local source=self:asset("Air")
+			air.SoundId=source or "rbxasset://sounds/action_falling.ogg"
+			self.airGain=if source then .12 else .61
+			air.PlaybackSpeed=speed
+			air:Play()
+			self.airOn=true
+		end
+		air.Volume=fallback*self.airGain
+		air.PlaybackSpeed+=(speed-air.PlaybackSpeed)*(1-math.exp(-dt*1.8))
+	elseif self.airOn then
+		air:Stop()
+		self.airOn=nil
+	end
 end
 
 function Music:update(run,frame,audio,dt,events)
@@ -201,6 +288,11 @@ function Music:update(run,frame,audio,dt,events)
 	local reply=stop and (stop.read or stop.final)
 	targets[1]=if mode=="title" then .37 elseif desk then (if reply then .044 else .12)
 		elseif mode=="results" then .077 elseif live then .157 else .235
+	local room=if live then indexByScene[run.level.scene] else nil
+	for i,balance in balances do
+		targets[i+4]=if room==i+4 then balance*(1-.23*moving) else 0
+	end
+	if room then targets[1]=.079+.022*moving end
 	targets[2]=moving*.21
 	targets[3]=moving*urgent*.22
 	-- Crossfade to the clerk's answer at the second punch. Both lines
@@ -208,7 +300,7 @@ function Music:update(run,frame,audio,dt,events)
 	targets[4]=if desk then (if reply then .254 else .136) elseif mode=="results" then .274 else 0
 	for i,level in self.levels do
 		local goal=targets[i]*(1-self.duck)
-		local speed=if i==4 or (i==1 and desk) then 1.65 elseif i==1 then 4.5 elseif goal<level then 7 else 3
+		local speed=if i>4 then (if goal>level then 3.9 else 3.1) elseif i==4 or (i==1 and desk) then 1.65 elseif i==1 then 4.5 elseif goal<level then 7 else 3
 		self.levels[i]=level+(goal-level)*(1-math.exp(-dt*speed))
 	end
 	if self.preview then
@@ -216,13 +308,17 @@ function Music:update(run,frame,audio,dt,events)
 		self.preview:destroy()
 		self.preview=nil
 	end
-	if not recorded(self,dt) then chamber(self,dt,wrapped) end
+	recorded(self,dt)
+	roomScore(self,dt)
+	chamber(self,dt,wrapped)
 end
 
 function Music:destroy()
 	if self.preview then self.preview:destroy() end
 	for _,v in self.pool do v.sound:Stop() end
 	for _,s in self.stems do s:Stop() end
+	for _,s in self.rooms do s:Stop() end
+	self.air:Stop()
 	self.folder:Destroy()
 	self.comfort.music=nil
 end

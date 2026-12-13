@@ -1,6 +1,7 @@
 local Collection = require(script.Parent:WaitForChild("Collection"))
 local Zenith = require(script.Parent:WaitForChild("Zenith"))
 local Optic = require(script.Parent:WaitForChild("Optic"))
+local RoomClock = require(script.Parent:WaitForChild("RoomClock"))
 local Minimal = require(script.Parent:WaitForChild("Minimal"))
 local Loss = require(script.Parent:WaitForChild("Loss"))
 local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Gate"))
@@ -524,6 +525,7 @@ function Hud.new(level, guiParent, enqueue)
 	if level.volley then self.surround=surround(gui) end
 	self.flash = box(gui, "Exposure", stock, at(0, 0), fill, 1)
 	self.strip = box(gui, "Register", ink, UDim2.new(0.5, -114, 0, 19), at(228, 29), 0.12)
+	self.timepiece=RoomClock.new(self.strip,box,label)
 	self.caption = label(self.strip, "Room", 0, 0, 228, 29, 14, mono, stock)
 	self.caption.TextXAlignment = Enum.TextXAlignment.Center
 	self.clock = box(self.strip, "Tempo", vermilion, at(0, 27), at(228, 2))
@@ -1129,6 +1131,10 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 				else string.format("%s   %d/%d",job.label,Card.count(job,sim),job.target)
 		end
 	end
+	local teaching=run.guided and (sim.shotsFired==0 or not corner) and not inspecting and sim.phase=="play"
+		and not run.waiting and wind==0 and not sim.marks
+	local dock=if teaching then self.lesson elseif corner then self.minimal.base else self.strip
+	self.timepiece:show(dock,corner==true and not teaching,self.level,sim,dt or 0,run.waiting)
 	self.clock.Size = UDim2.new(if sim.marks or wind>0 then 0 else sim.clock, 0, 0, 2)
 	self.ammo.Position = if self.wide then UDim2.new(0,278,1,-35) else UDim2.new(1, if touch then -82 else -21, 1, if touch then -177 else -21)
 	self.weapon.Text = string.upper(sim.weapon)

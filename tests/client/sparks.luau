@@ -31,6 +31,20 @@ return function(workspace, scripts, loadModule)
 	for i=1,18 do draw(1/120,.01+i/120) end
 	s:reset()
 	assert(#s.group:GetChildren()==0)
+	-- Two nearby breaks share their accent. A parallel lane and a later
+	-- contact must retain their own. A seek replays the same decisions.
+	for _=1,2 do
+		local nextHit=table.clone(e)
+		assert(not s:contact(e,.01))
+		nextHit.id,nextHit.time,nextHit.z=2,.126,4.1
+		local n=#s.active
+		assert(s:contact(nextHit,.126) and #s.active-n<=3)
+		nextHit.id,nextHit.x=3,3.82
+		assert(not s:contact(nextHit,.126))
+		nextHit.id,nextHit.time=4,.41
+		assert(not s:contact(nextHit,.41))
+		s:reset()
+	end
 	s:contact(e,.01)
 	draw(0,.01)
 	assert(s.active[1].part.CFrame==start)

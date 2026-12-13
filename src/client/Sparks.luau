@@ -22,7 +22,7 @@ end
 function Sparks.new(level, parent)
 	local group = Instance.new("Folder")
 	group.Name, group.Parent = "Sparks", parent
-	return setmetatable({level=level,group=group,active={},pool={},moving={},frames={},now=0,budget=limit}, Sparks)
+	return setmetatable({level=level,group=group,active={},contacts={},pool={},moving={},frames={},now=0,budget=limit}, Sparks)
 end
 
 local function release(self, index)
@@ -33,6 +33,7 @@ end
 
 function Sparks:reset()
 	for i=#self.active,1,-1 do release(self,i) end
+	table.clear(self.contacts)
 	table.clear(self.frames)
 	table.clear(self.moving)
 	self.now = 0
@@ -90,9 +91,36 @@ function Sparks:launch(event, origin, direction, tint)
 end
 
 local reactions = {signal=true, catch=true, chime=true, kill=true, armor=true, shell=true, bank=true, clash=true, impact=true}
+-- A new shatter in front of a recent break gets the full red body but
+-- fewer accent particles. Use the incoming direction and room time so
+-- playback and scrubbing give the same result from another camera.
+local function overlaps(self,event)
+	local kind=event.kind
+	if kind~="kill" and kind~="glass" and kind~="clash" and kind~="shell" and kind~="armor" then return false end
+	local p=V(event.x,event.y,event.z)
+	local axis=if event.dx then V(event.dx,event.dy,event.dz) else Vector3.zero
+	if axis.Magnitude>.001 then axis=axis.Unit end
+	local nearby=false
+	for i=#self.contacts,1,-1 do
+		local prior=self.contacts[i]
+		local age=event.time-prior.time
+		if age<0 or age>.225 then
+			table.remove(self.contacts,i)
+		else
+			local d=prior.point-p
+			local depth=d:Dot(axis)
+			if math.abs(depth)<13 and (d-axis*depth).Magnitude<3.6 then nearby=true end
+		end
+	end
+	if #self.contacts>=12 then table.remove(self.contacts,1) end
+	table.insert(self.contacts,{point=p,time=event.time})
+	return nearby and (kind=="kill" or kind=="armor" or kind=="shell")
+end
+
 function Sparks:contact(event, time)
 	local kind = event.kind
-	if not reactions[kind] or event.melee or time-event.time>.29 then return end
+	local crowded=overlaps(self,event)
+	if not reactions[kind] or event.melee or time-event.time>.29 then return crowded end
 	if kind=="impact" and (event.surface~="room" or event.hostile) then return end
 	local wall = kind=="impact" or kind=="bank"
 	local normal = if wall then V(event.nx,event.ny,event.nz) else -V(event.dx,event.dy,event.dz)
@@ -107,6 +135,7 @@ function Sparks:contact(event, time)
 	local rng = Random.new(1171+(event.id or 0)*89+math.floor(event.time*120))
 	local phase = rng:NextNumber(0,math.pi)
 	local n = if kind=="impact" then 5 elseif flash then 17 elseif wall then 9 else 11
+	if crowded then n=3 end
 	if self.budget==reduced then n=math.ceil(n*.45) end
 	for i=1,n do
 		local a = phase + (i+rng:NextNumber(-.32,.32))*2*math.pi/n
@@ -117,10 +146,11 @@ function Sparks:contact(event, time)
 		local velocity = (radial+normal*depth)*rng:NextNumber(7,if flash then 23 else 16)
 		local width = rng:NextNumber(.017,.039)
 		local start = rng:NextNumber(.007,.029)
-		local color = if i%4==0 then cream elseif i%3==0 and not event.line then copper else tint
+		local color = if crowded then red elseif i%4==0 then cream elseif i%3==0 and not event.line then copper else tint
 		add(self,center,velocity,event.time-start,rng:NextNumber(.121,.273),
 			width,rng:NextNumber(.019,.042),color,false)
 	end
+	return crowded
 end
 
 -- A low fan runs across the ground from the shoulder. Keep the
