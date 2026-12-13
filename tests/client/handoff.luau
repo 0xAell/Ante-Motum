@@ -1,6 +1,6 @@
 -- Confirm and Flow share a button. Keep the physical key down across
 -- the handoff rather than sending a one-frame menu tap.
-return function(session,key,device,keys,pad,input,press,switch,tick,gui,signalFor,V3)
+return function(session,key,device,keys,pad,input,press,switch,tick,gui,signalFor,V3,menu)
 	local function down(code)
 		keys[code]=true
 		press(code)
@@ -19,6 +19,20 @@ return function(session,key,device,keys,pad,input,press,switch,tick,gui,signalFo
 	switch(device.Keyboard)
 	down(key.Space)
 	stopped()
+	-- A fast interruption can begin and end before the next render.
+	for _,pair in {{input.WindowFocusReleased,input.WindowFocused},{menu.MenuOpened,menu.MenuClosed},
+		{input.TextBoxFocused,input.TextBoxFocusReleased}} do
+		switch(device.MouseButton1)
+		press(nil)
+		session.pending=true
+		pair[1]:fire()
+		keys[key.W]=true
+		pair[2]:fire()
+		switch(device.Keyboard)
+		stopped()
+		assert(not session.pending)
+		up(device.Keyboard,key.W)
+	end
 	-- Release and re-press in one render interval. The new Flow must
 	-- count immediately, even if there was no sample with the key up.
 	up(device.Keyboard,key.Space)
@@ -47,12 +61,16 @@ return function(session,key,device,keys,pad,input,press,switch,tick,gui,signalFo
 	pad[1]={KeyCode=key.Thumbstick1,Position=V3.new(.92,0,0)}
 	down(key.ButtonA)
 	stopped()
-	pad[1].Position=V3.new(.94,.03,0)
+	input.WindowFocusReleased:fire()
+	tick(3)
+	pad[1].Position=V3.new(0,.9,0)
+	input.WindowFocused:fire()
+	pad[1].Position=V3.new(.03,.94,0)
 	pad[2]={KeyCode=key.Thumbstick2,Position=V3.new(.6,0,0)}
 	local yaw=session.yaw
 	stopped()
 	assert(yaw~=session.yaw)
-	pad[1].Position=V3.new(0,1,0)
+	pad[1].Position=V3.new(1,0,0)
 	tick(3)
 	assert(session.sim.worldTime>0)
 	table.clear(pad)

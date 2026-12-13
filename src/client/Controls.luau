@@ -76,7 +76,7 @@ local function drag(self,input)
 	d.x,d.y=p.X,p.Y
 end
 
-function Controls.new(guiParent, onAction)
+function Controls.new(guiParent, onAction, cancelInput)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AnteMotumControls"
 	gui.DisplayOrder = 20
@@ -129,12 +129,27 @@ function Controls.new(guiParent, onAction)
 		if self.device == "touch" and device ~= "touch" then clearTouches(self) end
 		self.device = device
 	end)
+	-- An interruption can fit entirely between render callbacks. Discard
+	-- queued presses immediately, then sample held inputs on return.
+	local function interrupt()
+		self:release()
+		cancelInput()
+	end
+	local function resume()
+		if self:available() then self:handoff() end
+	end
 	bind(Input.WindowFocusReleased, function()
 		self.focused = false
-		self:release()
+		interrupt()
 	end)
-	bind(Input.WindowFocused, function() self.focused = true end)
-	bind(GuiService.MenuOpened, function() self:release() end)
+	bind(Input.WindowFocused, function()
+		self.focused = true
+		resume()
+	end)
+	bind(GuiService.MenuOpened, interrupt)
+	bind(GuiService.MenuClosed, resume)
+	bind(Input.TextBoxFocused, interrupt)
+	bind(Input.TextBoxFocusReleased, resume)
 	-- A trackpad can send dozens of changes after one flick. Consume
 	-- one gesture and wait for the wheel to settle before accepting more.
 	local wheel=-math.huge

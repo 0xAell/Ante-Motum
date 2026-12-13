@@ -67,6 +67,11 @@ local function enqueue(action)
 	if action=="throw" and run.mode=="concourse" then action="bell" end
 	table.insert(actions, action)
 end
+local function cancelInput()
+	table.clear(actions)
+	run.pending = false
+	if view then view.inspectRequested = nil end
+end
 local controls = Controls.new(gui, function(action)
 	if run.mode=="title" and not vault.open and not run.codeInput and run.frontDesk
 		and (action=="primary" or action=="start" or action=="load") then
@@ -74,7 +79,7 @@ local controls = Controls.new(gui, function(action)
 	else
 		enqueue(action)
 	end
-end)
+end, cancelInput)
 view = Presentation.new(run.level, gui, enqueue, run.comfort)
 local stepName = "AnteMotumEncounter"
 
@@ -90,10 +95,7 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	local playing = run.mode == "play" and not vault.open
 	local move, look, flow, low = controls:sample(dt, playing or visiting, run.level.volley, visiting)
 	controls:adjust(run,dt)
-	if not focused then
-		table.clear(actions)
-		run.pending = false
-	end
+	if not focused then cancelInput() end
 	local oldLevel = run.level
 	local oldTape,walkingThrough=run.tape,run.mode=="turn"
 	local composing, noon, item = run.sim.marks, run.sim.weapon == "noon", run.sim.item

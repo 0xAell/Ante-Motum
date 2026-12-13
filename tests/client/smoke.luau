@@ -82,7 +82,7 @@ end)
 
 local active, keys, pad, mouse = device.Keyboard, {}, {}, V2.zero
 local input = { TouchEnabled = false }
-for _, name in {"InputBegan", "InputChanged", "InputEnded", "LastInputTypeChanged", "WindowFocusReleased", "WindowFocused", "TouchEnded", "TouchMoved"} do
+for _, name in {"InputBegan", "InputChanged", "InputEnded", "LastInputTypeChanged", "WindowFocusReleased", "WindowFocused", "TextBoxFocused", "TextBoxFocusReleased", "TouchEnded", "TouchMoved"} do
 	input[name] = signal()
 end
 function input:GetLastInputType() return active end
@@ -102,7 +102,7 @@ function run:UnbindFromRenderStep() self.callback = nil end
 local services = {
 	Players = { LocalPlayer = { WaitForChild = function() return gui end } },
 	UserInputService = input, RunService = run, StarterGui = { SetCoreGuiEnabled = noop },
-	GuiService = { MenuIsOpen = false, MenuOpened = signal() },
+	GuiService = { MenuIsOpen = false, MenuOpened = signal(), MenuClosed = signal() },
 }
 local geometry = require("./geometry")
 services.AssetService, services.EncodingService = geometry, geometry
@@ -341,7 +341,7 @@ require("./retake")(session,camera,V2,key,device,keys,input,hud,tap,press,switch
 	loadModule(scripts.Presentation),function(delta) mouse=delta end)
 require("./interception")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,run,
 	loadModule(scripts.Presentation),function(delta) mouse=delta end,V3,loadModule(scripts.Angle))
-require("./handoff")(session,key,device,keys,pad,input,press,switch,tick,gui,signalFor,V3)
+require("./handoff")(session,key,device,keys,pad,input,press,switch,tick,gui,signalFor,V3,services.GuiService)
 do
 	local vault, before = session.vault, session.vault:pack()
 	tap("vault")
