@@ -52,7 +52,7 @@ Press **G** to pause and open the Vault. Select a pairing with the arrows and pr
 
 Each frame has its own outline, tinted glass, sound and recoil. On wide screens the lower left shows your current loadout and the number of cells left. **Drop** at the top of the screen shows what clearing the room will earn. The ring at screen center shows movement and recovery. Hold Aim to bring the glass up to the center and shrink the ring to a point. The ring and the motion of the hands are visual cues. They never change the direction of a shot.
 
-The two digits below the glass show the cells left. A higher click and amber numbers warn you when only two remain. When they hit zero, the lights turn orange, the left hand pulls the dial out and the last click cues the return to full charge. The hands keep moving even while the room is frozen.
+The two digits below the glass show the cells left. A higher click and amber numbers warn you when only two remain. When they hit zero, the lights turn orange, the left hand pulls the dial out and the last click cues the return to full charge. The hands keep moving even while the room is frozen. A hit holds the room for a fraction of a second. Your aim, recharge and firing rhythm continue through that pause.
 
 Every completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
 
@@ -181,6 +181,8 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 ### First-person models
 
 `src/client/EmitterShell.luau` builds the five original shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the same moving parts, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 6,556 to 8,232 triangles apiece. No external model or texture IDs are needed.
+
+`Sparks.luau` draws brief streaks along ballistic arcs and stops them at the first wall, bench or floor. Launch sparks and colored reflections on the glass fade on the hand clock. Impact sparks stop with the shards and return on replay seeks. At most 64 streaks are active at once, or 24 in light mode.
 
 `Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. The spring carries any remaining motion into the next shot and settles even if the room is frozen. In focus the frame can move a little behind the center dot. The simulation always uses the player's look direction.
 

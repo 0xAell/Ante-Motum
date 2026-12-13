@@ -5,6 +5,7 @@ local Discharge = require(script.Parent:WaitForChild("Discharge"))
 local Art = require(script.Parent:WaitForChild("Art"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Fragments = require(script.Parent:WaitForChild("Fragments"))
+local Sparks = require(script.Parent:WaitForChild("Sparks"))
 local BreakPose = require(script.Parent:WaitForChild("BreakPose"))
 local Angle = require(script.Parent:WaitForChild("Angle"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
@@ -129,6 +130,7 @@ end
 local function reset(self)
 	removeActors(self)
 	self.debris:reset()
+	self.sparks:reset()
 	self.world.resetShadows()
 	for _, flare in self.flares do retireFlare(self, flare) end
 	self.fx:ClearAllChildren()
@@ -173,6 +175,7 @@ function Presentation.new(level, guiParent, enqueue)
 	}, Presentation)
 	if level.volley then self.discharge = Discharge.new(folder) end
 	self.debris = Fragments.new(level, fx, self.audio)
+	self.sparks = Sparks.new(level,folder)
 	self.audio.skyline = level.scene == "skyline"
 	reset(self)
 	return self
@@ -555,20 +558,30 @@ local function burst(self, position, direction, color, radius, duration, rays, w
 	-- A hollow pair of fans throws light outside the rear sight. Their
 	-- roots stay low, leaving the precise point of aim exposed.
 	if wings then
+		-- Two unequal fans with a white core behind the colored edge.
+		-- Bias them away from the crosshair. Shape and reach are seeded
+		-- by the flight so a replay cut sees the same shot.
+		local rng = Random.new(wings.id*251+3)
+		local favor = if rng:NextNumber(0,1) < .5 then 1 else -1
 		for side=-1,1,2 do
-			local x = basis.RightVector*side
-			local y = basis.UpVector
-			local root = position + x*.06 + y*.035
-			for i=1,4 do
-				local rise = if i==1 then -.096 elseif i==2 then .047 elseif i==3 then .198 else .321
-				local span = (if i==2 then .814 elseif i==4 then .305 else .554) * self.rng:NextNumber(.79,1.12)
-				local endPoint = root + (x*span + y*rise + direction*.08)*wings
-				local width = y*(if i==3 then .168 elseif i==2 then .131 else .09)
-				local tint = if i%2==1 then color else rays
-				Art.triangle(root-width,root+width,endPoint,function(size,cf)
-					blade(size,cf,tint,x*3.4 + y*1.1)
+			local x,y = basis.RightVector*side,basis.UpVector
+			local root = position + x*.052 + y*.026
+			local span = wings.span * (if side == favor then 1.09 else .86)
+			local function tongue(out, rise, width, tint, drift)
+				local reach = (x*out + y*rise + direction*.08)*span
+				local edge = (y*out-x*rise).Unit * width
+				local base = root + direction * (tint == color and -.028 or .01)
+				Art.triangle(base-edge,base+edge,base+reach,function(size,cf)
+					blade(size,cf,tint,(x*3.4+y*1.35)*drift)
 				end)
 			end
+			local peak = rng:NextNumber(.08,.24)
+			tongue(.91,peak,.144,rays,1.2)
+			tongue(.44,.34,.128,rays,1.65)
+			tongue(.66,-.102,.101,rays,.91)
+			tongue(.7,peak*.8,.102,color,1.15)
+			tongue(.32,.31,.084,color,1.58)
+			tongue(.45,-.093,.089,color,1.09)
 		end
 	end
 	for i = 1, if rays then 8 else 4 do
@@ -625,7 +638,10 @@ local function fire(self, event)
 		return
 	end
 	if self.level.volley and not event.hostile then
-		self.discharge:launch(event,Shell.style(event.frame or 0))
+		local light = if event.counter or event.gun=="bank" then amber elseif event.overprint then mint
+			else spectrum[event.frame or 0]
+		self.discharge:launch(event,Shell.style(event.frame or 0),light)
+		self.sparks:launch(event,muzzle+direction*.09,direction,light)
 		if event.cycle then self.audio:cycle(position,event.cycle) end
 	end
 	local split = event.gun == "prism"
@@ -633,7 +649,7 @@ local function fire(self, event)
 	local scale = 1 - .62*focus
 	if event.overprint then
 		if event.counter then self.audio:note("ring",muzzle,1.19,.31,.27,1.63) end
-		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, if event.counter then amber else mint, .85+.43*focus)
+		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, if event.counter then amber else mint, {span=.85+.43*focus,id=event.id})
 		self.audio:note("knock", muzzle, 0.78, 0.37, 0.19, -0.34)
 		self.audio:note("crack", muzzle, 1.38, 0.70, 0.17, -0.46)
 		self.audio:note("air", muzzle, 2.30, 0.31, 0.26, -1.4)
@@ -642,7 +658,7 @@ local function fire(self, event)
 	end
 	local edge = if event.hostile then scarlet elseif split or event.gun == "pulse" then spectrum[event.frame] or ice else amber
 	burst(self, muzzle + direction * 0.19, direction, ivory, if event.hostile then .84 elseif split then .62*scale else .49*scale, if event.hostile then .062 else .047, edge,
-		if not event.hostile and self.level.volley then (if split then .88 else .68)+.22*focus else nil)
+		if not event.hostile and self.level.volley then {span=(if split then .88 else .68)+.22*focus,id=event.id} else nil)
 	if not event.hostile then
 		if not self.level.volley then self.kickVelocity = if split then 66 else 48 end
 		if event.gun == "pulse" or event.gun == "bank" then
@@ -655,20 +671,22 @@ local function fire(self, event)
 	self.audio:note("glass", muzzle, 2.25, 0.17, 0.046, -0.65)
 end
 
-local function process(self, event)
+local function process(self, event, time)
 	local kind = event.kind
 	if kind == "reset" then
 		reset(self)
 		if event.debris then
 			for _, prior in event.debris do
+				self.sparks:contact(prior,time)
 				self.debris.born = prior.time
 				if prior.kind == "kill" then shatter(self, prior)
 				elseif prior.kind == "glass" then breakGlass(self, prior)
-				else chip(self, prior, Vector3.new(prior.x, prior.y, prior.z)) end
+				elseif prior.kind == "impact" then chip(self, prior, Vector3.new(prior.x, prior.y, prior.z)) end
 			end
 		end
 		return
 	end
+	self.sparks:contact(event,time)
 	local position = Vector3.new(event.x, event.y, event.z)
 	if kind == "fire" then
 		fire(self, event)
@@ -997,10 +1015,12 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	-- Use absolute world time for both the live pose and a sampled tape.
 	local renderTime = sim.renderTime or sim.worldTime
 	self.debris:warm()
+	self.sparks:advance(elapsed, self.lean)
 	for _, event in events do
 		self.debris.born = event.time or renderTime
-		process(self, event)
+		process(self, event, renderTime)
 	end
+	self.sparks:render(renderTime)
 	if self.discharge then
 		self.kick,self.twist=self.discharge.offset,self.discharge.roll
 	end
@@ -1150,9 +1170,11 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
 		or self.lift ~= self.handLift or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or sim.ammo ~= self.handAmmo or sim.overprint ~= self.primed
+		or self.discharge and self.handHeat ~= self.discharge.heat
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
-			sim.ammo, sim.overprint, focus, reload, self.twist, sim.counterReady, sim.charge)
+			sim.ammo, sim.overprint, focus, reload, self.twist, sim.counterReady, sim.charge, self.discharge)
+		self.handHeat=self.discharge and self.discharge.heat
 		self.handCharge=sim.charge
 		self.handTwist,self.handCounter=self.twist,sim.counterReady
 		self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
@@ -1185,6 +1207,7 @@ function Presentation:destroy()
 	for _, pool in {self.litPool, self.flatPool} do
 		for _, flare in pool do flare.part:Destroy() end
 	end
+	self.sparks:destroy()
 	self.debris:destroy()
 	self.hands:destroy()
 	self.world:destroy()

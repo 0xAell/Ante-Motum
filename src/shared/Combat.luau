@@ -412,7 +412,7 @@ function Combat:reset()
 	self.previousX, self.previousZ = self.x, self.z
 	self.renderX, self.renderZ = self.x, self.z
 	self.vx, self.vz, self.speed = 0, 0, 0
-	self.clock, self.worldTime, self.accumulator = 0, 0, 0
+	self.clock, self.worldTime, self.accumulator, self.handRemainder = 0, 0, 0, 0
 	self.pulse, self.pulseLength = 0, 0
 	self.previousTime, self.renderTime, self.blend = 0, 0, 1
 	self.phase, self.wave, self.kills = "play", 0, 0
@@ -1265,7 +1265,7 @@ local function stepHeight(self, dt)
 	self.feet = y
 end
 
-function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: boolean?): ()
+local function stepHands(self, dt: number): ()
 	if self.phase == "dead" or self.phase == "won" then return end
 	self.recovery = math.max(0, self.recovery - dt)
 	self.zoom = math.clamp(self.zoom + (if self.aiming then dt / .15 else -dt / .12), 0, 1)
@@ -1278,6 +1278,10 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 			event(self, "charged", self.x, self.eye, self.z)
 		end
 	end
+end
+
+function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: boolean?): ()
+	if self.phase == "dead" or self.phase == "won" then return end
 	local speed = stance(self, dt, ix, iz, low)
 	local dvx, dvz = ix * speed - self.vx, iz * speed - self.vz
 	local dv = length(dvx, dvz)
@@ -1336,32 +1340,51 @@ end
 
 type Aim = { x: number, y: number, z: number }
 function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolean?, low: boolean? },
-	queued: Aim?, held: Aim?): boolean
+	queued: Aim?, held: Aim?, responseDt: number?): boolean
+	-- A brief hit pause holds the room only. Both clocks still tick at
+	-- 120 Hz, with separate fractional remainders. Never let impact length
+	-- or the number of rendered frames change the emitter's cadence.
+	dt = math.clamp(dt, 0, .25)
+	local elapsed = if self.level.volley and responseDt then math.clamp(responseDt, dt, .25) else dt
 	if self.marks then
 		-- Only the sight can move. No firing, recharge or physics ticks
 		-- accumulate while composing, including on a held trigger.
-		self.zoom = math.clamp(self.zoom + (if self.aiming then dt/.15 else -dt/.12),0,1)
+		self.zoom = math.clamp(self.zoom + (if self.aiming then elapsed/.15 else -elapsed/.12),0,1)
 		return false
 	end
 	local ix, iz = intent.x or 0, intent.z or 0
 	local mag = length(ix, iz)
 	if mag > 1 then ix, iz = ix / mag, iz / mag end
-	self.accumulator += math.clamp(dt, 0, 0.25)
 	local trigger = self.level.volley and held
 	if not trigger then self.sustained = false end
-	while self.accumulator + EPS >= STEP do
-		self.accumulator = math.max(0, self.accumulator - STEP)
-		self.previousX, self.previousZ = self.x, self.z
-		self.previousEye, self.previousFeet = self.eye, self.feet
-		self.previousTime = self.worldTime
-		self:_step(STEP, ix, iz, intent.flow, intent.low)
-		-- Resolve on the first legal tick, even during a long display frame.
-		if self.recovery <= EPS and (queued or trigger) then
+
+	-- The pause occupies the start of a frame. Interleave deadlines so a
+	-- shot cannot fly during the hold, or cross a figure before release.
+	local handsAt = STEP - self.handRemainder
+	local roomAt = elapsed - dt + STEP - self.accumulator
+	while math.min(handsAt, roomAt) <= elapsed + EPS do
+		local hands = handsAt <= roomAt + EPS and handsAt <= elapsed + EPS
+		local room = roomAt <= handsAt + EPS and roomAt <= elapsed + EPS
+		if hands then
+			stepHands(self, STEP)
+			handsAt += STEP
+		end
+		if room then
+			self.previousX, self.previousZ = self.x, self.z
+			self.previousEye, self.previousFeet = self.eye, self.feet
+			self.previousTime = self.worldTime
+			self:_step(STEP, ix, iz, intent.flow, intent.low)
+			roomAt += STEP
+		end
+		-- Tied deadlines preserve the original motion-before-fire order.
+		if hands and self.recovery <= EPS and (queued or trigger) then
 			local fired = self:act("primary", queued or trigger)
 			if fired and trigger then self.sustained = true end
 			queued = nil
 		end
 	end
+	self.handRemainder = math.max(0, elapsed + STEP - handsAt)
+	self.accumulator = math.max(0, elapsed + STEP - roomAt)
 	local alpha = self.accumulator / STEP
 	self.blend = if self.clock == 0 then 1 else alpha
 	self.renderTime = self.previousTime + (self.worldTime - self.previousTime) * self.blend

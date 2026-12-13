@@ -1,0 +1,80 @@
+-- Clock separation, camera-safe projection, geometry and bounded pools.
+local roblox = require("@lune/roblox")
+local V, C = roblox.Vector3, roblox.CFrame
+return function(workspace, scripts, loadModule)
+	local sparks = loadModule(scripts.Sparks)
+	local r = {bounds={minX=-4,maxX=4,minZ=-6,maxZ=6},walls={{x=0,z=-.5,w=8,d=.5,h=6}}}
+	local s = sparks.new(r,workspace)
+	local e = {kind="kill", id=1, dx=0, dy=0, dz=-1, x=0,y=1,z=0, time=.01, critical=true}
+	local function draw(dt,time,lean)
+		s:advance(dt,lean)
+		s:render(time)
+		assert(#s.active<=(if lean then 24 else 64) and #s.pool+#s.active<=64)
+		assert(#s.group:GetChildren()==#s.active)
+		for _,p in s.active do
+			local f=p.part.CFrame
+			local tip=f*V.new(0,0,-p.part.Size.Z/2)
+			assert(tip.Z>=-.2501 and tip.Y>=0 and tip.X>=-4 and tip.X<=4)
+			assert(math.abs(f.UpVector.Magnitude-1)<1e-4)
+		end
+	end
+	s:contact(e,.01)
+	s:launch({id=4,gun="pulse"},V.new(0,1,2),-V.zAxis,roblox.Color3.new(1,1,1))
+	draw(0,.01)
+	local start = s.active[1].part.CFrame
+	local count = #s.active
+	assert(count>10 and s.active[count].launch)
+	draw(.16,.01)
+	assert(#s.active<count and #s.active>0 and s.active[1].part.CFrame==start)
+	draw(.1,.01)
+	assert(#s.moving==0)
+	for i=1,18 do draw(1/120,.01+i/120) end
+	s:reset()
+	assert(#s.group:GetChildren()==0)
+	s:contact(e,.01)
+	draw(0,.01)
+	assert(s.active[1].part.CFrame==start)
+	for i=1,48 do
+		e.id = i
+		s:contact(e,.01)
+		draw(0,.01,i>28)
+	end
+	draw(.5,.5,true)
+	assert(#s.active==0 and #s.pool==64)
+	s:destroy()
+	assert(#s.pool==0 and not workspace:FindFirstChild("Sparks"))
+
+	local collection = loadModule(scripts.Collection)
+	local screen=roblox.Instance.new("ScreenGui")
+	local ui=collection.new(screen,function() end)
+	local camera=workspace.CurrentCamera
+	local viewport,old=camera.ViewportSize,camera.CFrame
+	camera.CFrame=C.identity
+	local sim={charge=0,enemies={},phase="play",zoom=0,worldTime=1.4}
+	local run={mode="play",level={volley=true}}
+	for _,size in {roblox.Vector2.new(390,844),roblox.Vector2.new(568,320),roblox.Vector2.new(1280,720)} do
+		camera.ViewportSize=size
+		local batch={{kind="reset"}}
+		for i=1,8 do
+			table.insert(batch,{kind=if i == 3 then "halo" else "kill",
+				x=0,y=0,z=-10,critical=i%2==1,damage=300})
+		end
+		for _=1,24 do
+			ui:update(sim,camera,"keyboard",run,1/60,batch)
+			table.clear(batch)
+			assert(#ui.placed>=6)
+			for i,a in ui.placed do
+				assert(math.abs(a.x)>=a.w*.5+18 and a.label.Visible)
+				for j,b in ui.placed do
+					if i==j then continue end
+					assert(math.abs(a.x-b.x)>(a.w+b.w)*.5 or math.abs(a.y-b.y)>(a.h+b.h)*.5)
+				end
+			end
+		end
+		ui:update(sim,camera,"keyboard",run,0,{{kind="reset"}})
+		assert(#ui.placed==0)
+	end
+	camera.ViewportSize,camera.CFrame=viewport,old
+	screen:Destroy()
+	print("Ballistic spark contacts, pause, seek, reduced budget and simultaneous readouts verified")
+end

@@ -1369,6 +1369,7 @@ assert(not sentinel.ready and geometry.live == 0 and fallbackWarning:find("mesh 
 print("Partial mesh allocation cleaned up and lightweight fallback activated")
 geometry.limit = nil
 require("./emitters")(workspace, scripts, loadModule, geometry)
+require("./sparks")(workspace,scripts,loadModule)
 require("./fracture")(workspace, scripts, loadModule, geometry)
 -- Drive the lightweight figure along a straight path. At full stride the
 -- supporting heel stays planted, and both leg segments meet at the knee.

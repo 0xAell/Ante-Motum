@@ -244,7 +244,7 @@ local function project(self,sim,camera,device,active,replay)
 end
 
 function Collection.new(gui, send)
-	local self = setmetatable({gui=gui,send=send,alerts={},numbers={},index=0},Collection)
+	local self = setmetatable({gui=gui,send=send,alerts={},numbers={},placed={},index=0},Collection)
 	ability(self,gui,send)
 	self.open = button(gui,send,"vault",0,0,132,36,"VAULT",paper,ink,13)
 	self.open.AnchorPoint = Vector2.new(1,0)
@@ -276,6 +276,39 @@ function Collection.new(gui, send)
 	return self
 end
 
+-- A crossing ray can break a halo and a second figure on a single frame.
+-- Keep numbers outside the reticle. Earlier labels take their lane first
+-- so the next hit will not make the first one jump across the screen.
+local function fitNumber(n, placed, size, x, y, t, scale)
+	local mx,my = size.X*.5, size.Y*.5
+	if math.abs(x)>mx or math.abs(y)>my or mx<48 or my<36 then return false end
+	local rise = (17+42*t*(2-t))*scale
+	local width = (if n.blocked then 48 elseif n.critical then 63 else 50)*scale
+	local height = (if n.critical then 30 else 24)*scale
+	local margin = width*.5+3
+	for trial=0,11 do
+		local lane = if trial==0 then n.lane else trial-1
+		local side = if lane%2==0 then n.side else -n.side
+		local row = math.floor(lane/2)
+		local px = x+side*(margin+(26+12*t)*scale)
+		local py = y-rise-33*scale*(if row==0 then 0 elseif row%2==1 then (row+1)/2 else -row/2)
+		if math.abs(px)+margin>mx or math.abs(py)+height*.5+4>my then continue end
+		if math.abs(px)<margin+18 and math.abs(py)<height*.5+19 then continue end
+		local overlap = false
+		for _,prior in placed do
+			if math.abs(px-prior.x)<(width+prior.w)*.5+4 and math.abs(py-prior.y)<(height+prior.h)*.5+2 then
+				overlap = true
+				break
+			end
+		end
+		if overlap then continue end
+		n.x,n.y,n.w,n.h,n.lane=px,py,width,height,lane
+		table.insert(placed,n)
+		return true
+	end
+	return false
+end
+
 local function feedback(self, camera, dt, events, visible)
 	for _,event in events do
 		if event.kind == "reset" then
@@ -287,28 +320,31 @@ local function feedback(self, camera, dt, events, visible)
 			local n = self.numbers[self.index]
 			local blocked = event.kind == "halo"
 			n.p = Vector3.new(event.x,event.y,event.z)
-			n.age,n.critical = 0,event.critical
+			n.age,n.critical,n.blocked,n.lane = 0,event.critical,blocked,0
+			n.side = if self.index%2==1 then 1 else -1
 			n.label.Text = if blocked then "HALO" else tostring(event.damage)
 			n.label.TextColor3 = if blocked then sky elseif event.critical then gold else paper
-			n.label.TextSize = if blocked then 13 elseif event.critical then 25 else 19
 		end
 	end
 	local size = camera.ViewportSize
-	local scale = size.Y * .5 / math.tan(math.rad(camera.FieldOfView)*.5)
-	for i,n in self.numbers do
+	local scale = size.Y*.5/math.tan(math.rad(camera.FieldOfView)*.5)
+	local unit = math.clamp(math.min(size.X,size.Y)/570,.74,1.16)
+	table.clear(self.placed)
+	for age=1,#self.numbers do
+		local n = self.numbers[(self.index+age-1)%#self.numbers+1]
 		if n.age >= .52 then
 			if n.label.Visible then n.label.Visible = false end
 			continue
 		end
 		local delta = camera.CFrame:PointToObjectSpace(n.p)
 		local k = math.min(1,n.age/.52)
-		n.label.Visible = visible and delta.Z < -.2
+		n.label.Visible = visible and delta.Z < -.2 and fitNumber(n,self.placed,size,
+			-delta.X*scale/delta.Z, delta.Y*scale/delta.Z,k,unit)
 		if n.label.Visible then
-			local x = -delta.X * scale / delta.Z
-			local y = delta.Y * scale / delta.Z
-			local side = if i % 2 == 1 then 1 else -1
-			local rise = 22 + 38 * (1 - (1-k)^2) + (i%3)*7
-			n.label.Position = UDim2.new(.5,x+side*(32+10*k),.5,y-rise)
+			local bounce = 1+.17*math.max(0,1-k*4)^2
+			local sizePx = if n.blocked then 13 elseif n.critical then 24 else 18
+			n.label.TextSize = math.round(sizePx*unit*bounce)
+			n.label.Position = UDim2.new(.5,n.x,.5,n.y)
 			local fade = math.max(0,(k-.52)/.48)
 			n.label.TextTransparency = fade
 			n.label.TextStrokeTransparency = .14 + .86*fade

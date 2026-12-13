@@ -559,7 +559,7 @@ function Art.hands(parent, frame)
 		arms[side] = { forearm, palm }
 	end
 	local rig = {model=root,frame=frame,template=emitter and emitter.shell}
-	function rig:pose(cameraCFrame,equipped,kick,punch,grab,time,offHand,width,lift,ammo,primed,focus,reload,roll,counter,charge)
+	function rig:pose(cameraCFrame,equipped,kick,punch,grab,time,offHand,width,lift,ammo,primed,focus,reload,roll,counter,charge,discharge)
 		kick = math.clamp(kick or 0, if emitter then -.13 else 0, 1)
 		punch = math.clamp(punch or 0, 0, 1)
 		grab = math.clamp(grab or 0, 0, 1)
@@ -571,7 +571,7 @@ function Art.hands(parent, frame)
 		local pitch = .015+kick*.36
 		local held,left,right
 		if emitter then
-			held,left,right=emitter:pose(camera,equipped,focus,width,kick,roll,grab,reload,ammo,primed,counter,charge)
+			held,left,right=emitter:pose(camera,equipped,focus,width,kick,roll,grab,reload,ammo,primed,counter,charge,discharge)
 			local full = primed and equipped=="pulse"
 			if full~=self.full or counter~=self.counter then
 				for _,band in bands do

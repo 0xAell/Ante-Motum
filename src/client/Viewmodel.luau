@@ -41,6 +41,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 	local body,rotor,plate=bone(),bone(),bone()
 	Shell.attach(id,body,add,bind)
 	local lights,leaves,wings,glass,glyph={},{},{},{},{}
+	local casings={}
 	local function lamp(group,name,size,cf)
 		local p=add(group,name,size,cf,s.glow)
 		p.Material=Enum.Material.Neon
@@ -86,7 +87,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		end
 		local wing,leaf=bone(),bone()
 		wings[side],leaves[side]=wing,leaf
-		add(leaf,"Enamel",V(.052,.099,.539),C(),s.paint,"WedgePart")
+		casings[side]=add(leaf,"Enamel",V(.052,.099,.539),C(),s.paint,"WedgePart")
 		add(leaf,"Underline",V(.057,.041,.562),C(0,-.05,0),black)
 		lamp(leaf,"Light seam",V(.015,.014,.462),C(side*.026,-.035,.015))
 		for j=1,3 do
@@ -99,7 +100,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		lamp(body,"Thread",V(.007,.027,.119),C(side*s.body*.561,-.359,.417))
 	end
 	add(body,"Track",V(.097,.048,.542),C(0,-.199,.633),black)
-	add(plate,"Pulse plate",V(.089,.035,.312),C(),slate)
+	local carriage=add(plate,"Pulse plate",V(.089,.035,.312),C(),slate)
 	add(plate,"Spine",V(.047,.009,.225),C(0,.016,-.028),black)
 	for j=1,3 do
 		add(plate,"Vent",V(.039,.009,.012),C(0,.02,.033*j-.101)*A(0,-.22,0),s.trim)
@@ -125,7 +126,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		lamp(body,"Pendulum",V(.021,.021,.004),face*C(-.161,0,.02)*A(0,0,math.pi/4))
 	end
 	local rig={frame=id,shell=Shell.get(id),tip=tip}
-	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged,counter,charge)
+	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged,counter,charge,discharge)
 		local bank,fan = mode=="bank",mode=="prism"
 		charged=charged and mode=="pulse"
 		local color = if ammo==0 then rgb(253,88,28) elseif charged then (if counter then gold else mint)
@@ -151,12 +152,25 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local zoom = focus * (1-lift)
 		local hip = 1-zoom
 		local tint=math.floor(zoom*36+.5)/36
-		if self.glass~=tint then
-			self.glass=tint
+		-- Reflected light belongs to the gun's clock. The lower glass
+		-- catches it first. Keep the central aiming band clear throughout.
+		local heat=if discharge then discharge.heat else 0
+		local hue=discharge and discharge.hue or s.glow
+		if self.glass~=tint or self.heat~=heat or self.hue~=hue then
+			self.heat,self.hue=heat,hue
+			local light=hue:Lerp(ivory,.36)
 			for i,p in glass do
-				p.Transparency=.49+.368*tint-.106*(math.abs(i-5)/4)^2
+				local edge=math.abs(i-5)/4
+				local reflection=heat*edge*edge*(if i<5 then 1 else .37)
+				p.Transparency=.49+.368*tint-.106*edge^2-.25*reflection
+				p.Color=s.glass:Lerp(light,math.min(1,reflection*1.27))
 			end
-			for _,p in glyph do p.Transparency=ease(tint,.02,.48) end
+			for _,piece in casings do piece.Color=s.paint:Lerp(light,.53*heat) end
+			carriage.Color=slate:Lerp(hue,heat*.42)
+			if self.glass~=tint then
+				for _,p in glyph do p.Transparency=ease(tint,.02,.48) end
+				self.glass=tint
+			end
 		end
 		local shift=V(s.carry.X*width,s.carry.Y-.136*(1-width),s.carry.Z)
 		local eye=s.eye+.26*(1-width)

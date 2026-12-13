@@ -230,9 +230,10 @@ local function sights(self, gui)
 	self.reticle=mark(self.sight, "Edge", stock, 0, 0, 7, 7, 45)
 	self.point = mark(self.sight, "Dot", ink, 0, 0, 4, 4, 45)
 	self.hit = box(self.sight, "Contact", ink, at(0, 0), at(0, 0), 1)
-	self.ticks, self.contacts = {}, {}
+	self.ticks, self.contacts, self.contours = {}, {}, {}
 	for i = 0, 3 do
 		local theta = math.rad(45 + i * 90)
+		table.insert(self.contours,mark(self.hit,"Contrast",ink,0,0,11,5,math.deg(theta)))
 		table.insert(self.contacts, mark(self.hit, "Hit", vermilion, 0, 0, 9, 3, math.deg(theta)))
 		local tick = mark(self.sight, "Recovery", ink, 0, 0, 5, 2, 90 * i)
 		table.insert(self.ticks, tick)
@@ -899,13 +900,26 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 	self.hit.Visible = hit > 0
 	if self.hit.Visible then
-		local amplitude = math.min(1, hit / 0.14)
-		local radius = 17 - 9 * amplitude * amplitude
+		for _,e in events or {} do
+			if (e.kind=="armor" or e.kind=="kill") and not e.hostile and not e.crossfire then
+				self.precise = e.critical == true
+			elseif e.kind=="reset" or e.kind=="clash" or e.kind=="halo" then
+				self.precise = false
+			end
+		end
+		local amplitude = math.min(1, hit / .14)
+		local radius = (if self.precise then 21 else 17) - 9 * amplitude * amplitude
+		local color = if self.precise then amber elseif coolHit then cyan else vermilion
 		for i, petal in self.contacts do
 			local theta = math.rad(45 + (i - 1) * 90)
-			petal.Position = at(math.cos(theta) * radius, math.sin(theta) * radius)
-			petal.BackgroundTransparency = 1 - math.min(1, amplitude * 2)
-			petal.BackgroundColor3 = if coolHit then cyan else vermilion
+			local length = if self.precise then 13 else 9
+			local atPoint = at(math.cos(theta) * radius, math.sin(theta) * radius)
+			local rim = self.contours[i]
+			rim.Position,petal.Position = atPoint,atPoint
+			rim.Size,petal.Size=at(length+2,5),at(length,3)
+			rim.BackgroundTransparency=1-math.min(.81,amplitude*1.65)
+			petal.BackgroundTransparency=1-math.min(1,amplitude*2)
+			petal.BackgroundColor3=color
 		end
 	end
 	local sx, sy, radius, opening = approach(self, sim, camera, counter, shots)

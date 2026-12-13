@@ -32,9 +32,10 @@ local function response(workspace,scripts,loadModule,shell)
 			local at=(i-1)/15
 			step(at)
 			model:launch({frame=id,id=i,gun="pulse"},shell.style(id))
-			assert(model.offset>0)
+			assert(model.offset>0 and model.heat==1 and model.hue==shell.style(id).glow)
 			step(at)
 			step(at+.048)
+			compare(model.heat, math.exp(-.048*31))
 			local slot=model.slots[model.index]
 			local cf=slot.core.CFrame
 			assert(cf.X>.35 and slot.core.Transparency==0)
@@ -44,7 +45,7 @@ local function response(workspace,scripts,loadModule,shell)
 			table.insert(samples,{model.offset,model.roll,cf.X,cf.Y,cf.LookVector.Z})
 		end
 		step(3.2)
-		assert(model.offset==0 and model.roll==0)
+		assert(model.offset==0 and model.roll==0 and model.heat==0)
 		for _,slot in model.slots do assert(slot.core.Transparency==1) end
 		return samples
 	end

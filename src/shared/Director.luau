@@ -272,7 +272,7 @@ local function navigate(self, action)
 	end
 end
 
-local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held)
+local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, responseDt)
 	self.yaw = (self.yaw + lookX) % (math.pi * 2)
 	self.pitch = math.clamp(self.pitch - lookY, -1.43, 1.43)
 	local sine, cosine = math.sin(self.yaw), math.cos(self.yaw)
@@ -297,9 +297,9 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held)
 		end
 	end
 	local intent = { x = x * cosine - z * sine, z = x * sine + z * cosine, flow = flow, low = low }
-	self.pending = sim:advance(dt, intent, if self.pending then dir else nil, if held then dir else nil)
+	self.pending = sim:advance(dt, intent, if self.pending then dir else nil, if held then dir else nil, responseDt)
 	local events = sim:drainEvents()
-	self.tape:record(sim, self.yaw, self.pitch, dt, events)
+	self.tape:record(sim, self.yaw, self.pitch, if self.level.volley then responseDt else dt, events)
 	if self.shift then self.shift:record(events) end
 	if sim.phase == "won" then
 		if self.vault and sim.level.offers then self.vault:bank(sim) end
@@ -341,7 +341,7 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low,
 		end
 	end
 	if self.mode == "play" then
-		return liveStep(self, simulationDt, x, z, lookX, lookY, flow, actions, low, held)
+		return liveStep(self, simulationDt, x, z, lookX, lookY, flow, actions, low, held, dt)
 	end
 	if self.mode == "turn" and self.age >= 0.24 then
 		nextPage(self)

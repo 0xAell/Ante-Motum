@@ -61,10 +61,15 @@ end
 function Discharge:reset()
 	self.index,self.offset,self.velocity,self.roll,self.spin=0,0,0,0,0
 	self.decay,self.frequency=25,30
+	self.heat,self.hue=0,nil
 	for _,slot in self.slots do hide(slot) end
 end
 
 function Discharge:advance(dt)
+	if self.heat>0 then
+		self.heat *= math.exp(-dt*31)
+		if self.heat<.009 then self.heat=0 end
+	end
 	self.offset,self.velocity=step(self.offset,self.velocity,self.decay,self.frequency,dt)
 	self.roll,self.spin=step(self.roll,self.spin,self.decay*.9,self.frequency*1.05,dt)
 	for _,slot in self.slots do
@@ -73,11 +78,13 @@ function Discharge:advance(dt)
 end
 
 function Discharge:triptych()
+	self.heat,self.hue=1,rgb(255,193,63)
 	self.decay,self.frequency=20,22
 	self.offset,self.velocity,self.spin=.21,43,13
 end
 
-function Discharge:launch(event,style)
+function Discharge:launch(event,style,hue)
+	self.heat,self.hue=1,hue or style.glow
 	local r=responses[event.frame or 0]
 	local force=if event.overprint then 54 elseif event.gun=="prism" then 50
 		elseif event.gun=="bank" then 44 else r[1]
@@ -93,7 +100,7 @@ function Discharge:launch(event,style)
 	local slot=self.slots[self.index]
 	hide(slot)
 	slot.time,slot.origin=0,nil
-	slot.light.Color=if event.overprint then rgb(121,255,215) else style.glow
+	slot.light.Color=if event.counter then rgb(255,174,42) elseif event.overprint then rgb(121,255,215) else style.glow
 	slot.shift=style.body*.51
 	local j=(event.id*17%29)/29
 	slot.drift=V(6.8+.9*j,1.65+j*1.39,.87+.5*j)

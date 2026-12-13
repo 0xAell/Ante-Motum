@@ -226,7 +226,8 @@ local function recentBreaks(self)
 	while true do
 		for _, event in self.frames[slot].events do
 			local lifetime = if event.kind == "kill" then 2.2 elseif event.kind == "glass" then 1.18
-				elseif event.kind == "impact" and event.surface == "room" then 5 else 0
+				elseif event.kind == "impact" and event.surface == "room" then 5
+				elseif event.kind == "armor" or event.kind == "bank" or event.kind == "halo" or event.kind == "clash" then .29 else 0
 			if lifetime > 0 and event.time and now - event.time < lifetime then table.insert(recent, event) end
 		end
 		if slot == self.slot then return recent end
