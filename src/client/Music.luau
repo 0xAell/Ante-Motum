@@ -35,9 +35,14 @@ local instruments = {
 	{"action_get_up.mp3", .146, .002, .067, 2.3, 1.83},
 }
 
+local longest=0
+for _,spec in instruments do longest=math.max(longest,spec[4]) end
+
 local function perform(self,event,late)
 	local layer,id,key = event[2],event[3],event[4]
-	if self.levels[layer]<.002 or late>.1 then return end
+	-- Skip stale percussion. Sustained notes can still join in time
+	-- by seeking into the sample and its decay together.
+	if self.levels[layer]<.002 or (late>.1 and id>=7) then return end
 	if (layer<=4 and self.playing) or self.tracking[layer] then return end
 	local spec=instruments[id]
 	local rate=spec[6] or 440/390 * 2^((key-69)/12)
@@ -81,11 +86,30 @@ local function advance(self,part,index,wrapped)
 	return index
 end
 
-local function chamber(self,dt,wrapped)
+-- Rebuild only sounding notes when an imported part goes missing.
+-- The cursor always points at the next event, even across the loop seam.
+local function restore(self,elapsed)
+	local index=self.index-1
+	local now=elapsed
+	for _=1,#notes do
+		if index==0 then
+			index=#notes
+			now+=cycle
+		end
+		local e=notes[index]
+		local age=now-e[1]/1000
+		if age>longest then break end
+		if e[3]<7 then perform(self,e,age) end
+		index-=1
+	end
+end
+
+local function chamber(self,dt,wrapped,recover)
 	for _,v in self.pool do
 		if v.age then v.age+=dt end
 	end
-	if not self.playing then self.index=advance(self,notes,self.index,wrapped) end
+	if recover then restore(self,recover) end
+	self.index=advance(self,notes,self.index,wrapped)
 	self.partIndex=advance(self,departments.parts,self.partIndex,wrapped)
 	for _,v in self.pool do
 		if v.age then
@@ -185,10 +209,16 @@ end
 -- have loaded. Correct audible drift against the first stem, never the frame rate.
 local function recorded(self,dt)
 	if #self.stems~=4 then return false end
-	if not self.playing then
-		for _,s in self.stems do
-			if not s.IsLoaded or math.abs(s.TimeLength-cycle)>.12 then return false end
+	for _,s in self.stems do
+		if not s.IsLoaded or math.abs(s.TimeLength-cycle)>.12 then
+			if self.playing then
+				for _,part in self.stems do part:Stop() end
+				self.playing=false
+			end
+			return false
 		end
+	end
+	if not self.playing then
 		for _,v in self.pool do
 			if v.age and v.layer<=4 then
 				v.sound:Stop()
@@ -321,9 +351,10 @@ function Music:update(run,frame,audio,dt,events)
 		self.preview:destroy()
 		self.preview=nil
 	end
+	local wasPlaying=self.playing
 	recorded(self,dt)
 	roomScore(self,dt)
-	chamber(self,dt,wrapped)
+	chamber(self,dt,wrapped,if wasPlaying and not self.playing then before+dt else nil)
 end
 
 function Music:destroy()

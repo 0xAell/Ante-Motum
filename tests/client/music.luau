@@ -119,6 +119,35 @@ return function(scripts,loadModule)
 	local function advance(n)
 		for _=1,n do music:update(run,frame,sfx,1/60,{}) end
 	end
+	-- The A at 575 ms must survive a 200 ms hitch in frozen room time.
+	run.mode,frame.clock="play",0
+	advance(33)
+	music:update(run,frame,sfx,.2,{})
+	local function heldKey()
+		for _,v in music.pool do
+			if v.age and v.layer==1 and math.abs(v.sound.PlaybackSpeed-440/390)<1e-5 and v.sound.Playing then return v end
+		end
+	end
+	local key=heldKey()
+	assert(key and math.abs(key.age-.175)<1e-6 and key.sound.Volume>0)
+	assert(math.abs(key.sound.TimePosition-(.006+.175*440/390))<1e-5)
+	music.stems={stubStem(),stubStem(),stubStem(),stubStem()}
+	advance(1)
+	assert(music.playing and not heldKey())
+	music.stems[3].IsLoaded=false
+	advance(1)
+	key=heldKey()
+	assert(not music.playing and key and math.abs(key.age-(music.time-.575))<1e-6)
+	for _,part in music.stems do assert(not part.started) end
+	music.stems[3].IsLoaded=true
+	advance(1)
+	assert(music.playing and not heldKey())
+	for _,part in music.stems do assert(part.TimePosition==music.time) end
+	music.stems[3].TimeLength=94
+	advance(1)
+	assert(not music.playing and heldKey())
+	music.stems={}
+	run.mode,frame.clock="title",1
 	advance(45)
 	assert(music.levels[1]>.31 and music.levels[2]==0 and music.levels[3]==0)
 	assert(music.cursor>0 and not music.playing and music.pool[1].sound.SoundGroup==comfort.bus)
