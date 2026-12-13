@@ -259,8 +259,14 @@ end
 
 -- The second crack belongs to the room clock. Hold it through an
 -- arbitrarily long freeze and only play it as the shell separates.
-function Audio:separate(position)
-	self:note("knock", position, 1.45, .15, .106, -.38)
+function Audio:separate(position, grounded)
+	if grounded then
+		self:note("knock",position,.62,.49,.219,-.32)
+		self:note("grit",position,1.23,.24,.166,-.34,.036)
+		self:note("ring",position+Vector3.new(.8,0,-.3),2.36,.14,.15,-.29,.086)
+	else
+		self:note("knock", position, 1.45, .15, .106, -.38)
+	end
 	self:note("grit", position, 2.29, .38, .17, -.59)
 	self:note("ring", position, 3.22, .23, .14, -.46, .017)
 end

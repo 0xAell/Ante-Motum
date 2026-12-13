@@ -307,6 +307,59 @@ do
 	print("Vault camera, locked gear, touch, keyboard and gamepad trials preserve the original loadout")
 end
 do
+	-- Sight profiles are HUD projections. Move the housing, leave the
+	-- central point stationary, keep wall text out of the aperture and
+	-- show hand recovery even after the room has stopped.
+	local forms={}
+	for id=0,5 do
+		switch(device.Keyboard)
+		if id==0 or id==5 then press(key.Space)
+		else
+			tap("vault")
+			tap("slot:"..id)
+			tap("trial")
+		end
+		tick(19)
+		if id==5 then press(key.V) tick(21) end
+		switch(device.MouseButton2)
+		press(nil)
+		tick(12)
+		local projection=hud("Projection")
+		local title=workspace.AnteMotumScene:FindFirstChild("Gallery lettering",true):FindFirstChildWhichIsA("TextLabel",true)
+		assert(projection.Visible and not title.Visible)
+		local count=#projection:GetChildren()
+		local signature=""
+		for _,p in projection:GetChildren() do
+			if p.Name=="Index" and p.Visible then
+				assert(math.abs(p.Position.X.Offset)>=7)
+				signature..=tostring(p.Rotation).."/"
+			end
+		end
+		assert(#signature>0 and not forms[signature])
+		forms[signature]=true
+		local light=projection.Index
+		local center=light.Position
+		local dot=hud("Sight").Dot
+		local anchor=dot.Position
+		switch(device.MouseButton1) press(nil) tick()
+		input.InputEnded:fire({UserInputType=device.MouseButton1})
+		assert(session.sim.shotsFired==1)
+		assert(math.abs(light.Position.X.Offset)>math.abs(center.X.Offset))
+		tick(32)
+		local now=session.sim.worldTime
+		tick(3)
+		assert(session.sim.worldTime==now and light.Position==center)
+		assert(dot.Position==anchor and #projection:GetChildren()==count)
+		input.InputEnded:fire({UserInputType=device.MouseButton2})
+		tick(10)
+		assert(not projection.Visible and title.Visible)
+		switch(device.Keyboard)
+		press(key.M) tick(2)
+		if session.vault.open then tap("slot:0") tap("vault") end
+	end
+	print("Six projected sights, clear center, post-shot travel and frozen return verified")
+end
+do
 	-- Warm swaps reuse both rigs. A stopped room must retain the exact
 	-- ring, even when an equipment panel interrupts the draw animation.
 	switch(device.Keyboard)
@@ -980,6 +1033,23 @@ assert(hud("Approach").Visible and hud("Binding").Text == "ATTACK TO RETURN")
 assert(hud("Action").Position.Y.Offset > 0)
 local incoming = workspace.AnteMotumScene.IncomingRound
 assert(incoming:FindFirstChild("Point") and incoming:FindFirstChild("Edge"))
+do
+	-- The nearest threat has traveled past the old 7.8 stud fade.
+	-- Both joins stay closed, with the thin end fixed just in front
+	-- of the original release point even after the source moves.
+	local a,b,c=incoming.Trace,incoming.FineTrace,incoming.Thread
+	assert(a.Size.X>b.Size.X and b.Size.X>c.Size.X and c.Transparency<.2)
+	assert(a.Size.Z+b.Size.Z+c.Size.Z>10)
+	local function tip(p,side)
+		return p.CFrame.Position+p.CFrame.LookVector*(side*p.Size.Z*.5)
+	end
+	assert((tip(a,-1)-tip(b,1)).Magnitude<.001)
+	assert((tip(b,-1)-tip(c,1)).Magnitude<.001)
+	assert((tip(c,-1)-V3.new(0,3.35,-2.54)).Magnitude<.001)
+	local line=c.CFrame
+	tick(4)
+	assert(c.CFrame==line)
+end
 local nearTip = camera.CFrame:PointToObjectSpace(incoming.Tip.Position)
 local pixels = -camera.ViewportSize.Y / (2 * math.tan(math.rad(camera.FieldOfView * 0.5)) * nearTip.Z)
 local approach = hud("Approach").Position
@@ -1411,7 +1481,7 @@ do
 	press(nil)
 	tick(12)
 	assert(sim.zoom==1 and sim.worldTime==frozen and camera.FieldOfView<55)
-	assert(not hud("Focus ring").Visible)
+	assert(not hud("Focus ring").Visible and hud("Projection").Visible)
 	local sight = workspace.AnteMotumScene["First person"]:FindFirstChild("Sightline")
 	local p = camera.CFrame:PointToObjectSpace(sight.Position)
 	assert(math.abs(p.Y)<.001 and p.Z<-.5,"optic did not line up")
@@ -1442,14 +1512,14 @@ do
 	local aim = {UserInputType=device.Touch}
 	signalFor(fingers.aim):fire(aim)
 	tick(12)
-	assert(sim.zoom==1)
+	assert(sim.zoom==1 and hud("Projection").Visible)
 	input.TouchEnded:fire(aim)
 	tick(12)
 	assert(sim.zoom==0)
 	switch(device.Gamepad1)
 	press(key.ButtonL1)
 	tick(12)
-	assert(sim.zoom==1)
+	assert(sim.zoom==1 and hud("Projection").Visible)
 	press(key.ButtonSelect)
 	tick()
 	assert(vault.open)

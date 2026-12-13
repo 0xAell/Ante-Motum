@@ -16,9 +16,9 @@ local function wedge()
 	return part
 end
 
-function Fragments.new(level, folder, audio)
+function Fragments.new(level, folder, audio, sparks)
 	return setmetatable({
-		level = level, folder = folder, audio = audio, lastSound = -1,
+		level = level, folder = folder, audio = audio, sparks = sparks, lastSound = -1,
 		active = {}, spare = {}, moving = {}, frames = {}, count = 0, limit = cap,
 		skins = {}, surfaces = 0,
 	}, Fragments)
@@ -232,7 +232,22 @@ local function held(self, f, age, time)
 		return true
 	end
 	local origin, speed = node.pose:launch(node, f.relative)
-	if node.name == "Chest" and not self.split then self.split = origin.Position end
+	if node.name=="Chest" and not node.released then
+		node.released=true
+		local fall=node.pose.fall
+		local point=node.finish.Position
+		if fall and self.sparks then
+			self.sparks:floor(point,fall.dir,f.born+node.delay,time)
+		end
+		-- Several falls can land on a single frame. Use the heavier
+		-- contact for the one audible accent.
+		if not self.split or (fall and not self.grounded) then
+			self.split,self.grounded=point,fall~=nil
+		end
+	end
+	if origin.Position.Y<f.radius then
+		origin+=Vector3.yAxis*(f.radius-origin.Position.Y)
+	end
 	f.origin, f.velocity = origin, f.velocity + speed * .77
 	f.part.Transparency = f.opacity
 	if f.mate then f.mate.Transparency = f.opacity end
@@ -244,7 +259,7 @@ end
 function Fragments:render(time, silent)
 	table.clear(self.moving)
 	table.clear(self.frames)
-	self.loudest, self.split = 0, nil
+	self.loudest, self.split, self.grounded = 0, nil, false
 	for i = #self.active, 1, -1 do
 		local f = self.active[i]
 		local age = math.max(0, time - f.born)
@@ -285,7 +300,7 @@ function Fragments:render(time, silent)
 	if #self.moving > 0 then
 		workspace:BulkMoveTo(self.moving, self.frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
-	if self.split and not silent then self.audio:separate(self.split) end
+	if self.split and not silent then self.audio:separate(self.split,self.grounded) end
 	if not silent and self.loudest > 0 and time - self.lastSound > 0.095 then
 		self.lastSound = time
 		self.audio:land(self.point, self.loudest)

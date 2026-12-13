@@ -41,6 +41,25 @@ return function(workspace, scripts, loadModule)
 	end
 	draw(.5,.5,true)
 	assert(#s.active==0 and #s.pool==64)
+	-- New ground flashes share the same capped pool and reconstruct
+	-- from the original shoulder contact, including on a silent seek.
+	for _,lean in {true,false} do
+		draw(0,1,lean)
+		local p=V.new(0,.43,1)
+		s:floor(p,V.xAxis,1,1.03)
+		draw(0,1.03,lean)
+		assert(#s.active==(if lean then 4 else 10))
+		local first=s.active[1].part.CFrame
+		draw(.5,1.03,lean)
+		assert(#s.moving==0 and s.active[1].part.CFrame==first)
+		draw(.5,1.4,lean)
+		s:floor(p,V.xAxis,1,1.4)
+		assert(#s.active==0)
+		s:floor(p,V.xAxis,1,1.03)
+		draw(0,1.03,lean)
+		assert(s.active[1].part.CFrame==first)
+		s:reset()
+	end
 	s:destroy()
 	assert(#s.pool==0 and not workspace:FindFirstChild("Sparks"))
 

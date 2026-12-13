@@ -17,6 +17,7 @@ local Presentation = {}
 Presentation.__index = Presentation
 
 local ink = Color3.fromRGB(22, 23, 22)
+local vermilion = Color3.fromRGB(253, 20, 9)
 local scarlet = Color3.fromRGB(255, 53, 29)
 local ivory = Color3.fromRGB(255, 237, 197)
 local ice = Color3.fromRGB(112, 224, 255)
@@ -183,8 +184,8 @@ function Presentation.new(level, guiParent, enqueue)
 		self.discharge = Discharge.new(folder)
 		self.foreground = Foreground.new(level,guiParent,folder)
 	end
-	self.debris = Fragments.new(level, fx, self.audio)
 	self.sparks = Sparks.new(level,folder)
+	self.debris = Fragments.new(level, fx, self.audio, self.sparks)
 	self.sunburst = Sunburst.new(folder)
 	if level.cantor then self.cantor = Cantor.new(folder) end
 	self.audio.skyline = level.scene == "skyline"
@@ -261,7 +262,9 @@ local function shatter(self, event)
 	local rng = Random.new(3151 + event.id * 97)
 	local power = if event.line then 1.38 elseif event.returned then 1.32 elseif event.melee then 1.13 else 1
 	local response = BreakPose.new(self.level, rig.joints, event, power)
-	self.world.shadow(event.id, response.start.FootL, response.start.FootR, event.time + .265/power)
+	local fade = if response.fall then response.fall.contact+.135 else .265/power
+	self.world.shadow(event.id, response.start.FootL, response.start.FootR, event.time+fade,
+		if response.fall then response else nil, event.time)
 	local face = 0
 	rig:fracture(function(cf, size, color, mate, otherSize, name)
 		local point = if mate then cf.Position:Lerp(mate.Position, 0.5) else cf * Vector3.new(0,-size.Y/6,size.Z/6)
@@ -501,10 +504,28 @@ local function poseShot(self, shot, round, actual)
 	local cf = look(point(0), dir)
 	for i, offset in shot.offsets do shot.frames[i] = cf * offset end
 	workspace:BulkMoveTo(shot.parts, shot.frames, Enum.BulkMoveMode.FireCFrameChanged)
-	local reach = if round.gun == "noon" then 12 elseif round.gun == "triptych" then 14 elseif round.overprint then 20 elseif round.hostile then 7.8 else 5.75
+	if round.hostile then
+		-- Draw the entire flight. For the first few studs the line
+		-- follows the animated hand, then settles onto the recorded
+		-- ray so it can be reconstructed even after the figure falls.
+		local near=point(.21)
+		local blend=math.clamp((distance-1.65)/3.35,0,1)
+		local origin=point(distance):Lerp(shot.start+dir*1.46,blend*blend*(3-2*blend))
+		local length=math.max(.01,(origin-near).Magnitude)
+		local shoulder=near:Lerp(origin,math.min(1,1.55/length))
+		local waist=near:Lerp(origin,math.min(1,5.6/length))
+		local tint=if round.evaded then amber else vermilion
+		shot.trail.Color,shot.tail.Color,shot.thread.Color=tint,tint,tint
+		local fade=if round.evaded then .26 else 0
+		streak(shot.trail,near,shoulder,.108,.015+fade)
+		streak(shot.tail,shoulder,waist,.071,.07+fade)
+		streak(shot.thread,waist,origin,.047,.13+fade)
+		return
+	end
+	local reach = if round.gun == "noon" then 12 elseif round.gun == "triptych" then 14 elseif round.overprint then 20 else 5.75
 	local a, b, c = point(0.21), point(reach * 0.33), point(reach * 0.68)
-	local color = if round.zenith then azur elseif round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded or round.chorus then amber elseif round.hostile then scarlet elseif round.gun == "bank" then amber
-		elseif not round.hostile and round.frame then Shell.style(round.frame).glow
+	local color = if round.zenith then azur elseif round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded or round.chorus then amber elseif round.gun == "bank" then amber
+		elseif round.frame then Shell.style(round.frame).glow
 		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
 	if round.overprint or round.gun == "triptych" or round.gun == "noon" then
@@ -517,7 +538,7 @@ local function poseShot(self, shot, round, actual)
 		return
 	end
 	shot.tip.Color = ivory
-	streak(shot.trail, a, b, 0.095, if round.hostile then 0.15 else 0.33)
+	streak(shot.trail, a, b, 0.095, 0.33)
 	streak(shot.tail, b, c, 0.048, 0.49)
 	streak(shot.thread, c, point(reach), 0.024, 0.66)
 end
@@ -1085,7 +1106,6 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		process(self, event, renderTime)
 	end
 	self.audio:turn(sim)
-	self.sparks:render(renderTime)
 	self.sunburst:update(sim.suns,renderTime,self.lean)
 	if self.discharge then
 		self.kick,self.twist=self.discharge.offset,self.discharge.roll
@@ -1098,6 +1118,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		syncScene(self, sim)
 		if self.cantor and not title then self.cantor:update(sim,self.actors,renderTime,self.lean) end
 	end
+	self.sparks:render(renderTime)
 	self.time = renderTime
 
 	local eye = Vector3.new(sim.renderX, sim.renderEye, sim.renderZ)
@@ -1126,9 +1147,11 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.lift += (air - self.lift) * (1 - math.exp(-elapsed * 17))
 	local t = self.landing / 0.051
 	local dip = self.weight * t * math.exp(1 - t)
-	if self.wasTitle ~= title then
-		self.world:signs(not title)
-		self.wasTitle = title
+	-- Keep gate lettering out of the sight as the glass comes up.
+	local fade=math.min(1,focus*2)
+	if self.wasTitle~=title or self.signFade~=fade then
+		self.world:signs(not title,fade)
+		self.wasTitle,self.signFade=title,fade
 	end
 	local view, gripView
 	if title then

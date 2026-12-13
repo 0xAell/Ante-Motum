@@ -106,7 +106,24 @@ local marked = { chime = true, dodge = true, kill = true, clash = true, ["return
 
 -- Group actual contacts by flight ID, independently of how close the
 -- timeline diamonds are. Two rays in a fan are different flights.
-local function highlight(self, paths, event, time)
+-- A stationary turn or a swap adds screen time without advancing
+-- the fall. Wait for the recorded room clock to cover the landing.
+-- Cap the wait on a long pause or a tape that ends in midair.
+local function endOfHit(self,slot,time,event)
+	if event.line or (event.y and event.y<1.85) then return math.min(time+.50,self.duration) end
+	local target=self.frames[slot].worldTime+.8
+	local zero=self.frames[self.head].t
+	local limit=math.min(time+1.36,self.duration)
+	while slot~=self.tail do
+		slot=nextSlot(slot)
+		local sample=self.frames[slot]
+		if sample.t-zero>=limit then break end
+		if sample.worldTime>=target then return sample.t-zero end
+	end
+	return limit
+end
+
+local function highlight(self, paths, event, time, slot)
 	if event.kind ~= "kill" or not event.pose or not event.shotId then return end
 	local take = paths[event.shotId]
 	if not take then
@@ -119,7 +136,7 @@ local function highlight(self, paths, event, time)
 	if event.gun == "sunburst" then take.sunburst=true end
 	table.insert(take.hits, event)
 	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire, counter = event.counter})
-	take.finish = math.min(time + 0.50, self.duration)
+	take.finish = endOfHit(self,slot,time,event)
 	take.rank = #take.hits * 10 + (if event.counter then 6 elseif event.banked then 4 elseif event.returned then 3
 		elseif event.line then 2 elseif event.crossfire then 1 else 0)
 	if not self.feature or take.rank >= self.feature.rank then self.feature = take end
@@ -144,7 +161,7 @@ function Replay:begin(window)
 		if time >= self.startTime then
 			for _, event in frame.events do
 				if not marked[event.kind] then continue end
-				if not window then highlight(self, paths, event, time) end
+				if not window then highlight(self, paths, event, time, slot) end
 				local prior = self.marks[#self.marks]
 				if not prior or time - prior.time > 0.115 then
 					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line, counter = event.counter})

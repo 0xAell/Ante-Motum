@@ -6,12 +6,46 @@ local function check(a, b, label)
 	assert((a-b).Magnitude < .00025, label)
 end
 
+-- Vary starting stride, height of the bench and incident angle.
+-- Verify the most constrained folds at a full 120 Hz, including an
+-- arm almost perpendicular to the wall and a knee crossing its ankle.
+local function besideCover(actor,kind,collapse)
+	local room={bounds=level.bounds}
+	for _,i in {39,47,70,80,84} do
+		room.walls={{x=0,z=-1.57,d=1.21,w=7,h=.88+(i%6)*.55},{x=2,z=0,d=8,w=2,h=4.5}}
+		actor:pose(0,0,i*.314,i*.231,.8,0,kind,.14,.21,1)
+		local event={id=i,x=-.09,y=if i%2==1 then 3.61 else 2.87,z=.28,pose={x=0,z=0},
+			dx=math.sin(i*.765),dy=0,dz=-math.cos(i*.765)}
+		local motion=collapse.new(room,actor.joints,event,1)
+		local fall=assert(motion.fall)
+		local prev={}
+		for j=0,93 do
+			local t=j/120
+			local frames=motion:sample(t)
+			for name,node in motion.nodes do
+				if t>node.delay then continue end
+				local p=frames[name].Position
+				if prev[name] then assert((prev[name]-p).Magnitude<.21,name.." jumped") end
+				prev[name]=p
+				if t>.066 then
+					for _,w in room.walls do
+						assert(p.Y>w.h or math.abs(p.X-w.x)>.5*w.w or math.abs(p.Z-w.z)>.5*w.d,name.." crossed cover")
+					end
+				end
+			end
+		end
+		local landed=motion:sample(fall.contact)
+		assert(landed.Chest.Position.Y<.60 and math.abs(landed.Chest.UpVector.Y)<.01)
+		assert(motion.nodes.Chest.delay==fall.contact and motion.nodes.FootL.delay>fall.contact)
+	end
+end
+
 local function poseCheck(actor, motion)
 	-- Reuse the source immediately. Its new pose must not leak into any
 	-- part of the falling figure.
 	actor:pose(3,4,1,0,0,0,"pistol",0,0,0)
 	local saved = motion:sample(.137).Chest
-	for _, t in {0,.017,.102,.206,.285,.398} do
+	for _, t in {0,.017,.102,.206,.285,.398,.446,.52,.609,.74} do
 		local pose = motion:sample(t)
 		local planted = false
 		for _, side in {"L","R"} do
@@ -23,7 +57,9 @@ local function poseCheck(actor, motion)
 			check(lower*V.new(0,-.325,0), palm.Position, "wrist")
 			local start = motion.start["Foot"..side]
 			if start.Position.Y < .1321 then
-				assert(foot == start)
+				if not motion.fall or t<=.398 then assert(foot == start) end
+				assert(math.abs(foot.Position.Y-.132)<.0002)
+				if motion.fall then assert((thigh*V.new(0,-.465,0)).Y>.194) end
 				planted = true
 			end
 		end
@@ -50,10 +86,17 @@ return function(workspace, scripts, loadModule, geometry)
 			assert(not head.source and head.delay < turn.nodes.Chest.delay)
 			assert(turn:hold("Head",head.origin.Position-V.zAxis) and not turn:hold("Head",head.origin.Position+V.zAxis))
 		end
+		if kind=="fists" or kind=="pistol" then besideCover(actor,kind,collapse) end
+		actor:pose(0,0,0,0,0,0,kind,0,0,0)
+		local line=table.clone(event)
+		line.line=1
+		assert(not collapse.new(level,actor.joints,line,1).fall)
+		local tight={bounds={minX=-1,maxX=1,minZ=-1,maxZ=1},walls={}}
+		assert(not collapse.new(tight,actor.joints,event,1).fall)
 		local low = table.clone(event)
 		low.x, low.y, low.z = -.33,.16,.24
-		actor:pose(0,0,0,0,0,0,kind,0,0,0)
 		local strike = collapse.new(level, actor.joints, low, 1)
+		assert(not strike.fall)
 		assert(strike.nodes.FootL.split and strike.nodes.FootL.delay < strike.nodes.ShinL.delay)
 		assert(strike.nodes.ThighR.delay < strike.nodes.Chest.delay)
 		actor:destroy()
@@ -61,10 +104,22 @@ return function(workspace, scripts, loadModule, geometry)
 
 	local host = roblox.Instance.new("Folder")
 	host.Parent = workspace
-	local cracks = 0
-	local fx = fragments.new(level,host,{land=function() end, separate=function() cracks+=1 end})
+	local cracks,flashes=0,0
+	local fx=fragments.new(level,host,{
+		land=function() end,
+		separate=function(_,pos,grounded)
+			assert(grounded and pos.Y<.6)
+			cracks+=1
+		end,
+	},{
+		floor=function(_,pos,dir,birth,now)
+			assert(pos.Y<.6 and dir.Y==0 and birth<=now)
+			flashes+=1
+		end,
+	})
 	local function run(actor, skip, light, interrupt)
 		local frames = {}
+		local initial=flashes
 		fx.limit = if light then 184 else 320
 		actor:pose(0,0,.25,.4,.88,0,"prism",0,0,1,true)
 		local motion = collapse.new(level, actor.joints, event, 1)
@@ -77,7 +132,7 @@ return function(workspace, scripts, loadModule, geometry)
 		motion:seams(fx,roblox.Color3.new(1,.9,.8))
 		local function step(t) fx:render(t,skip) end
 		local prev=0
-		for _, t in {.089,.179,.241,.391,.583,1.1} do
+		for _, t in {.089,.179,.241,.391,.583,.84,1.1} do
 			if not skip then
 				while prev+1/144 < t do
 					prev += 1/144
@@ -95,7 +150,10 @@ return function(workspace, scripts, loadModule, geometry)
 				assert(visible > 8 and moving > 40)
 				assert((fx.surfaces>0) == (not light and sentinel.ready))
 				if interrupt then break end
-			elseif t > .5 then
+			elseif t==.583 then
+				assert(fx.surfaces>0 or light or not sentinel.ready)
+				assert(moving>0 and flashes==initial+1)
+			elseif t>.8 then
 				assert(fx.surfaces==0 and moving==0)
 			end
 			local count = cracks
@@ -103,6 +161,7 @@ return function(workspace, scripts, loadModule, geometry)
 			assert(cracks==count)
 			prev=t
 		end
+		assert(flashes==initial+(if interrupt then 0 else 1))
 		fx:reset()
 		assert(fx.surfaces==0 and #host:GetChildren()==0 and #fx.spare==fx.count)
 		for _, shard in fx.spare do assert(shard.Material==roblox.Enum.Material.SmoothPlastic) end

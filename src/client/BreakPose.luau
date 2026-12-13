@@ -3,6 +3,7 @@
 -- the crack reaches it, then passes its momentum to the loose pieces.
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum")
 local Flight = require(shared:WaitForChild("Flight"))
+local Fall = require(script.Parent:WaitForChild("Fall"))
 local BreakPose = {}
 BreakPose.__index = BreakPose
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
@@ -38,20 +39,29 @@ local function leg(frames, suffix)
 	local axis = (ankle-hip).Unit
 	local bend = knee-hip
 	return {
-		hip=hip, ankle=ankle, upper=top, lower=bottom, sole=sole,
+		hip=hip, ankle=ankle, axis=axis, upper=top, lower=bottom, sole=sole,
 		a=(hip-knee).Magnitude, b=(knee-ankle).Magnitude,
 		forward=(bend-axis*bend:Dot(axis)).Unit,
 	}
 end
 
-local function solveLeg(out, suffix, chain, shift, landing)
+local function solveLeg(out, suffix, chain, shift, landing, fall, t)
 	local hip = chain.hip + shift
 	local ankle = chain.ankle - up * landing
+	local sign = if suffix=="L" then -1 else 1
+	if fall and t>.398 then
+		ankle+=chain.slide*ease((t-.398)/.298)
+	end
 	local span = ankle - hip
 	local axis = span.Unit
 	local distance = (chain.a^2-chain.b^2+span:Dot(span))/(2*span.Magnitude)
 	local pole = chain.forward - axis * chain.forward:Dot(axis)
-	local knee = hip + axis*distance + pole.Unit*math.sqrt(math.max(0,chain.a^2-distance^2))
+	local radius = math.sqrt(math.max(0,chain.a^2-distance^2))
+	local center = hip + axis*distance
+	if fall then
+		pole=fall:knee(chain,center,axis,radius,sign,ease((t-.066)/.448))
+	end
+	local knee = center + pole.Unit*radius
 	out["Thigh"..suffix] = section(hip, knee, chain.upper)
 	out["Shin"..suffix] = section(knee, ankle, chain.lower)
 	local foot = chain.sole
@@ -59,6 +69,7 @@ local function solveLeg(out, suffix, chain, shift, landing)
 		local tilt = align(foot.UpVector, up)
 		foot = C(ankle) * CFrame.identity:Lerp(tilt, landing/(chain.ankle.Y-.132)) * foot.Rotation
 	end
+	if fall and t>.398 then foot=C(ankle)*foot.Rotation end
 	out["Foot"..suffix] = foot
 end
 
@@ -87,6 +98,11 @@ function BreakPose.new(level, joints, event, strength)
 	-- Keep one shoulder moving longer than the other. An overhead hit
 	-- runs toward the feet, a low hit folds the legs first.
 	local high, low = event.y >= 3.36, event.y < 1.85
+	-- Overprint cuts through several figures at once. Preserve the fast
+	-- disintegration there, and on a low break with no supporting leg.
+	if not low and not event.line then
+		self.fall=Fall.new(level,frames,heading,side,high,strength)
+	end
 	local function delay(name, seconds)
 		local node = nodes[name]
 		node.pose, node.delay = self, seconds/strength
@@ -103,6 +119,27 @@ function BreakPose.new(level, joints, event, strength)
 		delay("Thigh"..suffix, if low then .142+extra else .32+extra)
 		delay("Shin"..suffix, if low then .204+extra else .36+extra)
 		delay("Foot"..suffix, if low then .229+extra else .377+extra)
+	end
+	if self.fall then
+		local contact=self.fall.contact
+		self.fall:plant(self.limbs.L,-1)
+		self.fall:plant(self.limbs.R,1)
+		self.fall:brace(self)
+		if not high then
+			nodes.Head.delay=contact+.036
+			nodes.Neck.delay=contact+.029
+		end
+		nodes.Chest.delay=contact
+		nodes.Pelvis.delay=contact+.117
+		for i,suffix in leftRight do
+			local rest=if i*2-3==side then contact else contact+.055
+			nodes["Hand"..suffix].delay=rest+.021
+			nodes["Forearm"..suffix].delay=rest+.045
+			nodes["UpperArm"..suffix].delay=rest+.07
+			nodes["Thigh"..suffix].delay=rest+.123
+			nodes["Shin"..suffix].delay=rest+.158
+			nodes["Foot"..suffix].delay=rest+.185
+		end
 	end
 	-- The partial shell is made of its own cut planes. The leading half
 	-- comes away now, leaving the far half attached to the moving spine.
@@ -152,7 +189,9 @@ function BreakPose:sample(t)
 	local drop = ease(t/.4)
 	local lateral = self.direction * ((.35*impulse + .12*drop)*self.power)
 	local height = -.49*drop
-	-- An airborne foot finishes its step. A planted one never slides.
+	local fall,tilt=self.fall,0
+	if fall then height,lateral,tilt=fall:motion(t,impulse) end
+	-- An airborne foot finishes its step. Hold the sole through the drop.
 	-- Lower the hips if either chain would exceed its reach.
 	for _, suffix in leftRight do
 		local chain = self.limbs[suffix]
@@ -166,7 +205,17 @@ function BreakPose:sample(t)
 	local swing = impulse * self.power
 	local bend = CFrame.fromAxisAngle(self.axis, .62*swing)
 	local turn = A(0, self.turn*impulse, 0)
-	local torso = C(shift) * rotate(self.origin, bend*turn*CFrame.fromAxisAngle(self.direction, self.side*.24*impulse))
+	local spin=bend*turn*CFrame.fromAxisAngle(self.direction, self.side*.24*impulse)
+	if fall then
+		spin=spin:Lerp(fall.turn,tilt)
+		-- Keep the spine inside the clear corridor even when the turn
+		-- also rolls a shoulder. Take up the original lean gradually.
+		local pitch=.30*impulse*(1-tilt)+math.pi*.5*tilt
+		local target=up*math.cos(pitch)+fall.dir*math.sin(pitch)
+		local axis=spin*start.Chest.UpVector
+		spin=align(axis,axis:Lerp(target,ease(t/.181)).Unit)*spin
+	end
+	local torso = C(shift) * rotate(self.origin,spin)
 	out.Pelvis = C(shift) * start.Pelvis
 	out.Chest, out.Neck = torso * start.Chest, torso * start.Neck
 	local trail = math.sin(math.min(t/.235,1)*math.pi)
@@ -176,19 +225,29 @@ function BreakPose:sample(t)
 		local side = i*2-3
 		local upper, lower, wrist = start["UpperArm"..suffix], start["Forearm"..suffix], start["Hand"..suffix]
 		local shoulder, elbow = upper*V(0,.32,0), lower*V(0,.325,0)
-		local lead = side == self.side
-		local open = ease(t/(if lead then .166 else .32))
-		local follow = ease((t-.031)/.25)
-		local sweep = if lead then A(.60*open,-side*open*.52,side*open*1.88)
-			else A(-.82*open,-side*open*.35,side*open*.38)
-		local uncurl = if lead then A(-.73*follow,-side*.52*follow,side*.56*follow)
-			else A(-1.1*follow,-side*.21*follow,side*.21*follow)
-		local arm = torso * rotate(shoulder, basis*sweep*basis:Inverse())
-		local forearm = arm * rotate(elbow, basis*uncurl*basis:Inverse())
-		out["UpperArm"..suffix] = arm * upper
-		out["Forearm"..suffix] = forearm * lower
-		out["Hand"..suffix] = forearm * wrist * A(-.79*follow,0,side*.59*follow)
-		solveLeg(out, suffix, self.limbs[suffix], shift, self.landing[suffix])
+		local a,b,h="UpperArm"..suffix,"Forearm"..suffix,"Hand"..suffix
+		if not fall or not fall.arms then
+			local lead = side == self.side
+			local open = ease(t/(if lead then .166 else .32))
+			local follow = ease((t-.031)/.25)
+			local sweep = if lead then A(.60*open,-side*open*.52,side*open*1.88)
+				else A(-.82*open,-side*open*.35,side*open*.38)
+			local uncurl = if lead then A(-.73*follow,-side*.52*follow,side*.56*follow)
+				else A(-1.1*follow,-side*.21*follow,side*.21*follow)
+			local arm = torso * rotate(shoulder, basis*sweep*basis:Inverse())
+			local forearm = arm * rotate(elbow, basis*uncurl*basis:Inverse())
+			out[a] = arm * upper
+			out[b] = forearm * lower
+			out[h] = forearm * wrist * A(-.79*follow,0,side*.59*follow)
+		end
+		if fall then
+			local base=torso*shoulder
+			local mid,tip,palm=fall:arm(t,side,base,out[a],out[b],out[h])
+			out[a]=section(base,mid,upper)
+			out[b]=section(mid,tip,lower)
+			out[h]=C(tip)*out[b].Rotation*palm
+		end
+		solveLeg(out, suffix, self.limbs[suffix], shift, self.landing[suffix],fall,t)
 	end
 	return out
 end

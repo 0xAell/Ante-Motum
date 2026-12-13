@@ -1,5 +1,6 @@
 local Collection = require(script.Parent:WaitForChild("Collection"))
 local Zenith = require(script.Parent:WaitForChild("Zenith"))
+local Optic = require(script.Parent:WaitForChild("Optic"))
 local Hud = {}
 Hud.__index = Hud
 
@@ -220,6 +221,7 @@ end
 local function sights(self, gui)
 	self.sight = box(gui, "Sight", ink, UDim2.fromScale(0.5, 0.5), at(0, 0), 1)
 	if self.level.volley then
+		self.optic=Optic.new(self.sight,mark)
 		self.orbit=box(self.sight,"Focus ring",ink,at(0,0),at(0,0),1)
 		self.arcs={}
 		for i=1,24 do
@@ -740,9 +742,8 @@ local function tutorial(run, device, count)
 	return run.level.prompt .. "\n" .. keys
 end
 
-local function focusRing(self,sim,size)
+local function focusRing(self,sim,size,ready)
 	local zoom=sim.zoom or 0
-	local ready=zoom>.74 and not sim.marks
 	self.orbit.Visible = not ready and not sim.marks
 	local bright = if sim.overprint and sim.weapon=="pulse" then mint elseif sim.weapon=="bank" then amber else stock
 	if ready then
@@ -957,11 +958,16 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 	local sx, sy, radius, opening = approach(self, sim, camera, counter, shots)
 	self.point.BackgroundColor3 = if sim.marks then amber elseif counter then cyan elseif strike then vermilion else ink
-	if self.orbit then focusRing(self,sim,size) end
+	if self.orbit then
+		local raised=(sim.zoom or 0)>.74 and not sim.marks
+		focusRing(self,sim,size,raised)
+		self.optic:show(sim,size,raised,counter~=nil,hit)
+	end
 	for i, tick in self.ticks do
 		local a = (i - 1) * math.pi / 2
 		local distance = 8 + math.min(14, sim.recovery * 40)
-		tick.Visible = (not self.orbit and sim.recovery > 0.005) or counter ~= nil or count > 0
+		tick.Visible = (not self.orbit and sim.recovery > 0.005) or counter ~= nil
+			or (count > 0 and not (self.optic and self.optic.group.Visible))
 		tick.BackgroundColor3 = if counter then cyan elseif count > 1 then Color3.fromRGB(0, 91, 86) else ink
 		tick.Position = at(math.cos(a) * distance, math.sin(a) * distance)
 	end

@@ -140,7 +140,9 @@ Press **Z** on the title screen to switch the six individual rooms to **Classic*
 
 **Jump** to clear low tables or let a shot pass under your feet. Jumping from a standstill runs the clock up to the peak, then leaves you hanging there. Look around, take a shot, move to steer across the room or hold **Flow** to land in place. You can jump again from a tabletop.
 
-Stop just after a hit to see the break spread from the point of contact. Turn to inspect the pieces while they're suspended. Move again to hear them land on the benches and floor.
+**Try it in Lightwell.** Let the first shot leave the figure opposite you. Step right, jump and let go at the top. Look down to trace the red line all the way back across the room. A near miss turns the line gold. Turn, focus and fire before landing.
+
+Stop after a hit to catch a Sentinel halfway down. The shoulder follows the hips to the floor, where a second crack sends a low fan of sparks across the tiles. In a tight corner, a low hit or an Overprint, the figure breaks apart sooner.
 
 A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat while your hands keep their original aim. A successful run plays back with idle pauses shortened and quick turns smoothed out. Best times use the room clock and last for the session.
 
@@ -206,7 +208,9 @@ The walking and running curves in `src/client/Gait.luau` use samples from Meshy'
 
 The supplied model was reduced from 774,548 to 3,452 triangles across 16 articulated sections. The client shares one set of meshes between figures. A palette of eight colors replaces the texture maps. The head and chest also have 24-face shells for shattering.
 
-The break starts where the shot lands. A few planes fly off first. The upper body turns and the free leg finishes its step while the planted foot holds. The remaining sections separate in sequence, carrying their motion into the loose pieces. The pose and the second crack both wait while time is stopped. Seeking to the same moment restores the pose silently.
+The first planes separate at contact. `Fall.luau` looks for a clear path beside walls and benches and keeps one foot planted while the other finishes its step. The hips drop under the same gravity as the fragments. The arms fold in narrow spaces. A second shadow follows the shoulders down. Each section passes its velocity to its fragments at release.
+
+The pose, sparks and second crack follow the room clock. A replay seek samples the same pose silently. Best Shot follows a fall for 0.8 room seconds after the last hit, up to 1.36 seconds of recorded time or the end of the tape. Faster breaks keep their shorter ending for Overprints and low hits.
 
 The detailed version uses Roblox's [EditableMesh API](https://create.roblox.com/docs/reference/engine/classes/EditableMesh). For a published experience, review the Roblox terms and enable **Mesh / Image APIs** in the experience settings to use the full mesh. During loading, when access is unavailable or when a device runs out of mesh memory, the client uses the same animations with the simpler head and chest shells and primitive limbs. No model or animation asset IDs are required.
 
@@ -219,6 +223,8 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 ### First-person models
 
 `src/client/EmitterShell.luau` builds the five primary shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the moving plate, dial, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 8,860 to 10,776 triangles apiece. No external model or texture IDs are needed. The Vault poses a single copy of the selected frame without the gloves in a ViewportFrame. Only the camera moves during a turn. Closing the Vault releases that copy.
+
+Each primary and Noon has a distinct sight. Hold focus to bring up the illuminated marks. They spread when you shoot and close on the center point as the frame recovers, even when the room is frozen. Gate lettering fades out of the glass. Counter prompts take priority. `Optic.luau` reuses eight pairs of marks across all six models.
 
 When a primary runs dry, `SupportHand.luau` closes the fingers around its dial. Each frame has its own reach, turn and sound. A double click follows Spindle, a single chime marks Meridian, Vesper plays two notes together and Eclipse vents air. The final sound follows the dial's progress, so an instant refill interrupts it.
 
@@ -263,6 +269,8 @@ For a headless build run `python3 tools/check.py` from the repository root. It c
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all six rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
 The normal suite checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, Zenith timing at 5–240 Hz, every tick of the winding animation, dial grip and interrupted recharge audio on five frames, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
+
+The client checks the six sight patterns and the return to center, both joins in a long red trail and motion near a wall and bench at 120 Hz. It compares the same break in continuous play and silent seeks, including reduced effects and fallback geometry.
 
 For the paired loadout test, run `luau tests/shift.luau -a paired`. It starts each room with Noon, switches back to it at full charge and checks the reserve, gates, rewards and chapter transitions over 100 clears.
 

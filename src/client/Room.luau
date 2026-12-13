@@ -626,8 +626,9 @@ local function gate(room, b, exit, title, offer)
 	end
 	return {
 		destroy = syncLoot,
-		signs = function(visible)
-			nameLabel.Visible, exitLabel.Visible = visible, visible
+		signs = function(visible, fade)
+			nameLabel.Visible, exitLabel.Visible = visible and fade<1, visible and fade<1
+			nameLabel.TextTransparency, exitLabel.TextTransparency = fade, fade
 			titlePanel.Transparency = if visible then 0 else 1
 			exitPanel.Transparency = titlePanel.Transparency
 			if relief then relief.Transparency = titlePanel.Transparency end
@@ -694,7 +695,8 @@ local function interior(room, b, width, depth, cx, cz, roof, scene)
 end
 
 -- Anchor figures in diffuse daylight. A lifted foot loses the darkest
--- center first. Keep the last footprint until the legs start to part.
+-- center first. Follow the soles through a slide, then spread a
+-- softer shadow under the back as the shoulders approach the floor.
 local function shadows(room)
 	local active, spare = {}, {}
 	local rotation = A(0,0,math.pi/2)
@@ -729,7 +731,32 @@ local function shadows(room)
 		end
 		fade(layers, 1)
 	end
-	local function pose(id, left, right, start)
+	local function contact(shade, age)
+		local motion=shade.motion
+		local landing=motion.fall.contact
+		local sample=motion:sample(math.min(landing+.146,age))
+		local x=(sample.FootL.Position.X+sample.FootR.Position.X)*.5
+		place(shade.left,sample.FootL,x)
+		place(shade.right,sample.FootR,x)
+		local torso=sample.Chest.Position
+		if torso.Y>1.55 then return end
+		if not shade.body then
+			shade.body={}
+			for i=1,3 do
+				local p=part(shade.model,"Body shadow",V(.002,.62+.46*i,1.41+.52*i),C(),rgb(42,60,75))
+				p.CastShadow,p.Shape=false,Enum.PartType.Cylinder
+				shade.body[i]=p
+			end
+		end
+		local center=torso:Lerp(sample.Pelvis.Position,.31)
+		local opacity=math.clamp((1.55-torso.Y)/1.19,0,1)^2*math.clamp(1-(age-landing)/.34,0,1)
+		local across=motion.fall.across
+		for i,p in shade.body do
+			p.CFrame=CFrame.fromMatrix(V(center.X,.013-i*.002,center.Z),Vector3.yAxis,across)
+			p.Transparency=1-opacity*.175/i
+		end
+	end
+	local function pose(id, left, right, start, motion, birth)
 		local shade = active[id]
 		if not shade then
 			shade = table.remove(spare) or create()
@@ -740,18 +767,24 @@ local function shadows(room)
 		place(shade.left, left, x)
 		place(shade.right, right, x)
 		shade.start = start
+		shade.motion,shade.birth=motion,birth
 	end
 	local function sync(time)
 		for id, shade in active do
 			if not time or (shade.start and time >= shade.start+.21) then
+				if shade.body then for _,p in shade.body do p.Transparency=1 end end
+				shade.motion,shade.birth=nil,nil
 				active[id] = nil
 				shade.model.Parent = nil
 				shade.left.point, shade.right.point = nil, nil
 				table.insert(spare, shade)
-			elseif shade.start and time >= shade.start then
-				local rate = 1 - (time-shade.start)/.21
-				fade(shade.left, rate)
-				fade(shade.right, rate)
+			elseif shade.start then
+				if shade.motion then contact(shade,math.max(0,time-shade.birth)) end
+				if time>=shade.start then
+					local rate = 1 - (time-shade.start)/.21
+					fade(shade.left, rate)
+					fade(shade.right, rate)
+				end
 			end
 		end
 	end
@@ -828,8 +861,8 @@ function Room.build(level, parent)
 	local poseShadow, syncShadows, clearShadows = shadows(room)
 	local env = { model = room, shadow = poseShadow, resetShadows = syncShadows }
 	local panes, marks = {}, {}
-	function env:signs(visible)
-		for _, door in gates do door.signs(visible) end
+	function env:signs(visible,fade)
+		for _, door in gates do door.signs(visible,fade or 0) end
 	end
 	function env:sync(sim)
 		syncShadows(sim.renderTime or sim.worldTime)

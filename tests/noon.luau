@@ -21,6 +21,29 @@ local function arena()
 	return Combat.new(map)
 end
 
+-- A recorded turn can fill the old half-second ending while the
+-- target is still upright. Also exercise wraparound at the tape head.
+do
+	local sim=arena()
+	local tape=Replay.new()
+	for i=1,2697 do
+		sim.worldTime=i/30
+		tape:record(sim,0,0,1/30,{})
+	end
+	local birth=sim.worldTime
+	tape:record(sim,0,0,0,{{kind="kill",shotId=7,pose={},y=3.6}})
+	for i=1,16 do tape:record(sim,.13*i,0,1/30,{}) end
+	for i=1,72 do
+		sim.worldTime=birth+i/60
+		tape:record(sim,.13*16,0,1/60,{})
+	end
+	tape:begin()
+	local take=assert(tape.feature)
+	assert(tape.head>1 and take.finish-take.marks[1].time>1.03 and take.finish<tape.duration)
+	local last=tape:sample(take.finish)
+	assert(last.worldTime>=birth+.799 and last.worldTime<=birth+.82)
+end
+
 for _,hz in {5,20,30,60,120,144,240} do
 	local sim=arena()
 	assert(sim:act("bank") and sim:act("noon"))

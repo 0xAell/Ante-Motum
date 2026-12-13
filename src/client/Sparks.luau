@@ -123,6 +123,23 @@ function Sparks:contact(event, time)
 	end
 end
 
+-- A low fan runs across the ground from the shoulder. Keep the
+-- original contact time on a seek, even when the next sample is late.
+function Sparks:floor(center,dir,birth,time)
+	if time-birth>.235 then return end
+	local origin=V(center.X,.073,center.Z)
+	local across=Vector3.yAxis:Cross(dir)
+	local n=if self.budget==reduced then 4 else 10
+	local rng=Random.new(1319+math.floor(birth*120))
+	for i=1,n do
+		local side=if i%2==0 then -1 else 1
+		local speed=across*(side*rng:NextNumber(4.4,11))+dir*rng:NextNumber(-5,9)
+		local lift=Vector3.yAxis*rng:NextNumber(1.2,3.7)
+		local tint=if i%5==0 then cream elseif i%3==0 then copper else red
+		add(self,origin,speed+lift,birth,rng:NextNumber(.132,.235),.034,.034,tint,false)
+	end
+end
+
 local function point(slot, t)
 	return slot.origin + (slot.velocity + fall*t)*t
 end
