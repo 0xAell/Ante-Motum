@@ -48,12 +48,21 @@ function Comfort:hasVoices()
 	return self.music and self.music.speech:ready(self.music.preview~=nil)
 end
 
+-- A configured bank can finish loading after Gear closes. Let players
+-- mute it before their first visit, even on a slow connection.
+function Comfort:voiceState()
+	if self:hasVoices() then return if self.voices then "ON" else "OFF" end
+	local bank=self.music and self.music.speech.sound
+	if bank and not bank.IsLoaded then return if self.voices then "LOADING" else "OFF" end
+	return nil
+end
+
 function Comfort:change(action)
 	if action == "soundMode" then
 		self:mix(self.index % #modes + 1)
 	elseif action == "motionMode" then
 		self.steady = not self.steady
-	elseif action == "voiceMode" and self:hasVoices() then
+	elseif action == "voiceMode" and self:voiceState() then
 		self.voices = not self.voices
 	end
 end

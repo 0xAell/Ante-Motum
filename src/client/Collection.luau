@@ -677,12 +677,11 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 		self.sound.Text=(if touch then "" elseif pad then "LT   " else "K   ").."SOUND   /   "..sound
 		self.motion.TextColor3=if steady then mint else sky
 		self.sound.TextColor3=if sound=="OFF" then faint elseif sound=="SOFT" then mint else sky
-		local ready=run.comfort and run.comfort:hasVoices()
-		local voices=ready and run.comfort.voices
-		self.voices.AutoButtonColor=ready==true
-		self.voices.Text=if ready then (if touch then "" elseif pad then "R3   " else "L   ")..
-			"VOICES   /   "..(if voices then "ON" else "OFF") else "CAPTIONS ONLY"
-		self.voices.TextColor3=if voices and sound~="OFF" then sky else faint
+		local state=run.comfort and run.comfort:voiceState()
+		self.voices.AutoButtonColor=state~=nil
+		self.voices.Text=if state then (if touch then "" elseif pad then "R3   " else "L   ")..
+			(if state=="LOADING" then "VOICES LOADING" else "VOICES   /   "..state) else "CAPTIONS ONLY"
+		self.voices.TextColor3=if state=="ON" and sound~="OFF" then sky else faint
 		showcase(self,v,run)
 		if not self.veil.Visible or self.lastSlot~=v.cursor or self.lastVersion~=v.revision
 			or size~=self.size or self.device~=device or self.saved~=v.status or self.records~=v.records then

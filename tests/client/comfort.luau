@@ -38,7 +38,16 @@ function Comfort.gear(session, camera, services, hud, tap, press, switch, tick)
 	assert(hud("voiceMode").Text=="CAPTIONS ONLY")
 	press(key.L) tick()
 	assert(c.voices and not c:hasVoices())
+	c.music.speech.sound={IsLoaded=false}
+	tick()
+	assert(hud("voiceMode").Text=="L   VOICES LOADING")
+	press(key.L) tick()
+	assert(not c.voices and hud("voiceMode").Text=="L   VOICES   /   OFF")
+	c.music.speech.sound=nil
 	c.music.speech.ready=function() return true end
+	tick()
+	assert(not c.voices and hud("voiceMode").Text=="L   VOICES   /   OFF")
+	press(key.L) tick()
 	press(key.J) press(key.K) press(key.L) tick()
 	assert(not c.voices and hud("voiceMode").Text=="L   VOICES   /   OFF")
 	assert(session.vault.open and c.steady and hud("motionMode").Text:find("J   MOTION   /   STEADY"))

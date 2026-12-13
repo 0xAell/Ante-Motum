@@ -111,7 +111,7 @@ Open **Gear** to change these settings. They last for the session, including ret
 
 - **Motion** starts with the player’s [Roblox reduced motion preference](https://create.roblox.com/docs/reference/engine/classes/GuiService#ReducedMotionEnabled). **Full** includes a small shoulder response and camera tilt. **Steady** keeps the horizon level, removes the automatic changes in field of view and holds the highlight camera still. It softens the hand movement and local bursts and removes the full-screen flash. Walking, jumping, focusing and turning still move the view.
 - **Sound** cycles through **On**, **Soft** and **Off**. Soft brings down the entire game and reduces the gap between quiet details and loud impacts. Off mutes the office, the score, the voices and the action together. Captions, glints, armor breaks and hit indicators stay visible in every mode.
-- **Voices** turns spoken dialogue and narration on or off while keeping captions. **Captions Only** means the voice recording is unavailable or still loading.
+- **Voices** turns spoken dialogue and narration on or off while keeping captions. **Voices Loading** lets you mute the recording before it arrives. If a sentence is already underway, speech waits for the next line. **Captions Only** means the recording is unavailable.
 
 ## Controls
 

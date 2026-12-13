@@ -84,11 +84,30 @@ return function(scripts,shared,loadModule)
 	assert(not sound.playing and not speech.clip and visit.caption==visit.lines[2])
 	advance(.01,"bell")
 	assert(sound.playing and visit.turn==1)
+	-- A short outage followed by a hitch must not drop us midway
+	-- into a word, even if the recording loads during the hitch.
+	sound.IsLoaded=false
+	advance(.03)
+	sound.IsLoaded=true
+	advance(.15)
+	assert(not sound.playing)
+	advance(.01,"bell")
+	assert(sound.playing and visit.turn==2)
 	sound.IsLoaded=false
 	advance(.42)
 	sound.IsLoaded=true
 	advance(.15)
 	assert(not sound.playing)
+	advance(.01,"bell")
+	assert(sound.playing and visit.turn==3)
+	advance(.01,"bell")
+	comfort:change("voiceMode")
+	advance(.01,"bell")
+	assert(not sound.playing and visit.turn==1 and visit.caption)
+	advance(.3)
+	comfort:change("voiceMode")
+	step()
+	assert(not sound.playing and visit.caption)
 	advance(.01,"bell")
 	assert(sound.playing and visit.turn==2)
 	visit.z=-7.6

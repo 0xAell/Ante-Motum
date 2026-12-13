@@ -48,7 +48,11 @@ function Speech:update(run,preview,enabled)
 	-- If the bank arrives halfway through a sentence, wait for the next one.
 	-- A deliberate pause/resume with a loaded recording can seek as usual.
 	if self.missed~=cue then self.missed=nil end
-	if cue and not ready and age>.12 then self.missed=cue end
+	-- A single long frame may span both the grace period and the
+	-- download finishing. Remember whether this line began in silence.
+	if cue and self.waiting==cue and age>.12 then self.missed=cue end
+	self.waiting=if cue and (not ready or not enabled) then cue else nil
+	if self.waiting and age>.12 then self.missed=cue end
 	if not enabled or not cue or self.missed or not ready or age>=cue.ms/1000 then
 		self:stop()
 		return false
