@@ -154,7 +154,13 @@ local function showFilm(self, size, device, run)
 	local touch, pad = device == "touch", device == "gamepad"
 	local title = if run.feature then "BEST SHOT" elseif run.review then "LAST HIT" else "REPLAY"
 	local detail = if run.review then string.upper(run.sim.loss) else string.upper(self.level.title)
-	if run.feature and #run.feature.hits > 1 then detail = string.format("%d IN LINE", #run.feature.hits) end
+	if run.feature then
+		if run.feature ~= tape.feature then
+			title = string.format("SHOT %02d / %02d", run.feature.index, #tape.takes)
+		end
+		if #run.feature.hits > 1 then detail = string.format("%d IN LINE", #run.feature.hits)
+		elseif run.feature.counter then detail = "COUNTER" end
+	end
 	self.filmTitle.Text = if size.X < 485 then title else title .. "   /   " .. detail
 	self.filmTitle.Position = UDim2.new(if size.X < 485 then 0.65 else 0.5, -112, 0, 0)
 	self.timecode.Visible = not compact
@@ -170,7 +176,7 @@ local function showFilm(self, size, device, run)
 		for _, pip in self.cuts do pip:Destroy() end
 		table.clear(self.cuts)
 		for _, cut in marks do
-			local color = if cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
+			local color = if cut.counter or cut.kind == "dodge" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
 				elseif cut.kind == "clash" or cut.kind == "return" or cut.kind == "fold" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
 			local fraction = (cut.time - start) / length
@@ -602,7 +608,7 @@ end
 
 -- Project the nearest incoming shot so a head-on round is still visible against a red target.
 local function approach(self, sim, camera, counter, shots)
-	local closest, range = nil, 23
+	local closest, range, opening = nil, 23, false
 	for _, shot in sim.shots do
 		if not shot.hostile or (counter and shot ~= counter) or (not counter and not sim:threat(shot)) then continue end
 		local drawn = shots[shot.id]
@@ -611,7 +617,11 @@ local function approach(self, sim, camera, counter, shots)
 		local distance = delta.Magnitude
 		if distance > range or delta.X * shot.dx + delta.Z * shot.dz >= 0 then continue end
 		local localDir = camera.CFrame:VectorToObjectSpace(delta)
-		if localDir.Z < -0.25 then closest, range = localDir, distance end
+		if localDir.Z < -0.25 then
+			closest, range = localDir, distance
+			opening = shot.danger ~= nil and not shot.passed and not (shot.volley and shot.volley.spent)
+				and sim.worldTime - shot.danger <= .43
+		end
 	end
 	if not closest then return end
 	local viewport = camera.ViewportSize
@@ -626,9 +636,11 @@ local function approach(self, sim, camera, counter, shots)
 		local theta = math.rad(i * 90 + 45)
 		arc.rim.Position = at(math.cos(theta) * radius, math.sin(theta) * radius)
 		arc.inner.Position = arc.rim.Position
-		arc.inner.BackgroundColor3 = if counter then cyan else vermilion
+		arc.rim.Size = if opening then at(19, 5) else at(13, 4)
+		arc.inner.Size = if opening then at(17, 3) else at(11, 2)
+		arc.inner.BackgroundColor3 = if counter then cyan elseif opening then amber else vermilion
 	end
-	return cx - viewport.X / 2, cy - viewport.Y / 2, radius
+	return cx - viewport.X / 2, cy - viewport.Y / 2, radius, opening
 end
 
 local function hintText(sim, device, target, counter, strike)
@@ -735,6 +747,58 @@ local function focusRing(self,sim,size)
 	end
 end
 
+-- The pass happens outside the sight. Send a fan of light in from that
+-- edge, leaving the center free for the answer. Allocate only on a dodge.
+local function closeCall(self, sim, camera, run, dt, events)
+	local replay = run.mode == "replay"
+	if run.mode ~= "play" and not replay or run.feature then
+		self.passAge = nil
+	else
+		for _, event in events do
+			if event.kind == "reset" then self.passAge = nil end
+			if event.kind ~= "dodge" then continue end
+			local offset = camera.CFrame:PointToObjectSpace(Vector3.new(event.x, event.y, event.z))
+			self.passSide = if event.overhead then -math.pi / 2 elseif event.underfoot then math.pi / 2
+				elseif offset.X < 0 then math.pi else 0
+			self.passAge = 0
+		end
+	end
+	if not self.passAge or self.passAge >= 0.62 then
+		if self.pass then self.pass.Visible = false end
+		return
+	end
+	if not self.pass then
+		self.pass = box(self.gui, "CloseCall", ink, UDim2.fromScale(.5,.5), at(0,0), 1)
+		self.rays = {}
+		for i = 1, 15 do
+			local color = if i % 3 == 2 then stock elseif i % 3 == 1 then amber else mint
+			self.rays[i] = mark(self.pass, "Glint", color, 0, 0, 1, 1)
+		end
+		self.passTag = mark(self.pass, "Timing", ink, 0, 0, 122, 22)
+		self.passText = label(self.passTag, "Dodge", 0, 0, 122, 22, 14, mono, amber)
+		self.passText.TextXAlignment = Enum.TextXAlignment.Center
+		self.passText.Text = "CLOSE CALL"
+	end
+	self.pass.Visible = true
+	local size = camera.ViewportSize
+	local radius = math.min(size.X, size.Y)
+	local t = self.passAge / .62
+	for i, ray in self.rays do
+		local v = math.clamp((t - i%3*.046)*1.85, 0, 1)
+		local a = self.passSide + (i-8) * (.115 - .038*v)
+		local r = radius * (.20 + (1-v)^2 * .36 + (i%3)*.021)
+		ray.Rotation = math.deg(a)
+		ray.Position = at(r*math.cos(a), r*math.sin(a))
+		ray.Size = at(math.max(1, radius * (.042 + i%4*.023) * (1-v)), 2 + i%2)
+		ray.BackgroundTransparency = v*v
+	end
+	local fade = math.clamp(4*t-3,0,1)
+	self.passTag.Position = at(0, -math.min(140, size.Y * .19) - t*12)
+	self.passTag.BackgroundTransparency = .08 + .92*fade
+	self.passText.TextTransparency = fade
+	self.passAge += if replay then run.playbackDelta or 0 else dt
+end
+
 function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events)
 	local size = camera.ViewportSize
 	local active, touch = run.mode == "play", device == "touch"
@@ -753,6 +817,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.collection.wide=self.wide
 	end
 	if self.score then showNight(self, size, run, device) end
+	closeCall(self, sim, camera, run, dt or 0, events or {})
 	self.collection:update(sim,camera,device,run,dt or 0,events or {})
 	if self.collection.usesHeader then self.strip.Visible=false end
 	if not active then return end
@@ -773,12 +838,13 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.weapon.Text = string.upper(sim.weapon)
 	if self.count then
 		local charged = sim.overprint and sim.weapon == "pulse"
-		local color = if charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
+		local color = if sim.counterReady and charged then amber elseif charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
 		self.prime.Visible = sim.overprint
-		self.prime.BackgroundColor3 = if charged then mint else stock
+		self.prime.BackgroundColor3 = if sim.counterReady then amber elseif charged then mint else stock
 		local key = if sim.weapon == "prism" then (if touch then "PRISM" elseif device == "gamepad" then "X" else "E")
 			else (if touch then "BANK" elseif device == "gamepad" then "LT" else "Q")
-		self.ready.Text = if charged then "OVERPRINT   READY" else key .. "   /   OVERPRINT"
+		local effect = if sim.counterReady then "COUNTER" else "OVERPRINT"
+		self.ready.Text = if charged then effect .. "   READY" else key .. "   /   " .. effect
 		self.beacon.Visible = count >= 2 or line >= 2
 		if self.beacon.Visible then
 			self.aligned.Text = if count >= 2 then string.format("%d IN LINE", count) else string.format("%d HITS", line)
@@ -842,7 +908,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 			petal.BackgroundColor3 = if coolHit then cyan else vermilion
 		end
 	end
-	local sx, sy, radius = approach(self, sim, camera, counter, shots)
+	local sx, sy, radius, opening = approach(self, sim, camera, counter, shots)
 	self.point.BackgroundColor3 = if sim.marks then amber elseif counter then cyan elseif strike then vermilion else ink
 	if self.orbit then focusRing(self,sim,size) end
 	for i, tick in self.ticks do
@@ -866,7 +932,8 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.danger.Position = UDim2.new(0.5, aimDirection.X * radius, 0.5, aimDirection.Y * radius)
 		self.danger.Rotation = math.deg(math.atan2(aimDirection.X, -aimDirection.Y))
 	end
-	local hint = hintText(sim, device, target, counter, strike)
+	local hint = if opening and sim.clock == 0 and not sim.airborne then "DODGE FOR COUNTER"
+		else hintText(sim, device, target, counter, strike)
 	self.hint.Visible = hint ~= "" and not sim.marks
 	local lift = if counter then 0.145 else 0.235
 	local above = -math.max(53, math.floor(size.Y * lift))

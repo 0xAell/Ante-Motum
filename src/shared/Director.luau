@@ -122,10 +122,10 @@ local function playBack(self)
 	self.tape:begin(if self.review then 3.25 else nil)
 end
 
-local function bestShot(self)
-	if not self.tape:highlight() then return end
+local function bestShot(self, take)
+	if not self.tape:highlight(take) then return end
 	setMode(self, "replay")
-	self.feature, self.slow = self.tape.feature, true
+	self.feature, self.slow = take or self.tape.feature, true
 end
 
 -- A failed attempt is opt-in. Keep the original view until the last fraction
@@ -243,8 +243,11 @@ local function navigate(self, action)
 			self.slow = not self.slow
 		elseif action == "left" or action == "right" or action == "previous" or action == "next" then
 			local previous = action == "left" or action == "previous"
-			if self.tape:jump(if previous then -1 else 1) then
-				if self.feature then self.feature, self.slow = nil, false end
+			local step = if previous then -1 else 1
+			if self.feature then
+				local list = self.tape.takes
+				bestShot(self, list[(self.feature.index - 1 + step) % #list + 1])
+			elseif self.tape:jump(step) then
 				self.paused, self.turn, self.focus = false, nil, 0
 			end
 		end

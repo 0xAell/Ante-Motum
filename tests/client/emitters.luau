@@ -94,7 +94,20 @@ return function(workspace, scripts, loadModule, geometry)
 			assert(lit == (if ammo == 8 then 13 elseif ammo == 7 then 9 else 12))
 			return sum / n
 		end
+		-- All frames have independent marks for stored Triptych energy,
+		-- including the solid model seen while a mesh request is pending.
+		for energy = 0,4 do
+			rig:pose(C.new(),"pulse",0,0,0,0,false,1,0,7,true,0,0,0,true,energy)
+			for j = 1,4 do
+				local mark = assert(model:FindFirstChild("Reservoir "..j))
+				assert((mark.Material == roblox.Enum.Material.Neon) == (j <= energy))
+				local x,y,z = mark.Position.X, mark.Position.Y, -mark.Position.Z
+				local height = z*math.tan(math.rad(38))
+				assert(z > 0 and math.abs(x)<height*16/9 and math.abs(y)<height, "charge off screen "..id)
+			end
+		end
 		local hip = pose(0, 8)
+		assert(model["Reservoir 1"].Material == roblox.Enum.Material.SmoothPlastic)
 		assert(hip.X > .5 and math.abs(hip.Y) < .11 and rig:muzzle().Z < -1.5)
 		if id==0 then
 			local u=.5+hip.X/(-hip.Z*2*math.tan(math.rad(38))*16/9)

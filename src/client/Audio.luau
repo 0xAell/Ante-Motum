@@ -125,6 +125,16 @@ function Audio:release(position, frame, bank, focused, id, cells)
 	end
 end
 
+-- Tie the arrival of the upper note to the passing side. A long freeze
+-- before the crossing cannot play the accent early.
+function Audio:dodge(position, over, under)
+	local pitch=if over then 2.34 elseif under then 1.38 else 1.82
+	self:note("air",position,3.1,.33,.21,-1.9)
+	self:note("glass",position,pitch,.25,.15,-.41)
+	self:note("ring",position,pitch*1.5,.35,.36,.15,.041)
+	self:note("tone",position,.87,.22,.18,.65,.083)
+end
+
 function Audio:cycle(position, duration)
 	-- The second accent coincides with the dial returning to its seat.
 	self:note("grit",position,1.97,.24,.13,-.81,duration*.13)

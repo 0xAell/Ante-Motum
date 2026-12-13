@@ -115,16 +115,32 @@ function Viewmodel.new(id,bone,add,bind,place)
 	end
 	local hub=lamp(rotor,"Flux",V(.039,.039,.007),C(0,0,.024)*A(0,0,math.pi/4))
 	hub.Transparency=.15
+	local cells={}
+	for j=1,4 do
+		local cf,size=Shell.indicator(id,j,not Shell.get(id))
+		cells[j]=add(body,"Reservoir "..j,size,cf,slate)
+	end
+	if id == 0 then
+		local face=Shell.gauge()
+		lamp(body,"Pendulum",V(.021,.021,.004),face*C(-.161,0,.02)*A(0,0,math.pi/4))
+	end
 	local rig={frame=id,shell=Shell.get(id),tip=tip}
-	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged)
+	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged,counter,charge)
 		local bank,fan = mode=="bank",mode=="prism"
 		charged=charged and mode=="pulse"
-		local color = if ammo==0 then rgb(253,88,28) elseif charged then mint
+		local color = if ammo==0 then rgb(253,88,28) elseif charged then (if counter then gold else mint)
 			elseif bank then gold elseif fan then rgb(198,157,255) else s.glow
 		if self.tint~=color or self.amount~=ammo then
 			for _,strip in lights do strip.Color=color end
 			show(ammo,if ammo>0 and ammo<=2 then gold else color)
 			self.tint,self.amount=color,ammo
+		end
+		if self.energy~=(charge or 0) then
+			self.energy=charge or 0
+			for index,cell in cells do
+				cell.Material=if index<=self.energy then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				cell.Color=if index<=self.energy then (if self.energy==4 then ivory else gold) else slate
+			end
 		end
 		-- The empty cell briefly leaves its seat, spins and locks back in.
 		local progress = 1-reload
@@ -165,7 +181,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 			local open=if fan then .111 elseif bank then .06 else 0
 			place(leaf,aim*C(side*(.132+open+.045*lift),-.26+.014*kick,-.47*s.length+.081*kick)
 				*A(0,side*open*2,side*(if bank then .8 elseif fan then -.57 else -.18)))
-			place(wings[side],if charged then aim*C(side*.173,-.192,-.402)*A(.12,side*.14,side*.55) else C(0,-25,0))
+			place(wings[side],if charged then aim*C(side*(if counter then .203 else .173),-.192,-.402)*A(.12,side*.14,side*.55) else C(0,-25,0))
 		end
 		-- A support palm follows the front guard. During recharge it crosses
 		-- to the moving dial and follows the last few degrees of the latch.

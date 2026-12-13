@@ -355,6 +355,90 @@ assert(session.sim.shotsFired == before)
 switch(device.Keyboard)
 press(key.M)
 tick()
+-- Let Lightwell's first round hang at the gold brackets. The world must
+-- wait for the player at both ends of the counter, including after firing.
+do
+	local angle = loadModule(scripts.Angle)
+	local opening = session.index
+	for _ = 1, 6 do
+		if session.index == 3 then break end
+		press(key.Right)
+		tick()
+	end
+	press(key.Space)
+	tick(19)
+	local s = session.sim
+	keys[key.Space] = true
+	for _ = 1, 120 do
+		tick()
+		if hud("Approach").Visible and hud("Light").BackgroundColor3.G > .6 then break end
+	end
+	keys[key.Space] = nil
+	tick(14)
+	assert(s.clock == 0 and hud("Binding").Text == "DODGE FOR COUNTER")
+	keys[key.C], keys[key.Space] = true, true
+	tick(24)
+	keys[key.Space] = nil
+	tick(7)
+	assert(s.counterReady and s.charge == 1 and hud("CloseCall").Visible)
+	assert(hud("Ready").Text:find("COUNTER") and hud("Overprint").Visible)
+	mouse = V2.new(0, -math.atan2(3.35-s.eye, 18)/.0027)
+	tick(14)
+	switch(device.MouseButton2)
+	press(nil)
+	tick(13)
+	switch(device.MouseButton1)
+	press(nil)
+	tick()
+	input.InputEnded:fire({UserInputType=device.MouseButton1})
+	tick(13)
+	input.InputEnded:fire({UserInputType=device.MouseButton2})
+	tick(12)
+	local trail = assert(workspace.AnteMotumScene:FindFirstChild("Counter trail",true))
+	local thread = trail.Filament.CFrame
+	local held = s.worldTime
+	tick(12)
+	assert(s.kills == 0 and s.worldTime == held and s.clock == 0 and thread == trail.Filament.CFrame)
+	assert(not s.counterReady and not hud("Overprint").Visible and not hud("CloseCall").Visible)
+	keys[key.Space] = true
+	tick(10)
+	table.clear(keys)
+	assert(s.counters == 1 and s.charge == 2 and s.kills == 1)
+	-- This impact is between two columns. Check the entire arc, not only
+	-- the starting pose. Pausing must return the very same view.
+	session.tape:begin()
+	local take = assert(session.tape.feature)
+	local shot = take.hits[1]
+	local target = V3.new(shot.pose.x,2.28,shot.pose.z)
+	assert(take.counter and #take.hits == 1)
+	for _,aspect in {16/9, 390/844} do
+		local plan = assert(angle.plan(s,take,aspect))
+		if aspect > 1 then assert(plan.arc and math.abs(plan.arc) > .7) end
+		for i = 0,60 do
+			local t = take.start + (take.finish-take.start)*i/60
+			local view,fov = angle.sample(plan,t)
+			assert(view == angle.sample(plan,t) and s:clearView(view.Position,target))
+			for _,y in {0,-2,1.22,1.98} do
+				local p = view:PointToObjectSpace(target+V3.new(0,y,0))
+				local height = -p.Z*math.tan(math.rad(fov*.5))
+				assert(math.abs(p.Y)<height*.82 and math.abs(p.X)<height*aspect)
+			end
+		end
+	end
+	switch(device.Keyboard)
+	press(key.R)
+	tick(3)
+	assert(not workspace.AnteMotumScene:FindFirstChild("Counter trail",true))
+	assert(session.sim.closeCalls == 0 and not session.sim.counterReady)
+	press(key.M)
+	tick()
+	for _ = 1, 6 do
+		if session.index == opening then break end
+		press(key.Left)
+		tick()
+	end
+	print("Lightwell gold brackets, suspended counter, contact and trail cleanup verified")
+end
 press(key.Z)
 tick()
 assert(session.classic and hud("style").Text:find("CLASSIC"))
@@ -953,6 +1037,30 @@ for _, size in {V2.new(390, 844), V2.new(768, 1024), V2.new(1024, 768), V2.new(1
 	end
 end
 tap("pause")
+do
+	local tape = session.tape
+	local n = #tape.takes
+	assert(n > 1 and tape.takes[take.index] == take)
+	for i = 1, n do
+		tap("next")
+		local selected = tape.takes[(take.index - 1 + i) % n + 1]
+		assert(session.feature == selected and tape.feature == take)
+		assert(session.slow and not session.paused and tape.time == selected.start)
+		if #selected.hits == 1 then
+			local actor = selected.hits[1].pose
+			for _ = 1, 10 do
+				local target = V3.new(actor.x, 2.28, actor.z)
+				assert(session.sim:clearView(camera.CFrame.Position, target))
+				tick(6)
+			end
+		end
+	end
+	assert(session.feature == take)
+	tap("previous")
+	assert(session.feature ~= take)
+	tap("next")
+	assert(session.feature == take and session.sim.worldTime == savedTime)
+end
 switch(device.Gamepad1)
 press(key.ButtonX)
 tick()

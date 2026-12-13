@@ -75,7 +75,7 @@ end
 -- A chapter ticket contains the first room, rule, layout seed and perk.
 -- It is a route shortcut, never a claim on a score or a saved inventory.
 local names = {"relay", "rush", "glass", "dry", "split", "swift"}
-local plates = {"Two Folds per room", "Longer chains", "12 energy cells", "Kills restore energy"}
+local plates = {"Two Folds per room", "Longer chains", "+4 energy cells", "Kills restore energy"}
 local function checkDigit(value)
 	local sum = 0
 	for i = 1, 9 do
@@ -189,7 +189,7 @@ end
 local prompts = {
 	"Hold fire. Hit glowing halos twice.",
 	"Shoot a red shot to refill your energy.",
-	"Switch to Prism to catch several red shots.",
+	"Dodge at the gold brackets to arm a countershot.",
 	"Use Bank to rebound around the ring.",
 	"Jump and shoot while the room hangs still.",
 	"Strafe right. Line up three figures for Overprint.",
@@ -276,7 +276,7 @@ end
 
 local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65,
 	TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
-	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200 }
+	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200, COUNTER = 275 }
 function Shift:resetRoom()
 	self.window = if self.plate == 2 then 2.8 else Shift.window
 	self.points, self.multiplier, self.chainTime, self.last = 0, 1, -10, nil
@@ -287,6 +287,7 @@ local function kind(e)
 	if e.kind == "kill" then
 		if e.crossfire then return "CROSS" end
 		if e.curator then return "SHATTER" end
+		if e.counter then return "COUNTER" end
 		if e.line then return "OVERPRINT" end
 		if e.banked then return "BANK" end
 		if e.gun == "triptych" then return "TRIPTYCH" end

@@ -68,6 +68,12 @@ local function releaseRig(self, actor)
 end
 
 local function releaseShot(self, shot)
+	if shot.threads then
+		local set=shot.threads
+		shot.threads=nil
+		set.root.Parent=nil
+		if #self.threadPool<3 then table.insert(self.threadPool,set) else set.root:Destroy() end
+	end
 	local pool = self.roundPool[shot.hostile]
 	if #pool >= 24 then shot.folder:Destroy() return end
 	shot.folder.Parent = nil
@@ -163,7 +169,7 @@ function Presentation.new(level, guiParent, enqueue)
 		detailed = Sentinel.ready, decorated = Sentinel.decorated,
 		rigs = {sidearm = {}, prism = {}, runner = {}},
 		litPool = {}, flatPool = {}, flareCount = 0, lightCount = 0,
-		roundPool = {[true] = {}, [false] = {}},
+		roundPool = {[true] = {}, [false] = {}}, threadPool = {},
 	}, Presentation)
 	if level.volley then self.discharge = Discharge.new(folder) end
 	self.debris = Fragments.new(level, fx, self.audio)
@@ -429,9 +435,45 @@ local function streak(item, a, b, width, opacity)
 	item.Transparency = opacity
 end
 
+-- Two thin paths turn around a countershot. Their phase comes from
+-- distance travelled, so a pause or a replay seek cannot wind them up.
+-- Only countershots need these parts. Pool them separately from rounds.
+local function braid(self, shot, point, cf, distance)
+	local threads=shot.threads
+	if not threads then
+		threads=table.remove(self.threadPool) or {root=Instance.new("Folder")}
+		threads.root.Name="Counter trail"
+		threads.root.Parent=shot.folder
+		shot.threads=threads
+	end
+	local segments=if self.lean then 7 else 12
+	local reach=math.min(11,distance)
+	for side=0,1 do
+		local last=point(.16)
+		for i=1,segments do
+			local k=side*segments+i
+			local beam=threads[k]
+			if not beam then
+				beam=part(threads.root,"Part","Filament",amber,Vector3.one)
+				beam.Material=Enum.Material.Neon
+				threads[k]=beam
+			end
+			beam.Color=if side==0 then amber else mint
+			local u=i/segments
+			local d=reach*u
+			local phase=d*1.06-distance*.29+side*math.pi
+			local radius=.205*math.sin(math.pi*u)^.65*math.clamp((distance-d)/2,0,1)
+			local nextPoint=point(d)+(cf.RightVector*math.cos(phase)+cf.UpVector*math.sin(phase))*radius
+			streak(beam,last,nextPoint,.047-.031*u,.11+.51*u)
+			last=nextPoint
+		end
+	end
+	for i=2*segments+1,#threads do threads[i].Transparency=1 end
+end
+
 -- Sample the actual path from the hand into the sight line. The thin
 -- end stops at the launch point, even on the first 120 Hz tick.
-local function poseShot(shot, round, actual)
+local function poseShot(self, shot, round, actual)
 	local dir = Vector3.new(round.dx, round.dy, round.dz)
 	if round.banked then
 		shot.start, shot.offset = Vector3.new(round.ox, round.oy, round.oz), Vector3.zero
@@ -447,12 +489,13 @@ local function poseShot(shot, round, actual)
 	workspace:BulkMoveTo(shot.parts, shot.frames, Enum.BulkMoveMode.FireCFrameChanged)
 	local reach = if round.gun == "triptych" then 14 elseif round.overprint then 20 elseif round.hostile then 7.8 else 5.75
 	local a, b, c = point(0.21), point(reach * 0.33), point(reach * 0.68)
-	local color = if round.gun == "triptych" then amber elseif round.overprint then teal elseif round.hostile then scarlet elseif round.gun == "bank" then amber
+	local color = if round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded then amber elseif round.hostile then scarlet elseif round.gun == "bank" then amber
 		elseif not round.hostile and round.frame then Shell.style(round.frame).glow
 		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
 	if round.overprint or round.gun == "triptych" then
-		local light = if round.overprint then mint else amber
+		if round.counter then braid(self,shot,point,cf,distance) end
+		local light = if round.overprint and not round.counter then mint else amber
 		shot.tip.Color, shot.trail.Color = light, light
 		streak(shot.trail, a, b, 0.138, 0.06)
 		streak(shot.tail, b, c, 0.092, 0.19)
@@ -589,7 +632,8 @@ local function fire(self, event)
 	local focus = event.focus or 0
 	local scale = 1 - .62*focus
 	if event.overprint then
-		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, mint, .85+.43*focus)
+		if event.counter then self.audio:note("ring",muzzle,1.19,.31,.27,1.63) end
+		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, if event.counter then amber else mint, .85+.43*focus)
 		self.audio:note("knock", muzzle, 0.78, 0.37, 0.19, -0.34)
 		self.audio:note("crack", muzzle, 1.38, 0.70, 0.17, -0.46)
 		self.audio:note("air", muzzle, 2.30, 0.31, 0.26, -1.4)
@@ -708,6 +752,8 @@ local function process(self, event)
 		burst(self, origin, (position - origin).Unit, ice, 1.2, 0.20, ivory)
 		self.audio:note("air", position, 1.7, 0.48, 0.19, -1.06)
 		self.audio:note("ring", position, 2.4, 0.21, 0.26, -0.4, 0.04)
+	elseif kind == "dodge" then
+		self.audio:dodge(position, event.overhead, event.underfoot)
 	elseif kind == "whizz" then
 		self.audio:note("air", position, if event.overhead then 2.45 else 1.86, 0.41, 0.25, -1.1)
 		if event.overhead then self.audio:note("ring", position, 2.64, 0.17, 0.19, -1.6) end
@@ -744,7 +790,7 @@ local function process(self, event)
 	elseif kind == "kill" then
 		shatter(self, event)
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
-		local edge = if event.line then mint elseif event.crossfire or event.banked or event.critical then amber elseif event.returned then ice else scarlet
+		local edge = if event.counter then amber elseif event.line then mint elseif event.crossfire or event.banked or event.critical then amber elseif event.returned then ice else scarlet
 		burst(self, position, back, ivory, if event.melee then 0.47 else 0.72, 0.062, edge)
 		if event.crossfire then
 			self.audio:note("ring", position, 1.78, 0.28, 0.23, 0.6)
@@ -890,7 +936,7 @@ local function syncScene(self, sim)
 			shot.offset = Vector3.zero
 			self.shots[id] = shot
 		end
-		poseShot(shot, round, actual)
+		poseShot(self, shot, round, actual)
 	end
 end
 
@@ -1103,11 +1149,12 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	end
 	if hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
-		or self.lift ~= self.handLift or sim.ammo ~= self.handAmmo or sim.overprint ~= self.primed
+		or self.lift ~= self.handLift or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or sim.ammo ~= self.handAmmo or sim.overprint ~= self.primed
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
-			sim.ammo, sim.overprint, focus, reload, self.twist)
-		self.handTwist=self.twist
+			sim.ammo, sim.overprint, focus, reload, self.twist, sim.counterReady, sim.charge)
+		self.handCharge=sim.charge
+		self.handTwist,self.handCounter=self.twist,sim.counterReady
 		self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
 		self.handFrame,self.held,self.handKick,self.lastPunch,self.lastGrab=hands,held,self.kick,punch,grab
 		self.poseTime,self.handWidth,self.handLift,self.handAmmo,self.primed=renderTime,handWidth,self.lift,sim.ammo,sim.overprint
@@ -1127,8 +1174,10 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 end
 
 function Presentation:destroy()
+	self.audio:reset()
 	removeActors(self)
 	if self.guide then self.guide:Destroy() end
+	for _, set in self.threadPool do set.root:Destroy() end
 	for _, pool in self.roundPool do
 		for _, shot in pool do shot.folder:Destroy() end
 	end

@@ -19,6 +19,36 @@ local function frame(shot)
 	return V(pose.x, 2.28, pose.z)
 end
 
+-- Circle a single split from its leading edge through the opening cloud.
+-- Test the entire move once when selecting a take. A straight track is
+-- safer for long lines or when neither side of a corner has enough room.
+local function orbit(plan, u)
+	local radial = plan.eye - plan.target
+	local turn = CFrame.Angles(0, u * plan.arc, 0)
+	local dolly = (1 - 4 * u * u)
+	return plan.target + turn:VectorToWorldSpace(radial) * (1 - .065*dolly) + up*(.46*u)
+end
+
+local function fits(sim, plan, aspect)
+	local previous
+	local tan = math.tan(math.rad(plan.fov * .5))
+	for i = 0, 16 do
+		local eye = orbit(plan, i/16 - .5)
+		if not inside(sim.level, eye) or previous and not sim:clearView(previous, eye) then return false end
+		local view = CFrame.lookAt(eye, plan.target)
+		for _, height in {-2.1, 0, 1.22, 2.1} do
+			local point = plan.target + up * height
+			local p = view:PointToObjectSpace(point)
+			local half = -p.Z * tan
+			if math.abs(p.Y) > .78*half or 1.24 > .9*half*aspect or not sim:clearView(eye, point) then
+				return false
+			end
+		end
+		previous = eye
+	end
+	return true
+end
+
 -- The most tightly framed track that sees the whole line wins. Head and
 -- torso visibility outweigh camera height, lens and preferred direction.
 function Angle.plan(sim, take, aspect)
@@ -94,6 +124,21 @@ function Angle.plan(sim, take, aspect)
 	end
 	if not best then return nil end
 	best.take, best.aspect = take, aspect
+	if #hits == 1 then
+		local start = best.eye
+		-- Move the whole arc toward the shooter to clear the edge of a
+		-- column before shortening it. Preserve the best linear fallback.
+		local sign = if side:Dot(start - center) < 0 then -1 else 1
+		for _, arc in {1.23, .78, .46} do
+			best.arc = arc * sign
+			for _, offset in {0, .34, .72, -.53} do
+				local turn = CFrame.Angles(0, -sign * offset, 0)
+				best.eye = center + turn:VectorToWorldSpace(start - center)
+				if fits(sim, best, aspect) then return best end
+			end
+		end
+		best.eye, best.arc = start, nil
+	end
 	return best
 end
 
@@ -101,6 +146,7 @@ function Angle.sample(plan, time)
 	local take = plan.take
 	local t = math.clamp((time - take.start) / math.max(0.001, take.finish - take.start), 0, 1)
 	local u = t * t * (3 - 2 * t) - 0.5
+	if plan.arc then return CFrame.lookAt(orbit(plan, u), plan.target), plan.fov end
 	return CFrame.lookAt(plan.eye + plan.walk * u, plan.target + plan.lead * u), plan.fov
 end
 

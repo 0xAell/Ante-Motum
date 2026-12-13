@@ -32,9 +32,17 @@ In Night Shift the first figure in a line earns 200 points, the second 300, the 
 
 **Try it in Skyline.** From the title press left once, then enter. Step right and turn left toward the nearest figure. When all three line up, tap fire once. Stand still after the first break, then hold Flow. After clearing the room, choose **Best Shot** to see the flight from the side.
 
+### Close Call
+
+Let a red shot approach until its brackets turn gold. Stop to choose your move. Duck, jump or take a short sidestep and let the shot pass just outside your silhouette. A flash comes from the side it passed on. The sound rises higher for an overhead pass. A shot aimed wide, a shot stopped by cover and a Fold earn nothing. Each incoming fan can pay once.
+
+A Close Call adds one Triptych segment and turns the next Pulse into a countershot, even if you already had Overprint. The cuffs and the counter on the gun light up gold. The gold and mint trail follows the shot through every hit. It keeps Overprint's piercing effect and earns 275 base points on the first ordinary Night Shift finish, then 100 more per additional figure in the line. A countershot finish also earns a second drop on clear.
+
+**Try it in Lightwell.** Enter in Pulse and hold **Space** until the first shot gets gold brackets. Release Space. Hold **C** and briefly hold **Space** again until **Close Call** appears. Stay low, aim at the center figure and tap Fire. Let the shot hang in the air, then hold Space to finish the flight.
+
 ### Triptych
 
-A direct finish fills one segment of the gold meter. A precision finish, a rebound finish or a midair interception fills two. At four, press **X**. The room freezes, even if you are sliding or a red shot is about to land. Look in three directions and tap Fire once at each. The third tap sends all three rays together. Press **X** again before the third tap to cancel for free.
+Four lights on the side of every frame show your stored energy. Each segment glows gold as it fills. At four they turn ivory. A direct finish fills one segment of the gold meter. A precision finish, a rebound finish or a midair interception fills two. At four, press **X**. The room freezes, even if you are sliding or a red shot is about to land. Look in three directions and tap Fire once at each. The third tap sends all three rays together. Press **X** again before the third tap to cancel for free.
 
 You can commit all three to one target or split them. The markers record directions. Shots still meet cover, other projectiles and moving targets in flight. They bypass halos and cost no cells. Triptych cannot charge itself. You keep any stored Overprint.
 
@@ -48,7 +56,7 @@ The two digits below the glass show the cells left. A higher click and amber num
 
 Every completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
 
-**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, or collecting the gold seal. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
+**Earn a second drop** by landing two precision hits, finishing a figure with a rebound or a countershot, or collecting the gold seal. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
 
 | Frame | Base Pulse rate | Cells | Specialty |
 | --- | ---: | ---: | --- |
@@ -102,15 +110,17 @@ Stop just after a hit to see the break spread from the point of contact. Turn to
 
 A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat while your hands keep their original aim. A successful run plays back with idle pauses shortened and quick turns smoothed out. Best times use the room clock and last for the session.
 
-During playback, jump between the diamonds on the timeline. White marks show hits, amber marks show crossfire, rebounds and halo breaks, and blue marks show returns, Folds and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
+During playback, jump between the diamonds on the timeline. White marks show hits, amber marks show Close Calls, countershots, crossfire, rebounds and halo breaks, and blue marks show returns, Folds and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
 
-Mint diamonds mark Overprint hits. **Best Shot** plays a short side view at quarter speed from a successful recording. The camera favors the longest line of figures, then rebounds and returns. Each diamond in this view marks one hit from that flight. Choose **Full** to restart the complete first-person replay, or use the arrows to leave the side view at a nearby impact.
+Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The longest line wins. Countershots, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
+
+Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause to inspect the point of impact. Choose **Full** to return to first person and restart the complete replay. Browsing shots leaves the room time, score and awards alone.
 
 | Room | Opening move |
 | --- | --- |
 | Counterproof | Hold fire through the first halo, then turn left to continue the chain. |
 | Roller Room | Intercept an incoming shot in midair. The blue flash confirms both rounds broke apart. |
-| Lightwell | Pick Prism. Hold Flow until the center figure fires, then freeze the room and intercept the shot. |
+| Lightwell | Stop at the first gold brackets. Duck and hold Flow until the round passes overhead to earn a countershot. |
 | Totality | Pick Bank and look at the inside of the right pillar. Find a cyan path through the glass to the center figure. |
 | Flyleaf | Run toward the first chevron and jump. Stop over the table to line up a shot, then move through the pane. Both side aisles are open if you stay on foot. |
 | Skyline | Step toward the brass diamond on your right. Aim back at the nearest figure for one Overprint through two windows and three figures. |
@@ -147,7 +157,7 @@ Mint diamonds mark Overprint hits. **Best Shot** plays a short side view at quar
 | Best Shot after a clear or during replay | E | X | Best Shot or Best |
 | Return from Best Shot to the full replay | E | X | Full |
 | Pause or resume playback | Space | A | Pause or Play |
-| Jump to the previous or next impact | Left / right arrows | D-pad left / right | Prev / Next |
+| Previous or next impact, or flight in Best Shot | Left / right arrows | D-pad left / right | Prev / Next |
 | Toggle quarter speed | V | LB | 0.25x / Auto / 1x |
 
 ## Crimson Sentinel
@@ -170,7 +180,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 ### First-person models
 
-`src/client/EmitterShell.luau` builds the five original shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the same moving parts, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 5,956 to 7,464 triangles apiece. No external model or texture IDs are needed.
+`src/client/EmitterShell.luau` builds the five original shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the same moving parts, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 6,556 to 8,232 triangles apiece. No external model or texture IDs are needed.
 
 `Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. The spring carries any remaining motion into the next shot and settles even if the room is frozen. In focus the frame can move a little behind the center dot. The simulation always uses the player's look direction.
 
@@ -196,7 +206,7 @@ For a headless build run `python3 tools/check.py` from the repository root. It c
 
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all six rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
-The normal suite checks the sights and counters on all five models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone. Run `luau tests/shift.luau -a endurance` for a longer test. It plays until successful rooms total at least 61 minutes on the simulation clock, checking routes, retries, perks and chapter codes along the way. Shot totals cover successful rooms only. This measures continuity. Human playtime will vary.
+The normal suite checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, sights and charge lights on all five models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone. Run `luau tests/shift.luau -a endurance` for a longer test. It plays until successful rooms total at least 61 minutes on the simulation clock, checking routes, retries, perks and chapter codes along the way. Shot totals cover successful rooms only. This measures continuity. Human playtime will vary.
 
 For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and its compiler and analyzer. Set `ROJO` and `LUNE` to the Rojo 7.7.1 and Lune 0.11.2 executables. To repeat the client test alone, run `lune run tests/client/smoke.luau`.
 

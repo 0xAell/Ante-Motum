@@ -168,7 +168,7 @@ local function redraw(self, v, size, device)
 	self.frameAction.Text, self.detail.Text = selected.ability,selected.detail
 	self.stats.Text = string.format("%02d CELLS   %.1f / S   %.2f S RECHARGE",selected.capacity,120/selected.ticks,selected.refill)
 	self.progress.Text = if locked then "Track this pairing for a sure drop."
-		elseif selected.id == 0 then "2 precision hits or 1 Bank earns bonus."
+		elseif selected.id == 0 then "A countershot finish earns a bonus."
 		elseif selected.grade == 3 then "7 / 7    FULLY UPGRADED"
 		elseif selected.grade == 2 then string.format("%d / 7    SOLAR AT 7   -18%% RECHARGE",selected.marks)
 		else string.format("%d / 7    EPIC AT 3    +1 CELL",selected.marks)

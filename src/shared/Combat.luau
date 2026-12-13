@@ -291,7 +291,7 @@ function Combat:waypoint(e: Point, target: Point): (number, number)
 	return e.x, e.z
 end
 
-local function event(self, kind, x, y, z, details)
+local function event(self, kind: string, x: number, y: number, z: number, details): ()
 	local value = details or {}
 	value.kind, value.x, value.y, value.z, value.time = kind, x, y, z, self.worldTime
 	table.insert(self.events, value)
@@ -428,6 +428,7 @@ function Combat:reset()
 	self.precision = {waiting = {}, first = 1, streak = 0, best = 0, landed = 0, flash = 0}
 	self.overprint = self.level.volley == true and self.level.scene == "skyline"
 	self.prints, self.longestLine = 0, 0
+	self.closeCalls, self.counterReady, self.counters = 0, false, 0
 	if self.level.volley then
 		self.weapon, self.ammo = if gear then gear.gun else "pulse", self.capacity
 	elseif gear then
@@ -541,6 +542,7 @@ local function kill(self, e, source): ()
 		self.crossfires += 1
 	elseif source.gun then
 		self.direct += 1
+		if source.counter then self.counters += 1 end
 		if source.gun ~= "triptych" then charge(self, if source.critical or source.banked then 2 else 1) end
 		if source.banked then
 			self.banks += 1
@@ -563,7 +565,7 @@ local function kill(self, e, source): ()
 	event(self, "kill", source.x, source.y, source.z, {
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
 		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
-		gun = source.gun, banked = source.banked, line = source.line, shotId = source.id,
+		gun = source.gun, banked = source.banked, line = source.line, shotId = source.id, counter = source.counter,
 		critical = source.critical, damage = source.damage, curator = e.armor ~= nil,
 		wake = if source.line then source.wake else nil,
 	})
@@ -622,7 +624,9 @@ end
 local function fire(self, x: number, y: number, z: number, dx: number, dy: number, dz: number, gun: string, enemyId: number?): ()
 	local hostile = enemyId ~= nil
 	local overprint = not hostile and gun == "pulse" and self.overprint
+	local counter = overprint and self.counterReady
 	if overprint then
+		self.counterReady = false
 		self.overprint = false
 		self.prints += 1
 	end
@@ -630,6 +634,7 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 	local spread = if emitter and emitter.enraged then 2 elseif gun == "prism" then 1 else 0
 	local item = if hostile then nil else self.item
 	local frame = if item then item.frame else 0
+	local volley = if hostile and self.level.volley then {spent=false} else nil
 	local group
 	if self.level.volley and not hostile then
 		group = {left = spread * 2 + 1, hit = false, frame = frame}
@@ -642,12 +647,12 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 		local sz = dz * math.cos(angle) + dx * math.sin(angle)
 		self.shots[id] = {id = id, x = x, y = y, z = z, ox = x, oy = y, oz = z,
 			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId, gun = gun, group = group, frame = frame, mod = item and item.mod,
-			overprint = overprint}
+			overprint = overprint, counter = counter, volley = volley}
 		event(self, "fire", x, y, z, {
 			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun, frame = frame, focus = not hostile and self.zoom or 0,
 			cells = if group and i==0 then self.ammo else nil,
 			cycle = if group and i==0 and self.ammo==0 then self.refillLength else nil,
-			overprint = overprint,
+			overprint = overprint, counter = counter,
 		})
 	end
 end
@@ -688,7 +693,8 @@ function Combat:lineCount(dir)
 	return count
 end
 
-local function firstEnemy(self, x, y, z, vx, vy, vz, maxT, radius, owner, fraction, from)
+local function firstEnemy(self, x: number, y: number, z: number, vx: number, vy: number, vz: number,
+	maxT: number, radius: number?, owner: number?, fraction: number?, from: number?)
 	local selected = nil
 	for _, e in self.enemies do
 		if e.id == owner then continue end
@@ -800,7 +806,7 @@ end
 
 -- Keep the same finite segment and time interval after each contact.
 -- Removing the nearest figure exposes the next one, even inside one tick.
-local function pierce(self, s, vx, vy, vz, wall, span, from)
+local function pierce(self, s, vx: number, vy: number, vz: number, wall: number, span: number, from: number): ()
 	while true do
 		local t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, wall, nil, nil, span, from)
 		if not enemy then return end
@@ -827,7 +833,83 @@ local function pierce(self, s, vx, vy, vz, wall, span, from)
 	end
 end
 
-local function shotSegment(self, dt, from, span)
+-- Time to contact if both aim and stance hold. Use the same solid geometry
+-- and body as the encounter so passing overhead or entering cover clears the alert.
+local function contactTime(self, x: number, y: number, z: number, dx: number, dy: number, dz: number, owner: number?): number?
+	local vx, vy, vz = dx * Combat.incomingSpeed, dy * Combat.incomingSpeed, dz * Combat.incomingSpeed
+	local t = bodyAt(x, y, z, vx, vy, vz, self.x, self.z, BODY, self.eye + CROWN, 0, self.feet + 0.15)
+	if t < INF and t < solidAt(self.level, x, y, z, vx, vy, vz)
+		and firstEnemy(self, x, y, z, vx, vy, vz, t, nil, owner) == t then return t end
+	return nil
+end
+
+type Incoming = {
+	hostile:boolean, id:number, enemyId:number?,
+	x:number, y:number, z:number, dx:number, dy:number, dz:number,
+	danger:number?, passed:boolean?, evaded:boolean?, volley:{spent:boolean}?,
+	near:{x:number, y:number, z:number, gap:number, overhead:boolean, underfoot:boolean}?,
+}
+
+-- Arm only on a real collision course in the last stretch of flight.
+-- No wall-clock deadline: a frozen threat can be studied indefinitely.
+local function watch(self, s:Incoming): ()
+	if not self.level.volley or not s.hostile or s.passed or s.danger
+		or (s.volley and s.volley.spent) or self.phase~="play" then return end
+	local x,z=s.x-self.x,s.z-self.z
+	if x*x+z*z>144 then return end
+	local time=contactTime(self,s.x,s.y,s.z,s.dx,s.dy,s.dz,s.enemyId)
+	if time and time > 0 and time <= .33 then s.danger=self.worldTime end
+end
+
+-- Closest approach in the player's moving frame. Measure distance from
+-- the current outline so a jump, duck or step can all save the same shot.
+local function passBy(self,s:Incoming,vx:number,vy:number,vz:number,step:number,span:number,from:number): ()
+	local mx,mz=self.x-self.previousX,self.z-self.previousZ
+	local ox,oz=self.previousX+mx*from-s.x,self.previousZ+mz*from-s.z
+	if ox*ox+oz*oz >= 3.2^2 then return end
+	local rx,rz=vx-mx*span,vz-mz*span
+	local along=ox*rx+oz*rz
+	local squared=rx*rx+rz*rz
+	if squared<=EPS or along<0 or along>step*squared then return end
+	s.passed=true
+	local u=along/squared
+	local at=from+span*u
+	local x,y,z=s.x+vx*u,s.y+vy*u,s.z+vz*u
+	local head=self.previousEye+CROWN+(self.eye-self.previousEye)*at
+	local foot=self.previousFeet+.15+(self.feet-self.previousFeet)*at
+	local dx,dz=ox-rx*u,oz-rz*u
+	event(self,"whizz",x,y,z,{overhead=y>head,underfoot=y<foot})
+	if not s.danger or self.worldTime-s.danger>.43 then return end
+	local gap=length(math.max(0,length(dx,dz)-BODY), math.max(0,y-head,foot-y))
+	if gap>1.45 or solidAt(self.level,x,y,z,dx,math.clamp(y,foot,head)-y,dz)<INF then return end
+	s.near={x=x,y=y,z=z,gap=gap,overhead=y>head,underfoot=y<foot}
+end
+
+-- A moving player can still walk back into a near miss. Pay only when
+-- the shot has cleared their full width and all collisions have resolved.
+local function closeCall(self,s:Incoming): ()
+	local miss=s.near
+	if not miss or not s.danger or self.phase~="play" then return end
+	local group=s.volley
+	if (group and group.spent) or self.worldTime-s.danger>.51 then
+		s.near=nil
+		return
+	end
+	local back=(s.x-self.x)*s.dx+(s.z-self.z)*s.dz
+	if back<=BODY*length(s.dx,s.dz) then return end
+	if group then group.spent=true end
+	s.near,s.evaded=nil,true
+	self.closeCalls+=1
+	self.counterReady=true
+	prime(self)
+	charge(self,1)
+	event(self,"dodge",miss.x,miss.y,miss.z,{
+		id=s.id,dx=s.dx,dy=s.dy,dz=s.dz,overhead=miss.overhead,underfoot=miss.underfoot,
+		gap=miss.gap,enemyId=s.enemyId,
+	})
+end
+
+local function shotSegment(self, dt:number, from:number, span:number): ()
 	intercept(self, dt, from, span)
 	for id, s in self.shots do
 		local units = dt * (if s.hostile then Combat.incomingSpeed else OUTGOING_SPEED)
@@ -849,19 +931,7 @@ local function shotSegment(self, dt, from, span)
 		local step = math.min(1, t)
 		cutGlass(self, s.x, s.y, s.z, vx * step, vy * step, vz * step, 0)
 		if s.hostile and not player and not s.passed and step > 0 then
-			local mx, mz = self.x - self.previousX, self.z - self.previousZ
-			local ox, oz = self.previousX + mx*from - s.x, self.previousZ + mz*from - s.z
-			local rx, rz = vx - mx*span, vz - mz*span
-			local along = ox * rx + oz * rz
-			local squared = rx * rx + rz * rz
-			if squared > EPS and along >= 0 and along <= step * squared and length(ox, oz) < 3.2 then
-				s.passed = true
-				local pass = along / squared
-				local height = s.y + vy * pass
-				local above = height > self.previousEye + CROWN + (self.eye - self.previousEye) * (from + span * pass)
-				local below = height < self.previousFeet + 0.15 + (self.feet - self.previousFeet) * (from + span * pass)
-				event(self, "whizz", s.x + vx*pass, height, s.z + vz*pass, { overhead = above, underfoot = below })
-			end
+			passBy(self,s,vx,vy,vz,step,span,from)
 		end
 		s.x, s.y, s.z = s.x + vx * step, s.y + vy * step, s.z + vz * step
 		if t < INF and not enemy and not s.banked and s.gun == "bank" then
@@ -901,8 +971,11 @@ end
 
 -- Split the tick for every moving object at a reflection. Interception
 -- remains possible on either segment, even in the very same tick.
-local function stepShots(self, dt)
-	for _, s in self.shots do s.lastX, s.lastY, s.lastZ = s.x, s.y, s.z end
+local function stepShots(self, dt:number): ()
+	for _, s in self.shots do
+		s.lastX, s.lastY, s.lastZ = s.x, s.y, s.z
+		watch(self,s)
+	end
 	local from = 0
 	while from < 1 do
 		local span = 1 - from
@@ -915,6 +988,11 @@ local function stepShots(self, dt)
 		shotSegment(self, dt * span, from, span)
 		if self.phase == "dead" or span >= 1 - from then break end
 		from += span
+	end
+	if self.level.volley and self.phase=="play" then
+		for _, s in self.shots do
+			if s.near then closeCall(self,s) end
+		end
 	end
 end
 
@@ -1326,16 +1404,6 @@ local function grab(self, dir)
 	return true
 end
 
--- Time to contact if both aim and stance hold. Use the same solid geometry
--- and body as the encounter so passing overhead or entering cover clears the alert.
-local function contactTime(self, x, y, z, dx, dy, dz, owner)
-	local vx, vy, vz = dx * Combat.incomingSpeed, dy * Combat.incomingSpeed, dz * Combat.incomingSpeed
-	local t = bodyAt(x, y, z, vx, vy, vz, self.x, self.z, BODY, self.eye + CROWN, 0, self.feet + 0.15)
-	if t < INF and t < solidAt(self.level, x, y, z, vx, vy, vz)
-		and firstEnemy(self, x, y, z, vx, vy, vz, t, nil, owner) == t then return t end
-	return nil
-end
-
 function Combat:threat(shot)
 	if not shot.hostile then return nil end
 	return contactTime(self, shot.x, shot.y, shot.z, shot.dx, shot.dy, shot.dz, shot.enemyId)
@@ -1412,6 +1480,8 @@ local function fold(self)
 		self.previousX, self.previousZ, self.previousFeet, self.previousEye = self.x, self.z, self.feet, self.eye
 		self.renderX, self.renderZ, self.renderEye = self.x, self.z, self.eye
 		self.speed, self.vx, self.vz, self.vy, self.slide, self.airborne = 0, 0, 0, 0, 0, false
+		-- A teleport never counts as passing through the incoming line.
+		for _,shot in self.shots do shot.danger,shot.near=nil,nil end
 		event(self, "fold", self.x, self.eye, self.z, {from = from})
 	else
 		return false

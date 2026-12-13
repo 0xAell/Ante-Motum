@@ -31,6 +31,7 @@ local function copyActors(actors, previous, kind)
 			actor.ox, actor.oy, actor.oz, actor.returned = a.ox, a.oy, a.oz, a.returned
 			actor.gun, actor.banked, actor.frame = a.gun, a.banked, a.frame
 			actor.overprint, actor.line = a.overprint, a.line
+			actor.counter, actor.evaded = a.counter, a.evaded
 		else
 			actor.gun, actor.spin, actor.thrown, actor.moving = a.gun, a.spin, a.thrown, a.moving
 		end
@@ -73,7 +74,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		feet = sim.feet, vy = sim.vy, airborne = sim.airborne, crouch = sim.crouch,
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
-		overprint = sim.overprint, zoom = sim.zoom, item = sim.item, reload = reload,
+		overprint = sim.overprint, counterReady = sim.counterReady, zoom = sim.zoom, item = sim.item, reload = reload,
 		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
 		exitTime = sim.exitTime, sealed = sim.sealed, anchor = sim.anchor, cut = cut,
@@ -94,7 +95,7 @@ end
 
 -- Index the retained section only. A three-way hit from a single spread
 -- gets one stop on the timeline, even if it crosses a recording boundary.
-local marked = { kill = true, clash = true, ["return"] = true, dead = true, fold = true, bank = true, halo = true }
+local marked = { dodge = true, kill = true, clash = true, ["return"] = true, dead = true, fold = true, bank = true, halo = true }
 
 -- Group actual contacts by flight ID, independently of how close the
 -- timeline diamonds are. Two rays in a fan are different flights.
@@ -104,25 +105,29 @@ local function highlight(self, paths, event, time)
 	if not take then
 		take = { start = math.max(0, time - 0.23), hits = {}, marks = {} }
 		paths[event.shotId] = take
+		take.index = #self.takes + 1
+		take.counter = event.counter
+		table.insert(self.takes, take)
 	end
 	table.insert(take.hits, event)
-	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire})
+	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire, counter = event.counter})
 	take.finish = math.min(time + 0.50, self.duration)
-	take.rank = #take.hits * 10 + (if event.banked then 4 elseif event.returned then 3
+	take.rank = #take.hits * 10 + (if event.counter then 6 elseif event.banked then 4 elseif event.returned then 3
 		elseif event.line then 2 elseif event.crossfire then 1 else 0)
 	if not self.feature or take.rank >= self.feature.rank then self.feature = take end
 end
 
-function Replay:highlight()
-	if not self.feature then return false end
+function Replay:highlight(take)
+	local selected = take or self.feature
+	if not selected then return false end
 	self.selected = nil
-	seek(self, self.feature.start)
+	seek(self, selected.start)
 	return true
 end
 
 function Replay:begin(window)
 	self.startTime = if window then math.max(0, self.duration - window) else 0
-	self.marks, self.selected, self.feature = {}, nil, nil
+	self.marks, self.takes, self.selected, self.feature = {}, {}, nil, nil
 	local paths = {}
 	local slot, zero = self.head, self.frames[self.head].t
 	while true do
@@ -134,11 +139,12 @@ function Replay:begin(window)
 				if not window then highlight(self, paths, event, time) end
 				local prior = self.marks[#self.marks]
 				if not prior or time - prior.time > 0.115 then
-					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line})
+					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line, counter = event.counter})
 				elseif event.kind == "dead" then
 					prior.time, prior.kind, prior.crossfire = time, event.kind, nil
-				elseif event.line then
-					prior.line = event.line
+				else
+					if event.line then prior.line = event.line end
+					if event.counter or event.kind == "dodge" then prior.counter = true end
 				end
 			end
 		end

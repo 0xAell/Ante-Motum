@@ -29,6 +29,38 @@ function Shell.style(id)
 	return profiles[id]
 end
 
+-- The side of Origin carries a four-cell Triptych indicator. Its local
+-- X runs rearward along the case, +Z is the exposed enamel face.
+function Shell.gauge()
+	return C(-.189,-.248,.81) * A(0,-math.pi/2,0)
+end
+
+-- Each of the four sockets is shared by the baked shell and its live
+-- light. Use the local face of the chosen fin, even on the solid model.
+function Shell.indicator(id, j, solid)
+	local x = -profiles[id].body * .5
+	local flat = A(0, -math.pi/2, 0)
+	if id == 0 then
+		return Shell.gauge()*C(-.076+.066*j,0,.015)*A(0,0,-.33), V(.031,.058,.006)
+	elseif id == 2 then
+		local f = C(-.193,-.272,.815+j*.074) * flat
+		return f * A(0,0,math.pi/4), V(.032,.032,.005)
+	elseif id == 3 then
+		local face = C(if solid then -.17 else -.149, -.237,.775+j*.059) * flat
+		return face*A(0,0,.42), V(.018,.082-.011*j,.006)
+	end
+	local fin
+	if solid then
+		fin = C(x*.98*1.15,-.273,.439+(j-1)*.114)*A(if id==1 then -.38 else .37,0,-.25)
+	elseif id == 1 then
+		fin = C(x*1.014,-.273,.435+j*.074)*A(-.44,0,.15)
+	else
+		fin = C(x*1.059,-.285,.402+(j-1)*.142)*A(.37,0,-.415)
+	end
+	if id == 1 then return fin*C(if solid then -.035 else -.046,.006,0)*flat,V(.018,.099,.006) end
+	return fin*C(if solid then -.06 else -.066,.024,-.006)*flat*A(0,0,math.pi/4),V(.044,.044,.006)
+end
+
 local function curve(n, power)
 	local u = math.abs(n)
 	return if u < .00001 then 0 else math.sign(n)*u^power
@@ -195,6 +227,29 @@ local function sculpt(mesh, id, owner)
 			local cheek=C(x*1.139,-.248,.806)
 			slab(cheek,.022,.124,.64,iron,.01,.005)
 			slab(cheek*C(side*.006,0,0),.019,.115,.632,carbon,.008,.004)
+			if side == -1 then
+				local face = Shell.gauge()
+				slab(face*C(.002,0,.002),.591,.098,.008,soot,.014,.002)
+				-- A set of chamfered sockets behind the four live inlays.
+				for j=1,4 do
+					local slot=face*C(-.076+.066*j,0,.007)*A(0,0,-.33)
+					slab(slot,.053,.081,.009,iron,.011,.002)
+					slab(slot*C(0,0,.005),.041,.068,.005,soot,.007,.001)
+				end
+				local crest=face*C(-.161,0,.008)
+				slab(crest,.17,.092,.013,s.paint,.023,.002)
+				slab(crest*C(0,0,.006),.154,.081,.01,carbon,.021,.002)
+				slab(crest*C(0,0,.013)*A(0,0,.785),.053,.053,.006,brass,.006,.001)
+				slab(crest*C(0,0,.017)*A(0,0,.785),.04,.04,.004,soot,.004,0)
+				for _,sign in {-1,1} do
+					slab(crest*C(.05*sign,0,.014),.044,.005,.003,brass,.001,0)
+					rivet(face*C(.268*sign,0,.006),.029)
+					slab(face*C(-.016,.052*sign,.002),.491,.004,.004,if sign==1 then s.trim else iron,.001,0)
+				end
+				for i=1,3 do
+					slab(face*C(-.061+(i-2)*.012,0,.008)*A(0,0,-.33),.005,.06,.005,nickel,.001,0)
+				end
+			end
 			slab(C(x*.72,-.165,.811),.035,.013,.654,soot,.004,.002)
 			slab(C(x*.72,-.158,.808),.008,.003,.643,nickel,.001,0)
 			slab(C(x*.864,-.364,.641),.055,.055,.653,soot,.014)
@@ -252,6 +307,27 @@ local function sculpt(mesh, id, owner)
 				slab(f*C(0,.03,.056),.101,.161,.021,soot,.021,.002)
 				slab(f*C(0,.091,.068),.066,.014,.007,s.trim,.004,0)
 			end
+		end
+	end
+	if id > 0 then
+		if id == 3 then
+			local face=C(-.127,-.237,.926)*A(0,-math.pi/2,0)
+			slab(face,.307,.106,.03,soot,.023,.004)
+			slab(face*C(0,.047,.013),.238,.005,.008,s.trim,.003,.001)
+		elseif id == 2 then
+			local face = C(-.181,-.272,.996)*A(0,-math.pi/2,0)
+			slab(face,.374,.105,.016,brass,.021,.002)
+			slab(face*C(0,0,.006),.361,.093,.006,soot,.018,.001)
+			for _,side in {-1,1} do
+				rivet(face*C(side*.161,0,.012),.018)
+				slab(face*C(0,side*.035,.01),.284,.003,.002,s.trim,.001,0)
+			end
+		end
+		for j=1,4 do
+			local f,size=Shell.indicator(id,j,false)
+			local edge = if id==2 then brass elseif id==4 then s.trim else iron
+			slab(f*C(0,0,-.009),size.X+.018,size.Y+.02,.014,edge,.007,.001)
+			slab(f*C(0,0,-.004),size.X+.011,size.Y+.012,.007,soot,.005,.001)
 		end
 	end
 	slab(C(0,-.175,0),.171,.141,.18,soot,.023,.009)
@@ -420,6 +496,10 @@ function Shell.attach(id, group, add, bind)
 		if id==0 then
 			pad("Panel",C(x,-.246,.8),.063,.134,.658,carbon)
 			pad("Inset",C(x*1.088,-.242,.795),.041,.105,.637,iron)
+			if side == -1 then
+				pad("Enamel",Shell.gauge(),.607,.11,.024,soot)
+				pad("Crest",Shell.gauge()*C(-.161,0,.014)*A(0,0,.785),.053,.053,.006,brass)
+			end
 		elseif id==1 or id==4 then
 			for i=0,3 do
 				local f=C(x*1.15,-.273,.439+i*.114)*A(if id==1 then -.38 else .37,0,side*.25)
@@ -432,6 +512,13 @@ function Shell.attach(id, group, add, bind)
 			local f=C(x*1.57,-.228,.636)*A(0,side*.18,-side*.54)
 			pad("Wing",f,.111,.204,.576,s.paint)
 			pad("Ridge",f*C(0,.096,0),.032,.036,.483,s.trim)
+		end
+	end
+	-- On the fast models the lights sit directly on the four fins.
+	if id==2 or id==3 then
+		for j=1,4 do
+			local f,size=Shell.indicator(id,j,true)
+			pad("Socket",f*C(0,0,-.009),size.X+.017,size.Y+.022,.015,soot)
 		end
 	end
 	ring(-.747,.224,.737,carbon)
