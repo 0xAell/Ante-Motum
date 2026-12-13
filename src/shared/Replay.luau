@@ -167,7 +167,7 @@ local function highlight(self, paths, event, time, slot, opening)
 	local id = event.pair or event.series or event.fan or event.shotId
 	local take = paths[id]
 	if not take then
-		take = { start = math.max(0, (opening or time) - 0.23), hits = {}, marks = {} }
+		take = { start = math.max(0, (opening or time) - 0.23), impact=time, hits = {}, marks = {} }
 		paths[id] = take
 		take.index = #self.takes + 1
 		take.counter = event.counter
@@ -313,9 +313,9 @@ end
 
 -- On a cut, reconstruct visible debris silently. Use room seconds here,
 -- since time spent turning the camera doesn't age a suspended fragment.
-local function recentBreaks(self, floorTime)
+local function recentBreaks(self, floorTime, includeHead)
 	local recent = {}
-	if self.slot == self.head then return recent end
+	if self.slot == self.head and not includeHead then return recent end
 	local now, slot = floorTime or self.frames[self.slot].worldTime, self.slot
 	while slot ~= self.head do
 		local prior = (slot - 2) % CAPACITY + 1
@@ -335,6 +335,54 @@ local function recentBreaks(self, floorTime)
 		if slot == self.slot then return recent end
 		slot = nextSlot(slot)
 	end
+end
+
+-- Look for the first visible opening of the fracture. A player can hold
+-- the world completely still during the interval between two recordings.
+-- Search by room seconds but never drift far into a different action.
+function Replay:opening(take, mark)
+	local contact=mark or take.impact
+	local limit=math.min(take.finish,contact+(if take.clash then .11 else .28))
+	local zero=self.frames[self.head].t
+	local slot=self.head
+	while slot~=self.tail and self.frames[slot].t-zero<contact-1e-7 do slot=nextSlot(slot) end
+	local goal=self.frames[slot].worldTime+(if take.clash then .038 else .095)
+	while slot~=self.tail do
+		local a=self.frames[slot]
+		slot=nextSlot(slot)
+		local b=self.frames[slot]
+		if b.worldTime>=goal then
+			local u=(goal-a.worldTime)/math.max(1e-9,b.worldTime-a.worldTime)
+			return math.clamp(a.t-zero+(b.t-a.t)*u,contact,limit)
+		end
+		if b.t-zero>=limit then break end
+	end
+	return limit
+end
+
+-- A full replay may contain multiple simultaneous contacts from the same
+-- take. Prefer the closest one to the playhead, breaking ties by rank.
+function Replay:nearest()
+	local winner,gap,contact=nil,math.huge,nil
+	for _,take in self.takes do
+		for _,mark in take.marks do
+			local d=math.abs(mark.time-self.time)
+			if d<gap or (d==gap and winner and take.rank>winner.rank) then
+				winner,gap,contact=take,d,mark.time
+			end
+		end
+	end
+	return winner,contact
+end
+
+-- Seeking a still is silent in both directions. Rebuild from the events
+-- that had already happened, including a hit on the oldest retained frame.
+-- The first resumed sample then emits only what follows this moment.
+function Replay:still(time)
+	seek(self,math.clamp(time,0,self.duration))
+	self.first=false
+	local frame=self:sample(0)
+	return frame,{{kind="reset",still=true,debris=recentBreaks(self,frame.worldTime,true)}}
 end
 
 function Replay:sample(dt)

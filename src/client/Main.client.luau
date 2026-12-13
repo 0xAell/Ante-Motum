@@ -46,6 +46,10 @@ local function enqueue(action)
 	end
 	-- One preference across retries, rooms and replay. It never enters the input tape or save.
 	if action == "hud" then
+		if run.paused and run.still then
+			table.insert(actions,"hide")
+			return
+		end
 		run.fullHud = not run.fullHud
 		return
 	end
@@ -85,6 +89,7 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	local visiting = run.mode == "concourse"
 	local playing = run.mode == "play" and not vault.open
 	local move, look, flow, low = controls:sample(dt, playing or visiting, run.level.volley, visiting)
+	controls:adjust(run,dt)
 	if not focused then
 		table.clear(actions)
 		run.pending = false
@@ -99,6 +104,7 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	run.busMask=bus:update(vault)
 	run.sharedBus,run.busDeparted=bus.storage~=nil,bus.departed
 	controls.inVault = vault.open
+	controls:frame(if run.paused then run.still else nil)
 	table.clear(actions)
 	if item~=run.sim.item or noon ~= (run.sim.weapon=="noon") or composing or run.sim.marks or not playing or run.mode ~= "play" or run.age == 0 and run.sim.worldTime == 0 then controls.trigger = nil end
 	-- Input can arrive between frames. Hand it to the new screen immediately.
@@ -134,7 +140,7 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	view:render(frame, camera, frame.yaw or run.yaw, frame.pitch or run.pitch, if vault.open then 0 else dt, events, controls.device, run)
 	music:update(run,frame,view.audio,dt,events)
 	if focused and not vault.open then meter:sample(delta,started) end
-	view.hud:meter(meter,view.detailed)
+	view.hud:meter(meter,view.detailed,run.paused and run.still and run.still.clean)
 end)
 
 task.defer(function()

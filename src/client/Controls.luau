@@ -54,10 +54,26 @@ local function disc(parent, name, text, size, position, interactive)
 end
 
 local function clearTouches(self)
+	self.drag,self.jog,self.dragTurn,self.dragTime=nil,nil,0,0
 	self.trigger, self.aimHold = nil, nil
 	self.moveTouch, self.lookTouch, self.flowTouch, self.lowTouch = nil, nil, nil, nil
 	self.stick, self.aimDelta = Vector2.zero, Vector2.zero
 	self.knob.Position = UDim2.fromScale(0.5, 0.5)
+end
+
+-- In a paused shot, a short tap hides the film controls. Lock the drag
+-- to the first deliberate axis so a slow orbit never nudges the clock.
+local function drag(self,input)
+	local d=self.drag
+	if not d then return end
+	local p=input.Position
+	local dx,dy=p.X-d.x,p.Y-d.y
+	if not d.axis then
+		if math.max(math.abs(dx),math.abs(dy))<6 then return end
+		d.axis=if math.abs(dx)>=math.abs(dy) then "turn" else "time"
+	end
+	if d.axis=="turn" then self.dragTurn+=dx*.0065 else self.dragTime-=dy/430 end
+	d.x,d.y=p.X,p.Y
 end
 
 function Controls.new(guiParent, onAction)
@@ -109,7 +125,7 @@ function Controls.new(guiParent, onAction)
 	end
 	bind(Input.LastInputTypeChanged, function(kind)
 		local device = deviceFor(kind, self.device)
-		if self.device ~= device then self.trigger, self.aimHold = nil, nil end
+		if self.device ~= device then self.trigger, self.aimHold,self.drag = nil, nil,nil end
 		if self.device == "touch" and device ~= "touch" then clearTouches(self) end
 		self.device = device
 	end)
@@ -123,6 +139,9 @@ function Controls.new(guiParent, onAction)
 	-- one gesture and wait for the wheel to settle before accepting more.
 	local wheel=-math.huge
 	bind(Input.InputChanged,function(input,handled)
+		if self.drag and self.drag.mouse and input.UserInputType==Enum.UserInputType.MouseMovement then
+			drag(self,input)
+		end
 		if input.UserInputType~=Enum.UserInputType.MouseWheel then return end
 		local now=os.clock()
 		local first=now-wheel>.16
@@ -134,6 +153,22 @@ function Controls.new(guiParent, onAction)
 	bind(Input.InputBegan, function(input, handled)
 		if handled or not self:available() then return end
 		local kind = input.UserInputType
+		if self.framing then
+			if kind==Enum.UserInputType.Touch or kind==Enum.UserInputType.MouseButton1 then
+				if not self.drag and input.Position then
+					self.drag={touch=input,mouse=kind==Enum.UserInputType.MouseButton1,x=input.Position.X,y=input.Position.Y}
+				end
+				return
+			elseif input.KeyCode==Enum.KeyCode.ButtonR3 then
+				onAction("hide")
+				return
+			elseif input.KeyCode==Enum.KeyCode.W or input.KeyCode==Enum.KeyCode.S then
+				local direction=if input.KeyCode==Enum.KeyCode.W then 1 else -1
+				self.dragTime+=direction/60
+				self.jog={direction=direction,age=0}
+				return
+			end
+		end
 		if kind == Enum.UserInputType.Touch then
 			if not self.captured then
 				if not self.inVault then onAction("primary") end
@@ -181,6 +216,11 @@ function Controls.new(guiParent, onAction)
 		end
 	end)
 	bind(Input.InputEnded, function(input)
+		local d=self.drag
+		if d and (input==d.touch or (d.mouse and input.UserInputType==Enum.UserInputType.MouseButton1)) then
+			if not d.axis and self:available() then onAction("hide") end
+			self.drag=nil
+		end
 		if self.aimHold and (self.aimHold == input or input.UserInputType == Enum.UserInputType.MouseButton2
 			or input.KeyCode == Enum.KeyCode.ButtonL1) then self.aimHold = nil end
 		local held = self.trigger
@@ -191,6 +231,10 @@ function Controls.new(guiParent, onAction)
 		end
 	end)
 	bind(Input.TouchMoved, function(input)
+		if self.drag and input==self.drag.touch then
+			drag(self,input)
+			return
+		end
 		local pos = Vector2.new(input.Position.X, input.Position.Y)
 		if input == self.moveTouch then
 			local offset = pos - self.moveOrigin
@@ -203,6 +247,10 @@ function Controls.new(guiParent, onAction)
 		end
 	end)
 	bind(Input.TouchEnded, function(input)
+		if self.drag and input==self.drag.touch then
+			if not self.drag.axis and self:available() then onAction("hide") end
+			self.drag=nil
+		end
 		if input == self.trigger then self.trigger = nil end
 		if input == self.aimHold then self.aimHold = nil end
 		if input == self.flowTouch then
@@ -238,6 +286,40 @@ local function stickValue(pos)
 	local radius = pos.Magnitude
 	if radius < 0.15 then return Vector2.zero end
 	return pos.Unit * math.clamp((radius - 0.15) / 0.85, 0, 1)
+end
+
+function Controls:frame(still)
+	if self.framing~=still then
+		self.framing=still
+		self.drag,self.jog,self.dragTurn,self.dragTime=nil,nil,0,0
+	end
+end
+
+function Controls:adjust(run,dt)
+	if not self.framing or dt<=0 then return end
+	local turn,seconds=self.dragTurn,self.dragTime
+	self.dragTurn,self.dragTime=0,0
+	if self.device=="gamepad" then
+		local pad=Input:GetLastInputType()
+		if not pad.Name:match("^Gamepad") then pad=Enum.UserInputType.Gamepad1 end
+		for _,input in Input:GetGamepadState(pad) do
+			local p=stickValue(Vector2.new(input.Position.X,input.Position.Y))
+			if input.KeyCode==Enum.KeyCode.Thumbstick1 then turn+=p.X*dt*1.6
+			elseif input.KeyCode==Enum.KeyCode.Thumbstick2 then seconds+=p.Y*dt*.34 end
+		end
+	elseif self.device=="keyboard" then
+		if Input:IsKeyDown(Enum.KeyCode.A) then turn-=dt*1.45 end
+		if Input:IsKeyDown(Enum.KeyCode.D) then turn+=dt*1.45 end
+		local jog=self.jog
+		if jog then
+			if Input:IsKeyDown(if jog.direction>0 then Enum.KeyCode.W else Enum.KeyCode.S) then
+				local held=math.max(0,jog.age+dt-.24)-math.max(0,jog.age-.24)
+				seconds+=jog.direction*held*.32
+				jog.age+=dt
+			else self.jog=nil end
+		end
+	end
+	run:adjustStill(turn,seconds)
 end
 
 function Controls:setActive(active)

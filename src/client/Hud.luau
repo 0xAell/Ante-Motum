@@ -153,9 +153,18 @@ local function film(self, gui, enqueue)
 	self.timecode = label(top, "Timecode", 0, 0, 206, 46, 14, mono, muted)
 	self.timecode.TextXAlignment = Enum.TextXAlignment.Right
 	self.timecode.Position = UDim2.new(1, -226, 0, 0)
+	self.still=action(top,enqueue,"still",0,0,118,40,mint,14)
+	self.still.TextColor3=ink
+	self.still.AnchorPoint=Vector2.new(1,0)
+	self.still.Position=UDim2.new(1,-6,0,3)
 	self.foot = box(screen, "Bottom", ink, at(0, 0), fill)
 	self.foot.AnchorPoint = Vector2.new(0, 1)
 	self.foot.Position = UDim2.fromScale(0, 1)
+	self.filmHint=label(self.foot,"Framing",0,0,340,25,13,mono,stock)
+	self.filmHint.AnchorPoint=Vector2.new(.5,0)
+	self.filmHint.Position=UDim2.new(.5,0,0,-32)
+	self.filmHint.BackgroundColor3,self.filmHint.BackgroundTransparency=ink,.06
+	self.filmHint.TextXAlignment=Enum.TextXAlignment.Center
 	self.track = box(self.foot, "Track", Color3.fromRGB(75, 81, 88), at(0, 0), UDim2.new(1, 0, 0, 3))
 	self.progress = box(self.track, "Elapsed", vermilion, at(0, 0), at(0, 3))
 	self.buttons, self.cuts = {}, {}
@@ -174,6 +183,21 @@ local function showFilm(self, size, device, run, events)
 	local progress = math.clamp((tape.time - start) / length, 0, 1)
 	local compact = size.X < 720
 	local touch, pad = device == "touch", device == "gamepad"
+	local framing=run.paused and run.still~=nil
+	local clean=framing and run.still.clean
+	self.still.Visible=tape.feature~=nil
+	self.still.Size=at(if size.X<450 then 85 else 118,40)
+	self.still.TextSize=if size.X<450 then 12 else 14
+	self.still.Text=(if touch or size.X<450 then "" elseif pad then "↓  " else "F  ")
+		..(if framing then "RESET" else "FREEZE")
+	self.filmHint.Visible=framing
+	if framing then
+		self.filmHint.Size=at(math.min(396,size.X-12),25)
+		self.filmHint.TextSize=if size.X<420 then 11 else 13
+		self.filmHint.Text=if touch then "↔  ORBIT     ↕  TIME     TAP  HIDE"
+			elseif pad then "L  ORBIT     R  TIME     R3  HIDE"
+			else "A D  ORBIT     W S  TIME     H  HIDE"
+	end
 	local title = if run.feature then "BEST SHOT" elseif run.review then "LAST HIT" else "REPLAY"
 	local detail = if run.review then string.upper(run.sim.loss) else string.upper(self.level.title)
 	if run.feature then
@@ -192,11 +216,17 @@ local function showFilm(self, size, device, run, events)
 		elseif run.feature.breaches then detail = "BREACH"
 		elseif run.feature.counter then detail = "COUNTER" end
 	end
-	self.filmTitle.Text = if size.X < 485 then title else title .. "   /   " .. detail
-	self.filmTitle.Position = UDim2.new(if size.X < 485 then 0.65 else 0.5, -112, 0, 0)
-	self.timecode.Visible = not compact
-	if not compact then
-		local rate = if run.paused then "PAUSED" elseif run.slow and run.feature and run.feature.clash then "AUTO"
+	if framing then
+		title=string.format("STILL  %02d",run.feature.index)
+		detail=string.format("%+.0f ms",(tape.time-run.feature.impact)*1000)
+	end
+	self.filmTitle.Text = if size.X < 540 then title else title .. "   /   " .. detail
+	self.filmTitle.TextSize=if size.X<400 then 12 else 15
+	self.filmTitle.Position = UDim2.new(if size.X<485 and not tape.feature then .65 else .5,-112,0,0)
+	self.timecode.Visible = if tape.feature then size.X>=984 else not compact
+	self.timecode.Position=UDim2.new(1,if tape.feature then -352 else -226,0,0)
+	if self.timecode.Visible then
+		local rate = if run.paused then "PAUSED" elseif run.ramp or (run.slow and run.feature and run.feature.clash) then "AUTO"
 			elseif run.slow then "0.25x"
 			elseif run.review and run.focus > 0 then "0.28x" else "1x"
 		self.timecode.Text = string.format("%s    %05.2f / %05.2f", rate, tape.time - start, length)
@@ -230,7 +260,7 @@ local function showFilm(self, size, device, run, events)
 	elseif pad then
 		texts = {"‹  PREV", "A  " .. play, "NEXT  ›", "LB  " .. speed, "RT  SKIP"}
 	else
-		texts = {"‹  PREV", "SPACE  " .. play, "NEXT  ›", "V  " .. speed, "CLICK  SKIP"}
+		texts = {"‹  PREV", "SPACE  " .. play, "NEXT  ›", "V  " .. speed, if framing then "SKIP" else "CLICK  SKIP"}
 	end
 	local slots = if tape.feature then 6 else 5
 	if tape.feature then
@@ -262,8 +292,8 @@ local function showFilm(self, size, device, run, events)
 	local slide=t*t*(3-2*t)
 	self.filmTop.Position=at(0,-46*slide)
 	self.foot.Position=UDim2.new(0,0,1,slide*(self.foot.Size.Y.Offset+36))
-	self.filmTop.Visible,self.foot.Visible=t<1,t<1
-	self.wake.Visible=touch and t>0
+	self.filmTop.Visible,self.foot.Visible=t<1 and not clean,t<1 and not clean
+	self.wake.Visible=touch and t>0 and not clean
 end
 
 local function sights(self, gui)
@@ -1386,8 +1416,11 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 end
 
-function Hud:meter(meter,detailed)
-	if not meter.visible and not self.counter then return end
+function Hud:meter(meter,detailed,clean)
+	if not meter.visible or clean then
+		if self.counter then self.counter.Visible=false end
+		return
+	end
 	if not self.counter then
 		local p=label(self.gui,"Performance",0,0,370,26,14,mono,mint)
 		p.TextXAlignment,p.AnchorPoint=Enum.TextXAlignment.Center,Vector2.new(.5,0)
@@ -1395,11 +1428,9 @@ function Hud:meter(meter,detailed)
 		p.BackgroundColor3,p.BackgroundTransparency=ink,.08
 		self.counter=p
 	end
-	self.counter.Visible=meter.visible
-	if meter.visible then
-		self.counter.TextScaled=true
-		self.counter.Text=(if detailed then "MESH   " else "PARTS   ")..(meter.summary or "MEASURING FRAME TIMES")
-	end
+	self.counter.Visible=true
+	self.counter.TextScaled=true
+	self.counter.Text=(if detailed then "MESH   " else "PARTS   ")..(meter.summary or "MEASURING FRAME TIMES")
 end
 
 function Hud:destroy()

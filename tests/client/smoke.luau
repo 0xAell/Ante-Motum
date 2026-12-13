@@ -1534,6 +1534,7 @@ for index, curve in {4.45, 1, 0, 0, 0, 0.85, 0} do
 	end
 	assert(session.mode == "results" and door.CFrame == open and hud("SecondLine").Text == "CLEAR")
 	if fold then
+		require("./still")(session,workspace,camera,key,device,input,keys,pad,hud,press,tap,tick,switch,V2,V3,pieces,samePieces,playing)
 		tap("watch")
 		assert(fold.CFrame == initial)
 		tap("skip")

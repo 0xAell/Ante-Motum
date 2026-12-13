@@ -16,6 +16,14 @@ The checker reads the Vorbis headers and last page of each of the [nine audio fi
 
 [RoomClock](../src/client/RoomClock.luau) uses the same seconds and clock-out sweep as the physical office clock. [Shoulder](../src/client/Shoulder.luau) offsets both wrists at rest and suppresses the offset when aiming or using Steady. Release starts from the last displayed pose at every refresh rate. [Sparks](../src/client/Sparks.luau) retains at most twelve recent contact positions in room time. The client reduces secondary flashes and particles near the same line of sight while preserving each figure's full fracture pose. A replay seek rebuilds this history in event order.
 
+### Replay timing
+
+[Replay](../src/shared/Replay.luau) finds the first opening in a break using room time. A bounded search on the recording keeps a long freeze from pushing the camera beyond the shot. Silent seeks reconstruct the visible events at the destination, including contacts on the oldest retained frame. Orbiting reuses the paused frame. Turning changes the light on exposed glass without advancing the pieces.
+
+[Still](../src/shared/Still.luau) keeps the player’s angle and fractional input separate from the recording. On the short clock-out highlight it adds a smoothstep to elapsed display time around contact. Inverting that increasing function gives the next tape position even when one render step crosses the whole transition. The full tape and the live room keep their original clocks.
+
+[Timing tests](../tests/still.luau) cover the ramp, ring wrap and reverse seeks. [The packed client test](../tests/client/still.luau) clears Records before exercising all three input paths and checking the camera, fragments, sound and saved rewards.
+
 ### Longer runs
 
 Use a local Luau executable for these optional runs. The pilot feeds inputs into the same director as the client and continues across chapter boundaries.

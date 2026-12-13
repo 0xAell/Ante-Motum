@@ -91,6 +91,7 @@ function BreakPose.new(level, joints, event, strength)
 	local self = setmetatable({
 		start=frames, limbs={L=leg(frames,"L"), R=leg(frames,"R")},
 		direction=heading, axis=up:Cross(heading), origin=frames.Pelvis.Position,
+		hit=center, impulse=if impulse.Magnitude>.001 then impulse.Unit else heading, strength=strength,
 		power=math.min(1.25,strength)*reach, side=side,
 		turn=math.clamp(twist*1.29,-.47,.47)+.27*side,
 		nodes=nodes, out={}, landing={},
@@ -165,6 +166,38 @@ function BreakPose:hold(name, point)
 	local node = self.nodes[name]
 	if node.split and (point-node.origin.Position):Dot(node.split) < -.011 then return nil end
 	return node
+end
+
+-- A split reads as one opening silhouette. Opposing faces peel away
+-- from the same cut, carrying a little of the original variation. A
+-- broad, thick plate turns more slowly than a sliver of the same hull.
+function BreakPose:scatter(point, node, velocity, spin, mass)
+	local normal = self.impulse
+	local offset = point-self.hit
+	local radial = offset-normal*offset:Dot(normal)
+	local outward = radial/math.max(.072,radial.Magnitude)
+	local energy = self.strength/(1+.78*offset:Dot(offset))
+	local light = 1-mass
+	local turn = outward:Cross(normal)
+	if not node or node.split then
+		local pace = if node then .61 else 1
+		local fan = normal*(3.1+5.4*energy) + outward*(2.9+4.4*energy) + up*1.72
+		velocity = velocity*.44 + fan*(pace*(.44+.19*light))
+		spin = spin*.33 + turn*(3.6+light*5.9)*pace
+	elseif self.fall and node.delay>=self.fall.contact then
+		-- At the second break the body has already reached the floor.
+		-- The pieces skip out in the direction of the fall. Keep the
+		-- large shapes together and let the small ones travel farther.
+		local side = (point-self.origin):Dot(self.fall.across)
+		local spread = self.fall.across*math.clamp(side*2,-1,1)
+		local slide = self.fall.dir*(.65+light*.75) + spread*(1.25+light)
+		velocity = velocity*.36 + slide + up*(.43+.84*light)
+		spin = spin*.55 + slide:Cross(up)*(1.6+light)
+	else
+		velocity = velocity*.78 + outward*(.55+.86*light)
+		spin = spin*.63 + turn*(1.8+2.1*light)
+	end
+	return velocity,spin
 end
 
 -- Short wedges cut obliquely through the figure. Only the exposed ends

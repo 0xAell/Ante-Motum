@@ -264,7 +264,13 @@ end
 
 function Music:update(run,frame,audio,dt,events)
 	local mode=run.mode
-	local paused=dt<=0 or run.vault.open or (mode=="replay" and run.paused)
+	-- Only the active room can stretch a material's decay. The booth
+	-- and the replay viewer have their own clocks.
+	if audio then audio.inPlay=mode=="play" end
+	-- A still is an active camera. Let the score settle into the
+	-- department's quiet part while the film and its cues stay stopped.
+	local framing=mode=="replay" and run.paused and run.still~=nil
+	local paused=dt<=0 or run.vault.open or (mode=="replay" and run.paused and not framing)
 	mute(self,paused)
 	if paused then
 		self.speech:stop()
@@ -281,7 +287,7 @@ function Music:update(run,frame,audio,dt,events)
 	self.starting=false
 	local live=mode=="play" or mode=="replay"
 	local moving=if live then math.clamp(frame.clock or 0,0,1) else 0
-	if mode=="replay" then moving=math.max(.51,moving) end
+	if mode=="replay" then moving=if framing then 0 else math.max(.51,moving) end
 	if frame.marks or (frame.winding or 0)>0 then moving=0 end
 	local urgent=if run.level.cantor or run.level.curator then 1 else math.min(1,(frame.wave or 1)*.32)
 	self.duck*=math.exp(-dt*5.4)
@@ -311,7 +317,7 @@ function Music:update(run,frame,audio,dt,events)
 		self.levels[i]=level+(goal-level)*(1-math.exp(-dt*speed))
 	end
 	if self.preview then
-		if self.preview:render(self,audio) then return end
+		if self.preview:render(self,if framing then nil else audio) then return end
 		self.preview:destroy()
 		self.preview=nil
 	end

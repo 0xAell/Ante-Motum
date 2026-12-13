@@ -8,6 +8,13 @@
 - For the detailed Sentinel, check the publishing account’s eligibility and **Experience Settings → Security → Allow Mesh & Image APIs** against Roblox’s [EditableMesh requirements](https://create.roblox.com/docs/reference/engine/classes/EditableMesh). With a keyboard connected, press **P** after the first room loads. Record **MESH** or **PARTS**. Check both paths for recognizable silhouettes, readable armor and a clear view of the next figure during a break.
 - Check saves separately with a published test account. Earn a card, pin it, change the starting weapon, wait for save confirmation and rejoin. Verify all three changes. Studio sessions do not write cloud data.
 
+## Freeze a replay
+
+1. Clear Records in Practice. Open Replay, wait for a break and choose Freeze. Look for a gap between the first loose red plates. Hide the controls.
+2. Orbit toward a cabinet. Check for clipping, a sudden jump or glass blocking the entire view. With the room stopped, highlights can change but the pieces should stay put.
+3. Wind back through contact and forward again. Listen for a quiet room with no repeated impact. Resume and check that playback continues from the chosen angle. Verify the reward once you return to results.
+4. Repeat with Steady, then on a phone in portrait and landscape. Check that a drag never skips the replay and that tapping the scene brings the controls back.
+
 ## One server, two clocks
 
 1. Use two accounts in the same published test server. Start Mara and Ivo with the [case codes](narrative.md#eight-ways-back-in). Leave one room frozen while the other player moves. Verify that the stopped clock, enemies and score stay still.

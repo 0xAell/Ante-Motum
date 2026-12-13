@@ -220,4 +220,55 @@ function Angle.sample(plan, time, steady)
 	return CFrame.lookAt(plan.eye + plan.walk * u, plan.target + plan.lead * u), plan.fov
 end
 
+-- Rotate the chosen shot about the center of the lens. A player can
+-- wind a still backwards without changing that framing. Stay inside
+-- the room, on the same side of cover, with every subject in frame.
+local function clear(sim,plan,view,previous,fov)
+	local eye=view.Position
+	if eye.Y<.42 or not inside(sim.level,eye) or not sim:clearView(previous,eye) then return false end
+	if plan.take.clash then return sim:clearView(eye,plan.target) end
+	local tangent=math.tan(math.rad(fov*.5))
+	for _,hit in plan.take.hits do
+		local p=frame(hit)
+		if not sim:clearView(eye,p) or not sim:clearView(eye,p+up*1.16) then return false end
+		for _,dy in {-1.97,1.93} do
+			local q=view:PointToObjectSpace(p+up*dy)
+			local half=-q.Z*tangent
+			if math.abs(q.Y)>.94*half or math.abs(q.X)+.58>.96*half*plan.aspect then return false end
+		end
+	end
+	return true
+end
+
+function Angle.compose(plan,sim,still,time,steady)
+	if not still then return Angle.sample(plan,time,steady) end
+	local turn=still.turn
+	still.turn=0
+	if turn~=0 and not still.anchor then still.anchor=time end
+	if not still.anchor then return Angle.sample(plan,time,steady) end
+	if plan~=still.plan then
+		still.plan=plan
+		still.view,still.fov=Angle.sample(plan,still.anchor,steady)
+		local base=still.view
+		still.pivot=base.Position+base.LookVector*(plan.target-base.Position):Dot(base.LookVector)
+		still.bearing=0
+		still.base=base
+	end
+	-- Small sweeps rather than a single endpoint test. An abrupt swipe
+	-- cannot cut through a pillar, even when its endpoint is clear.
+	turn=math.clamp(turn,-math.pi,math.pi)
+	if math.abs(turn)>1e-6 then
+		local pivot=still.pivot
+		local steps=math.ceil(math.abs(turn)/.032)
+		local stride=turn/steps
+		for _=1,steps do
+			local theta=still.bearing+stride
+			local pose=CFrame.new(pivot)*CFrame.Angles(0,theta,0)*CFrame.new(-pivot)*still.base
+			if not clear(sim,plan,pose,still.view.Position,still.fov) then break end
+			still.bearing,still.view=theta,pose
+		end
+	end
+	return still.view,still.fov
+end
+
 return Angle

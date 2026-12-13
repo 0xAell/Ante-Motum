@@ -1,5 +1,6 @@
 -- Owns the transition between a live take, its playback and the next room.
 local Retake = if script then require(script.Parent:WaitForChild("Retake")) else require("./Retake")
+local Still = if script then require(script.Parent:WaitForChild("Still")) else require("./Still")
 local Card = if script then require(script.Parent:WaitForChild("Timecard")) else require("./Timecard")
 local Relief = if script then require(script.Parent:WaitForChild("Relief")) else require("./Relief")
 local Director = {}
@@ -8,7 +9,7 @@ Director.__index = Director
 local function setMode(self, mode)
 	self.mode, self.age = mode, 0
 	self.review, self.focus, self.turn = false, 0, nil
-	self.feature = nil
+	self.feature, self.still, self.ramp = nil, nil, nil
 	self.paused, self.slow, self.playbackDelta = false, false, 0
 end
 
@@ -212,6 +213,21 @@ local function bestShot(self, take)
 	self.feature, self.slow = take or self.tape.feature, true
 end
 
+function Director:adjustStill(turn, seconds)
+	Still.adjust(self, turn, seconds)
+end
+
+local function freezeFrame(self)
+	local take,mark=self.feature,nil
+	if not take then
+		if self.mode=="results" then take=self.tape.feature
+		else take,mark=self.tape:nearest() end
+	end
+	if not take then return end
+	if not self.feature then bestShot(self,take) end
+	Still.select(self,take,mark)
+end
+
 -- A case should go from the last impact to the person's clock-out.
 -- Index the complete tape once, then show a single short take. Keeping
 -- the full index lets Replay and Next work just as they do in Practice.
@@ -224,6 +240,7 @@ local function clockOut(self)
 	if best then
 		bestShot(self,best)
 		self.slow=false
+		self.ramp=Still.ramp(best)
 		return true
 	end
 	-- A short tape containing only the exit can play as it stands.
@@ -236,9 +253,25 @@ end
 -- of a second, then follow the actual source of the hit in slow motion.
 local function playbackStep(self, dt)
 	local tape = self.tape
+	if self.paused and self.still then
+		self.playbackDelta=0
+		local time=self.still.pending
+		if time then
+			self.still.pending=nil
+			local frame,events=tape:still(time)
+			self.still.frame=frame
+			return frame,events
+		end
+		if self.still.frame then return self.still.frame,{} end
+		local frame,events=tape:sample(0)
+		self.still.frame=frame
+		return frame,events
+	end
 	local window = 0.62
 	if self.paused then
 		dt = 0
+	elseif self.ramp then
+		dt=Still.advance(self.ramp,tape.time,dt)
 	elseif self.slow then
 		-- Ease into the crossing. Normal speed and the rest of the
 		-- slow replays keep their existing playback rates.
@@ -349,18 +382,27 @@ local function navigate(self, action)
 	elseif mode == "replay" then
 		if action == "primary" or action == "skip" then
 			setMode(self, if self.review then "dead" else "results")
+		elseif (action=="fold" or action=="still") and self.tape.feature then
+			freezeFrame(self)
+		elseif action=="hide" and self.paused and self.still then
+			self.still.clean=not self.still.clean
 		elseif action == "grab" or action == "highlight" then
 			if self.feature then playBack(self) else bestShot(self) end
 		elseif action == "start" or action == "pause" then
-			self.paused = not self.paused
+			if self.paused then Still.resume(self)
+			elseif self.feature then Still.pause(self)
+			else self.paused=true end
 		elseif action == "watch" or action == "speed" then
+			self.ramp=nil
 			self.slow = not self.slow
 		elseif action == "left" or action == "right" or action == "previous" or action == "next" then
 			local previous = action == "left" or action == "previous"
 			local step = if previous then -1 else 1
 			if self.feature then
 				local list = self.tape.takes
+				local frozen=self.paused
 				bestShot(self, list[(self.feature.index - 1 + step) % #list + 1])
+				if frozen then freezeFrame(self) end
 			elseif self.tape:jump(step) then
 				self.paused, self.turn, self.focus = false, nil, 0
 			end
@@ -371,7 +413,9 @@ local function navigate(self, action)
 	elseif mode == "dead" and action == "watch" then
 		playBack(self)
 	elseif mode == "results" then
-		if self.vault and self.sim.paid and (action == "drop1" or action == "drop2" or action == "throw") then
+		if (action=="fold" or action=="still") and self.tape.feature then
+			freezeFrame(self)
+		elseif self.vault and self.sim.paid and (action == "drop1" or action == "drop2" or action == "throw") then
 			self.vault:inspectPrize(action)
 		elseif self.shift and (action == "left" or action == "right") then
 			local step = if action == "left" then -1 else 1

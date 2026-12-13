@@ -153,8 +153,19 @@ local function obtainFlare(self, lit)
 	return flare
 end
 
-local function reset(self)
-	removeActors(self)
+local function reset(self,keepAngle)
+	if keepAngle then
+		-- Adjacent frames share the cast and loose props. Let syncScene
+		-- reconcile their IDs rather than rebuilding the entire floor.
+		for _,actor in self.actors do actor.preview=true end
+		for id,shot in self.shots do
+			releaseShot(self,shot)
+			self.shots[id]=nil
+		end
+		table.clear(self.launches)
+	else
+		removeActors(self)
+	end
 	self.debris:reset()
 	if self.cantor then table.clear(self.cantor.opening) end
 	self.sparks:reset()
@@ -173,7 +184,8 @@ local function reset(self)
 	self.lineCount, self.lineAge = 0, 0
 	self.punch, self.grab, self.hit, self.flash, self.stop = 0, 0, 0, 0, 0
 	self.time = -1
-	self.angle, self.handFrame, self.taking = nil, nil, nil
+	if not keepAngle then self.angle, self.taking = nil, nil end
+	self.handFrame = nil
 	self.walk = 0
 	self.breathTime,self.breathWeight,self.sinceRelease=0,0,1
 	self.fold = 0
@@ -309,7 +321,7 @@ local function shatter(self, event, crowded)
 		local spin = randomVector(rng, 5 + charge * 12)
 		debris.born = if held then event.time else event.time - .005 - charge * .012
 		if held then velocity *= .66 end
-		local fragment = debris:add(cf, size, color, velocity, spin, rng:NextNumber(1.45, 2.2), nil, false, held)
+		local fragment = debris:add(cf, size, color, velocity, spin, rng:NextNumber(1.45, 2.2), nil, false, held, response)
 		if mate then debris:join(fragment, mate, otherSize, color) end
 		face += 1
 		if not crowded and ((not held and charge > .46 and face % 7 == 1) or (held and face % 19 == 1)) then
@@ -763,7 +775,7 @@ end
 local function process(self, event, time)
 	local kind = event.kind
 	if kind == "reset" then
-		reset(self)
+		reset(self,event.still)
 		self.reversing = event.reverse
 		if event.debris then
 			for _, prior in event.debris do
@@ -1454,14 +1466,17 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			self.angle = Angle.plan(run.sim, run.feature, aspect)
 		end
 		if self.angle then
-			view, camera.FieldOfView = Angle.sample(self.angle, run.tape.time, steady)
+			view, camera.FieldOfView = Angle.compose(self.angle,run.sim,run.still,run.tape.time,steady)
 			eye, gripView = view.Position, CFrame.new(0, -30, 0)
 		end
 	end
 	if title and self.cantor then self.cantor:update(sim,self.actors,run.age,self.lean) end
 	if refresh then
 		self.debris:render(renderTime, self.reversing or (events[1] and events[1].kind == "reset"),eye)
+	elseif run.feature and eye~=self.lastLens then
+		self.debris:relight(renderTime,eye)
 	end
+	self.lastLens=eye
 	if self.level.carbon then stamp(self,if sim.phase=="play" then sim.imprint else nil) end
 	camera.CFrame = view
 	self.world.forms:render(sim,view.Position,self.lean,view.LookVector)
@@ -1653,9 +1668,10 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if mount and self.grip then Flash.update(self.flares,mount,camera,dir,self.grip,steady) end
 	-- The lens can still be moving while the room is stopped.
 	if position then self.flightPosition=position end
-	if position or ((self.flightFov~=camera.FieldOfView or self.flightLean~=self.lean) and next(sim.shots) and self.flightPosition) then
+	if position or ((self.flightFov~=camera.FieldOfView or self.flightLean~=self.lean
+		or (run.feature and eye~=self.flightEye)) and next(sim.shots) and self.flightPosition) then
 		syncFlights(self,sim,origin,self.flightPosition,camera)
-		self.flightFov,self.flightLean=camera.FieldOfView,self.lean
+		self.flightFov,self.flightLean,self.flightEye=camera.FieldOfView,self.lean,eye
 	end
 	self.sparks:render(renderTime)
 	self.audio:flyby(elapsed,self.near,self.nearDistance,self.closing)
@@ -1683,7 +1699,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 		self.hud:align(camera,dir,sim,aim,counter,targetId)
 	end
-	local exposure = if steady then 0 else math.min(.09,self.flash*.38)
+	local exposure = if steady or (run.paused and run.still) then 0 else math.min(.09,self.flash*.38)
 	self.hud:update(sim, camera, device, run, self.hit, exposure, target, counter, strike, self.coolHit,
 		self.shots, count, if self.lineAge > 0 then self.lineCount else 0, elapsed, events, contact, viewing~=nil and not viewing.release)
 end

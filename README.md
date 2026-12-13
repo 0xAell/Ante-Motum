@@ -28,6 +28,16 @@ Look left at the returns window. The seat marked **014** belongs to Mara. Each c
 
 The bus belongs to this server. Your collection travels with you when cloud saves are available. After it loads, **Clock In** takes you to the first missing clerk. File all eight cards and the next shift opens in **Overtime** at 18:01.
 
+## Freeze a replay
+
+![A red Sentinel breaking apart in front of the filing cabinets in Records](docs/records-still.jpg)
+
+*A frame from an offline render of the packaged game with the replay controls hidden.*
+
+Clear **Records** in **Practice**. Press **F** on the results screen or open **Replay** and tap **Freeze**. Move around the fragments with **A/D**. Step through the break with **W/S**. Hide the controls with **H** and press **Space** to keep watching from that angle.
+
+[Touch, controller and more replay controls](docs/handbook.md#freeze-a-replay)
+
 ## Controls
 
 | Action | Keyboard and mouse | Gamepad | Touch |

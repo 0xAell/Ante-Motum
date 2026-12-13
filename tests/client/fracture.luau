@@ -6,6 +6,78 @@ local function check(a, b, label)
 	assert((a-b).Magnitude < .00025, label)
 end
 
+local function checkFloor(part,floor)
+	local cf,size=part.CFrame,part.Size*.5
+	local lift=math.abs(cf.RightVector.Y)*size.X
+	for _,tip in {V.new(0,-size.Y,-size.Z),V.new(0,-size.Y,size.Z),V.new(0,size.Y,size.Z)} do
+		assert((cf*tip).Y-lift>=floor-.0002,"Ruby tip entered its support")
+	end
+end
+
+-- An asymmetric triangle makes the original half-pivot error visible.
+-- Compare a 120 Hz fall onto a counter with a Retake that starts at rest.
+local function tabletop(art,fragments,motion,host)
+	local room={bounds=level.bounds,walls={{x=0,z=0,w=20,d=20,h=2}}}
+	local fx=fragments.new(room,host,{})
+	local a,b,c=V.new(-.46,4.4,0),V.new(-.63,3.82,0),V.new(.72,3.82,0)
+	local center=(a+b+c)/3
+	local tint=roblox.Color3.fromRGB(213,7,25)
+	local function spawn(reverse)
+		fx.born,fx.cut=0,if reverse then 0 else nil
+		local shard
+		art.triangle(a,b,c,function(size,cf)
+			size=V.new(.082,size.Y,size.Z)
+			if shard then
+				fx:join(shard,cf,size,tint)
+			else
+				shard=fx:add(cf,size,tint,V.new(1,1,-2),V.new(5,-4,3),3,0,false,nil,motion)
+				shard.tint,shard.hot=tint,roblox.Color3.fromRGB(255,63,51)
+			end
+		end)
+		assert(shard.mate and shard.part.Size.Z<shard.mate.Size.Z)
+		return shard
+	end
+	local function centroid(part)
+		return part.CFrame*V.new(0,-part.Size.Y/6,part.Size.Z/6)
+	end
+	local f=spawn(false)
+	local samples={}
+	for i=0,160 do
+		local t=i/120
+		fx:render(t,true)
+		checkFloor(f.part,2)
+		checkFloor(f.mate,2)
+		assert(f.part.Color==f.mate.Color)
+		if i<=25 then
+			local p,q=f.part,f.mate
+			local actual=centroid(p):Lerp(centroid(q),q.Size.Z/(p.Size.Z+q.Size.Z))
+			check(actual,center+f.velocity*t-V.yAxis*(14*t*t),"centroid drift")
+		end
+		samples[i]={f.part.CFrame,f.mate.CFrame,f.part.Color}
+	end
+	assert(f.fixed and math.abs(f.part.CFrame.RightVector.Y)>.999)
+	assert(math.abs(f.part.CFrame.Position.Y-2.041)<.0002)
+	fx:reset()
+	f=spawn(true)
+	for i=160,0,-2 do
+		local t=i/120
+		fx:render(t,true)
+		local saved=samples[i]
+		check(f.part.CFrame.Position,saved[1].Position,"Retake contact")
+		check(f.mate.CFrame.Position,saved[2].Position,"Retake mate")
+		assert(f.part.Color==saved[3] and f.part.Color==f.mate.Color)
+		fx:render(t,true)
+		assert(f.part.CFrame==saved[1] and f.part.Color==saved[3])
+	end
+	local hit=motion.hit
+	local left,swing=motion:scatter(hit-V.xAxis,nil,V.zero,V.zero,0)
+	local right,other=motion:scatter(hit+V.xAxis,nil,V.zero,V.zero,0)
+	local large,slow=motion:scatter(hit+V.xAxis,nil,V.zero,V.zero,1)
+	assert(left.X<0 and right.X>0 and swing:Dot(other)<0)
+	assert(large.Magnitude<right.Magnitude and slow.Magnitude<other.Magnitude)
+	fx:destroy()
+end
+
 -- Vary starting stride, height of the bench and incident angle.
 -- Verify the most constrained folds at a full 120 Hz, including an
 -- arm almost perpendicular to the wall and a knee crossing its ankle.
@@ -126,7 +198,7 @@ return function(workspace, scripts, loadModule, geometry)
 		fx.born = 0
 		actor:fracture(function(cf, size, color, mate, second, name)
 			local node = motion:hold(name, cf.Position)
-			local piece = fx:add(cf,size,color,V.new(1,2,-1),V.new(.1,2,1),2,0,false,node)
+			local piece = fx:add(cf,size,color,V.new(1,2,-1),V.new(.1,2,1),2,0,false,node,motion)
 			if mate then fx:join(piece,mate,second,color) end
 		end)
 		motion:seams(fx,roblox.Color3.new(1,.9,.8))
@@ -144,6 +216,10 @@ return function(workspace, scripts, loadModule, geometry)
 			for _, shard in fx.active do
 				if shard.part.Transparency < .98 then visible += 1 end
 				if shard.node then moving += 1 end
+				if shard.ruby and not shard.node then
+					checkFloor(shard.part,0)
+					if shard.mate then checkFloor(shard.mate,0) end
+				end
 				table.insert(frames,shard.part.CFrame)
 			end
 			if t == .089 then
@@ -178,6 +254,7 @@ return function(workspace, scripts, loadModule, geometry)
 		check(frame.LookVector,coarse[i].LookVector,"seek rotation")
 	end
 	run(actor,true,true)
+	tabletop(art,fragments,collapse.new(level,actor.joints,event,1),host)
 	actor:destroy()
 	assert(geometry.builds==builds)
 	sentinel.clear()
@@ -188,4 +265,5 @@ return function(workspace, scripts, loadModule, geometry)
 	fx:destroy()
 	host:Destroy()
 	print("Impact pose, planted support, joint release, interrupted motion, silent seek and low-memory shards verified")
+	print("Ruby plates | opposing curls, shared centroid, both tips above the counter and Retake lighting verified")
 end

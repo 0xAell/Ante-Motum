@@ -9,7 +9,9 @@ An upright piano plays E, A, D, C, A. The clerk on the far side of the glass ans
 | [Two Punches, One Minute](../audio/listen/two-punches.mp3) | A soft hammer attack over cello and viola. The bass starts to move. Two off-center wooden taps mark the clerk and the copy. |
 | [The Other Window](../audio/listen/other-window.mp3) | A vibraphone answers the upright across a quiet room. A swell before each return anticipates the person behind the glass. |
 
-Each listening edition resolves with a twelve-second ending. The four main parts and every department share a 32-bar, 80 BPM loop. The music keeps its pitch as the room slows. Motion brings in a bass line and short strings. Percussion comes forward as the waves build. A hit briefly makes space in the music. At the counter, the other clerk's line comes forward as the card registers. Retries leave the music running. Pausing the tape, losing focus or opening Gear suspends it.
+Each listening edition resolves with a twelve-second ending. The four main parts and every department share a 32-bar, 80 BPM loop. The music keeps its pitch as the room slows. Motion brings in a bass line and short strings. Percussion comes forward as the waves build. A hit briefly makes space in the music. At the counter, the other clerk's line comes forward as the card registers. Retries leave the music running. Pausing the full recording, losing focus or opening Gear suspends it.
+
+Listen to a pane as the room stops. Loose glass and paper keep their first 24 milliseconds of sound. The rest slows and fades with the room. In **Freeze**, the quiet music continues while you move the camera. Winding through the same impact several times stays silent.
 
 The effects reel holds 41 takes across 17 families. The latch has a second contact. Glass has a short break, a shower of pieces and a later floor sound. The room returns some of each impact from either side. Repeated taps rotate takes and share a gain limit. **Soft** reduces the level and treble. **Off** silences the score, the room and the voices.
 

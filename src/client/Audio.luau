@@ -55,6 +55,7 @@ function Audio.new(parent,comfort)
 	filter(wind, {3, -1, -8})
 	wind.Parent = parent
 	self.wind, self.pressure, self.stream = wind, 0, 0
+	self.diffuse, self.windLevel = 0, 0
 	for kind, sample in pairs(carriers) do
 		local bank = {}
 		self.banks[kind] = bank
@@ -89,10 +90,25 @@ end
 -- die away and keep pitched confirmations in tune as their voices fade.
 local linger = {glass=1.85, grit=1.69, ring=1.8, tone=1.52, crack=1.79,
 	wash=1.42, reflection=1.3, edge=1.19, latch=1.42, knock=1.26, paper=1.21}
+-- Preserve the first 24 ms of contact. Only the loose material then
+-- slows with the office. Integrate the changing rate so a hitch, or
+-- the end of a scheduled delay, consumes the same amount of the tail.
+local function materialTime(voice,age,dt,target)
+	local from=voice.materialRate
+	if not from or from==target then return dt*(from or 1) end
+	local dry=math.clamp(.024-age,0,dt)
+	local wet=dt-dry
+	local k=if target<from then 21 else 12
+	local change=(target-from)*(1-math.exp(-wet*k))
+	voice.materialRate=from+change
+	return dry+target*wet-change/k
+end
+
 local function volume(voice, envelope)
 	local ramp = if voice.swell then math.min(1,(1-envelope)*voice.duration/voice.swell) else 1
 	local fade = if voice.swell then envelope * (1.36 - .36*envelope) else envelope * envelope
-	return voice.gain * fade * ramp
+	-- A longer decay should spread the same energy over more time.
+	return voice.gain * fade * ramp * (if voice.materialRate then math.sqrt(voice.materialRate) else 1)
 end
 
 local function soundVoice(self, voice, offset, rate)
@@ -109,7 +125,7 @@ local function soundVoice(self, voice, offset, rate)
 		self.recent[kind] = math.min(6, count + 1)
 	end
 	local sound = voice.sound
-	sound.PlaybackSpeed = (voice.pitch + voice.bend * (1 - envelope)) * rate
+	sound.PlaybackSpeed = (voice.pitch + voice.bend * (1 - envelope)) * rate * (voice.materialRate or 1)
 	sound.Volume = volume(voice,envelope)
 	local start = voice.start + offset * (voice.pitch + .5 * voice.bend * (1 - envelope))
 	if voice.preview then
@@ -130,6 +146,7 @@ function Audio:note(kind, position, pitch, gain, duration, bend, delay, variatio
 	voice.origin.Position = position
 	voice.remaining, voice.delay = 0, delay or 0
 	voice.duration = duration
+	voice.materialRate = if kind=="paper" then 1 else nil
 	voice.swell = sample.swell
 	local sound = voice.sound
 	sound:Stop()
@@ -167,6 +184,14 @@ function Audio:note(kind, position, pitch, gain, duration, bend, delay, variatio
 	voice.bend = math.max(.06 - voice.pitch,bend)
 	voice.gain = gain
 	if voice.delay == 0 then soundVoice(self, voice, 0, self.rate) end
+	return voice
+end
+
+-- Select the actual pieces in flight. The same sound bank also plays
+-- short acknowledgements and hand movements which must stay in tune.
+local function loose(self,...)
+	local voice=self:note(...)
+	if voice then voice.materialRate=1 end
 end
 
 -- The hand, sight and shot all use the same register. The longest
@@ -484,28 +509,28 @@ end
 function Audio:breakPane(position,crossing)
 	self:note("crack",position,if crossing then 1.43 else 2.38,.31,.121,-.62)
 	self:note("ring",position,3.83,.29,.17,-.43)
-	self:note("grit",position,2.14,.48,.146,-.68,.009)
+	loose(self,"grit",position,2.14,.48,.146,-.68,.009)
 	if crossing then self:note("cloth",position,.91,.53,.207,-.12) end
 end
 
 function Audio:spill(position)
-	self:note("glass",position+Vector3.new(-.58,-.65,0),1.37,.46,.44,-.09,.038)
-	self:note("glass",position+Vector3.new(.94,-.9,0),.93,.29,.41,-.14,.135)
-	self:note("grit",position,1.23,.51,.284,-.76)
+	loose(self,"glass",position+Vector3.new(-.58,-.65,0),1.37,.46,.44,-.09,.038)
+	loose(self,"glass",position+Vector3.new(.94,-.9,0),.93,.29,.41,-.14,.135)
+	loose(self,"grit",position,1.23,.51,.284,-.76)
 	self:note("ring",position,3.04,.19,.15,.32,.021)
-	self:note("grit",position,.87,.32,.32,-.29,.057,.047)
+	loose(self,"grit",position,.87,.32,.32,-.29,.057,.047)
 	self:note("ring",position,2.47,.19,.192,-.23,.109)
 end
 
 function Audio:fracture(position, pane)
 	local scale = if pane then 1 else 0.78
-	self:note("grit", position, if pane then 1.38 else 2.34, .67*scale, .29, -.93)
-	self:note("grit", position + Vector3.new(-.6,.13,0), .94, .26*scale, .31, -.34, .042, .04)
+	loose(self,"grit", position, if pane then 1.38 else 2.34, .67*scale, .29, -.93)
+	loose(self,"grit", position + Vector3.new(-.6,.13,0), .94, .26*scale, .31, -.34, .042, .04)
 	self:note("ring", position + Vector3.new(0.42, 0, 0), 3.75, 0.27 * scale, 0.15, -0.36, 0.045)
 	self:note("click", position - Vector3.new(.83, .3, 0), 2.28, .29*scale, .12, -.63, .082)
 	self:note("ring", position + Vector3.new(1.1, -0.6, 0), 3.12, 0.16 * scale, 0.15, 0.20, 0.148)
 	if pane then
-		self:note("glass",position+Vector3.new(-.87,-.5,0),1.23,.42,.53,-.085,.024)
+		loose(self,"glass",position+Vector3.new(-.87,-.5,0),1.23,.42,.53,-.085,.024)
 		self:note("ring",position,1.92,0.13,0.19,-0.22,0.24)
 	end
 end
@@ -515,12 +540,12 @@ end
 function Audio:separate(position, grounded)
 	if grounded then
 		self:note("knock",position,.62,.49,.219,-.32)
-		self:note("grit",position,1.23,.24,.166,-.34,.036)
+		loose(self,"grit",position,1.23,.24,.166,-.34,.036)
 		self:note("ring",position+Vector3.new(.8,0,-.3),2.36,.14,.15,-.29,.086)
 	else
 		self:note("knock", position, 1.45, .15, .106, -.38)
 	end
-	self:note("grit", position, 2.29, .38, .17, -.59)
+	loose(self,"grit", position, 2.29, .38, .17, -.59)
 	self:note("ring", position, 3.22, .23, .14, -.46, .017)
 end
 
@@ -590,31 +615,38 @@ function Audio:update(dt, clock, rate)
 		self.recent[kind] = if count*decay>.001 then count*decay else nil
 	end
 	local pressure = self.pressure + (clock - self.pressure) * (1 - math.exp(-dt * 15))
-	if pressure < 0.002 then
-		if self.pressure > 0 then self.wind:Stop() end
-		pressure = 0
-	elseif self.pressure == 0 then
+	if pressure<.002 then pressure=0 end
+	-- Wind in the room dies away less quickly than air passing the ear.
+	-- Reuse one continuous loop, even when the player taps movement.
+	self.diffuse+= (clock-self.diffuse)*(1-math.exp(-dt*5.5))
+	local level=if self.inPlay then .69*pressure+.31*self.diffuse else pressure
+	if level < .002 then
+		if self.windLevel > 0 then self.wind:Stop() end
+		level = 0
+	elseif self.windLevel == 0 then
 		local wind=self.music and self.music:asset("Air")
 		self.customWind=wind or (self.music and self.music.preview)
 		if wind then self.wind.SoundId=wind end
 		if not (self.music and self.music.preview) then self.wind:Play() end
 	end
-	self.pressure = pressure
-	self.wind.Volume = pressure * (if self.customWind then .048 else .78)
-	self.wind.PlaybackSpeed = (0.34 + pressure * 0.64) * rate
+	self.pressure,self.windLevel = pressure,level
+	self.wind.Volume = level * (if self.customWind then .048 else .78)
+	self.wind.PlaybackSpeed = (0.34 + level * 0.64) * rate
+	local target=if self.inPlay then .34+.66*clock else 1
 	for _, bank in pairs(self.banks) do
 		for _, voice in ipairs(bank) do
 			if voice.delay and voice.delay > 0 then
 				voice.delay -= dt
-				if voice.delay <= 0 then soundVoice(self, voice, -voice.delay, rate) end
+				if voice.delay <= 0 then soundVoice(self, voice, materialTime(voice,0,-voice.delay,target), rate) end
 			elseif voice.remaining > 0 then
-				voice.remaining = math.max(0, voice.remaining - dt)
+				local consumed=materialTime(voice,voice.duration-voice.remaining,dt,target)
+				voice.remaining = math.max(0, voice.remaining - consumed)
 				local envelope = voice.remaining / voice.duration
 				if envelope == 0 then
 					voice.sound:Stop()
 				else
 					voice.sound.Volume = volume(voice,envelope)
-					voice.sound.PlaybackSpeed = (voice.pitch + voice.bend * (1 - envelope)) * rate
+					voice.sound.PlaybackSpeed = (voice.pitch + voice.bend * (1 - envelope)) * rate * (voice.materialRate or 1)
 				end
 			end
 		end
@@ -653,6 +685,7 @@ function Audio:reset()
 	table.clear(self.paused)
 	self.frozen = false
 	self.pressure,self.stream,self.bend=0,0,0
+	self.diffuse,self.windLevel=0,0
 	table.clear(self.recent)
 	table.clear(self.takes)
 	self.wind:Stop()

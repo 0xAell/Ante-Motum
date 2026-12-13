@@ -87,6 +87,24 @@ Try different [case codes](narrative.md#eight-ways-back-in) with friends. Your r
 | Lev Ivic | Extra Time | Close Call | Corona |
 | Ada Pike | Two Signatures | Two finishes with one Prism fan | Overprint |
 
+## Freeze a replay
+
+Open **Replay** and choose **Freeze** as the glass starts to break. The camera finds the nearest impact and stops just after contact. From the results screen, **F** or **D-pad Down** goes straight to the best shot. During a close-up you can also press **Pause** to keep the exact moment on screen.
+
+| Action | Keyboard and mouse | Gamepad | Touch |
+| --- | --- | --- | --- |
+| Freeze or reset the view | F | D-pad Down | Freeze or Reset |
+| Orbit | A/D or drag sideways | Left stick sideways | Drag sideways |
+| Wind forward or back | W/S or drag up/down | Right stick up/down | Drag up/down |
+| Hide or show controls | H or click the scene | R3 | Tap the scene |
+| Previous or next shot | Left/Right | D-pad Left/Right | Prev/Next |
+| Play from here | Space | A | Play |
+| Return to the full recording | E | X | Full |
+
+Tap W or S to move by 1/60 of a second. Hold to keep winding. The camera holds its angle while you wind. It stops turning at walls and cabinets. **Steady** lets you turn it by hand too. While framing, the room’s music keeps playing and moving through an impact is silent.
+
+Use **Skip** or **RT** to leave the replay. The automatic highlight at the end of a shift takes at most 2.4 seconds if you leave it alone. You can always open the full recording from the results.
+
 ## Sound and motion
 
 Open **Gear** to change these settings. They last for the session, including retries, replays and visits to the returns desk. They leave the collection and chapter code alone.

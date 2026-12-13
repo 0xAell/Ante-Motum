@@ -9,6 +9,72 @@ local function stubStem()
 	return s
 end
 
+local function materialTails(music,sfx,bank)
+	local session={mode="play",level={scene="bindery"},vault={},paused=false}
+	local frame={clock=0}
+	local function mode(name)
+		session.mode=name
+		music:update(session,frame,sfx,1/60,{})
+	end
+	mode("play")
+	for _,recorded in {false,true} do
+		bank.IsLoaded=recorded
+		local reference
+		for _,hz in {5,30,60,120,240} do
+			sfx:reset()
+			sfx:spill(r.Vector3.zero)
+			local shard=sfx.banks.glass[sfx.cursor.glass]
+			local sheet=sfx:note("paper",r.Vector3.zero,1,.5,.3,0)
+			local note=sfx:note("tone",r.Vector3.zero,1,.5,.3,0)
+			local function advance(clock)
+				for _=1,hz/5 do sfx:update(1/hz,clock,1) end
+			end
+			-- A delayed contact starts partway through a 200 ms frame.
+			-- Its pitch and decay should agree with high refresh rates.
+			advance(0)
+			assert(shard.sound.Playing and shard.sound.PlaybackSpeed<.75*shard.pitch)
+			assert(sheet.sound.PlaybackSpeed<.4*sheet.pitch and note.sound.PlaybackSpeed==note.pitch)
+			assert(sheet.duration-sheet.remaining<.13)
+			local frozen={shard.remaining,shard.sound.PlaybackSpeed,sheet.remaining}
+			sfx:update(0,0,1)
+			assert(not shard.sound.Playing and shard.remaining==frozen[1])
+			advance(1)
+			assert(shard.sound.Playing and shard.sound.PlaybackSpeed>frozen[2])
+			assert(note.sound.Playing==recorded)
+			table.insert(frozen,shard.remaining)
+			table.insert(frozen,sheet.remaining)
+			if reference then
+				for i,value in frozen do assert(math.abs(value-reference[i])<1e-5) end
+			end
+			reference=frozen
+			for i=1,18 do sfx:update(.05,i%2,1) end
+			advance(0)
+			advance(0)
+			assert(sfx.pressure==0 and sfx.wind.Volume>0 and sfx.wind.Playing)
+			for _=1,3 do advance(0) end
+			assert(not sfx.wind.Playing and not shard.sound.Playing and not sheet.sound.Playing)
+		end
+	end
+	sfx:reset()
+	local sheet=sfx:note("paper",r.Vector3.zero,1,.5,.3,0)
+	sfx:update(.024,0,1)
+	assert(math.abs(sheet.sound.PlaybackSpeed-sheet.pitch)<1e-6)
+	sfx:update(.1,0,1)
+	assert(sheet.sound.PlaybackSpeed<.5*sheet.pitch)
+	-- Reusing a slot for a clerk's paper must clear the old rate.
+	mode("concourse")
+	for _=1,#sfx.banks.paper do sfx:note("paper",r.Vector3.zero,1,.5,.3,0) end
+	sfx:update(.15,0,1)
+	assert(math.abs(sheet.sound.PlaybackSpeed-sheet.pitch)<1e-6)
+	mode("replay")
+	sfx:update(.1,0,.25)
+	assert(math.abs(sheet.sound.PlaybackSpeed-.25*sheet.pitch)<1e-6)
+	sfx:reset()
+	bank.IsLoaded=false
+	mode("title")
+	print("Glass and paper | 24 ms attacks, late contact, freeze, pause, flow, rapid reversals and replay at 5–240 Hz")
+end
+
 return function(scripts,loadModule)
 	local notes=loadModule(scripts.Arrangement)
 	local times,count,used=0,0,{}
@@ -74,6 +140,26 @@ return function(scripts,loadModule)
 	run.mode,run.paused="replay",true
 	advance(6)
 	assert(music.paused and music.time==pos)
+	-- A paused highlight keeps only the room's music audible. Even
+	-- embedded playback must never advance a suspended material cue.
+	run.still={}
+	local blocks=0
+	music.preview={
+		render=function(_,score,cues)
+			assert(score==music and not cues)
+			blocks+=1
+			return true
+		end,
+		pause=function() end,
+	}
+	frame.clock=1
+	advance(60)
+	assert(not music.paused and music.time>pos and music.levels[1]>.12)
+	assert(music.levels[2]<.001 and music.levels[3]<.001 and blocks==60)
+	music:update(run,frame,sfx,0,{})
+	assert(music.paused and blocks==60)
+	music.preview,run.still=nil,nil
+	frame.clock=0
 	run.paused=false
 	music.time,music.index=95.99,#notes-1
 	advance(1)
@@ -142,6 +228,7 @@ return function(scripts,loadModule)
 	local rebound=sfx.banks.body[sfx.cursor.body]
 	assert(not rebound.sound.PlaybackRegionsEnabled and rebound.sound.SoundId~=bank.SoundId)
 	sfx:reset()
+	materialTails(music,sfx,bank)
 
 	-- A block that straddles both a page edge and the end of the loop.
 	local folder=r.Instance.new("Folder")
