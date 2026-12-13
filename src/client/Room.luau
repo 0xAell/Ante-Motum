@@ -6,6 +6,8 @@ local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local skyline = require(script.Parent:WaitForChild("Skyline"))
 local express = require(script.Parent:WaitForChild("Express"))
 
+local Passage = require(script.Parent:WaitForChild("Passage"))
+local Daylight = require(script.Parent:WaitForChild("Daylight"))
 local Office = require(script.Parent:WaitForChild("Office"))
 local Looseleaf = require(script.Parent:WaitForChild("Looseleaf"))
 local Room = {}
@@ -32,6 +34,9 @@ local function part(parent, name, size, frame, color, className, material)
 	item.CFrame = frame
 	item.Color = color
 	item.Material = material or Enum.Material.SmoothPlastic
+	-- The long casts are baked into the floor. Leave shadow maps for
+	-- large solid forms rather than every etched mark and screw.
+	item.CastShadow = math.min(size.X, size.Y, size.Z) >= .18 and item.Material ~= Enum.Material.Neon
 	item.Anchored = true
 	item.CanCollide = false
 	item.CanTouch = false
@@ -79,8 +84,9 @@ local function paneModel(parent, pane)
 		part(root, "Bevel", V(0.045, pane.h, 0.065), face * C(side * (width / 2 - 0.02), 0, 0), concrete)
 		part(root, "Etching", V(width, 0.026, 0.067), face * C(0, 0.22 + side * 0.08, 0), paper)
 	end
-	for i = 1, math.floor(width / 0.45) - 1 do
-		part(root, "Frit", V(0.12, 0.1, 0.068), face * C(-width / 2 + i * 0.45, 0.22, 0), paper)
+	local count = math.max(3, math.floor(width / .76))
+	for i = 1, count - 1 do
+		part(root, "Frit", V(.21, .1, .068), face * C(width * (i/count - .5), .22, 0), paper)
 	end
 	return root
 end
@@ -211,7 +217,8 @@ local function gate(room, b, exit, title, offer)
 	local gateX, gateZ = exit.x, b.minZ + 0.12
 	local stripe = if exit.risk then gold else frost
 	local reveal = C(gateX, 3.375, gateZ)
-	part(room, "Airlock reveal", V(6.25, 6.75, 0.25), reveal, ink)
+	local route = if exit.scene then Office.palette(exit.scene) else {paint=gold,code="OUT"}
+	local illuminate = Passage.new(room, part, letter, C(gateX, 0, gateZ), route)
 	local leaves, centers = {}, {}
 	for idx, side in {-1, 1} do
 		local center = C(gateX + side * 1.41, 3.19, gateZ + 0.18)
@@ -258,14 +265,17 @@ local function gate(room, b, exit, title, offer)
 			if t ~= aperture then
 				if relief then relief.CFrame = emblem(t) end
 				aperture = t
-				local distance = 2.86 * t * (2 - t)
-				leaves[1].CFrame = centers[1] * C(-distance, 0, 0)
-				leaves[2].CFrame = centers[2] * C(distance, 0, 0)
+				illuminate(t)
+				local distance = 1.39 * t * (2 - t)
+				for i, leaf in leaves do
+					leaf.Size = V(2.79 - 2*distance, 6.38, .2)
+					leaf.CFrame = centers[i] * C(if i==1 then -distance else distance, 0, 0)
+				end
 			end
 			if active ~= open then
 				active = open
-				apron.Color = if open then (if exit.label then stripe else red) else plaster
-				exitPanel.Color = if open and not exit.label then ruby else ink
+				apron.Color = if open then (if exit.label then stripe else gold) else plaster
+				exitPanel.Color = if open and not exit.label then steel else ink
 			end
 		end,
 	}
@@ -375,26 +385,7 @@ function Room.build(level, parent)
 		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness,
 		ExposureCompensation = Lighting.ExposureCompensation,
 		FogColor = Lighting.FogColor, FogStart = Lighting.FogStart, FogEnd = Lighting.FogEnd }
-	local archive,board=scene=="bindery",scene=="eclipse"
-	local outside=scene=="lightwell" or scene=="skyline" or scene=="express"
-	Lighting.FogColor = if archive then rgb(255,242,186) elseif board then rgb(191,202,182) else rgb(218,240,251)
-	Lighting.FogStart = if outside then 19 else 10
-	Lighting.FogEnd = if outside then 158 elseif archive then 74 else 105
-	Lighting.Ambient = if archive then rgb(195,176,137) elseif board then rgb(141,155,147) else rgb(174,185,189)
-	Lighting.OutdoorAmbient = rgb(200,214,222)
-	Lighting.ClockTime = if outside then 15.4 else 13.5
-	Lighting.Brightness = if board then 1.61 else 2.04
-	Lighting.ExposureCompensation = if outside then .03 elseif board then .04 else .12
-	local bloom = Instance.new("BloomEffect")
-	bloom.Name = "Skylight"
-	bloom.Intensity, bloom.Size, bloom.Threshold = 0.18, 18, 0.93
-	bloom.Parent = Lighting
-	local grade = Instance.new("ColorCorrectionEffect")
-	grade.Name = "Office light"
-	grade.Contrast = if board then .071 else .049
-	grade.Saturation = .052
-	grade.TintColor = if archive then rgb(255,247,219) elseif board then rgb(255,247,231) else rgb(249,253,255)
-	grade.Parent = Lighting
+	local bloom,grade=Daylight.apply(Lighting,scene)
 	local clock=Office.build(room,level,part,letter,model)
 	local fly,clearMotion
 	if scene=="skyline" then

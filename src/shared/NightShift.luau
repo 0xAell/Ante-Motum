@@ -173,9 +173,10 @@ local function gates(self, levels, level, roll)
 		local rule = rules[roll(#rules)]
 		if rule == self.ticket.rule then rule = rules[table.find(rules, rule) % #rules + 1] end
 		local x = (if side == 1 then -1 else 1) * math.min(8, level.bounds.maxX - 5)
+		local destination = room(levels, index)
 		pair[side] = {
 			x = x, z = level.exit.z, index = index, seed = roll(2147483645),
-			title = room(levels, index).title, rule = rule, label = contracts[rule].name, risk = side == 2,
+			title = destination.title, scene = destination.scene, rule = rule, label = contracts[rule].name, risk = side == 2,
 		}
 	end
 	for _,gate in pair do gate.job=Card.job(self.number+1,gate) end

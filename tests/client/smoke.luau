@@ -2018,6 +2018,7 @@ signalFor(scripts.Main):fire()
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
 assert(lighting.FogStart == oldFog[1] and lighting.FogEnd == oldFog[2] and lighting.FogColor == oldFog[3])
 print("Frontal return, simultaneous flank warning and client cleanup passed")
+require("./architecture")(game,scripts,loadModule,roblox)
 require("./progress")(game,signal,scripts,loadModule)
 
 assert(geometry.live == 0 and geometry.builds == 21 + loadedShells, "geometry cache leaked or rebuilt on room change")

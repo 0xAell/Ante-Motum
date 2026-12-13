@@ -1,23 +1,28 @@
 -- Every floor belongs to the same building. A recessed band carries
 -- the department colour, door numbers and the two bars of the office seal.
+local Passage=require(script.Parent:WaitForChild("Passage"))
+local Operations=require(script.Parent:WaitForChild("Operations"))
+local Daylight=require(script.Parent:WaitForChild("Daylight"))
+local District=require(script.Parent:WaitForChild("District"))
+local Pavilion=require(script.Parent:WaitForChild("Pavilion"))
 local Furniture=require(script.Parent:WaitForChild("Furnishings"))
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local rgb=Color3.fromRGB
 local pi=math.pi
-local ink,slate,teal=rgb(16,44,47),rgb(68,92,98),rgb(0,103,100)
+local ink,slate=rgb(16,34,54),rgb(62,78,101)
 local ivory,paper,mist=rgb(240,242,232),rgb(253,252,240),rgb(181,201,206)
 local warm,gold,mint=rgb(255,245,198),rgb(254,181,43),rgb(143,255,205)
 local luminous=Enum.Material.Neon
 local Office={}
 local floors={
-	gallery={code="01",h=12.6,paint=rgb(2,73,164),floor=rgb(223,230,225),notice="VISITORS MUST SIGN OUT"},
-	press={code="02",h=10.9,paint=rgb(16,103,108),floor=rgb(164,192,184),notice="DESTROY ALL DUPLICATES"},
-	lightwell={code="03",h=19.6,paint=rgb(9,102,195),floor=ivory,notice="THE SKY IS A STAFF BENEFIT"},
-	eclipse={code="04",h=13.8,paint=rgb(21,68,60),floor=rgb(89,127,117),notice="MEETING ENDS AT SIX"},
-	bindery={code="05",h=10.7,paint=rgb(156,106,32),floor=rgb(202,185,132),notice="NO RECORD OF YOUR ARRIVAL"},
-	skyline={code="06",h=13,paint=rgb(16,76,173),floor=rgb(215,224,220),notice="GROUND FLOOR UNAVAILABLE"},
-	express={code="07",h=12.7,paint=teal,floor=rgb(173,195,196),notice="NEXT STOP    /    OFFICE OF HOURS"},
-	loom={code="08",h=11.4,paint=teal,floor=rgb(96,150,139),notice="ALL OVERTIME IS VOLUNTARY"},
+	gallery={code="01",h=21.6,paint=rgb(255,140,5),floor=rgb(141,170,205),notice="VISITORS MUST SIGN OUT"},
+	press={code="02",h=11.3,paint=rgb(111,193,8),floor=rgb(185,200,195),notice="DESTROY ALL DUPLICATES"},
+	lightwell={code="03",h=26.9,paint=rgb(255,179,2),floor=rgb(134,166,207),notice="THE SKY IS A STAFF BENEFIT"},
+	eclipse={code="04",h=14.6,paint=rgb(26,58,111),floor=rgb(69,88,111),notice="MEETING ENDS AT SIX"},
+	bindery={code="05",h=10.7,paint=rgb(201,131,6),floor=rgb(214,199,151),notice="NO RECORD OF YOUR ARRIVAL"},
+	skyline={code="06",h=13,paint=rgb(9,69,205),floor=rgb(122,154,194),notice="GROUND FLOOR UNAVAILABLE"},
+	express={code="07",h=12.7,paint=rgb(9,68,206),floor=rgb(105,140,191),notice="NEXT STOP    /    OFFICE OF HOURS"},
+	loom={code="08",h=11.4,paint=rgb(19,83,211),floor=rgb(155,179,203),notice="ALL OVERTIME IS VOLUNTARY"},
 }
 
 function Office.palette(scene)
@@ -48,35 +53,31 @@ local function clock(add,base,r,primary)
 	local hour=add("Hour hand",base,.117*r,.566*r,.04,ink)
 	local second=add("Second hand",base,.035*r,1.06*r,.026,primary)
 	disc("Pin",.256,.143,ink)
-	return function(t,close)
-		local minutes=59+close
+	return function(seconds)
+		local minutes=59+seconds/60
 		minute.CFrame=base*A(0,0,-minutes*pi/30)*C(0,.363*r,.156)
 		hour.CFrame=base*A(0,0,-(5+minutes/60)*pi/6)*C(0,.219*r,.127)
-		second.CFrame=base*A(0,0,-(t%60)*pi/30)*C(0,.34*r,.199)
+		second.CFrame=base*A(0,0,-seconds*pi/30)*C(0,.34*r,.199)
 	end
 end
 
-local function tiles(add,base,w,d,height,scene)
-	local atrium=scene=="lightwell"
+local function tiles(add,base,w,d,scheme,scene)
+	local height=scheme.h
 	local board=scene=="eclipse"
 	local records=scene=="bindery"
 	local roof=base*C(0,height,0)
-	local roofColor=if records then rgb(226,212,157) elseif board then slate else rgb(215,224,215)
+	local roofColor=if records then rgb(213,206,161) elseif board or scene=="loom" then slate else rgb(176,192,195)
 	local glow=if board or records then warm else paper
-	add("Suspended ceiling",roof*C(0,.165,0),w+.2,.33,d+.21,if atrium then rgb(169,225,255) else roofColor,if atrium then luminous else nil)
+	add("Suspended ceiling",roof*C(0,.165,0),w+.2,.33,d+.21,roofColor)
+	Operations.ceiling(add,base,w,d,scheme,scene)
+	if scene=="press" or scene=="loom" then return end
 	local nx=math.floor(w/4.1)
 	local nz=math.floor(d/4.2)
 	for i=1,nx-1 do
-		add("Tee",roof*C((i/nx-.5)*w,-.013,0),if atrium then .26 else .053,.057,d,if atrium then paper else mist)
+		add("Tee",roof*C((i/nx-.5)*w,-.013,0),.053,.057,d,mist)
 	end
 	for i=1,nz-1 do
-		add("Tee",roof*C(0,-.013,(i/nz-.5)*d),w,.059,if atrium then .26 else .055,if atrium then paper else mist)
-	end
-	if atrium then
-		for i=-2,2 do
-			add("Sky beam",roof*C(0,-.43,i*8),w,.93,.49,ivory)
-		end
-		return
+		add("Tee",roof*C(0,-.013,(i/nz-.5)*d),w,.059,.055,mist)
 	end
 	if board then
 		for i=-1,1 do
@@ -100,34 +101,12 @@ local function tiles(add,base,w,d,height,scene)
 	end
 end
 
-local function city(add,frame,length,roof)
-	-- White structural fins, sky-blue glass and an enclosed aerial walk.
-	-- All edges remain outside the playable box, including the near sill.
-	add("Daylight",frame*C(0,7,-64),length+158,91,1,rgb(91,185,246),luminous)
-	for i=-4,4 do
-		local h=11+(i*19)%24
-		local p=frame*C(i*14-6,h*.5-9,-(20+(i*7)%30))
-		add("Office tower",p,12.4,h,10,ivory)
-		add("Curtain wall",p*C(-1,0,5.018),8.75,h-.79,.065,rgb(97,157,187))
-		for j=1,4 do
-			add("Spandrel",p*C(-1,-h/2+j*h/5,5.085),9.02,.291,.147,ivory)
-		end
-		add("Plant room",p*C(1,h*.5+.538,0),7.4,1.08,7,mist)
-		if i%3==0 then add("Mast",p*C(1,h*.5+2.51,0),.16,5,.16,slate) end
-	end
-	local walk=frame*C(0,7.2,-10)
-	add("Aerial walk",walk,length+7,2.82,2.85,ivory)
-	add("Tinted strip",walk*C(0,.174,1.44),length+6,1.7,.061,teal)
-	for i=-2,2 do add("Fin",walk*C(i*8,.14,1.48),.16,2.12,.157,ivory) end
-	add("Window head",frame*C(0,roof-1,0),length,2,.46,paper)
-	add("Day sill",frame*C(0,.64,0),length,1.28,.37,ivory)
-end
-
 local function corridor(add,frame,length,roof,scheme,index,prop)
 	-- Successive door frames and vanishing strips imply another office
 	-- of the exact same dimensions beyond the frosted glass.
 	local records=index=="bindery"
-	local back=if records then rgb(232,211,139) elseif index=="eclipse" then rgb(127,88,61) else ivory
+	local back=if records then rgb(241,224,164) elseif index=="eclipse" then rgb(130,87,56)
+		elseif index=="loom" then rgb(87,120,167) elseif index=="press" then rgb(114,144,134) else ivory
 	local h=math.min(roof,10.6)
 	add("Annex ceiling",frame*C(0,h+.13,-13),length,.26,26,back)
 	add("Annex carpet",frame*C(0,-.138,-13),length,.25,26,scheme.floor)
@@ -137,7 +116,7 @@ local function corridor(add,frame,length,roof,scheme,index,prop)
 		for k=1,4 do
 			local x=j*(length*.258)
 			local z=-5*k
-			add("Office wall",frame*C(x,h/2,z),length*.316,h,.38,back)
+			add("Office wall",frame*C(x,h/2,z),length*.316,h,.38,if records and k%2==1 then rgb(200,177,108) else back)
 			add("End trim",frame*C(x,.358,z+.203),length*.316,.717,.055,scheme.paint)
 			add("Blind light",frame*C(x,h-.052,z+2.4),1.66,.068,3.83,if records then warm else ivory,luminous)
 		end
@@ -155,21 +134,19 @@ local function corridor(add,frame,length,roof,scheme,index,prop)
 	end
 end
 
-local function glazing(add,frame,length,h,paint,day)
+local function glazing(add,frame,length,h,paint)
 	local count=math.floor(length/6)
 	local glass=add("Wired glass",frame*C(0,h/2,0),length,h,.056,rgb(135,213,207))
-	glass.Transparency,glass.CastShadow=if day then .929 else .826,false
+	glass.Transparency,glass.CastShadow=.867,false
 	for i=0,count do
 		local x=length*(i/count-.5)
-		add("Mullion",frame*C(x,h/2,0),.181,h,.308,if day then ivory else slate)
+		add("Mullion",frame*C(x,h/2,0),.181,h,.308,slate)
 	end
 	for _,y in {1.04,6.74} do
-		add("Transom",frame*C(0,y,0),length,.112,.19,if day then paper else ink)
+		add("Transom",frame*C(0,y,0),length,.112,.19,ink)
 	end
-	if not day then
-		for j=0,1 do
-			add("Privacy strip",frame*C(0,3.46+j*.26,.054),length,if j==0 then .28 else .073,.042,ivory).Transparency=.36
-		end
+	for j=0,1 do
+		add("Privacy strip",frame*C(0,3.46+j*.26,.054),length,if j==0 then .28 else .073,.042,ivory).Transparency=.36
 	end
 	for i=-1,1,2 do
 		local bay=frame*C(i*length*.427,0,0)
@@ -178,13 +155,14 @@ local function glazing(add,frame,length,h,paint,day)
 	end
 end
 
-local function floor(add,base,w,d,style)
-	add("Ground",base*C(0,-.21,0),w+.24,.4,d+.24,style.floor)
+local function floor(add,base,w,d,style,level)
+	add("Ground",base*C(0,-.251,0),w+.24,.4,d+.24,style.floor)
+	Daylight.floor(add,base,w,d,level)
 	for x=-w/2+4,w/2-.1,4 do
-		add("Tile joint",base*C(x,-.009,0),.017,.012,d,slate).Transparency=.76
+		add("Tile joint",base*C(x,-.011,0),.017,.012,d,slate).Transparency=.58
 	end
 	for z=-d/2+4,d/2-.1,4 do
-		add("Tile joint",base*C(0,-.009,z),w,.013,.016,slate).Transparency=.75
+		add("Tile joint",base*C(0,-.011,z),w,.013,.016,slate).Transparency=.75
 	end
 	for _,side in {-1,1} do
 		local x=side*(w/2-.972)
@@ -199,21 +177,22 @@ local function landing(add,sign,frame,level,w,h,scheme)
 	local paint=scheme.paint
 	local entry=frame*C(0,0,.032)
 	local cream=if level.scene=="bindery" then rgb(237,219,159) else ivory
-	add("Core",frame*C(0,h/2,-.316),w,h,.58,cream)
-	add("Lift lobby",entry*C(0,4,-.011),w,8,.041,if level.scene=="eclipse" then ink else mist)
+	Passage.wall(add,level,"Core",frame*C(0,0,-.316),w,h,.58,cream)
+	Passage.wall(add,level,"Lift lobby",entry*C(0,0,-.011),w,8,.041,if level.scene=="eclipse" then ink else mist)
 	for i=-1,1,2 do
 		if level.gates and w<36 then
 			local edge=w/2-math.abs(level.gates[1].x)-3.42
 			add("Lift return",entry*C(i*(w-edge)/2,h*.5,.1),edge,h,.17,paint)
 			continue
 		end
-		local bay=entry*C(i*(w*.5-3.31),0,.122)
-		add("Service bay",bay*C(0,h/2,0),6.69,h,.16,paint)
+		local width=if level.gates or level.exit.x>2 then 6.52 else math.min(w*.5-10.665,6.52)
+		local bay=entry*C(i*(w-width)/2,0,.122)
+		add("Service bay",bay*C(0,h/2,0),width,h,.16,paint)
 		for j=0,4 do
 			add("Vent",bay*C(0,1.08+.177*j,.09),4.69,.057,.027,ink)
 		end
 		if i==-1 then
-			sign(add("Floor code",bay*C(0,4.95,.089),4.69,3.61,.033,paint),scheme.code,paper)
+			sign(add("Floor code",bay*C(0,4.95,.089),4.69,3.61,.033,paint),scheme.code,if level.scene=="press" then ink else paper)
 			insignia(add,bay*C(-.48,8.46,.103),1.26,paper)
 		else
 			add("Service door",bay*C(0,3.63,.109),4.07,7.26,.07,ink)
@@ -243,35 +222,36 @@ function Office.build(room,level,part,letter,model)
 		end
 	end
 	local add=factory(room)
-	floor(add,base,w,d,scheme)
+	floor(add,base,w,d,scheme,level)
 	local mobile=scene=="skyline" or scene=="express"
 	local records,board=scene=="bindery",scene=="eclipse"
 	local high=scene=="lightwell"
 	local front,back=base*C(0,0,-d/2),base*C(0,0,d/2)*A(0,pi,0)
-	local header
+	local header,district
 	if not mobile then
-		tiles(add,base,w,d,h,scene)
+		local open=high or scene=="gallery"
+		if open or board then
+			district=District.build(add,base,w,d,scene)
+		end
+		if open then
+			Pavilion.roof(add,letter,base,w,d,scheme,high)
+			Pavilion.window(add,front,w,h,10.45)
+		else
+			tiles(add,base,w,d,scheme,scene)
+		end
 		for _,side in {-1,1} do
 			local frame=base*C(side*(w*.5+.18),0,0)*A(0,-side*pi/2,0)
-			local day=high or (side==1 and (scene=="gallery" or board))
-			if day then
-				city(add,frame,d,h)
+			if high or (side==1 and (open or board)) then
+				Pavilion.window(add,frame,d,h,0)
 			else
-				corridor(add,frame,d,h,scheme,scene,if side==-1 and level.case then level.case.prop else nil)
-			end
-			glazing(add,frame,d,h,paint,day)
-			if not records then Furniture.plant(add,frame*C(-d*.329,0,-1.9)) end
-		end
-		if high or scene=="gallery" or board then
-			-- The mullions cast long, still stripes even at low graphics settings.
-			local wide=if high then w*.66 else w*.438
-			for i=-2,2 do
-				local origin=base*C(if high then 1 else w*.253,-.003,i*d*.164)*A(0,.247,0)
-				local band=add("Window light",origin,wide,.012,d*.114,warm,luminous)
-				band.Transparency,band.CastShadow=if board then .887 elseif high then .764 else .672,false
+				local height=if open then 10.42 else h
+				corridor(add,frame,d,height,scheme,scene,if side==-1 and level.case then level.case.prop else nil)
+				glazing(add,frame,d,height,paint)
+				Operations.wall(add,letter,frame,d,scheme,scene,side)
+				if not records then Furniture.plant(add,frame*C(-d*.329,0,-1.9)) end
 			end
 		end
-		header=landing(add,letter,front,level,w,h,scheme)
+		header=landing(add,letter,front,level,w,if open then 10.45 else h,scheme)
 		-- The rear wall carries the time office and the current file.
 		local rear=if records then rgb(237,218,163) else ivory
 		add("Personnel",back*C(0,h/2,-.399),w,h,.74,rear)
@@ -285,23 +265,6 @@ function Office.build(room,level,part,letter,model)
 			add("Staff window",door*C(.93,4.92,.151),1.07,2.12,.068,slate)
 			add("Handle",door*C(1.47,3.35,.27),.56,.126,.22,slate)
 		end
-		if high then
-			local sign=front*C(0,13.473,.313)
-			insignia(add,sign*C(-11.39,0,0),4.348,paint)
-			letter(add("Staff benefit",sign*C(3.346,0,0),21.944,1.875,.056,ivory),scheme.notice,paint)
-			for _,side in {-1,1} do
-				for j=1,7 do
-					add("Fascia",sign*C(side*(w/2-9.8+.47*j),0,.129),.236,6.78,.39,paper)
-				end
-			end
-			for _,side in {-1,1} do
-				add("Balcony",base*C(side*(w/2-2.36),10,0),4.72,.61,d,paper)
-				add("Balcony rim",base*C(side*(w/2-4.63),10.61,0),.22,1.84,d,paint)
-				for j=-2,2 do
-					add("Rib",base*C(side*(w/2-2.44),14.84,j*7),.54,9.28,1.15,paper)
-				end
-			end
-		end
 	elseif level.case then
 		local ridge=front*C(0,11.04,.268)
 		add("Route board",ridge,21.19,1.636,.224,ink)
@@ -309,7 +272,7 @@ function Office.build(room,level,part,letter,model)
 		header=letter(add("Identity",ridge*C(0,0,.14),18,1.17,.094,paint),"OFFICE OF HOURS",paper)
 	end
 	for i,wall in level.walls do Furniture.cover(add,level,wall,i,paint) end
-	local position=if level.gates then 0 elseif level.exit.x>2 then -4.25 else -math.min(8.56,w*.283)
+	local position=if level.gates then 0 elseif level.exit.x>2 then -4.25 else -math.min(8.56,w*.245)
 	local machine=front*C(position,4.56,.418)
 	local slab=if mobile then 9.4 else 8.7
 	add("Recorder",machine*C(0,-.24,0),5.23,slab,.337,ink)
@@ -352,8 +315,9 @@ function Office.build(room,level,part,letter,model)
 		if last==t and complete==clear and credited==stamped and not watch then return end
 		last=t
 		local six=clear and (not case or level.floor==5)
-		local close=if six then math.clamp((t-sim.exitTime)*3,0,1) else 0
-		animate(t,close)
+		local seconds=District.seconds(t,if six then sim.exitTime else nil)
+		animate(seconds)
+		if district then district(t,seconds) end
 		if complete~=clear or credited~=stamped then
 			readout.Text=if six then "18:00" else "17:59"
 			readout.TextColor3=if clear then gold else mint

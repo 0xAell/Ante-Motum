@@ -25,6 +25,8 @@ Press **N** for **Night Shift**. Trace one employee across five departments, pic
 
 *Offline views of the packaged place with the HUD and first-person model hidden. The top row shows Reception, Copy Room, Atrium and Boardroom. Below are Records, Lift, Shuttle and Payroll.*
 
+Look up in Reception. The clock between the two pylons reads 17:59. You can see it again across the Atrium and from the glass Lift. Outside, the staff train stops on the viaduct when you stop moving. Inside, the light through each open door gives away the next floor. [Explore the light and architecture of the Office of Hours](docs/environment.md).
+
 Ante Motum is a single-player Roblox shooter. Moving runs the clock. Stop to line up a shot while red figures and flying glass hang in the air. A tap advances the room briefly. Hold fire to sustain a burst, then let go and stand still to freeze the action. Hold **Flow** to advance time without shooting.
 
 Every weapon silhouette, articulated enemy rig, optical reticle, radial glass fracture, and spatial audio reflection is synthesized procedurally in pure Luau—requiring **zero external Roblox model or animation asset IDs** and verified headlessly across **20–240 Hz** display rates.
@@ -124,7 +126,7 @@ The live optical sight evaluates current geometry—penetrating intact glass pan
 
 ![Sheets above the Records counter, a close pass in the Atrium, and a Boardroom interception followed by a Crown](docs/suspended.jpg)
 
-*Offline renders of the packaged game. Each pair shows a different way to read time.*
+*Each pair shows a different way to read time. These offline views predate the new office lighting.*
 
 In **Records**, walk up to the first counter and fire through the glass. Tap **Flow** to lift the loose forms, then let go. Look to the side and you can see the bend in each page. A sheet fades when it gets in the way of your aim.
 
@@ -203,7 +205,7 @@ Clocking someone out earns their card, even if you missed every stamp. Press **N
 
 ![Mara’s clock-out, her filed card, and Last Bus activating on the next shift](docs/timecards.jpg)
 
-*Offline preview from the packaged place. Mara earned stamps on floors one, two and four. Her card now follows you into Ivo’s shift.*
+*Mara earned stamps on floors one, two and four. Her card now follows you into Ivo’s shift. These offline views use the earlier office lighting.*
 
 | Employee | Card | What triggers it | What you gain |
 | --- | --- | --- | --- |
@@ -224,14 +226,14 @@ To return to a file, open Timecards from the title, select an issued card and pr
 
 | Arena | Architectural Space | Signature Tactical Opening |
 | --- | --- | --- |
-| **Payroll** *(Night Shift)* | Sea-green cubicles, CRT terminals and a moving mail sorter | Mark a Fold and land two precision hits through the glass for your first stamp. |
-| **Reception** | Blue visitor desk and frosted office partitions | Break the opening **Crown** diamond, then turn left for a **Duet**. |
-| **Copy Room** | Copiers staggered down a narrow office aisle | Break three pairs of wings and shoot the gold chimes to unlock **Chorus**. |
-| **Atrium** | Glass roof, blue balconies and long white columns | Earn a **Close Call** or intercept a shot across the central crossing. |
-| **Boardroom** | Walnut cabinets, green carpet and hanging lights | Fire a wide **Prism** across the outer figures to bank **Corona** for wave two. |
-| **Records** | Yellow corridors, filing cabinets and endless fluorescent lights | Move around either end of the counter to open a sightline through the glass. |
-| **Shuttle** | A commuter car between the office towers | Hit the gold signal to sweep a lane of glass, incoming shots and figures. |
-| **Lift** | Glass elevator rising beside the clock tower | Step onto the blue diamond and thread one **Overprint** through two windows and three figures. |
+| **Payroll** *(Night Shift)* | Cobalt walls, pale counters and a moving mail sorter | Mark a Fold and land two precision hits through the glass for your first stamp. |
+| **Reception** | Sunlit visitor hall, orange fascia and a view of the staff railway | Break the opening **Crown** diamond, then turn left for a **Duet**. |
+| **Copy Room** | A lime band above glass partitions, pneumatic tubes and a row of copiers | Break three pairs of wings and shoot the gold chimes to unlock **Chorus**. |
+| **Atrium** | Two gold galleries and a high window onto the clock | Earn a **Close Call** or intercept a shot across the central crossing. |
+| **Boardroom** | Slanting evening light between walnut cabinets | Fire a wide **Prism** across the outer figures to bank **Corona** for wave two. |
+| **Records** | Numbered file bays under a low grid of fluorescent panels | Move around either end of the counter to open a sightline through the glass. |
+| **Shuttle** | A blue carriage passing the last lit offices | Hit the gold signal to sweep a lane of glass, incoming shots and figures. |
+| **Lift** | A glass elevator rising past steel braces and the clock tower | Step onto the blue diamond and thread one **Overprint** through two windows and three figures. |
 
 ---
 
@@ -364,9 +366,9 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 | --- | --- |
 | `default.project.json` | Rojo project tree mapping `ReplicatedStorage.AnteMotum`, `ServerScriptService.Session`, and `StarterPlayerScripts.AnteMotum`. |
 | `src/shared/` | Pure simulation & rules (`Combat`, `Navigation`, `Gate`, `Levels`, `NightShift`, `Timecard`, `Director`, `Trace`, `Crossing`, `Flight`, `Handling`, `Holster`, `Lens`, `Replay`, `Retake`, `Vault`, `Meter`). |
-| `src/client/` | `Archive` draws the eight personnel files. `Office` and `Furnishings` build the tower. `Express` and `Lift` animate the shuttle and lift. The client also handles meshes, first-person motion, `GateLight` targets, HUD, replay cameras and spatial audio. |
+| `src/client/` | `Archive` draws the eight personnel files. `Office`, `Pavilion`, `Operations` and `Furnishings` build the rooms. `Daylight`, `District` and `Passage` handle light, the skyline and doorways. `Express` and `Skyline` animate the shuttle and lift. The client also handles meshes, first-person motion, `GateLight` targets, HUD, replay cameras and spatial audio. |
 | `src/server/` | `Session.server.luau` — characterless solo setup and coalesced, monotonic `DataStoreService` persistence. |
-| `tests/` | `41` deterministic Luau simulation suites (`5–240 Hz`), `21` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
+| `tests/` | `41` deterministic Luau simulation suites (`5–240 Hz`), `22` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
 | `tools/` | `check.py` reproducible SHA-256-pinned build/test harness, plus `sentinel.py` and `ornaments.py` offline Blender bakers. |
 
 ---
@@ -378,8 +380,10 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 1. **Pinned Toolchain Fetch:** Downloads and SHA-256-verifies **Luau `0.749`**, **Rojo `7.7.1`**, and **Lune `0.11.2`** (or uses local `LUAU_BIN_DIR`, `ROJO`, and `LUNE` environment overrides for offline builds).
 2. **Bytecode Compilation & Static Analysis:** Compiles all Luau sources and tests with `luau-compile` and runs `luau-analyze` across shared simulation modules and test suites.
 3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `41` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
-4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`65` scripts).
-5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`21` client test files) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
+4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`70` scripts).
+5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`22` client test files) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
+
+The architecture checks build 23 rooms, including both orientations of all eight Night Shift departments. They sample 39 openings at three heights, check the lighting after leaving each room, and run the train and clock forward, backward and through a freeze.
 
 The paper tests cover 10,752 trajectories, including desk and floor landings. The packaged client tests freeze the action, seek backward, switch detail and retry to check that the same pages and trails return without a second sound.
 
@@ -390,7 +394,7 @@ The paper tests cover 10,752 trajectories, including desk and floor landings. Th
 ### Targeted Test Commands
 
 ```sh
-# Full build, static analysis, 62 test files, and dist/Ante-Motum.rbxl packaging
+# Full build, static analysis, 63 test files, and dist/Ante-Motum.rbxl packaging
 python3 tools/check.py
 
 # Run the packaged-place Lune client integration suite standalone

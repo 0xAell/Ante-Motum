@@ -1,14 +1,16 @@
 -- Staff shuttle. The player and the deck share a coordinate system. Only the
 -- track, bridge and oncoming train translate. A time jump re-evaluates the
 -- same poses as live play, without a velocity accumulator or physics bodies.
+local Passage=require(script.Parent:WaitForChild("Passage"))
+local District=require(script.Parent:WaitForChild("District"))
 local World=game:GetService("Workspace")
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local rgb=Color3.fromRGB
 local pi=math.pi
-local porcelain,ice,mist=rgb(249,248,239),rgb(210,225,232),rgb(127,199,238)
-local rock,slate,ink=rgb(135,160,180),rgb(75,100,119),rgb(26,45,58)
+local porcelain,ice,mist=rgb(231,240,255),rgb(172,193,226),rgb(57,129,238)
+local rock,slate,ink=rgb(99,135,189),rgb(42,71,122),rgb(17,29,61)
 local brass,amber,hot=rgb(189,111,29),rgb(255,166,28),rgb(255,237,156)
-local teal,blue=rgb(66,246,220),rgb(22,144,193)
+local teal,blue=rgb(66,246,220),rgb(12,76,226)
 local neon=Enum.Material.Neon
 
 local function group(parent,name)
@@ -20,36 +22,55 @@ end
 -- Sky bridges and ribbon windows run between matching office blocks.
 -- Keep the near track clear for the oncoming commuter service.
 local function campus(add)
+	District.sky(function(name,cf,x,y,z,color,material)
+		return add(name,V(x,y,z),cf,color,nil,material)
+	end,C(),144,rgb(5,15,62),rgb(32,114,232))
 	for side=-1,1,2 do
-		add("Sky",V(1,288,290),C(side*144,0,0),mist)
-		add("Sky",V(290,288,1),C(0,0,side*144),mist)
-		add("Sky",V(290,1,290),C(0,side*144,0),mist)
 		for i=-3,3 do
 			local x=side*(40+((i+side)*13)%27)
 			local h=16+((i+2*side)*23)%31
 			local block=C(x,h-46,i*23)
-			add("Branch",V(17,92,20),block,porcelain)
+			add("Branch",V(17,92,20),block,if i%2==0 then slate else ink)
 			add("Cornice",V(17.2,.86,20.2),block*C(0,44,0),blue)
 			add("Core",V(6,3,8),block*C(2,47,0),ice)
 			for k=1,6 do
-				add("Ribbon window",V(17.06,3.8,20.07),block*C(0,44-6.65*k,0),if i%2==0 then rock else slate)
+				local strip=block*C(0,44-6.65*k,0)
+				local occupied=(k+side*i)%3==1
+				add("Ribbon window",V(17.06,3.05,20.07),strip,if occupied then rock else ink)
+				if occupied then
+					local lamp=if k%2==0 then hot else ice
+					add("Late shift",V(.116,.94,8.62),strip*C(-side*8.57,.61,k-3),lamp,nil,neon)
+				end
 			end
-			add("Sun screen",V(.97,57,3.22),block*C(-side*8.52,17.5,4.27),ice)
+			add("Sun screen",V(.97,57,2.29),block*C(-side*8.52,17.5,6.56),if i%2==0 then ice else blue)
+		end
+		-- Visible down the line underneath the overhead wires.
+		for i=-2,2 do
+			local roof=15+((i+4)*19)%35
+			local at=C(19*i,roof,side*(98+7*(i%2)))
+			add("Night tower",V(16,82,14),at*C(0,-41,0),ink)
+			add("Plant room",V(10,3,11),at*C(1,1.5,0),slate)
+			for j=1,5 do
+				local hue=if (i+j)%2==1 then ice else blue
+				add("Night office",V(11.41,.92,14.07),at*C(i*.55,-j*3.86,0),hue,nil,neon)
+			end
 		end
 		local bridge=C(0,19,side*67)
 		add("Skywalk",V(84,6,6),bridge,porcelain)
 		add("Skywalk glass",V(84,3.22,6.1),bridge,slate)
-		add("Skywalk stripe",V(84,.49,6.18),bridge*C(0,-2.16,0),blue)
+		add("Skywalk stripe",V(84,.34,6.18),bridge*C(0,-2.16,0),teal,nil,neon)
 	end
-	add("Concourse",V(270,1,278),C(0,-18,0),ice)
+	add("Concourse",V(270,1,278),C(0,-18,0),slate)
 end
 
 local function deck(add,level)
 	local b=level.bounds
 	local endZ=b.minZ
 	-- The locomotive and the rear coupling close the playable strip.
-	add("Cab",V(25.96,7.86,5.8),C(0,3.7,endZ-2.91),ice)
-	add("Windscreen",V(25.99,2.22,5.86),C(0,5.35,endZ-2.9),slate)
+	Passage.wall(function(name,cf,x,y,z,color)
+		return add(name,V(x,y,z),cf,color)
+	end,level,"Cab",C(0,0,endZ-2.91),26,7.63,5.8,ice)
+	add("Windscreen",V(26,.933,5.86),C(0,7.039,endZ-2.9),slate)
 	add("Sun visor",V(26.24,.34,6.24),C(0,7.68,endZ-2.94),porcelain)
 	add("Rear",V(26,1.43,.22),C(0,.7,b.maxZ),ice)
 	add("Roof access",V(6,.81,2.5),C(0,7.97,endZ-4),slate)
@@ -61,6 +82,7 @@ local function deck(add,level)
 		local pane=add("Observation window",V(.07,9.94,50),C(edge,6.2,-3),mist)
 		pane.Transparency=.88
 		add("Staff stripe",V(.088,.16,50),C(edge,3.25,-3),porcelain)
+		add("Reading strip",V(.068,.142,50),C(edge*.982,1.13,-3),ice,nil,neon)
 		add("Header",V(.37,1.21,50),C(edge,10.94,-3),blue)
 		add("Canopy",V(5.19,.36,50),C(edge*.813,11.65,-3),porcelain)
 		add("Light track",V(.98,.093,50),C(edge*.917,11.41,-3),ink)

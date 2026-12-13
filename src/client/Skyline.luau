@@ -1,10 +1,12 @@
 -- A glass-sided freight lift. All moving pieces are sampled from room
 -- time, including the loose leaves and the hands of the station clock.
+local Passage=require(script.Parent:WaitForChild("Passage"))
+local District=require(script.Parent:WaitForChild("District"))
 local World = game:GetService("Workspace")
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
 local ivory, ink, slate = rgb(250, 246, 231), rgb(32, 38, 46), rgb(81, 99, 109)
-local blue, sun, mist = rgb(26, 96, 163), rgb(255, 242, 193), rgb(144, 206, 241)
+local blue, sun = rgb(10, 74, 197), rgb(255, 236, 168)
 local neon = Enum.Material.Neon
 local tau = 2 * math.pi
 
@@ -25,14 +27,10 @@ local function skyline(room, level, part)
 		return item
 	end
 
-	-- A pale backdrop encloses the long view even when looking down
-	-- through the balustrade or straight up between the hoist ropes.
-	for i = 1, 4 do
-		exterior("Haze", V(326, 324, 1), A(0, i * tau / 4, 0) * C(0, 0, -160), mist)
+	local function add(name,cf,x,y,z,color,material)
+		return exterior(name,V(x,y,z),cf,color,material)
 	end
-	for _, side in {-1, 1} do
-		exterior("Haze", V(326, 1, 326), C(0, side * 160, 0), mist)
-	end
+	District.sky(add,C(),160,rgb(10,62,187),rgb(155,207,255))
 
 	-- Stagger the rooflines on both sides of the clock tower. Each
 	-- elevation has a light face, a return and a stepped penthouse.
@@ -43,43 +41,27 @@ local function skyline(room, level, part)
 		local w, d = 9 + (i * 7) % 9, 10 + (i * 3) % 7
 		local h = (if near then 5 else 14) + (i * 23) % (if near then 15 else 32)
 		if i == 1 or i == 2 then h = 7 end
-		local basis = C(-math.sin(angle) * distance, h, -math.cos(angle) * distance) * A(0, 0.18 + (i % 3) * 0.24, 0)
-		local lit = if near then rgb(210, 222, 222) else rgb(229, 233, 229)
-		local side = if near then rgb(167, 190, 198) else rgb(197, 212, 216)
+		local basis = C(-math.sin(angle) * distance, h, -math.cos(angle) * distance) * A(0, angle + .12 + (i % 3) * .09, 0)
+		local lit = if near then rgb(245, 247, 252) else rgb(213, 229, 249)
+		local side = if near then rgb(33,65,113) else rgb(87,132,182)
 		exterior("Tower", V(w, h + 74, d), basis * C(0, -(h + 74)/2, 0), lit)
 		exterior("North face", V(w * 0.92, h + 72, 0.12), basis * C(0, -(h + 72)/2, d/2), side)
 		exterior("Penthouse", V(w * 0.74, 3.6, d * 0.69), basis * C(0, 1.8, 0), lit)
 		if near then
-			for j = -1, 1 do
-				exterior("Fluting", V(0.34, 33, 0.24), basis * C(w * 0.22 * j, -15.3, d/2), lit)
+			for j = 1, 5 do
+				exterior("Spandrel", V(w+.13,.77,d+.22), basis * C(0,-j*3.73,0),lit)
 			end
+			exterior("Core",V(w*.18,35,.45),basis*C(w*.27,-16.3,d/2+.115),if i%4==2 then lit else blue)
 			exterior("Beacon", V(0.2, 6.8, 0.2), basis * C(w * 0.2, 6.6, -2), slate)
 			exterior("Lantern", V(w * 0.74 + 0.07, 0.52, d * 0.69 + 0.07), basis * C(0, 2.9, 0), sun, neon)
 		end
 	end
 
-	-- A dial in the gap between two rooflines, visible on the opening diagonal.
-	local dial = C(-13, 51, -93) * A(0, 0.13, 0)
-	exterior("Clock tower", V(17, 128, 14), dial * C(0, -67, -9), rgb(193, 210, 213))
-	for i = -1, 1 do
-		exterior("Chime", V(1.7, 35, 0.52), dial * C(i * 4.7, -36, -2), slate)
-	end
-	local function disk(name, diameter, depth, offset, color, glow)
-		local face = exterior(name, V(depth, diameter, diameter), dial * C(0, 0, offset) * A(0, math.pi/2, 0),
-			color, if glow then neon else nil)
-		face.Shape = Enum.PartType.Cylinder
-	end
-	disk("Rim", 39, 2, 0, slate)
-	disk("Enamel", 38.1, 0.28, 1.1, blue)
-	disk("Opal", 37.4, 0.24, 1.31, sun, true)
-	disk("Pin", 2.2, 1.2, 2.24, ink)
-	for i = 1, 36 do
-		local major = i % 3 == 0
-		exterior("Minute", V(if major then 0.52 else 0.21, if major then 2.5 else 0.85, 0.16),
-			dial * A(0, 0, tau*i/36) * C(0, if major then 16.2 else 17, 1.52), slate)
-	end
-	local short = animate(exterior("Hour", V(1.03, 12, 0.32), C(), ink))
-	local long = animate(exterior("Minute hand", V(0.65, 19, 0.29), C(), ink))
+	-- The same suspended dial seen through the windows of Reception.
+	local dial = C(-13, 48, -93) * A(0, .13, 0)
+	local dialPose,hour,minute=District.tower(add,dial,18.4,ivory)
+	hour.Name,minute.Name="Hour","Minute hand"
+	local short,long=animate(hour),animate(minute)
 
 	for _, side in {-1, 1} do
 		local across = side * 15
@@ -87,6 +69,22 @@ local function skyline(room, level, part)
 		for _, endWall in {true, false} do
 			local base = if endWall then C(0, 0, endZ) else C(across, 0, -1.5) * A(0, math.pi/2, 0)
 			local span = if endWall then 30 else 49
+			if endWall and side<0 then
+				-- Keep every rail, pane and mullion outside both openings.
+				Passage.bays(level,function(x,w)
+					local bay=base*C(x,0,0)
+					part(cage,"Sill",V(w,.28,.29),bay*C(0,.14,0),ink)
+					part(cage,"Rail",V(w,.135,.17),bay*C(0,1.7,0),slate)
+					part(cage,"Cap",V(w,.032,.175),bay*C(0,1.78,0),blue)
+					local glass=part(cage,"Glazing",V(w,6.165,.054),bay*C(0,3.32,0),rgb(179,222,236))
+					glass.Transparency,glass.CastShadow=.92,false
+					if w>=6 then part(cage,"Mullion",V(.085,12.4,.12),bay*C(0,6.41,0),ivory) end
+				end)
+				local glass=part(cage,"Glazing",V(span,6.223,.054),base*C(0,9.51,0),rgb(179,222,236))
+				glass.Transparency,glass.CastShadow=.92,false
+				part(cage,"Canopy",V(span,.36,.39),base*C(0,12.7,0),slate)
+				continue
+			end
 			part(cage, "Sill", V(span, 0.28, 0.29), base * C(0, 0.14, 0), ink)
 			part(cage, "Rail", V(span, 0.135, 0.17), base * C(0, 1.7, 0), slate)
 			part(cage, "Cap", V(span, 0.032, 0.175), base * C(0, 1.78, 0), blue)
@@ -148,10 +146,8 @@ local function skyline(room, level, part)
 		local exit=if not level.case or level.floor==5 then sim.exitTime else nil
 		if previous==t and closed==exit then return end
 		previous,closed=t,exit
-		local seconds=if exit then math.clamp((t-exit)*3,0,1)*60 else t%60
-		local sweep = tau * (59+seconds/60)/60
-		poses[short] = dial * A(0, 0, -5*tau/12 - sweep/12) * C(0, 4, 1.8)
-		poses[long] = dial * A(0, 0, -sweep) * C(0, 6.5, 2.18)
+		local seconds=District.seconds(t,exit)
+		poses[short],poses[long]=dialPose(seconds)
 		for _, span in spans do
 			local y = (span.base.Y - t * 8 + 96) % 192 - 96
 			local cf = C(span.base.X, y, span.base.Z)
