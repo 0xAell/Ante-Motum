@@ -275,6 +275,7 @@ function Shift:build(levels)
 end
 
 local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65,
+	TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
 	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200 }
 function Shift:resetRoom()
 	self.window = if self.plate == 2 then 2.8 else Shift.window
@@ -285,8 +286,11 @@ end
 local function kind(e)
 	if e.kind == "kill" then
 		if e.crossfire then return "CROSS" end
+		if e.curator then return "SHATTER" end
 		if e.line then return "OVERPRINT" end
 		if e.banked then return "BANK" end
+		if e.gun == "triptych" then return "TRIPTYCH" end
+		if e.critical then return "PRECISION" end
 		if e.gun == "prism" then return "PRISM" end
 		return if e.gun then "PULSE" else "BREAK"
 	elseif e.kind == "halo" and not e.hostile then return "HALO"

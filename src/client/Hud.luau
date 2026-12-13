@@ -1,3 +1,4 @@
+local Collection = require(script.Parent:WaitForChild("Collection"))
 local Hud = {}
 Hud.__index = Hud
 
@@ -260,7 +261,10 @@ local function nightHud(self, gui, enqueue)
 		local rule = label(route, "Rule", 0, 29, 210, 24, 14, mono, color)
 		name.TextXAlignment, rule.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
 		box(route, "Route", color, at(0, 0), UDim2.new(1, 0, 0, 3))
-		self.routes[i] = {frame = route, title = name, rule = rule}
+		local item = label(route, "Reward", 0, 52, 210, 22, 14, bold, stock)
+		local rarity = label(route, "Quality", 0, 73, 210, 21, 13, mono, stock)
+		item.TextXAlignment, rarity.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
+		self.routes[i] = {frame = route, title = name, rule = rule, item = item, rarity = rarity}
 	end
 	self.turn = box(gui, "Page turn", ink, at(0, 0), fill)
 	self.turnTitle = label(self.turn, "Next", 0, 0, 400, 80, 24, display, stock)
@@ -298,7 +302,7 @@ local function showNight(self, size, run, device)
 	local fold = sim:foldAction()
 	self.fold.Text = key .. (fold or "") .. (if fold == "MARK" then "  " .. sim.folds else "")
 	self.fold.TextColor3 = if fold == "BLOCKED" then amber elseif fold == "LAND" then muted else cyan
-	self.fold.Position = if touch then UDim2.new(1, -148, 1, -276)
+	self.fold.Position = if touch then UDim2.new(1, if size.X<605 then -212 else -334, 1, if size.X<605 then -314 else -249)
 		else UDim2.new(0, 20, 1, -116)
 	if sim.phase ~= "exit" then return end
 	local landscape = touch and size.Y < 600
@@ -308,7 +312,17 @@ local function showNight(self, size, run, device)
 		local panel = self.routes[i]
 		panel.frame.Position = UDim2.new(0.5, offset + (if i == 1 then -5 else 5),
 			1, if touch and not landscape then -268 elseif landscape and size.X < 640 then -165 else -20)
-		panel.frame.Size = at(width, 58)
+		local loot = run.level.offers and run.level.offers.doors[i]
+		panel.frame.Size = at(width, if loot then 98 else 58)
+		panel.item.Visible, panel.rarity.Visible = loot ~= nil, loot ~= nil
+		if loot then
+			local tint = if loot.grade == 1 then cyan elseif loot.grade == 2 then Color3.fromRGB(208,159,255) else amber
+			panel.item.Text = loot.name .. "  " .. loot.trait
+			panel.item.TextSize = math.clamp(math.floor(width / 14), 10, 14)
+			panel.item.Size, panel.rarity.Size = at(width,22), at(width,21)
+			panel.rarity.TextColor3 = tint
+			panel.rarity.Text = run.vault.grades[loot.grade] .. (if run.vault.marks[loot.id]==0 then "   /   NEW" else "")
+		end
 		panel.title.Size, panel.rule.Size = at(width, 23), at(width, 24)
 		panel.title.TextSize = if width < 192 then 13 else 16
 		local name = string.upper(gate.title)
@@ -343,14 +357,14 @@ function Hud.new(level, guiParent, enqueue)
 		self.count = label(self.ammo, "Cells", 80, 0, 76, 28, 14, mono, cyan)
 		self.streak = {}
 		for i = 1, 4 do
-			self.streak[i] = mark(self.ammo, "Streak", muted, 68 + i * 6, 14, 3, 9, 0)
+			self.streak[i] = mark(self.ammo, "Streak", muted, 78 + i * 5, 14, 3, 9, 0)
 		end
 		self.count.TextXAlignment = Enum.TextXAlignment.Right
 		self.prime = box(self.ammo, "Overprint", mint, at(0, -25), at(166, 23))
 		self.ready = label(self.prime, "Ready", 0, 0, 166, 23, 13, mono, ink)
 		self.ready.TextXAlignment = Enum.TextXAlignment.Center
 		self.charge = box(self.ammo, "Charge time", cyan, at(0, 51), at(0, 3))
-		local cells = if level.plate == 3 then 12 else 8
+		local cells = 17
 		for i = 1, cells do
 			local span = 144 / cells
 			self.pips[i] = mark(self.ammo, "Cell", cyan, 11 + (i - 0.5) * span, 36, span - 4, 12, 12)
@@ -369,6 +383,7 @@ function Hud.new(level, guiParent, enqueue)
 	film(self, gui, enqueue)
 	sights(self, gui)
 	menu(self, gui, enqueue)
+	self.collection = Collection.new(gui, enqueue)
 	return self
 end
 
@@ -558,7 +573,7 @@ local function hintText(sim, device, target, counter, strike)
 	if sim.airborne and sim.clock == 0 then
 		return if touch then "HOLD FLOW TO LAND" elseif gamepad then "HOLD A TO LAND" else "HOLD SPACE TO LAND"
 	end
-	if sim.phase == "exit" then return if sim.level.gates then "WALK INTO A DOOR" else "REACH THE EXIT" end
+	if sim.phase == "exit" then return if sim.level.gates and sim.level.offers then "" elseif sim.level.gates then "WALK INTO A DOOR" else "REACH THE EXIT" end
 	if sim.level.volley then
 		if sim.clock == 0 then
 			local hanging = false
@@ -599,9 +614,9 @@ local function tutorial(run, device, count)
 			local side = if run.level.mirror then "left" else "right"
 			return "Step " .. side .. " and aim at the nearest figure.\nLine up all three for Overprint."
 		end
-		local keys = if device == "gamepad" then "Hold RT   /   X Prism   /   LT Bank"
-			elseif device == "touch" then "Hold Fire. Tap Prism or Bank to switch."
-			else "Hold click   /   E Prism   /   Q Bank"
+		local keys = if device == "gamepad" then "RT Fire   /   LB Aim   /   X Prism   /   LT Bank"
+			elseif device == "touch" then "Hold Fire or Aim. Tap Prism or Bank."
+			else "Click Fire   /   RMB Aim   /   E Prism   /   Q Bank"
 		if not run.shift then return run.level.prompt .. "\n" .. keys end
 		if run.shift.number == 1 then
 			local fold = if device == "touch" then "Mark" elseif device == "gamepad" then "D-pad down" else "F"
@@ -627,7 +642,7 @@ local function tutorial(run, device, count)
 	return run.level.prompt .. "\n" .. keys
 end
 
-function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line)
+function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events)
 	local size = camera.ViewportSize
 	local active, touch = run.mode == "play", device == "touch"
 	local result = run.mode == "results" or run.mode == "dead"
@@ -641,6 +656,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.ammo.Visible = active and sim.weapon ~= "fists"
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
 	if self.score then showNight(self, size, run, device) end
+	self.collection:update(sim,camera,device,run,dt or 0,events or {})
 	if not active then return end
 	local narrow = size.X < 750
 	self.strip.Position = UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow then 58 else 20)
@@ -653,8 +669,8 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 			self.caption.Text = if seals >= 3 then "3 PERK CHOICES UNLOCKED" else string.format("SEALS   %d / 3", seals)
 		end
 	end
-	self.clock.Size = UDim2.new(sim.clock, 0, 0, 2)
-	self.ammo.Position = UDim2.new(1, -21, 1, if touch then -177 else -21)
+	self.clock.Size = UDim2.new(if sim.marks then 0 else sim.clock, 0, 0, 2)
+	self.ammo.Position = UDim2.new(1, if touch then -82 else -21, 1, if touch then -177 else -21)
 	self.weapon.Text = string.upper(sim.weapon)
 	if self.count then
 		local charged = sim.overprint and sim.weapon == "pulse"
@@ -678,6 +694,17 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.count.Text = if p.flash > 0 then "REFILL" else string.format("%02d/%02d", sim.ammo, sim.capacity)
 		self.charge.BackgroundColor3, self.count.TextColor3 = color, color
 		self.charge.Size = UDim2.new(if sim.refill > 0 then 1 - sim.refill / sim.refillLength else 0, 0, 0, 3)
+		if self.capacity ~= sim.capacity then
+			self.capacity = sim.capacity
+			local span = 144 / sim.capacity
+			for i, pip in self.pips do
+				pip.Visible = i <= sim.capacity
+				pip.Position, pip.Size = at(11+(i-.5)*span,36),at(span-4,12)
+			end
+		end
+		if sim.item and sim.item.frame ~= 0 and sim.weapon == "pulse" then
+			self.weapon.Text = sim.item.name
+		end
 		for i, pip in self.pips do
 			pip.BackgroundColor3 = if i <= sim.ammo then color else Color3.fromRGB(71, 78, 84)
 		end
@@ -699,7 +726,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		end
 	end
 	local sx, sy, radius = approach(self, sim, camera, counter, shots)
-	self.point.BackgroundColor3 = if counter then cyan elseif strike then vermilion else ink
+	self.point.BackgroundColor3 = if sim.marks then amber elseif counter then cyan elseif strike then vermilion else ink
 	for i, tick in self.ticks do
 		local a = (i - 1) * math.pi / 2
 		local distance = 8 + math.min(14, sim.recovery * 40)
@@ -722,7 +749,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.danger.Rotation = math.deg(math.atan2(aimDirection.X, -aimDirection.Y))
 	end
 	local hint = hintText(sim, device, target, counter, strike)
-	self.hint.Visible = hint ~= ""
+	self.hint.Visible = hint ~= "" and not sim.marks
 	local lift = if counter then 0.145 else 0.235
 	local above = -math.max(53, math.floor(size.Y * lift))
 	local hintY = if counter or (size.Y < 410 and size.X < 750) then 58 else above
@@ -735,7 +762,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	local offset = if touch and not stacked then -45 else 0
 	local width = math.min(500, size.X - (if touch and not stacked then 350 else 32))
 	if run.shift and not touch and size.X >= 720 then width = math.min(width, size.X - 448) end
-	if sim.kills == 0 and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
+	if sim.kills == 0 and (sim.zoom or 0) < .16 and not (run.vault and run.vault.age and run.vault.age < 3.85) and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
 		self.lesson.Visible = true
 		local y = if stacked then -287 elseif run.shift and not touch and size.X < 720 then -126 else -26
 		self.lesson.Position = UDim2.new(0.5, offset, 1, y)
@@ -744,6 +771,19 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.help.TextSize = if width < 440 then 12 else 15
 		self.help.Text = tutorial(run, device, count)
 	end
+end
+
+function Hud:meter(meter)
+	if not meter.visible and not self.counter then return end
+	if not self.counter then
+		local p=label(self.gui,"Performance",0,0,370,26,14,mono,mint)
+		p.TextXAlignment,p.AnchorPoint=Enum.TextXAlignment.Center,Vector2.new(.5,0)
+		p.Position,p.ZIndex=UDim2.new(.5,0,0,2),12
+		p.BackgroundColor3,p.BackgroundTransparency=ink,.08
+		self.counter=p
+	end
+	self.counter.Visible=meter.visible
+	if meter.visible then self.counter.Text=meter.summary or "MEASURING FRAME TIMES" end
 end
 
 function Hud:destroy()

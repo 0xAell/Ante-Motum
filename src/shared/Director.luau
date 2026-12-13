@@ -9,9 +9,72 @@ local function setMode(self, mode)
 	self.paused, self.slow, self.playbackDelta = false, false, 0
 end
 
+-- Roll once per room. The same offer survives retry and the same input
+-- tape can be reviewed indefinitely without touching the collection.
+local function outfit(self)
+	local vault = self.vault
+	if not vault or not self.level.volley then return end
+	local level = table.clone(self.level)
+	local shift = self.shift
+	level.item = vault:current()
+	level.offers = vault:offers(level, self.index, shift and shift.ticket.seed)
+	level.curator = shift and shift.number % self.night.chapter == 0
+	self.level = level
+end
+
+function Director:attachVault(vault)
+	self.vault = vault
+	outfit(self)
+	self.sim = self.combat.new(self.level)
+end
+
+function Director:applyItem()
+	if self.level.volley then
+		self.level.item = self.vault:current()
+		if self.mode == "play" or self.mode == "title" then
+			self.sim:equip(self.level.item, self.mode == "title" or self.sim.shotsFired == 0)
+		end
+	end
+end
+
+-- An overlay can be opened over a live take. It consumes the whole frame
+-- even if the last input closes it, so a menu click cannot also shoot.
+local function inventory(self, actions)
+	local v = self.vault
+	if not v or self.codeInput or self.mode == "replay" or self.mode == "turn" or self.mode == "clear" then return false end
+	if not v.open then
+		if not table.find(actions, "vault") then return false end
+		v.open = true
+		self.pending = false
+		return true
+	end
+	for _, action in actions do
+		if action == "vault" or action == "menu" then
+			v.open = false
+			break
+		elseif action == "left" or action == "right" or action == "night" or action == "fold" then
+			local delta = if action == "left" then -1 elseif action == "right" then 1 elseif action == "night" then -4 else 4
+			v.cursor = (v.cursor + delta) % (v.count + 1)
+		elseif string.sub(action, 1, 5) == "slot:" then
+			local slot = tonumber(string.sub(action, 6))
+			if slot and slot % 1 == 0 and slot >= 0 and slot <= v.count then v.cursor = slot end
+		elseif action == "track" or action == "grab" then
+			v:track(v.cursor)
+		elseif action == "start" or action == "load" or action == "equip" or action == "primary" then
+			if v:equip(v.cursor) then
+				self:applyItem()
+				v.open = false
+				break
+			end
+		end
+	end
+	return true
+end
+
 local function loadRoom(self, index, mode, level)
 	self.index = index
 	self.level = level or (if self.classic then self.levels[index] else self.practice[index])
+	outfit(self)
 	self.sim = self.combat.new(self.level)
 	self.tape = self.replay.new()
 	self.yaw, self.pitch = self.level.spawn.yaw, 0
@@ -41,6 +104,7 @@ end
 local function start(self, index)
 	if self.shift then self.shift:resetRoom() end
 	if index == self.index then
+		if self.vault and self.level.volley then self.level.item = self.vault:current() end
 		self.sim:reset()
 		self.tape = self.replay.new()
 		self.yaw, self.pitch = self.level.spawn.yaw, 0
@@ -214,11 +278,14 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held)
 	-- Execute presses in order. A quick strike followed by a grab can disarm
 	-- and catch within one frame, even when the display stalls.
 	for _, action in actions do
-		if action == "fold" then
+		if action == "compose" then
+			if sim:act("compose") then self.pending, held = false, false end
+		elseif action == "fold" then
 			sim:act("fold")
 		elseif action == "jump" then
 			sim:act("jump")
 		elseif action == "primary" then
+			if sim.marks then held = false end
 			self.pending = not sim:act(action, dir) and sim.recovery <= 0.105
 				and (not self.level.volley or sim.ammo > 0)
 		elseif action == "throw" or action == "grab" then
@@ -232,6 +299,7 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held)
 	self.tape:record(sim, self.yaw, self.pitch, dt, events)
 	if self.shift then self.shift:record(events) end
 	if sim.phase == "won" then
+		if self.vault and sim.level.offers then self.vault:bank(sim) end
 		if self.shift then
 			self.shift:bank(sim)
 			setMode(self, if self.shift.number % self.night.chapter == 0 then "clear" else "turn")
@@ -246,7 +314,12 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held)
 	return sim, events
 end
 
-function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low, held)
+function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low, held, aim)
+	if inventory(self, actions) then return self.sim, {} end
+	if self.vault and self.vault.age and self.mode ~= "replay" then self.vault.age += dt end
+	self.sim.aiming = self.mode == "play" and self.level.volley and aim == true
+	local sensitivity = 1 - .44 * (self.sim.zoom or 0)
+	lookX, lookY = lookX * sensitivity, lookY * sensitivity
 	self.age += dt
 	for _, action in actions do
 		if self.mode ~= "play" or action == "menu" or action == "retry" then

@@ -2,6 +2,8 @@
 
 A single-player Roblox shooter set in a printworks. Moving runs the clock. Stop to line up a shot while red figures and flying glass hang in the air. A tap advances the room briefly. Hold fire to sustain a burst, then let go and stand still to freeze the action. Hold **Flow** to advance time without shooting.
 
+**First run.** Press **N** for Night Shift. Hold the right mouse button to focus, then fire through the glass. Aim just above the center of the red mask for a gold precision hit. Press **G** to see the gear you can earn. Pick a gate after the last figure breaks.
+
 ## Pulse
 
 Click **Enter** to start a room with a full emitter. Tap or hold fire with any pattern. Switch patterns while holding fire to change the next shot. Select the active pattern again to return to Pulse.
@@ -10,13 +12,13 @@ Click **Enter** to start a room with a full emitter. Tap or hold fire with any p
 | --- | --- |
 | Pulse | Fires up to eight single shots per second. The blue leaves open with each shot. |
 | Prism | Press **E** for a three-way fan. All three rays share one energy cell. |
-| Bank | Press **Q** or right click for one rebound. An amber line shows the reflected path. It turns cyan if it would hit a figure in its current position. |
+| Bank | Press **Q** for one rebound. An amber line shows the reflected path. It turns cyan if it would hit a figure in its current position. |
 
 Read the silhouettes as you move. Three cyan-banded fins warn of a Prism spread. The jackal ears mark a runner. The smooth mask with a single slit marks a regular shooter. A figure that runs out of rounds changes to the jackal as it starts to close in.
 
 A gold halo absorbs one hit. A **rebounded** shot bypasses it and returns two cells on a kill. A direct shot in Bank mode still has to break the halo.
 
-Each pattern draws on the same eight cells. An empty emitter refills in 0.58 seconds. Leave a partial charge alone for 0.74 seconds and it fills too, even while the room is frozen. Shoot an incoming red projectile to refill immediately.
+The starting Origin shares eight cells across all three patterns. An empty emitter refills in 0.58 seconds. Leave a partial charge alone for 0.74 seconds and it fills too, even while the room is frozen. Shoot an incoming red projectile to refill immediately.
 
 The four small bars beside the pattern name track consecutive hits. Every fourth hit refills the emitter and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
 
@@ -29,6 +31,34 @@ Two pale fins open around the mint light. When the sight says **3 IN LINE**, one
 In Night Shift the first figure in a line earns 200 points, the second 300, the third 400 and so on, before multipliers. The whole line counts as one hit toward the next charge. Extra charges do not stack. Skyline opens with one ready.
 
 **Try it in Skyline.** From the title press left once, then enter. Step right and turn left toward the nearest figure. When all three line up, tap fire once. Stand still after the first break, then hold Flow. After clearing the room, choose **Best Shot** to see the flight from the side.
+
+### Triptych
+
+A direct finish fills one segment of the gold meter. A precision finish, a rebound finish or a midair interception fills two. At four, press **X**. The room freezes, even if you are sliding or a red shot is about to land. Look in three directions and tap Fire once at each. The third tap sends all three rays together. Press **X** again before the third tap to cancel for free.
+
+You can commit all three to one target or split them. The markers record directions. Shots still meet cover, other projectiles and moving targets in flight. They bypass halos and cost no cells. Triptych cannot charge itself. You keep any stored Overprint.
+
+## Gear and the Vault
+
+Press **G** to pause and open the Vault. Select a pairing with the arrows and press Enter to equip it. A fresh loadout changes the rhythm, capacity and recharge. Switching during combat preserves spent cells. Already fired rays retain the properties they had at release. Classic keeps its original equipment.
+
+Every completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
+
+**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, or collecting the gold seal. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
+
+| Frame | Base Pulse rate | Cells | Specialty |
+| --- | ---: | ---: | --- |
+| Origin | 8/s | 8 | Starting emitter. All frames earn Overprint. |
+| Spindle | 12/s | 10 | Returns a cell on every third consecutive hit. |
+| Meridian | 6/s | 7 | A precision hit passes through a halo and deals 300 damage. |
+| Vesper | 8.6/s | 9 | Prism recovers faster and its fan tightens while focused. |
+| Eclipse | 7.1/s | 7 | Every wave begins with a stored Overprint. |
+
+Each collectible frame can roll one of six traits. Reserve adds two cells. Echo gives two back on precision finishes. Relay primes Overprint on a rebound finish. Tempo shortens recovery by two simulation ticks. Quench staggers nearby figures in sight on a precision finish. Reflux shortens recharge by 25%.
+
+The Vault holds all 24 pairings. Rare starts at one mark. At three marks, Epic adds a cell. At seven, Solar also reduces recharge time by 18%. Duplicates add at least one mark until mastery, and higher grades immediately grant their minimum. A duplicate at seven passes a mark to another unfinished pairing you own on the same frame, if possible.
+
+**Progress.** The collection, selected gear and tracked reward persist between rooms in all builds. Unpublished places and Studio keep them for the current session. A published place uses a private [Roblox data store](https://create.roblox.com/docs/cloud-services/data-stores) per player. The status line shows SESSION, LOADING, SAVING or CLOUD. A failed read leaves the prior record alone. Concurrent saves preserve the highest marks per slot. The encounter runs locally and the server checks record format and ownership. Progress is self-reported and suitable for solo play. There is no trading, paid progression or competitive ranking.
 
 ## Night Shift
 
@@ -44,11 +74,11 @@ Each chapter takes you through five different rooms drawn from seven spaces. The
 
 Chain kills within 1.65 seconds on the room clock to build a multiplier up to **×5**. Breaking halos, intercepting red shots and collecting seals will also keep it alive. You can stop and look around without losing the chain. Points and seals count once you cross the threshold. A retry restores the same opening and keeps your previous rooms banked.
 
-Collect the spinning gold hourglass before the last figure breaks for an extra Fold. It counts as one seal. **Three seals in five rooms** unlock a third perk choice. Every fifth room has four waves and a skippable replay. Pick a perk for the next chapter with the arrows. Available perks include two Folds per room, a 2.8-second chain window, 12 energy cells and one cell back per shooting kill.
+Collect the spinning gold hourglass before the last figure breaks for an extra Fold. It counts as one seal. **Three seals in five rooms** unlock a third perk choice. Every fifth room has four waves and a skippable replay. The Curator guards the final wave with six orbiting facets and 600 armor. The crown stops an Overprint for 300 damage. At half armor it breaks, the remaining facets drop to the shoulders and the Curator switches to five-ray fans. A second Overprint can carry through. Pick a perk for the next chapter with the arrows. Available perks include two Folds per room, a 2.8-second chain window, four additional energy cells and one cell back per shooting kill.
 
 **M** returns to the title. **N** resumes at the start of your current room during this session. To come back later, copy the ten-digit chapter code on the menu. **V** opens the keypad. Enter a code and press **Enter**, or choose **Get Daily Code** for a shared opening that changes at midnight UTC. Try `0001522509` for a route from Loom to Roller Room through the amber door.
 
-Loading a code replaces your current run. It recreates a chapter opening and perk with a fresh score and a full Pulse charge. Codes use the current build's rules. The first 1,000 chapters support codes. The run can continue beyond that. There is no account save or online leaderboard.
+Loading a code replaces your current run. It recreates a chapter opening and perk with a fresh score and a full Pulse charge. Codes use the current build's rules. The first 1,000 chapters support codes. The run can continue beyond that. Run scores and individual bests last for the session. The Vault is separate from the route code.
 
 ## Individual rooms
 
@@ -96,7 +126,13 @@ Mint diamonds mark Overprint hits. **Best Shot** plays a short side view at quar
 | Jump | Left Shift | RB | Tap Jump |
 | Fire once or continuously | Click or hold | Tap or hold RT | Tap or hold Fire |
 | Toggle Prism | E | X | Prism |
-| Toggle Bank | Q or right click | LT | Bank |
+| Toggle Bank | Q | LT | Bank |
+| Hold focus | Right mouse | LB | Aim |
+| Arm or cancel Triptych | X | L3 | Triptych |
+| Open or close Vault | G | View / Select | Vault or Back |
+| Inspect and equip | Arrows / Enter | D-pad / A | Slot / Equip |
+| Track or untrack | T | X | Track |
+| Show frame timing | P | — | — |
 | Classic attack, grab or throw | Click / E / Q | RT / X / LT | Attack / Grab / Throw |
 | Flow | Hold Space | Hold A | Hold Flow |
 | Restart | R | Y | Retry |
@@ -146,13 +182,20 @@ For a headless build run `python3 tools/check.py` from the repository root. It c
 
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all six rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
-The normal suite also drives 16 consecutive Night Shift rooms with shooting alone. Run `luau tests/shift.luau -a endurance` for a longer test. It plays until successful rooms total at least 61 minutes on the simulation clock, checking routes, retries, perks and chapter codes along the way. Shot totals cover successful rooms only. This measures continuity. Human playtime will vary.
+The normal suite checks all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone. Run `luau tests/shift.luau -a endurance` for a longer test. It plays until successful rooms total at least 61 minutes on the simulation clock, checking routes, retries, perks and chapter codes along the way. Shot totals cover successful rooms only. This measures continuity. Human playtime will vary.
 
 For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and its compiler and analyzer. Set `ROJO` and `LUNE` to the Rojo 7.7.1 and Lune 0.11.2 executables. To repeat the client test alone, run `lune run tests/client/smoke.luau`.
+
+### Check the frame budget
+
+In a Roblox playtest, press **P** to display the measured frame rate, 95th-percentile frame interval, average client callback time and effect setting. Each sample window covers about one second. The callback timer includes the client scripts and engine calls made during the callback. It cannot measure GPU cost.
+
+For a repeatable check, use the same window size and quality setting. Stand still in Loom, focus through the glass, then play through a busy break in Skyline and replay it. Compare the still, moving and multiple-impact windows. A steady 60 Hz display has about 16.7 ms per frame. After two sustained slow windows, new effects use up to 184 fragment pieces and two simultaneous flash lights. Five smooth windows restore 320 fragments and six lights. The 96-piece flare ceiling, collision tests, aim and the 120 Hz simulation stay the same.
 
 ## Source
 
 - `src/shared/Levels.luau` defines the six individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
+- `src/shared/Vault.luau` defines drops and the fixed-size progress record. `Profile.luau` and `Session.server.luau` handle account storage. `Meter.luau` monitors display intervals locally.
 - `src/client/` builds rooms and effects from Roblox primitives. `Art.luau` poses the figures and `Sentinel.luau` prepares their shared meshes. The client runs its own encounter and shapes spatial audio and a movement-driven score from engine sounds.
 - `src/shared/Flight.luau` predicts where fragments will land. `src/client/Fragments.luau` reuses up to 320 wedges and samples each flight on the room clock, including during replay.
 - `src/client/Angle.luau` checks potential replay camera positions against room bounds, cover and the recorded contact poses. `Skyline.luau` builds the freight lift and samples its scenery at the current room time.

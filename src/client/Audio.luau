@@ -85,6 +85,39 @@ function Audio:note(kind, position, pitch, gain, duration, bend, delay)
 	if voice.delay == 0 then soundVoice(voice, 0, self.rate) end
 end
 
+-- The transient, low body, escaping air and pitched tail are separate
+-- voices. Frame identity stays audible when the light is off-screen.
+local registers = {
+	[0] = {1.92, 1.22, 3.05, .11},
+	{2.26, 1.42, 3.61, .085},
+	{1.23, .78, 1.83, .19},
+	{1.76, 1.04, 2.42, .14},
+	{1.38, .86, 2.07, .17},
+}
+
+function Audio:release(position, frame, bank, focused)
+	local r = registers[frame or 0]
+	local tail = if bank then 1.78 else r[3]
+	self:note("crack", position, if bank then 1.43 else r[1], .47, r[4], -.28)
+	self:note("knock", position, r[2], if focused then .3 else .24, r[4] * .86, -.32)
+	self:note("ring", position, tail, .145, r[4] * 1.2, -.28, .012)
+	self:note("air", position, 2.57, if frame == 1 then .064 else .098, r[4] * 1.46, -1.24, .029)
+	if frame == 2 or frame == 4 then
+		self:note("grit", position, 1.38, .176, .076, -.46, .055)
+	elseif frame == 3 then
+		self:note("tone", position, tail * .75, .17, .12, .14, .032)
+	end
+end
+
+function Audio:award(position, grade, bonus)
+	self:note("glass", position, 2.83, .17, .11, -.6)
+	self:note("tone", position, .86, .38, .37, .036)
+	self:note("ring", position, 1.72, .24, .27, .08, .048)
+	self:note("ring", position, 2.15, .27, .33, .048, .104)
+	if grade >= 2 then self:note("ring", position, 2.58, .24, .37, .02, .162) end
+	if grade == 3 or bonus then self:note("ring", position, 3.44, .195, .53, -.075, .221) end
+end
+
 -- Start with a broad crackle, then separate the small falling pieces in space and time.
 -- The pool owns the delayed notes so none can spill into the next attempt.
 function Audio:fracture(position, pane)

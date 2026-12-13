@@ -3,6 +3,7 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
+      "AnteMotumVault": { "$className": "RemoteEvent" },
       "AnteMotum": { "$path": "src/shared" }
     },
     "ServerScriptService": {

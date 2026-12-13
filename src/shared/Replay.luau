@@ -25,7 +25,7 @@ local function copyActors(actors, previous, kind)
 			actor.stride, actor.yaw, actor.gun = a.stride, a.yaw, a.gun
 			actor.windup, actor.stagger, actor.recoil = a.windup, a.stagger, a.recoil
 			actor.aimPitch, actor.motion, actor.shuffle = a.aimPitch, a.motion, a.shuffle
-			actor.halo = a.halo
+			actor.halo, actor.armor, actor.enraged = a.halo, a.armor, a.enraged
 		elseif kind == "shots" then
 			actor.hostile, actor.dx, actor.dy, actor.dz = a.hostile, a.dx, a.dy, a.dz
 			actor.ox, actor.oy, actor.oz, actor.returned = a.ox, a.oy, a.oz, a.returned
@@ -51,12 +51,13 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	local turn = if prev then math.sqrt(angleDelta(prev.yaw, yaw)^2 + (prev.pitch - pitch)^2) else 0
 	local settled = prev and ((sim.crouch ~= prev.crouch and (sim.crouch == 0 or sim.crouch == 1))
 		or (prev.vy > 0 and sim.vy == 0))
-	if prev and not settled and #events == 0 and elapsed < 1 / 60 - 1e-6 and turn < 0.105 then return end
+	local reload = if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0
+	if prev and not settled and prev.reload == reload and prev.zoom == sim.zoom and prev.item == sim.item and #events == 0 and elapsed < 1 / 60 - 1e-6 and turn < 0.105 then return end
 
 	-- Give a fast turn enough screen time even when the player was running.
 	-- This changes only playback, never the original aim or the scored time.
 	local pause = if #events > 0 then math.min(self.idle, 0.085) else 0
-	local duration = math.max(elapsed + pause, turn / 8)
+	local duration = math.max(elapsed + pause, turn / 8, if prev and (prev.zoom ~= sim.zoom or prev.reload ~= reload) then dt else 0)
 	local cut = false
 	for _, e in events do
 		if e.kind == "fold" then cut = true end
@@ -72,7 +73,8 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		feet = sim.feet, vy = sim.vy, airborne = sim.airborne, crouch = sim.crouch,
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
-		overprint = sim.overprint,
+		overprint = sim.overprint, zoom = sim.zoom, item = sim.item, reload = reload,
+		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
 		exitTime = sim.exitTime, sealed = sim.sealed, anchor = sim.anchor, cut = cut,
 		enemies = copyActors(sim.enemies, nil, "enemies"), shots = copyActors(sim.shots, nil, "shots"),
@@ -257,6 +259,8 @@ function Replay:sample(dt)
 	frame.feet = interpolate(a.feet, b.feet, playerT)
 	frame.vy = interpolate(a.vy, b.vy, t)
 	frame.slide = interpolate(a.slide, b.slide, t)
+	frame.reload = if b.reload <= a.reload then interpolate(a.reload, b.reload, t) else a.reload
+	frame.zoom = interpolate(a.zoom or 0, b.zoom or 0, t)
 	frame.vx, frame.vz = interpolate(a.vx, b.vx, t), interpolate(a.vz, b.vz, t)
 	frame.speed = interpolate(a.speed, b.speed, t)
 	frame.worldTime = interpolate(a.worldTime, b.worldTime, t)

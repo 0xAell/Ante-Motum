@@ -548,7 +548,45 @@ local function tokens(room, seat)
 	end
 end
 
-local function gate(room, b, exit, title)
+-- Each reward is a suspended crystal on the door's clock. Moving
+-- through it claims the pictured item at the very same threshold.
+local function beacon(room, exit, offer)
+	local palette = {rgb(74,207,255), rgb(183,107,255), rgb(255,175,39)}
+	local tint = palette[offer.grade]
+	local reward = model(room, "Cache")
+	local beam = part(reward,"Column",V(.048,5.42,.048),C(),tint,"Part",Enum.Material.Neon)
+	beam.Transparency = .28
+	local core = part(reward,"Heart",V(.47,.47,.47),C(),paper,"Part",Enum.Material.Neon)
+	local facets = {}
+	for i = 1, 6 do
+		local wing = part(reward,"Shard",V(.088,.65,.33),C(),if i%2 == 0 then tint else ink,"WedgePart",
+			if i%2 == 0 then Enum.Material.Neon else Enum.Material.SmoothPlastic)
+		wing.CastShadow = false
+		facets[i] = wing
+	end
+	beam.CastShadow, core.CastShadow = false,false
+	local visible = true
+	return function(open,t,time)
+		if open == nil then reward:Destroy() return end
+		if visible ~= open then
+			visible = open
+			reward.Parent = if open then room else nil
+		end
+		if not open then return end
+		local height = .42 + 1.7*t*(2-t) + .144 * math.sin(time*4)
+		local base = C(exit.x,.02,exit.z)
+		local center = base * C(0,height,0) * A(0,time*2.2,0)
+		beam.CFrame = base * C(0,2.73,0)
+		core.CFrame = center * A(.785,0,.785)
+		for i,facet in facets do
+			local up = if i%2 == 1 then 1 else -1
+			facet.CFrame = center * A(0,i*math.pi/3,0)*C(.433,.115*up,0)*A(up*.58,0,up*.18)
+		end
+	end
+end
+
+local function gate(room, b, exit, title, offer)
+	local syncLoot = offer and beacon(room,exit,offer)
 	local gateX, gateZ = exit.x, b.minZ + 0.12
 	local stripe = if exit.risk then gold else frost
 	local reveal = C(gateX, 3.375, gateZ)
@@ -580,13 +618,15 @@ local function gate(room, b, exit, title)
 			* A(.12 - .27 * math.sin(t * math.pi), 0, 0)
 	end
 	return {
+		destroy = syncLoot,
 		signs = function(visible)
 			nameLabel.Visible, exitLabel.Visible = visible, visible
 			titlePanel.Transparency = if visible then 0 else 1
 			exitPanel.Transparency = titlePanel.Transparency
 			if relief then relief.Transparency = titlePanel.Transparency end
 		end,
-		sync = function(open, t)
+		sync = function(open, t, time)
+			if syncLoot then syncLoot(open,t,time) end
 			if exit.label and not relief and Sentinel.decorated then
 				relief = Sentinel.ornament(if exit.risk then "Scarab" else "Swift")
 				relief.Transparency = titlePanel.Transparency
@@ -700,7 +740,9 @@ function Room.build(level, parent)
 	end
 
 	local gates = {}
-	for _, exit in level.gates or {level.exit} do table.insert(gates, gate(room, b, exit, level.title)) end
+	for i, exit in level.gates or {level.exit} do
+		table.insert(gates, gate(room, b, exit, level.title, level.offers and level.offers.doors[i]))
+	end
 	local syncTokens = level.seal and tokens(room, level.seal)
 	local env = { model = room }
 	local panes, marks = {}, {}
@@ -714,7 +756,7 @@ function Room.build(level, parent)
 		local open = sim.exitTime ~= nil
 		local t = if open then math.clamp(((sim.renderTime or sim.worldTime) - sim.exitTime) / 0.38, 0, 1) else 0
 		if sim.phase == "won" then t = 1 end
-		for _, door in gates do door.sync(open, t) end
+		for _, door in gates do door.sync(open, t, sim.renderTime or sim.worldTime) end
 		if syncTokens then syncTokens(sim) end
 		-- Seeking can go directly from one wave warning to a shorter one.
 		local count = if sim.arrivals then #sim.arrivals else 0
@@ -739,6 +781,7 @@ function Room.build(level, parent)
 		end
 	end
 	function env:destroy()
+		for _, door in gates do if door.destroy then door.destroy() end end
 		room:Destroy()
 		bloom:Destroy()
 		grade:Destroy()

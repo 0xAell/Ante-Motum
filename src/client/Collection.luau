@@ -1,0 +1,383 @@
+-- Private collection, award banners, armor telemetry and floating damage.
+-- The inventory itself is built lazily and only redrawn on a change.
+local Collection = {}
+Collection.__index = Collection
+
+local rgb = Color3.fromRGB
+local ink, slate, panel, paper = rgb(15,18,23), rgb(35,41,50), rgb(24,29,36), rgb(243,242,236)
+local faint, line = rgb(160,172,183), rgb(60,70,84)
+local coral, sky, gold, mint = rgb(240,57,43), rgb(132,223,255), rgb(255,198,72), rgb(102,247,193)
+local colors = {[0] = paper, sky, rgb(208,159,255), gold}
+local mono, bold, heavy = Enum.Font.Code, Enum.Font.GothamBold, Enum.Font.GothamBlack
+local at, center = UDim2.fromOffset, Vector2.new(.5,.5)
+local left, right = Enum.TextXAlignment.Left, Enum.TextXAlignment.Right
+local mid = Enum.TextXAlignment.Center
+
+local function piece(parent, class, name, x, y, w, h, color)
+	local p = Instance.new(class)
+	p.Name, p.BorderSizePixel = name, 0
+	p.Size, p.Position = at(w,h), at(x,y)
+	p.BackgroundColor3, p.BackgroundTransparency = color or ink, if color then 0 else 1
+	p.Parent = parent
+	return p
+end
+
+local function block(parent, name, x, y, w, h, color, rotation)
+	local p = piece(parent,"Frame",name,x,y,w,h,color)
+	p.Rotation = rotation or 0
+	return p
+end
+
+local function text(parent, name, x, y, w, h, size, color, str, align, font)
+	local p = piece(parent,"TextLabel",name,x,y,w,h)
+	p.Font, p.TextSize = font or mono, size
+	p.TextXAlignment = align or left
+	p.TextColor3, p.Text = color, str or ""
+	return p
+end
+
+local function button(parent, send, name, x, y, w, h, str, color, bg, size)
+	local p = piece(parent,"TextButton",name,x,y,w,h,bg)
+	p.Font, p.TextSize, p.TextColor3, p.Text = bold, size or 14, color, str
+	p.Selectable = false
+	p.Activated:Connect(function() send(name) end)
+	return p
+end
+
+local function build(self, v)
+	local veil = block(self.gui, "Vault",0,0,0,0,ink)
+	veil.Size, veil.Active, veil.ZIndex = UDim2.fromScale(1,1),true,10
+	local canvas = block(veil,"Catalogue",0,0,960,524)
+	canvas.AnchorPoint, canvas.Position = center, UDim2.fromScale(.5,.5)
+	self.veil, self.canvas = veil, canvas
+	self.scale = Instance.new("UIScale")
+	self.scale.Parent = canvas
+	local grid = block(canvas,"Collection",0,0,548,524)
+	for i = 0, 4 do block(grid,"Blade",5+i*7,7,4,23,coral,24) end
+	text(grid,"Heading",48,0,210,37,32,paper,"VAULT",left,heavy)
+	self.amount = text(grid,"Owned",203,1,200,35,16,faint)
+	button(grid,self.send,"vault",440,0,108,37,"BACK",paper,slate)
+	block(grid,"Hairline",0,55,548,1,line)
+	self.slot = {}
+	for i,frame in v.frames do
+		text(grid,"Design",115+(i-1)*109,65,103,32,14,faint,frame.name,mid,bold)
+	end
+	for i,trait in v.traits do
+		text(grid,"Trait",0,103+(i-1)*54,110,48,16,paper,trait.name)
+	end
+	for i = 1, v.count do
+		local x, y = 115 + (i-1)%4 * 109, 103 + math.floor((i-1)/4)*54
+		local cell = button(grid,self.send,"slot:"..i,x,y,103,48,"",faint,panel,13)
+		local stripe = block(cell,"Grade",0,0,3,48,line)
+		local installed = block(cell,"In use",91,5,7,7,mint,45)
+		self.slot[i] = {cell=cell, stripe=stripe, installed=installed}
+	end
+	self.stock = button(grid,self.send,"slot:0",0,449,155,42,"ORIGIN",paper,slate)
+	self.guide = text(grid,"Selection",168,445,378,48,15,faint,nil,right)
+	self.status = text(grid,"Save",0,496,548,24,14,faint)
+	self.pursuit = text(grid,"Tracking",0,524,548,24,15,gold)
+
+	local plate = block(canvas,"Blueprint",578,0,382,524,panel)
+	self.plate = plate
+	self.rail = block(plate,"Grade",0,0,382,4,sky)
+	self.rank = text(plate,"Rarity",22,12,224,34,17,sky)
+	self.stockLabel = text(plate,"Using",217,12,143,34,14,mint,nil,right)
+	-- A cut-paper diagram of the selected frame. The leaves separate
+	-- differently for the four families, matching their in-world pose.
+	self.sigil = {}
+	local emblem = block(plate,"Emblem",191,110,0,0)
+	for i=0,23 do
+		local a = i * math.pi / 12
+		local notch = block(emblem,"Index",math.sin(a)*53,-math.cos(a)*53,2,if i%6 == 0 then 11 else 5,line,i*15)
+		notch.AnchorPoint = center
+	end
+	for _,side in {-1,1} do
+		block(emblem,"Rule",side*109-34,0,68,1,line)
+		for i=1,3 do
+			local leaf = block(emblem,"Vane",0,0,8,44,paper)
+			leaf.AnchorPoint = center
+			table.insert(self.sigil,{leaf,side,i})
+		end
+	end
+	self.core = block(emblem,"Prism",-7,-7,14,14,sky,45)
+	block(emblem,"Aperture",-3,-3,6,6,panel,45)
+	self.name = text(plate,"Frame",22,173,338,48,38,paper,nil,left,heavy)
+	self.trait = text(plate,"Ability",24,218,338,25,17,sky)
+	self.ability = text(plate,"Frame action",24,249,334,44,16,paper)
+	self.detail = text(plate,"Trait action",24,294,334,42,16,faint)
+	self.ability.TextWrapped, self.detail.TextWrapped = true,true
+	block(plate,"Rule",24,345,334,1,line)
+	self.stats = text(plate,"Statistics",24,350,334,39,17,paper)
+	self.progress = text(plate,"Next",24,385,334,32,15,faint)
+	self.marks = {}
+	for i=1,7 do self.marks[i] = block(plate,"Mark",24+(i-1)*48,424,45,5,line) end
+	self.equip = button(plate,self.send,"equip",24,448,193,54,"EQUIP",ink,sky,18)
+	self.track = button(plate,self.send,"track",225,448,134,54,"TRACK",paper,slate,14)
+end
+
+local function redraw(self, v, size, device)
+	local portrait = size.X / size.Y < 1.05
+	local w,h = if portrait then 548 else 960, if portrait then 1098 else 548
+	self.canvas.Size = at(w,h)
+	self.plate.Position = if portrait then at(83,574) else at(578,0)
+	self.scale.Scale = math.min(1.56,(size.X-32)/w,(size.Y-58)/h)
+	self.amount.Text = string.format("%02d / %02d FOUND",v:owned(),v.count)
+	self.status.Text = "SAVE   /   "..v.status.."       EQUIPPED   /   "..v:current().name
+	self.guide.Text = if device == "touch" then "TAP A SLOT TO INSPECT"
+		elseif device == "gamepad" then "D-PAD   SELECT     A   EQUIP     B   BACK"
+		else "ARROWS   SELECT     ENTER   EQUIP     G   BACK"
+	local target = v:get(v.tracking)
+	self.pursuit.Text = if v.tracking==0 then "TRACK GEAR    /    3 BONUS CLEARS GUARANTEE A DROP"
+		else string.format("TRACKING   %s %s    /    %d OF 3 BONUS CLEARS",target.name,target.trait,v.progress)
+	local selected = v:get(v.cursor)
+	local tracking = v.cursor == v.tracking
+	local key = if device=="touch" then "" elseif device=="gamepad" then "X  " else "T  "
+	self.track.Text = key..(if tracking then "UNTRACK" else "TRACK")
+	self.track.Visible = v.cursor~=0 and selected.marks<7
+	self.track.TextColor3 = if tracking then gold else paper
+	self.equip.Size = at(if self.track.Visible then 193 else 334,54)
+	local tint = colors[selected.grade]
+	for i,slot in self.slot do
+		local it = v:get(i)
+		local current = i == v.cursor
+		local color = if it.marks == 0 then line else colors[it.grade]
+		slot.cell.BackgroundColor3 = if current then tint elseif it.marks == 0 then panel else slate
+		slot.cell.TextColor3 = if current then ink elseif it.marks == 0 then faint else color
+		slot.cell.Text = if it.marks == 0 then "–" else v.grades[it.grade]
+		slot.stripe.BackgroundColor3 = if current then coral else color
+		slot.installed.Visible = i == v.selected
+		slot.installed.BackgroundColor3 = if current then ink else mint
+	end
+	self.stock.BackgroundColor3 = if v.cursor == 0 then paper else slate
+	self.stock.TextColor3 = if v.cursor == 0 then ink else paper
+	self.rail.BackgroundColor3, self.core.BackgroundColor3 = tint,tint
+	local locked = v.cursor > 0 and selected.grade == 0
+	self.rank.Text = v.grades[selected.grade] or (if locked then "UNDISCOVERED" else "STANDARD")
+	self.rank.TextColor3 = tint
+	self.stockLabel.Text = if v.selected == v.cursor then "EQUIPPED" else ""
+	self.name.Text, self.trait.Text, self.trait.TextColor3 = selected.name,selected.trait,tint
+	for _,leaf in self.sigil do
+		local piece,side,i = leaf[1],leaf[2],leaf[3]
+		local f = selected.frame
+		local angle = ({0,23,-11,39,-32})[f+1]
+		piece.Size = at(if f==2 then 5 else 8, 57-8*i)
+		piece.Position = at(side*(10+i*9), (i-2)*(if f==3 then 12 else 6))
+		piece.Rotation = side*(angle+5*(i-2))
+		piece.BackgroundColor3 = if i==1 then tint elseif i==2 then paper else line
+	end
+	self.ability.Text, self.detail.Text = selected.ability,selected.detail
+	self.stats.Text = string.format("%02d CELLS   %.1f / S   %.2f S RECHARGE",selected.capacity,120/selected.ticks,selected.refill)
+	self.progress.Text = if locked then "Track this pairing for a sure drop."
+		elseif selected.id == 0 then "2 precision hits or 1 Bank earns bonus."
+		elseif selected.grade == 3 then "7 / 7    FULLY UPGRADED"
+		elseif selected.grade == 2 then string.format("%d / 7    SOLAR AT 7   -18%% RECHARGE",selected.marks)
+		else string.format("%d / 7    EPIC AT 3    +1 CELL",selected.marks)
+	for i,bar in self.marks do bar.BackgroundColor3 = if selected.marks >= i then tint else line end
+	self.equip.Text = if locked then "LOCKED" elseif v.cursor == v.selected then "RETURN" else "EQUIP"
+	self.equip.BackgroundColor3 = if locked then line else tint
+	self.equip.TextColor3 = if locked then paper else ink
+end
+
+local function ability(self,gui,send)
+	self.ability = button(gui,send,"compose",0,0,166,38,"",faint,ink,13)
+	self.ability.AnchorPoint = Vector2.new(1,1)
+	self.bars, self.points = {}, {}
+	for i=1,4 do
+		self.bars[i] = block(self.ability,"Charge",(i-1)*42,35,40,3,line)
+	end
+	local layer = block(gui,"Triptych",0,0,0,0)
+	self.composition = layer
+	layer.Size = UDim2.fromScale(1,1)
+	for i=1,2 do
+		local group = block(layer,"Ray",0,0,0,0)
+		for _,side in {-1,1} do
+			block(group,"Corner",-9,side*13-1,18,3,gold)
+			block(group,"Corner",side*13-1,-9,3,18,gold)
+		end
+		local index = text(group,"Index",18,-25,22,22,14,ink,tostring(i),mid,bold)
+		index.BackgroundColor3,index.BackgroundTransparency = gold,0
+		self.points[i]=group
+	end
+	self.cue = text(layer,"Compose",0,0,304,30,14,gold,nil,mid,bold)
+	self.cue.BackgroundTransparency,self.cue.BackgroundColor3 = .065,ink
+	self.cue.AnchorPoint=Vector2.new(.5,0)
+end
+
+local function project(self,sim,camera,device,active,replay)
+	local marking = sim.marks
+	local touch,size = device=="touch",camera.ViewportSize
+	self.ability.Visible = active and sim.phase == "play"
+	local key = if touch then "" elseif device=="gamepad" then "L3   " else "X   "
+	if self.ability.Visible then
+		local ready = sim.charge == 4
+		local on = ready and not marking
+		self.ability.BackgroundColor3 = if on then gold else ink
+		self.ability.TextColor3 = if on then ink elseif marking then gold else faint
+		self.ability.Text = if marking then key.."CANCEL" elseif ready then key.."TRIPTYCH"
+			else "TRIPTYCH    "..sim.charge.." / 4"
+		local narrow = size.X<605 and size.Y>=600
+		self.ability.Position = if touch then UDim2.new(1,if narrow then -82 else -15,1,if narrow then -264 else -235)
+			else UDim2.new(1,-21,1,if sim.overprint then -106 else -81)
+		for i,tick in self.bars do tick.BackgroundColor3 = if sim.charge>=i then (if on then paper else gold) else line end
+	end
+	self.composition.Visible = (active or replay) and marking ~= nil
+	if not self.composition.Visible then return end
+	self.cue.Position = UDim2.new(.5,0,.5,math.min(108,size.Y*.19))
+	self.cue.Text = "TAP FIRE    /    SET SHOT  "..(#marking+1).." OF 3"
+	local scale = .5*size.Y/math.tan(math.rad(camera.FieldOfView)*.5)
+	for i,p in self.points do
+		local d = marking[i]
+		p.Visible = d ~= nil
+		if d then
+			local point = camera.CFrame:VectorToObjectSpace(Vector3.new(d.x,d.y,d.z))
+			local factor = scale/math.max(.001,-point.Z)
+			local x,y = point.X * factor, -point.Y * factor
+			if point.Z >= 0 and math.abs(x)+math.abs(y)<1 then x=size.X end
+			local k = math.max(1,math.abs(x)/math.max(1,size.X*.5-48),math.abs(y)/math.max(1,size.Y*.5-48))
+			p.Position = UDim2.new(.5,x/k,.5,y/k)
+		end
+	end
+end
+
+function Collection.new(gui, send)
+	local self = setmetatable({gui=gui,send=send,alerts={},numbers={},index=0},Collection)
+	ability(self,gui,send)
+	self.open = button(gui,send,"vault",0,0,132,36,"VAULT",paper,ink,13)
+	self.open.AnchorPoint = Vector2.new(1,0)
+	self.open.ZIndex = 3
+	self.boss = block(gui,"Curator",0,0,246,30,ink)
+	self.boss.AnchorPoint = Vector2.new(.5,0)
+	self.chief = text(self.boss,"Phase",10,0,226,25,14,paper,nil,mid,bold)
+	self.life = block(self.boss,"Armor",0,26,246,4,gold)
+	self.offer = text(gui,"Drop preview",0,0,306,27,14,paper,nil,mid)
+	self.offer.BackgroundTransparency,self.offer.BackgroundColor3 = .08,ink
+	self.offer.AnchorPoint = Vector2.new(.5,0)
+	for i=1,2 do
+		local root = block(gui,"Award",0,0,248,55,panel)
+		root.AnchorPoint = Vector2.new(1,0)
+		root.ZIndex = 2
+		local rail = block(root,"Grade",0,0,4,55,sky)
+		local outer = block(root,"Crystal",16,19,17,17,sky,45)
+		block(root,"Negative",20,23,9,9,ink,45)
+		local note = text(root,"Found",47,3,194,22,13,sky)
+		local title = text(root,"Item",47,24,196,25,15,paper,nil,left,bold)
+		self.alerts[i] = {root=root,title=title,note=note,rail=rail,outer=outer}
+	end
+	for i=1,8 do
+		local p = text(gui,"Damage",0,0,90,34,20,paper,nil,mid,heavy)
+		p.Visible,p.AnchorPoint = false,center
+		p.TextStrokeColor3,p.TextStrokeTransparency = ink,.16
+		self.numbers[i] = {label=p,age=1}
+	end
+	return self
+end
+
+local function feedback(self, camera, dt, events, visible)
+	for _,event in events do
+		if event.kind == "reset" then
+			for _,n in self.numbers do n.age = 1 end
+			self.index = 0
+		elseif visible and (event.kind == "kill" or event.kind == "armor" or event.kind == "halo")
+			and not event.hostile and not event.crossfire and (event.damage or event.kind == "halo") then
+			self.index = self.index % #self.numbers + 1
+			local n = self.numbers[self.index]
+			local blocked = event.kind == "halo"
+			n.p = Vector3.new(event.x,event.y,event.z)
+			n.age,n.critical = 0,event.critical
+			n.label.Text = if blocked then "HALO" else tostring(event.damage)
+			n.label.TextColor3 = if blocked then sky elseif event.critical then gold else paper
+			n.label.TextSize = if blocked then 13 elseif event.critical then 25 else 19
+		end
+	end
+	local size = camera.ViewportSize
+	local scale = size.Y * .5 / math.tan(math.rad(camera.FieldOfView)*.5)
+	for i,n in self.numbers do
+		if n.age >= .52 then
+			if n.label.Visible then n.label.Visible = false end
+			continue
+		end
+		local delta = camera.CFrame:PointToObjectSpace(n.p)
+		local k = math.min(1,n.age/.52)
+		n.label.Visible = visible and delta.Z < -.2
+		if n.label.Visible then
+			local x = -delta.X * scale / delta.Z
+			local y = delta.Y * scale / delta.Z
+			local side = if i % 2 == 1 then 1 else -1
+			local rise = 22 + 38 * (1 - (1-k)^2) + (i%3)*7
+			n.label.Position = UDim2.new(.5,x+side*(32+10*k),.5,y-rise)
+			local fade = math.max(0,(k-.52)/.48)
+			n.label.TextTransparency = fade
+			n.label.TextStrokeTransparency = .14 + .86*fade
+		end
+		n.age += dt
+	end
+end
+
+function Collection:update(sim,camera,device,run,dt,events)
+	local v,size = run.vault,camera.ViewportSize
+	local play,touch = run.mode=="play",device=="touch"
+	local visible = v and v.open
+	local thin = size.X < 750
+	local narrow = thin and touch and size.X < 480
+	local top = if narrow then 140 elseif thin then 96 else 57
+	local live = play and not visible and run.level.volley == true
+	self.open.Visible = (touch or not live or sim.zoom < .16) and v ~= nil and not visible and not run.codeInput and (live or run.mode=="title" or run.mode=="results" or run.mode=="dead")
+	if self.open.Visible then
+		self.open.Position = UDim2.new(1,if touch and play then -122 else -18,0,if touch and play then 13 else 18)
+		self.open.Size = at(if touch and play then 74 elseif thin then 103 else 135,36)
+		self.open.Text = if touch then "VAULT" elseif device=="gamepad" then "VIEW   VAULT" else "G    VAULT"
+	end
+	if visible then
+		if not self.veil then build(self,v) end
+		if not self.veil.Visible or self.lastSlot~=v.cursor or self.lastVersion~=v.revision
+			or size~=self.size or self.device~=device or self.saved~=v.status then
+			redraw(self,v,size,device)
+			self.lastSlot,self.lastVersion,self.size,self.device,self.saved = v.cursor,v.revision,size,device,v.status
+		end
+	end
+	if self.veil then self.veil.Visible = visible == true end
+
+	project(self,sim,camera,device,live,run.mode=="replay")
+	local curator
+	if live then
+		for _,enemy in sim.enemies do
+			if enemy.armor then curator = enemy break end
+		end
+	end
+	self.boss.Visible = curator ~= nil
+	if curator then
+		self.boss.Position = UDim2.new(.5,0,0,top)
+		self.chief.Text = (if curator.enraged then "CURATOR   /   BREACH" else "CURATOR").."    "..curator.armor
+		self.life.Size = UDim2.new(curator.armor/600,0,0,4)
+		self.life.BackgroundColor3 = if curator.enraged then coral else gold
+	end
+	local offers = run.level.offers
+	self.offer.Visible = live and offers ~= nil and not curator and (sim.phase == "exit" or (not thin and not run.shift and sim.worldTime<1.1 and (sim.zoom or 0)<.16 and sim.kills == 0))
+	if self.offer.Visible then
+		local item = offers.doors[1]
+		local bonus = v.bonus(sim)
+		self.offer.Position = UDim2.new(.5,0,0,top)
+		self.offer.Text = if run.shift then (if bonus then "SECOND DROP   /   SECURED" else "WALK THROUGH A GATE FOR GEAR")
+			else item.name.."   /   "..item.trait.."    "..(if bonus then "+ BONUS" else v.grades[item.grade])
+		self.offer.TextColor3 = if bonus then mint elseif run.shift then paper else colors[item.grade]
+	end
+	local show = v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")
+	for i,p in self.alerts do
+		local item = show and v.recent[i]
+		p.root.Visible = item ~= nil and item ~= false
+		if item then
+			local age = v.age - (if run.shift and play then .24 else 0) - (i-1)*.115
+			local shift = math.clamp(math.max(1-age/.19,(age-3.34)/.28),0,1)^3
+			local y = if narrow then 175 elseif thin then 101 else 73
+			if thin and size.Y<500 then y = 60 end
+			p.root.Position = UDim2.new(1,-16+275*shift,0,y+(i-1)*60)
+			local tint = colors[item.grade]
+			p.title.Text = item.name.."   "..item.trait
+			p.note.Text = item.note.."    /    "..v.grades[item.grade].."   "..item.marks.."/7"
+			p.rail.BackgroundColor3,p.outer.BackgroundColor3,p.note.TextColor3 = tint,tint,tint
+		end
+	end
+	feedback(self,camera,dt,events,live)
+end
+
+return Collection

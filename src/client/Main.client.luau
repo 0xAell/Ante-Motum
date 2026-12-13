@@ -8,6 +8,8 @@ local Levels = require(shared:WaitForChild("Levels"))
 local Director = require(shared:WaitForChild("Director"))
 local Replay = require(shared:WaitForChild("Replay"))
 local NightShift = require(shared:WaitForChild("NightShift"))
+local Vault = require(shared:WaitForChild("Vault"))
+local Profile = require(script.Parent:WaitForChild("Profile"))
 local Controls = require(script.Parent:WaitForChild("Controls"))
 local Presentation = require(script.Parent:WaitForChild("Presentation"))
 
@@ -16,8 +18,13 @@ task.defer(Sentinel.prepare)
 
 local gui = Players.LocalPlayer:WaitForChild("PlayerGui")
 local run = Director.new(Levels, Combat, Replay, NightShift, os.time())
+local meter = require(shared:WaitForChild("Meter")).new()
+local vault = Vault.new(run.seed)
+run:attachVault(vault)
+local profile = Profile.new(vault, function() run:applyItem() end)
 local actions = {}
 local function enqueue(action)
+	if action == "meter" then meter:toggle() return end
 	table.insert(actions, action)
 end
 local controls = Controls.new(gui, enqueue)
@@ -25,26 +32,35 @@ local view = Presentation.new(run.level, gui, enqueue)
 local stepName = "AnteMotumEncounter"
 
 RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, function(delta)
+	local started = if meter.visible then os.clock() else 0
 	local camera = workspace.CurrentCamera
 	if not camera then return end
 	camera.CameraType = Enum.CameraType.Scriptable
 	local focused = controls:available()
 	local dt = if focused then math.min(delta, 0.20) else 0
-	local playing = run.mode == "play"
+	local playing = run.mode == "play" and not vault.open
 	local move, look, flow, low = controls:sample(dt, playing, run.level.volley)
 	if not focused then table.clear(actions) end
 	local oldLevel = run.level
-	local frame, events = run:step(dt, view:simulationDelta(dt), move.X, move.Y, look.X, look.Y, flow,
-		actions, low, controls.trigger ~= nil)
+	local composing = run.sim.marks
+	local frozen = vault.open or table.find(actions, "vault") ~= nil
+	local frame, events = run:step(dt, view:simulationDelta(if frozen then 0 else dt), move.X, move.Y, look.X, look.Y, flow,
+		actions, low, controls.trigger ~= nil, controls.aimHold ~= nil)
+	profile:sync()
+	controls.inVault = vault.open
 	table.clear(actions)
-	if not playing or run.mode ~= "play" or run.age == 0 and run.sim.worldTime == 0 then controls.trigger = nil end
+	if composing or run.sim.marks or not playing or run.mode ~= "play" or run.age == 0 and run.sim.worldTime == 0 then controls.trigger = nil end
 	-- Input can arrive between frames. Hand it to the new screen immediately.
-	if playing ~= (run.mode == "play") then controls:setActive(run.mode == "play") end
+	if playing ~= (run.mode == "play" and not vault.open) then controls:setActive(not playing) end
 	if oldLevel ~= run.level then
 		view:destroy()
 		view = Presentation.new(run.level, gui, enqueue)
 	end
-	view:render(frame, camera, frame.yaw or run.yaw, frame.pitch or run.pitch, dt, events, controls.device, run)
+	view.debris.limit = if meter.lean then 184 else 320
+	view.lean = meter.lean
+	view:render(frame, camera, frame.yaw or run.yaw, frame.pitch or run.pitch, if vault.open then 0 else dt, events, controls.device, run)
+	if focused and not vault.open then meter:sample(delta,started) end
+	view.hud:meter(meter)
 end)
 
 task.defer(function()
@@ -55,6 +71,7 @@ end)
 
 script.Destroying:Connect(function()
 	RunService:UnbindFromRenderStep(stepName)
+	profile:destroy()
 	controls:destroy()
 	view:destroy()
 	Sentinel.clear()

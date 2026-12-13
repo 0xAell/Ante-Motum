@@ -363,13 +363,16 @@ end
 
 local function startWave(self): ()
 	self.wave += 1
+	if self.item and self.item.frame == 4 then self.overprint = true end
 	local members: {Arrival} = self.arrivals or self.level.waves[self.wave]
 	self.waveDelay, self.arrivals = nil, nil
 	for i, entry in members do
 		local id = nextId(self)
-		local gun = entry.gun or "fists"
+		local curator = self.level.curator and i == 1 and self.wave == #self.level.waves
+		local gun = if curator then "prism" else entry.gun or "fists"
 		local x, z = entry.x, entry.z
 		self.enemies[id] = {id = id, x = x, z = z, gun = gun, halo = entry.halo,
+			armor = if curator then 600 else nil,
 			lane = if i % 2 == 1 then 1 else -1, shuffle = 0,
 			yaw = math.atan2(self.x - x, z - self.z),
 			stride = 0, motion = 0, windup = 0, stagger = 0, recoil = 0, aimPitch = 0,
@@ -383,6 +386,22 @@ function Combat.new(level)
 	local self = setmetatable({level = level, nodes = makeGraph(level)}, Combat)
 	self:reset()
 	return self
+end
+
+-- A loadout change can never refill the current magazine or award a
+-- wave-opening bonus twice. Already airborne rounds keep their own roll.
+function Combat:equip(item, refill)
+	self.item = item
+	local cells = if item then item.capacity else 8
+	self.capacity = cells + (if self.level.plate == 3 then 4 else 0)
+	if refill then
+		self.ammo = self.capacity
+	elseif self.ammo < self.capacity and self.refill <= 0 then
+		self.refillLength = if item then item.refill else .74
+		self.refill = self.refillLength
+	else
+		self.ammo = math.min(self.ammo, self.capacity)
+	end
 end
 
 function Combat:reset()
@@ -400,8 +419,11 @@ function Combat:reset()
 	self.loss, self.fatal, self.exitTime = nil, nil, nil
 	self.weapon, self.ammo, self.recovery = "fists", 0, 0
 	local gear = self.level.gear
-	self.capacity = if self.level.plate == 3 then 12 else 8
+	self.charge, self.triptychs, self.marks = 0, 0, nil
+	self.zoom, self.aiming, self.criticals, self.paid = 0, false, 0, false
 	self.refill, self.refillLength, self.sustained = 0, 0, false
+	self.capacity = 8
+	if self.level.volley then self:equip(self.level.item, true) end
 	self.halos, self.banks, self.direct, self.refills = 0, 0, 0, 0
 	self.precision = {waiting = {}, first = 1, streak = 0, best = 0, landed = 0, flash = 0}
 	self.overprint = self.level.volley == true and self.level.scene == "skyline"
@@ -485,6 +507,7 @@ local function settle(self, shot, connected)
 			p.landed += 1
 			p.streak += 1
 			p.best = math.max(p.best, p.streak)
+			if first.frame == 1 and p.streak % 3 == 0 then restore(self, 1) end
 			if p.streak % 4 == 0 then
 				restore(self, self.capacity)
 				prime(self)
@@ -497,7 +520,14 @@ local function settle(self, shot, connected)
 	end
 end
 
-local function kill(self, e, source)
+local function charge(self, points: number): ()
+	if self.level.volley and self.charge < 4 then
+		self.charge = math.min(4,self.charge + points)
+		if self.charge == 4 then event(self,"full",self.x,self.eye,self.z) end
+	end
+end
+
+local function kill(self, e, source): ()
 	-- A slow display can miss the entire final pose between renders.
 	-- Capture it before removing the held item so playback sees the same break.
 	local pose = {
@@ -511,16 +541,30 @@ local function kill(self, e, source)
 		self.crossfires += 1
 	elseif source.gun then
 		self.direct += 1
+		if source.gun ~= "triptych" then charge(self, if source.critical or source.banked then 2 else 1) end
 		if source.banked then
 			self.banks += 1
 			restore(self, 2)
 		end
 		if self.level.plate == 4 then restore(self, 1) end
+		if source.mod == 2 and source.critical then restore(self, 2) end
+		if source.mod == 3 and source.banked then prime(self) end
+		if source.mod == 5 and source.critical then
+			for _, other in self.enemies do
+				local dx, dz = other.x - e.x, other.z - e.z
+				if dx*dx + dz*dz <= 100 and solidAt(self.level, e.x, 2.6, e.z, dx, 0, dz) == INF then
+					other.windup, other.lockYaw = 0, nil
+					other.stagger = math.max(other.stagger, .46)
+				end
+			end
+			event(self, "quench", e.x, 2.6, e.z)
+		end
 	end
 	event(self, "kill", source.x, source.y, source.z, {
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
 		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
 		gun = source.gun, banked = source.banked, line = source.line, shotId = source.id,
+		critical = source.critical, damage = source.damage, curator = e.armor ~= nil,
 		wake = if source.line then source.wake else nil,
 	})
 	local first = next(self.enemies)
@@ -537,6 +581,33 @@ local function kill(self, e, source)
 	end
 end
 
+-- A Curator guards the last room of a chapter. Every ray retires
+-- independently even when a Prism fan meets the same armored figure.
+local function damage(self, enemy, shot): ()
+	local critical = not shot.hostile and shot.y >= 3.47
+	local power = if shot.hostile then 100 elseif shot.overprint then (if enemy.armor then 300 else 600)
+		elseif shot.gun == "triptych" then (if critical then 300 else 200)
+		elseif critical then (if shot.frame == 2 then 300 else 200)
+		elseif shot.banked then 175 else 100
+	if critical then self.criticals += 1 end
+	shot.critical, shot.damage = critical, power
+	if not enemy.armor or enemy.armor <= power then
+		kill(self, enemy, shot)
+		return
+	end
+	enemy.armor -= power
+	local broken = enemy.armor <= 300 and not enemy.enraged
+	if broken then
+		enemy.enraged, enemy.cooldown = true, 0.14
+		enemy.halo = false
+		enemy.stagger, enemy.windup, enemy.lockYaw = .17, 0, nil
+	end
+	event(self, "armor", shot.x, shot.y, shot.z, {
+		id = enemy.id, dx = shot.dx, dy = shot.dy, dz = shot.dz,
+		damage = power, critical = critical, broken = broken, hostile = shot.hostile,
+	})
+end
+
 local function die(self, cause, source)
 	self.phase, self.clock, self.speed = "dead", 0, 0
 	self.loss = cause
@@ -548,29 +619,32 @@ local function die(self, cause, source)
 	event(self, "dead", self.x, self.eye, self.z)
 end
 
-local function fire(self, x, y, z, dx, dy, dz, gun, enemyId)
+local function fire(self, x: number, y: number, z: number, dx: number, dy: number, dz: number, gun: string, enemyId: number?): ()
 	local hostile = enemyId ~= nil
 	local overprint = not hostile and gun == "pulse" and self.overprint
 	if overprint then
 		self.overprint = false
 		self.prints += 1
 	end
-	local spread = if gun == "prism" then 1 else 0
+	local emitter = if enemyId then self.enemies[enemyId] else nil
+	local spread = if emitter and emitter.enraged then 2 elseif gun == "prism" then 1 else 0
+	local item = if hostile then nil else self.item
+	local frame = if item then item.frame else 0
 	local group
 	if self.level.volley and not hostile then
-		group = {left = spread * 2 + 1, hit = false}
+		group = {left = spread * 2 + 1, hit = false, frame = frame}
 		self.precision.waiting[self.shotsFired] = group
 	end
 	for i = -spread, spread do
 		local id = nextId(self)
-		local angle = i * (if hostile then PRISM_SPREAD else 0.145)
+		local angle = i * (if spread==2 then .148 elseif hostile then PRISM_SPREAD elseif frame == 3 then .145 - .093 * self.zoom else .145)
 		local sx = dx * math.cos(angle) - dz * math.sin(angle)
 		local sz = dz * math.cos(angle) + dx * math.sin(angle)
 		self.shots[id] = {id = id, x = x, y = y, z = z, ox = x, oy = y, oz = z,
-			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId, gun = gun, group = group,
+			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId, gun = gun, group = group, frame = frame, mod = item and item.mod,
 			overprint = overprint}
 		event(self, "fire", x, y, z, {
-			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun,
+			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun, frame = frame, focus = not hostile and self.zoom or 0,
 			overprint = overprint,
 		})
 	end
@@ -688,6 +762,7 @@ local function clash(self, a: Shot, b: Shot, da: number, db: number, fraction: n
 	cutGlass(self, b.x, b.y, b.z, bx, by, bz, 0)
 	self.shots[b.id] = nil
 	self.clashes += 1
+	if a.gun ~= "triptych" then charge(self,2) end
 	settle(self, a, true)
 	restore(self, self.capacity)
 	prime(self)
@@ -740,7 +815,13 @@ local function pierce(self, s, vx, vy, vz, wall, span, from)
 			id = s.id, hostile = false, dx = s.dx, dy = s.dy, dz = s.dz,
 			surface = "figure", overprint = true,
 		})
-		kill(self, enemy, hit)
+		damage(self, enemy, hit)
+		-- An intact crown catches this ray. A second pass can pierce
+		-- the exposed core. Never retest the same segment against it.
+		if self.enemies[enemy.id] then
+			self.shots[s.id] = nil
+			return
+		end
 	end
 end
 
@@ -755,6 +836,7 @@ local function shotSegment(self, dt, from, span)
 		local player, enemy
 		if s.overprint then
 			pierce(self, s, vx, vy, vz, t, span, from)
+			if not self.shots[id] then continue end
 		else
 			t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, t, nil, if s.hostile then s.enemyId else nil, span, from)
 		end
@@ -798,13 +880,13 @@ local function shotSegment(self, dt, from, span)
 					surface = if enemy then "figure" elseif player then "player" else "room",
 					overprint = s.overprint,
 				})
-				if enemy and enemy.halo and not s.banked then
+				if enemy and enemy.halo and not s.banked and s.gun ~= "triptych" and not (s.frame == 2 and s.y >= 3.47) then
 					enemy.halo, enemy.windup, enemy.lockYaw = false, 0, nil
 					enemy.stagger, enemy.cooldown = 0.21, 0.18
 					if not s.hostile then self.halos += 1 end
 					event(self, "halo", s.x, s.y, s.z, {id = enemy.id, hostile = s.hostile, dx = s.dx, dy = s.dy, dz = s.dz})
 				elseif enemy then
-					kill(self, enemy, s)
+					damage(self, enemy, s)
 				end
 				if player then
 					die(self, "shot", s)
@@ -1025,7 +1107,7 @@ local function stepEnemy(self, e, dt)
 	end
 	if e.windup < 1 then return end
 	if armed then
-		e.windup, e.cooldown = 0, if self.level.tempo then 0.94 else 1.52
+		e.windup, e.cooldown = 0, if e.enraged then .68 elseif e.armor or self.level.tempo then 0.94 else 1.52
 		e.recoil = 1
 		if not self.level.volley then e.ammo -= 1 end
 		local horizontal = math.cos(e.aimPitch)
@@ -1106,6 +1188,7 @@ end
 function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: boolean?): ()
 	if self.phase == "dead" or self.phase == "won" then return end
 	self.recovery = math.max(0, self.recovery - dt)
+	self.zoom = math.clamp(self.zoom + (if self.aiming then dt / .15 else -dt / .12), 0, 1)
 	self.precision.flash = math.max(0, self.precision.flash - dt)
 	if self.refill > 0 then
 		self.refill = math.max(0, self.refill - dt)
@@ -1174,6 +1257,12 @@ end
 type Aim = { x: number, y: number, z: number }
 function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolean?, low: boolean? },
 	queued: Aim?, held: Aim?): boolean
+	if self.marks then
+		-- Only the sight can move. No firing, recharge or physics ticks
+		-- accumulate while composing, including on a held trigger.
+		self.zoom = math.clamp(self.zoom + (if self.aiming then dt/.15 else -dt/.12),0,1)
+		return false
+	end
 	local ix, iz = intent.x or 0, intent.z or 0
 	local mag = length(ix, iz)
 	if mag > 1 then ix, iz = ix / mag, iz / mag end
@@ -1328,6 +1417,29 @@ local function fold(self)
 	return true
 end
 
+-- Triptych costs four charges. Each click stores one direction, never
+-- a target id. A moving figure can still dodge or cross a planned line.
+local function compose(self, dir: Aim): boolean
+	local n = distance3(dir.x,dir.y,dir.z)
+	if n < EPS then return false end
+	local d = {x=dir.x/n,y=dir.y/n,z=dir.z/n}
+	table.insert(self.marks, d)
+	local index = #self.marks
+	event(self, "compose", self.x, self.eye, self.z, {index=index})
+	if index < 3 then return true end
+	self.charge = 0
+	self.triptychs += 1
+	self.recovery = .23
+	release(self, 32)
+	for _, aim in self.marks do
+		self.shotsFired += 1
+		fire(self,self.x,self.eye,self.z,aim.x,aim.y,aim.z,"triptych",nil)
+	end
+	self.marks = nil
+	event(self, "triptych", self.x, self.eye, self.z)
+	return true
+end
+
 function Combat:act(kind: string, dir: Aim?): boolean
 	if kind == "retry" then
 		self:reset()
@@ -1335,6 +1447,21 @@ function Combat:act(kind: string, dir: Aim?): boolean
 	end
 	if self.phase == "won" or self.phase == "dead" then return false end
 	if self.level.volley then
+		if kind == "compose" then
+			if self.marks then
+				self.marks = nil
+				event(self,"cancel",self.x,self.eye,self.z)
+				return true
+			end
+			if self.charge < 4 or self.phase ~= "play" then return false end
+			self.marks, self.sustained = {}, false
+			event(self,"compose",self.x,self.eye,self.z,{index=0})
+			return true
+		end
+		if self.marks then
+			if kind ~= "primary" or not dir then return false end
+			return compose(self,dir)
+		end
 		if kind == "bank" or kind == "prism" then
 			self.weapon = if self.weapon == kind then "pulse" else kind
 			event(self, "pattern", self.x, self.eye, self.z, {gun = self.weapon})
@@ -1382,8 +1509,16 @@ function Combat:act(kind: string, dir: Aim?): boolean
 		local pattern = patterns[self.weapon]
 		self.shotsFired += 1
 		self.ammo -= 1
-		self.refillLength = if self.ammo == 0 then 0.58 else 0.74
-		self.refill, self.recovery = self.refillLength, pattern.ticks * STEP
+		local item = self.item
+		self.refillLength = if self.ammo == 0 then .58 else .74
+		local ticks = pattern.ticks
+		if item then
+			self.refillLength = if self.ammo == 0 then item.empty else item.refill
+			if self.weapon == "pulse" then ticks = item.ticks
+			elseif self.weapon == "prism" and item.frame == 3 then ticks = 25 end
+			if self.weapon ~= "pulse" and item.mod == 4 then ticks -= 2 end
+		end
+		self.refill, self.recovery = self.refillLength, ticks * STEP
 		release(self, if self.overprint and self.weapon == "pulse" then 28 else pattern.release)
 		fire(self, self.x, self.eye, self.z, dx, dy, dz, self.weapon, nil)
 		return true

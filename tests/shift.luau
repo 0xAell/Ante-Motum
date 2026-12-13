@@ -6,10 +6,13 @@ local Night = require("../src/shared/NightShift")
 local Director = require("../src/shared/Director")
 local Replay = require("../src/shared/Replay")
 local pilot = require("./support/Pilot")
+local Vault = require("../src/shared/Vault")
 
 local marathon = ... == "endurance"
 local hz = 60
 local run = Director.new(Levels, Combat, Replay, Night, 845)
+local vault = Vault.new(845)
+run:attachVault(vault)
 local function input(dt, x, z, yaw, actions, held)
 	local a, b = math.sin(yaw), math.cos(yaw)
 	local _, events = run:step(dt, dt, x*b + z*a, -x*a + z*b, yaw-run.yaw, 0, false, actions, false, held)
@@ -49,6 +52,10 @@ while pages < #doors or (marathon and total < 3660) do
 			page, door, run.sim.exitChoice, run.sim.x, run.sim.z, run.sim.worldTime - run.sim.exitTime))
 		assert(shift.score == bank + shift.points and shift.score > bank)
 		local room, nextIndex = run.sim, run.level.gates[door].index
+		local earned = room.level.offers.doors[door]
+		assert(room.paid and vault.clears == page and vault.marks[earned.id] >= earned.marks)
+		assert(door ~= 2 or earned.grade >= 2)
+		assert(page % 5 ~= 0 or (room.level.curator and earned.grade == 3))
 		kills += room.kills
 		shots += room.shotsFired
 		direct += room.direct
@@ -86,7 +93,7 @@ while pages < #doors or (marathon and total < 3660) do
 			assert(run.mode == "turn")
 			input(0.25, 0, 0, 0, {})
 		end
-		assert(run.index == nextIndex and run.mode == "play" and run.sim ~= room)
+		assert(run.index == nextIndex and run.mode == "play" and run.sim ~= room and vault.clears == page)
 		assert(run.level.risk == (door == 2) and shift.score == score and shift.clears == page)
 		break
 	end

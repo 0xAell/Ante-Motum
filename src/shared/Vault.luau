@@ -1,0 +1,198 @@
+-- A bounded collection. A frame controls the rhythm and active skill.
+-- Six independent traits and three grades change how you build around it.
+local Vault = {}
+Vault.__index = Vault
+
+Vault.frames = {
+	{ name = "SPINDLE", ticks = 10, capacity = 10, refill = .62,
+		ability = "Each third hit in a streak returns one cell." },
+	{ name = "MERIDIAN", ticks = 20, capacity = 7, refill = .56,
+		ability = "Precision hits pierce halos and deal 300 damage." },
+	{ name = "VESPER", ticks = 14, capacity = 9, refill = .68,
+		ability = "Faster Prism fans. Focus draws the three rays closer." },
+	{ name = "ECLIPSE", ticks = 17, capacity = 7, refill = .61,
+		ability = "Start each wave with a piercing Overprint." },
+}
+Vault.traits = {
+	{ name = "RESERVE", detail = "Carry two extra cells." },
+	{ name = "ECHO", detail = "A precision finish returns two cells." },
+	{ name = "RELAY", detail = "A rebound finish arms Overprint." },
+	{ name = "TEMPO", detail = "Recover two ticks faster between shots." },
+	{ name = "QUENCH", detail = "Precision finishes briefly stagger nearby figures." },
+	{ name = "REFLUX", detail = "Recharge 25% faster, even when time is still." },
+}
+Vault.grades = {"RARE", "EPIC", "SOLAR"}
+Vault.count = #Vault.frames * #Vault.traits
+
+local function grade(marks)
+	return if marks >= 7 then 3 elseif marks >= 3 then 2 elseif marks > 0 then 1 else 0
+end
+
+function Vault.item(id, marks)
+	if id == 0 then
+		return { id = 0, name = "ORIGIN", trait = "STANDARD", frame = 0, mod = 0, marks = 0,
+			grade = 0, ticks = 15, capacity = 8, refill = .74, empty = .58,
+			ability = "Four consecutive hits arm Overprint.", detail = "A seal also earns a bonus drop." }
+	end
+	local frame, mod = (id - 1) % #Vault.frames + 1, math.ceil(id / #Vault.frames)
+	local design, trait = Vault.frames[frame], Vault.traits[mod]
+	local rank = grade(marks)
+	local factor = (if mod == 6 then .75 else 1) * (if rank == 3 then .82 else 1)
+	return {
+		id = id, name = design.name, trait = trait.name, frame = frame, mod = mod, marks = marks, grade = rank,
+		ticks = design.ticks - (if mod == 4 then 2 else 0),
+		capacity = design.capacity + (if mod == 1 then 2 else 0) + (if rank >= 2 then 1 else 0),
+		refill = design.refill * factor, empty = design.refill * .78 * factor,
+		ability = design.ability, detail = trait.detail,
+	}
+end
+
+function Vault.new(seed)
+	return setmetatable({
+		seed = seed % 2147483646 + 1, marks = table.create(Vault.count, 0), selected = 0,
+		cursor = 0, open = false, tracking = 0, progress = 0, clears = 0, revision = 0, status = "SESSION",
+	}, Vault)
+end
+
+function Vault:get(id)
+	return Vault.item(id, self.marks[id] or 0)
+end
+
+function Vault:current()
+	return self:get(self.selected)
+end
+
+function Vault:owned()
+	local count = 0
+	for _, v in self.marks do if v > 0 then count += 1 end end
+	return count
+end
+
+-- Both offers are fixed when the room starts. No roll on a retry or playback.
+-- Plenty of room in a double for the largest product here.
+function Vault:offers(level, index, seed)
+	local n = ((seed or self.seed) + index * 3121 + (level.night or self.clears) * 997) % 2147483646 + 1
+	local function nextInt(limit)
+		n = n * 48271 % 2147483647
+		return n % limit
+	end
+	local plan = { doors = {} }
+	local chapter = level.night and level.night % 5 == 0
+	local first = nextInt(#Vault.frames)
+	local count = if level.gates then #level.gates else 1
+	for i = 1, count do
+		local risk = level.gates and level.gates[i].risk
+		local frame = if i == 1 then first else (first + 1 + nextInt(3)) % 4
+		local id = frame + 1 + nextInt(#Vault.traits) * #Vault.frames
+		local luck = nextInt(100)
+		local rank = if chapter or luck < (if risk then 12 else 3) then 3
+			elseif risk or level.risk or luck < 26 then 2 else 1
+		plan.doors[i] = Vault.item(id, ({1, 3, 7})[rank])
+	end
+	-- Precision, a reflected finish or a seal can earn an extra roll.
+	local bonus = nextInt(Vault.count) + 1
+	while bonus == plan.doors[1].id or (plan.doors[2] and bonus == plan.doors[2].id) do
+		bonus = bonus % Vault.count + 1
+	end
+	plan.bonus = Vault.item(bonus, if level.risk or chapter then 3 else 1)
+	return plan
+end
+
+function Vault.bonus(sim)
+	return sim.sealed or sim.banks > 0 or sim.criticals >= 2
+end
+
+-- A duplicate contributes at least one mark. Upgrades happen at 3 and 7.
+-- At cap the overflow goes to an owned, unfinished item of the same frame.
+local function acquire(self, item)
+	local id = item.id
+	local prior = self.marks[id]
+	if prior == 7 then
+		for offset = 1, #Vault.traits - 1 do
+			local other = (id - 1 + 4 * offset) % Vault.count + 1
+			if self.marks[other] > 0 and self.marks[other] < 7 then
+				id = other
+				break
+			end
+		end
+	end
+	local before = self.marks[id]
+	self.marks[id] = math.min(7, math.max(before + 1, if id == item.id then item.marks else 1))
+	local result = self:get(id)
+	result.note = if before == 0 then "NEW" elseif grade(before) < result.grade then "UPGRADED"
+		elseif before == 7 then "MASTERED" else "+1 MARK"
+	return result
+end
+
+-- A tracked pairing can be found deliberately even if neither gate
+-- rolls it. Progress belongs to the next directed award, across targets.
+function Vault:track(id)
+	if not self.marks[id] or self.marks[id] == 7 then return false end
+	self.tracking = if self.tracking == id then 0 else id
+	self.revision += 1
+	return true
+end
+
+function Vault:bank(sim)
+	local offers = sim.level.offers
+	if not offers or sim.phase ~= "won" or sim.paid then return nil end
+	local reward = offers.doors[sim.exitChoice]
+	if not reward then return nil end
+	sim.paid = true
+	self.clears += 1
+	local drops = {acquire(self, reward)}
+	if Vault.bonus(sim) then
+		local bonus = offers.bonus
+		if self.tracking ~= 0 and self.marks[self.tracking] < 7 then
+			self.progress += 1
+			if self.progress == 3 then
+				bonus = Vault.item(self.tracking, bonus.marks)
+				self.progress = 0
+			end
+		end
+		table.insert(drops, acquire(self, bonus))
+	end
+	if self.marks[self.tracking] == 7 then self.tracking = 0 end
+	self.recent, self.cursor, self.age = drops, drops[1].id, 0
+	self.revision += 1
+	return drops
+end
+
+function Vault:equip(id)
+	if id ~= 0 and (not self.marks[id] or self.marks[id] == 0) then return false end
+	self.cursor = id
+	if self.selected ~= id then
+		self.selected = id
+		self.revision += 1
+	end
+	return true
+end
+
+-- Fixed-size private progress record. Never store a table from a client.
+function Vault:pack()
+	return string.format("%02d%02d%d", self.selected,self.tracking,self.progress) .. table.concat(self.marks)
+end
+
+function Vault.valid(s)
+	if type(s) ~= "string" or #s ~= Vault.count + 5 or not string.match(s, "^%d%d%d%d[0-2][0-7]+$") then return false end
+	if tonumber(string.sub(s,3,4)) > Vault.count then return false end
+	local id = tonumber(string.sub(s, 1, 2))
+	return id == 0 or (id <= Vault.count and string.sub(s, 5 + id, 5 + id) ~= "0")
+end
+
+function Vault:merge(s, useSelection)
+	if not Vault.valid(s) then return false end
+	for i = 1, Vault.count do
+		self.marks[i] = math.max(self.marks[i], tonumber(string.sub(s, 5 + i, 5 + i)))
+	end
+	if useSelection then
+		self.selected = tonumber(string.sub(s, 1, 2))
+		self.tracking = tonumber(string.sub(s, 3, 4))
+		self.progress = tonumber(string.sub(s,5,5))
+		if not self.open then self.cursor = self.selected end
+	end
+	if self.marks[self.tracking] == 7 then self.tracking = 0 end
+	return true
+end
+
+return Vault

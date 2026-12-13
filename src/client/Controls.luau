@@ -5,6 +5,7 @@ local Controls = {}
 Controls.__index = Controls
 
 local buttons = {
+	[Enum.KeyCode.P] = "meter", [Enum.KeyCode.T] = "track", [Enum.KeyCode.X] = "compose", [Enum.KeyCode.G] = "vault", [Enum.KeyCode.ButtonSelect] = "vault",
 	[Enum.KeyCode.E] = "grab", [Enum.KeyCode.Q] = "throw", [Enum.KeyCode.R] = "retry",
 	[Enum.KeyCode.ButtonR2] = "primary", [Enum.KeyCode.ButtonX] = "grab",
 	[Enum.KeyCode.ButtonL2] = "throw", [Enum.KeyCode.ButtonY] = "retry",
@@ -52,7 +53,7 @@ local function disc(parent, name, text, size, position, interactive)
 end
 
 local function clearTouches(self)
-	self.trigger = nil
+	self.trigger, self.aimHold = nil, nil
 	self.moveTouch, self.lookTouch, self.flowTouch, self.lowTouch = nil, nil, nil, nil
 	self.stick, self.aimDelta = Vector2.zero, Vector2.zero
 	self.knob.Position = UDim2.fromScale(0.5, 0.5)
@@ -85,6 +86,7 @@ function Controls.new(guiParent, onAction)
 	for _, spec in {
 		{ "primary", "ATTACK", 70, -60, -63 }, { "grab", "GRAB", 50, -132, -62 },
 		{ "throw", "THROW", 50, -65, -136 }, { "flow", "FLOW", 46, -125, -124 },
+		{ "aim", "AIM", 46, -47, -197 },
 		{ "duck", "DUCK", 46, -181, -124 }, { "jump", "JUMP", 46, -190, -62 },
 	} do
 		local button = disc(layout, spec[1], spec[2], spec[3], UDim2.new(1, spec[4], 1, spec[5]), true)
@@ -94,6 +96,7 @@ function Controls.new(guiParent, onAction)
 				if self.trigger then return end
 				self.trigger = input
 				onAction("primary")
+			elseif spec[1] == "aim" then self.aimHold = input
 			elseif spec[1] == "flow" then self.flowTouch = input
 			elseif spec[1] == "duck" then self.lowTouch = input
 			else onAction(spec[1]) end
@@ -105,7 +108,7 @@ function Controls.new(guiParent, onAction)
 	end
 	bind(Input.LastInputTypeChanged, function(kind)
 		local device = deviceFor(kind, self.device)
-		if self.device ~= device then self.trigger = nil end
+		if self.device ~= device then self.trigger, self.aimHold = nil, nil end
 		if self.device == "touch" and device ~= "touch" then clearTouches(self) end
 		self.device = device
 	end)
@@ -119,7 +122,10 @@ function Controls.new(guiParent, onAction)
 		if handled or not self:available() then return end
 		local kind = input.UserInputType
 		if kind == Enum.UserInputType.Touch then
-			if not self.captured then onAction("primary") return end
+			if not self.captured then
+				if not self.inVault then onAction("primary") end
+				return
+			end
 			local pos = Vector2.new(input.Position.X, input.Position.Y)
 			local camera = workspace.CurrentCamera
 			if not camera then return end
@@ -131,16 +137,25 @@ function Controls.new(guiParent, onAction)
 				self.lookTouch, self.lastLook = input, pos
 			end
 		elseif kind == Enum.UserInputType.MouseButton1 then
+			if self.inVault then return end
 			if self.captured then self.trigger = input end
 			onAction("primary")
 		elseif kind == Enum.UserInputType.MouseButton2 then
-			onAction("throw")
+			if self.captured and self.volley then self.aimHold = input else onAction("throw") end
+		elseif self.captured and self.volley and input.KeyCode == Enum.KeyCode.ButtonL1 then
+			self.aimHold = input
+		elseif self.captured and self.volley and input.KeyCode == Enum.KeyCode.ButtonL3 then
+			onAction("compose")
+		elseif self.inVault and (input.KeyCode == Enum.KeyCode.Up or input.KeyCode == Enum.KeyCode.Down) then
+			onAction(if input.KeyCode == Enum.KeyCode.Up then "night" else "fold")
 		elseif buttons[input.KeyCode] then
 			if self.captured and input.KeyCode == Enum.KeyCode.ButtonR2 then self.trigger = input end
 			onAction(buttons[input.KeyCode])
 		end
 	end)
 	bind(Input.InputEnded, function(input)
+		if self.aimHold and (self.aimHold == input or input.UserInputType == Enum.UserInputType.MouseButton2
+			or input.KeyCode == Enum.KeyCode.ButtonL1) then self.aimHold = nil end
 		local held = self.trigger
 		if not held then return end
 		if held == input or (held.UserInputType == input.UserInputType
@@ -162,6 +177,7 @@ function Controls.new(guiParent, onAction)
 	end)
 	bind(Input.TouchEnded, function(input)
 		if input == self.trigger then self.trigger = nil end
+		if input == self.aimHold then self.aimHold = nil end
 		if input == self.flowTouch then
 			self.flowTouch = nil
 		elseif input == self.lowTouch then
@@ -213,6 +229,7 @@ function Controls:sample(dt, active, volley)
 	self:setActive(active)
 	if self.volley ~= volley then
 		self.volley = volley
+		self.layout.aim.Visible = volley == true
 		self.layout.primary.Text = if volley then "FIRE" else "ATTACK"
 		self.layout.grab.Text = if volley then "PRISM" else "GRAB"
 		self.layout.throw.Text = if volley then "BANK" else "THROW"

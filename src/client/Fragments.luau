@@ -19,12 +19,15 @@ end
 function Fragments.new(level, folder, audio)
 	return setmetatable({
 		level = level, folder = folder, audio = audio, lastSound = -1,
-		active = {}, spare = {}, moving = {}, frames = {}, count = 0,
+		active = {}, spare = {}, moving = {}, frames = {}, count = 0, limit = cap,
 	}, Fragments)
 end
 
 local function release(self, i)
-	local f = table.remove(self.active, i)
+	local last = #self.active
+	local f = self.active[i]
+	self.active[i] = self.active[last]
+	self.active[last] = nil
 	f.part.Parent = nil
 	table.insert(self.spare, f.part)
 	if f.mate then
@@ -64,7 +67,7 @@ local function priority(born, size, opacity, fixed)
 end
 
 local function acquire(self, cf, size, color, opacity, joining)
-	if #self.spare == 0 and self.count >= cap then
+	while self.count - #self.spare >= self.limit do
 		local oldest, first = 0, math.huge
 		for i, f in self.active do
 			if f ~= joining and f.priority < first then
