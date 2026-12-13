@@ -17,7 +17,15 @@
 
 ---
 
-**Ante Motum** is a single-player, time-coupled first-person shooter for Roblox set across an industrial printworks. Movement drives the world clock: stop moving and crimson Sentinels, shattering glass panes, and incoming volleys hang suspended in midair while you line up your next angle. Tap to advance the room a fraction of a second, sustain fire to push through a formation, or hold **Flow** (`Space` / `A`) to advance time deliberately without shooting.
+**17:59. Nobody at the Office of Hours has clocked out.** A coat hangs on a chair in Payroll. The pass in its pocket belongs to Mara Vale, desk 014. The last bus leaves in three minutes.
+
+Press **N** for **Night Shift**. Trace one employee across five departments, pick a route after each fight and clock them out at six. Shoot for stamps to bring a rare perk into your next shift. Your two primary guns gain marks as you play.
+
+![Eight departments of the Office of Hours, from Reception to Payroll](docs/office.jpg)
+
+*Offline views of the packaged place with the HUD and first-person model hidden. The top row shows Reception, Copy Room, Atrium and Boardroom. Below are Records, Lift, Shuttle and Payroll.*
+
+Ante Motum is a single-player Roblox shooter. Moving runs the clock. Stop to line up a shot while red figures and flying glass hang in the air. A tap advances the room briefly. Hold fire to sustain a burst, then let go and stand still to freeze the action. Hold **Flow** to advance time without shooting.
 
 Every weapon silhouette, articulated enemy rig, optical reticle, radial glass fracture, and spatial audio reflection is synthesized procedurally in pure Luau—requiring **zero external Roblox model or animation asset IDs** and verified headlessly across **20–240 Hz** display rates.
 
@@ -44,8 +52,8 @@ Every weapon silhouette, articulated enemy rig, optical reticle, radial glass fr
    Open the generated `dist/Ante-Motum.rbxl` in Roblox Studio, or run `rojo serve` at the root for live Studio syncing.
 
 > [!TIP]
-> **First 60 Seconds in Counterproof**
-> - Click **Enter** on **Counterproof**. You carry two primaries from the start: **Origin** (`1`, matte-black assault rifle) and **Meridian** (`2` or mouse wheel, precision pistol), plus **Noon** (`V`, heavy reserve pistol).
+> **First 60 Seconds in Reception**
+> - Click **Enter** on **Reception**. You carry two primaries from the start: **Origin** (`1`, matte-black assault rifle) and **Meridian** (`2` or mouse wheel, precision pistol), plus **Noon** (`V`, heavy reserve pistol).
 > - Hold **Right Mouse** (`LB` / `Aim`) to focus your optic. Raise the dot just above the first Sentinel's mask until it reads **CROWN** on the small diamond inside its halo, then tap fire to shatter the halo, eliminate the figure, and refund `1` energy cell.
 > - Switch to **Meridian** (`2`), stand still to freeze the room while lining up the second mask on the left, tap fire, and hold **Space** (**Flow**) to watch both shots complete a **Duet** and prime a piercing **Overprint**.
 > - Press **H** (or **Gear ▸ HUD**) at any time to toggle between the **Minimal** lower-left combat counter and the **Full** telemetry HUD. While time is stopped, press **T** (`D-pad Up` / tap ammo count) to inspect your active firearm.
@@ -72,7 +80,7 @@ Every **Pulse** and **Night Shift** run equips both primary firearms alongside *
 
 ### Automatic Mastery & Cloud Persistence
 
-Clearing a room awards the exit gate's displayed primary **1–3 mastery marks** (`Amber` risk doors award at least `2`; chapter finales award `3`). Claim the exit by walking through or by shooting the gate's diamond once the room is clear. Performing skillful plays—breaking a **Crown**, landing `2+` precision hits, collecting an hourglass seal, scoring a **Duet**, **Chorus**, `2+` ray Prism kill, `2+` figure track sweep, or finishing via rebound, countershot, or **Sunburst**—simultaneously awards bonus marks (up to `3`) to your **other** primary.
+Clearing a room awards the exit gate's displayed primary **1–3 mastery marks** (`Amber` risk doors award at least `2`; chapter finales award `3`). Claim the exit by walking through or by shooting the gate's diamond once the room is clear. Performing skillful plays—breaking a **Crown**, landing `2+` precision hits, earning a timecard stamp, scoring a **Duet**, **Chorus**, `2+` ray Prism kill, `2+` figure track sweep, or finishing via rebound, countershot, or **Sunburst**—simultaneously awards bonus marks (up to `3`) to your **other** primary.
 
 | Grade | Threshold | Permanent Upgrade |
 | --- | :---: | --- |
@@ -129,13 +137,13 @@ The live optical sight evaluates current geometry—penetrating intact glass pan
 
 <br />
 
-- **Corona & Triple-Crown Drill (*Totality*):** From Counterproof, press Right `3×` to select **Totality**, enter, and equip **Meridian** (`2`).
+- **Corona & Triple-Crown Drill (*Boardroom*):** From Reception, press Right `3×` to select **Boardroom**, enter, and equip **Meridian** (`2`).
   1. Press `E` (**Prism**) unfocused so the fan stays wide. Align the outer diamonds on the two exposed flankers and the cyan dot on the center halo (`2 IN FAN`), tap fire, and hold `Space`.
   2. Switch back to `Pulse` (`E`) to finish the unshielded center figure as the entrance crescents glow violet (**CORONA READY**) and advance into Wave 2.
   3. Toggle `Prism` (`E`), hold focus (`Right Mouse`) from the doorway until the sight reads `3 IN FAN` across the three gold halos (or raise slightly until it reads **`3 CROWNS`**), tap once, pause to admire the three violet trails above the glass, then hold `Space` to pierce the entire formation in a single chord.
-- **Three-in-Line Overprint (*Skyline*):** From the title press Left `2×` to enter **Skyline** (which opens with Overprint primed). Step right onto the brass diamond, turn left until all three opening figures align (`3 IN LINE`), tap fire once through two glass panes, freeze after the first shatter, then hold **Flow** and inspect the side-tracking camera in **Best Shot**.
-- **Dual-Track Light Sweep (*Whiteout*):** From the title press Left `1×` to enter **Whiteout**. Shoot the suspended gold diamond signal on the left, advance time briefly (`Space`), and freeze as the moving light front shatters glass, sweeps incoming red rounds (`+1` cell each), deals `200` damage along the track, and primes Overprint.
-- **Interception, Close Call & Retake (*Lightwell*):**
+- **Three-in-Line Overprint (*Lift*):** From the title press Left `2×` to enter **Lift** (which opens with Overprint primed). Step right onto the blue diamond, turn left until all three opening figures align (`3 IN LINE`), tap fire once through two glass panes, freeze after the first shatter, then hold **Flow** and inspect the side-tracking camera in **Best Shot**.
+- **Dual-Track Light Sweep (*Shuttle*):** From the title press Left `1×` to enter **Shuttle**. Shoot the suspended gold diamond signal on the left, advance time briefly (`Space`), and freeze as the moving light front shatters glass, sweeps incoming red rounds (`+1` cell each), deals `200` damage along the track, and primes Overprint.
+- **Interception, Close Call & Retake (*Atrium*):**
   - *Intercept:* Hold `Space` for `~1.2 s` from spawn until the center figure fires, release `Space`, click at **Fire to Intercept**, and tap `Space` to suspend the shattered red shell inside the blue ring.
   - *Close Call & Retake:* Let the opening shot hit you, press `F` (**Retake**), then at **Time Held** hold `C` (Duck) and tap `Space`—turning the fatal round into an overhead **Close Call** and priming a **Counter** shot.
 
@@ -148,9 +156,9 @@ The live optical sight evaluates current geometry—penetrating intact glass pan
 ### Modes
 
 1. **Pulse (Standard Arenas):** Pick any of the seven individual rooms, clear three waves with your full two-gun + Noon loadout, and claim the illuminated exit by walking through or shooting its floating diamond. Best room-clock clear times persist for the session.
-2. **Night Shift (`N` on Title):** Endless 5-room chapters drawn from all eight architectural spaces (opening in **Loom**).
-   - **Spatial Fold (`F`):** Press `F` to place a floor mark, push out to fire or grab a spinning gold **hourglass seal** (`+1` Fold; `3` seals in a chapter unlock a 3rd perk choice), and press `F` again to snap back to your mark while projectiles stay in motion (pressing `F` on the mark cancels free; an enemy standing on the mark blocks return).
-   - **Route Gates & Remote Gate Shots:** Once the floor is clear and the last enemy round is gone, a diamond appears over each exit door. Walk through either door—or release Fire, aim at a gate's diamond (penetrates glass; blocked by solid cover or an active gold chime in front), and press Fire again to claim that route at **zero cell cost** without disturbing precision streaks or stored pattern charges. On floors `1–4` of a chapter, hitting the **small mint center** of a gate's diamond carries **`+1` Power segment** into the next room (preserved across retries; resets on the next chapter). Step through or shoot either the **Blue Door** (swift relief, standard scoring) or the **Amber Door** (scarab relief, **`2×` room points**, higher mastery payouts, and extra **Cantor** encounters in rooms 2 or 4):
+2. **Night Shift** (`N`) follows a missing employee across five floors. Each chapter offers a new route, starting with **Payroll** on the first run.
+   - **Use a Fold.** Press **F** to mark the floor, fire through the glass, step out to the side and press **F** again to return. Only you move back. Everything you set in motion stays in play. A figure standing on the mark blocks the return. Pressing F near the mark cancels it for free.
+   - **Choose your next floor.** Each door previews the department, rule, shooting objective and mastery reward. Once the last hostile shot is gone, walk through a door or release Fire and shoot its diamond. A gate shot costs no cells and preserves your streak and pattern charges. It passes through glass. Solid cover and hanging chimes can block it. On floors 1–4, hit the mint center for **+1 Power** on the next floor, including retries. The blue swift offers standard scoring. The amber scarab doubles room points, offers at least two marks and adds a Cantor on floors two and four.
 
      | Blue Door (Standard) | Amber Door (`2×` Points · High Risk) |
      | --- | --- |
@@ -158,22 +166,39 @@ The live optical sight evaluates current geometry—penetrating intact glass pan
      | **Tempo** — Shorter intervals between enemy volleys. | **Prisms** — Every ranged Sentinel fires a three-way spread. |
      | **Glass** — Additional breakable glass screens divide the floor. | **Overlap** — Next wave deploys while one figure remains standing. |
 
-   - **Scoring, Bosses & Chapter Codes:** Chain kills within `1.65 s` of room time to build up to a **`×5` multiplier** (halos, interceptions, and seals sustain the timer; standing still never decays it). Every 3rd room features the **Cantor**; every 5th room is a 4-wave chapter finale guarded by the **Curator** (`600` armor, `6` orbiting facets, phase-two `5`-ray fans at half armor) followed by a chapter perk draft (*Two Folds per room*, *2.8 s chain window*, *+4 energy cells*, or *+1 cell per shooting kill*).
-   - **Shareable 10-Digit & Daily UTC Codes (`V` on Title):** Copy the 10-digit checksummed chapter ticket from the menu, enter any route code (e.g., `0001522509` for *Loom → Roller Room* via the Amber gate), or select **Get Daily Code** for a seeded opening that rotates at `00:00 UTC`.
+   - **Scoring and bosses.** Chain finishes within `1.65 s` of room time to build a multiplier up to **×5**. Halos, interceptions and stamps keep the chain alive. Stopping holds the timer. The Cantor appears on floor three. The Curator guards the fourth wave of floor five with `600` armor and six orbiting facets. At half armor it switches to five-ray fans.
+   - **Chapter codes.** Return to the title with `M` and press `N` to resume the current floor during the session. Save the ten-digit code displayed on the menu to reload that chapter with its starting perk and a fresh score. `V` opens the keypad. **Get Daily Code** changes at `00:00 UTC`.
 3. **Classic (`Z` on Title):** Switches the seven individual rooms to traditional empty-handed Superhot-style rules—disarm figures with melee strikes, snatch airborne weapons, throw empties to stagger threats, and clear in one hit without Retake. Best times are tracked separately.
+
+### Timecards
+
+**Clock in.** New runs begin in Payroll. Eight employee files rotate in order. Look for a personal item on a desk behind the glass. After each clear, read the new line above the doors. On floor five the clock finally reaches 18:00, and the results screen tells you what happened to that employee. The next person is still inside.
+
+**Play Mara’s route.** From the title screen press **V**, enter `0001522509` and load. This starts a fresh run and replaces any current shift. From Payroll, take **blue → amber → blue → amber** to visit Atrium, Shuttle, Boardroom and Copy Room. Try landing two precision hits in Payroll, Atrium and Boardroom. At the end, either gate takes you to the perk choice.
+
+**Earn stamps.** The top of the screen shows the current shooting objective. In Payroll, land two precision hits. The time clock punches your card automatically, the hourglass disappears and you gain a Fold and 300 base points. You can finish the floor even if you miss a stamp. Shoot a gate or walk through to bank your rewards. Every floor has a walking route.
+
+| Floor | Stamp objective |
+| --- | --- |
+| 1 | Two precision hits on a new run. Later files follow the chosen door. |
+| 2 and 4 | Blue offers precision hits, a streak or Noon finishes. Amber asks for a Bank finish, two figures in one Prism fan or a Duet. |
+| 3 | Break two gold chimes in the Cantor encounter. |
+| 5 | Chain four hits, finish twice with Noon or intercept a shot. |
+
+**Three stamps in one chapter** unlock a third perk choice. A gold star marks it on the results screen. The rare option rotates between starting each floor with Overprint, two Power segments or Corona. The two standard choices draw from extra Folds, longer chains, extra cells and restoration on kills. Choose one with the arrows and press **Next Shift**.
 
 ### Arena Directory
 
 | Arena | Architectural Space | Signature Tactical Opening |
 | --- | --- | --- |
-| **Loom** *(Night Shift)* | Weaving hall with lateral lanes & low tension beds | Drop a **Fold** mark (`F`), breach the center glass, leap for the hourglass seal, and snap back. |
-| **Counterproof** | Print gallery with folio stacks & stone plinths | Break the opening **Crown** diamond, pivot left for a **Duet** or **Sunburst** double catch. |
-| **Roller Room** | Long press hall between printing cylinders | Shatter the **Cantor's** three wing pairs and ring all three gold chimes to unlock `∞` **Chorus**. |
-| **Lightwell** | Exposed central crossing with screened perimeter | Duck an incoming gold-bracket round for a **Close Call** countershot or clash rounds midair. |
-| **Totality** | Broken ring of obelisks beneath a moving orrery | Fire a wide **Prism** across the outer flankers to bank **Corona** for Wave 2's triple-halo formation. |
-| **Flyleaf** | Bindery hall spanned by two long shortcut tables | Sprint, jump, and freeze at the apex above the binding table to clear panes from midair. |
-| **Whiteout** | Dual-lane alpine express corridor with rail signals | Shoot the suspended gold track diamond to sweep glass, enemy shots, and figures on the room clock. |
-| **Skyline** | Exterior freight lift ascending the printworks | Step onto the right brass diamond and thread one **Overprint** through two windows and three figures. |
+| **Payroll** *(Night Shift)* | Sea-green cubicles, CRT terminals and a moving mail sorter | Mark a Fold and land two precision hits through the glass for your first stamp. |
+| **Reception** | Blue visitor desk and frosted office partitions | Break the opening **Crown** diamond, then turn left for a **Duet**. |
+| **Copy Room** | Copiers staggered down a narrow office aisle | Break three pairs of wings and shoot the gold chimes to unlock **Chorus**. |
+| **Atrium** | Glass roof, blue balconies and long white columns | Earn a **Close Call** or intercept a shot across the central crossing. |
+| **Boardroom** | Walnut cabinets, green carpet and hanging lights | Fire a wide **Prism** across the outer figures to bank **Corona** for wave two. |
+| **Records** | Yellow corridors, filing cabinets and endless fluorescent lights | Move around either end of the counter to open a sightline through the glass. |
+| **Shuttle** | A commuter car between the office towers | Hit the gold signal to sweep a lane of glass, incoming shots and figures. |
+| **Lift** | Glass elevator rising beside the clock tower | Step onto the blue diamond and thread one **Overprint** through two windows and three figures. |
 
 ---
 
@@ -262,7 +287,7 @@ flowchart LR
 - **Independent Wrist, Shoulder & Optic Solvers (`Handling.luau`, `Shoulder.luau`, `Discharge.luau`, `Lens.luau`):** Separate 120 Hz springs govern wrist recoil, shoulder follow-through, stride cadence, sleeve cuff roll (`Sleeve.luau`), and physical cell reloads (`Cell.luau`). Reversing focus mid-lift preserves incoming wrist and lens velocity and blends back onto the optical curve within `75 ms` without shifting firing deadlines. At 720p, a `0.32 rad × 0.168 rad` turn over `200 ms` keeps sight-housing drift consistent (`~8.5 px`) across simulated `20, 30, 60, 120, and 240 Hz` frame rates.
 - **Articulated Crimson Sentinel & Fracture Pool (`SentinelData.luau`, `Gait.luau`, `Fall.luau`, `Glass.luau`, `Fragments.luau`):**
   - Retargets walk/run locomotion onto a **16-section articulated rig** simplified from `774,548` down to `3,452` triangles (shared across all active figures using an 8-color vertex palette plus 24-face shatter shells).
-  - An optional second pass (`OrnamentData.luau`, `3,558` triangles across 5 shared templates) adds fracturing **Prism** and **Jackal** crests, sand-pouring **Hourglass** seals, and animated **Swift** and **Scarab** gate reliefs.
+  - An optional second pass (`OrnamentData.luau`, `3,558` triangles across 5 shared templates) adds fracturing **Prism** and **Jackal** crests, a sand-pouring **Hourglass** at the punch station, and animated **Swift** and **Scarab** gate reliefs.
   - `Glass.luau` slices panes radially from the exact impact point into up to `52` spinning triangular shards (`32` in light mode), sharing a priority-recycled `320`-wedge pool (`Fragments.luau`) with shattering Sentinels and `Sunburst.luau` / `Interception.luau` shock rings.
 - **Spatial Wall-Reflection Audio (`Audio.luau`):** Synthesizes distinct weapon voices, pitch-varied impacts, six-voice early reflections measured against nearby walls, and Doppler pitch falloff on the nearest incoming projectile within `12` studs—suspending cleanly on time-stop and silencing on replay seeks.
 - **Adaptive Frame-Budget Governor (`Meter.luau`, `P` Key):** Samples 1-second frame windows (`FPS`, `P95` frame interval, client callback ms, active quality tier). Two sustained slow windows automatically scale new effects to light mode (`184` max fragments, `2` flash lights); five smooth `60 Hz` (`16.7 ms`) windows restore full budgets (`320` fragments, `6` lights) without altering the 120 Hz simulation or hit registration.
@@ -300,10 +325,10 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 | Path | Responsibility |
 | --- | --- |
 | `default.project.json` | Rojo project tree mapping `ReplicatedStorage.AnteMotum`, `ServerScriptService.Session`, and `StarterPlayerScripts.AnteMotum`. |
-| `src/shared/` | Pure simulation & rules (`Combat`, `Navigation`, `Gate`, `Levels`, `NightShift`, `Director`, `Trace`, `Crossing`, `Flight`, `Handling`, `Holster`, `Lens`, `Replay`, `Retake`, `Vault`, `Meter`). |
-| `src/client/` | Procedural arenas, `EditableMesh` & solid weapons/Sentinels, 120 Hz viewmodel springs, `GateLight` exit targets, Minimal/Full HUD, replay cameras, and spatial audio (`40` modules). |
+| `src/shared/` | Pure simulation & rules (`Combat`, `Navigation`, `Gate`, `Levels`, `NightShift`, `Timecard`, `Director`, `Trace`, `Crossing`, `Flight`, `Handling`, `Holster`, `Lens`, `Replay`, `Retake`, `Vault`, `Meter`). |
+| `src/client/` | `Office` and `Furnishings` build the tower. `Express` and `Lift` animate the shuttle and lift. The client also handles meshes, first-person motion, `GateLight` targets, HUD, replay cameras and spatial audio. |
 | `src/server/` | `Session.server.luau` — characterless solo setup and coalesced, monotonic `DataStoreService` persistence. |
-| `tests/` | `40` deterministic Luau simulation suites (`5–240 Hz`), `19` Lune packaged-client integration suites (`tests/client/`), and autonomous pilots (`tests/support/`). |
+| `tests/` | `39` deterministic Luau simulation suites (`5–240 Hz`), `19` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
 | `tools/` | `check.py` reproducible SHA-256-pinned build/test harness, plus `sentinel.py` and `ornaments.py` offline Blender bakers. |
 
 ---
@@ -314,14 +339,16 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 
 1. **Pinned Toolchain Fetch:** Downloads and SHA-256-verifies **Luau `0.749`**, **Rojo `7.7.1`**, and **Lune `0.11.2`** (or uses local `LUAU_BIN_DIR`, `ROJO`, and `LUNE` environment overrides for offline builds).
 2. **Bytecode Compilation & Static Analysis:** Compiles all Luau sources and tests with `luau-compile` and runs `luau-analyze` across shared simulation modules and test suites.
-3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `40` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
-4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`56` scripts).
-5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`19` client suites) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
+3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `39` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
+4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`61` scripts).
+5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`19` client test files) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
+
+`tests/timecard.luau` checks the documented route, 720 generated floors, walking routes to both exits, the promised stamp challenges and all three rare perks. The Night Shift pilots in `tests/shift.luau` complete the run without jumping.
 
 ### Targeted Test Commands
 
 ```sh
-# Full build, static analysis, 59 test suites, and dist/Ante-Motum.rbxl packaging
+# Full build, static analysis, 58 test files, and dist/Ante-Motum.rbxl packaging
 python3 tools/check.py
 
 # Run the packaged-place Lune client integration suite standalone

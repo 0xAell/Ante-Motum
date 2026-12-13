@@ -22,7 +22,7 @@
     <rect x="0" y="0" width="1280" height="380" fill="#ECECEA" />
     <rect x="740" y="76" width="504" height="242" fill="url(#draftGrid)" />
 
-    <!-- Top Swiss printworks rule & header -->
+    <!-- Top Swiss office rule & header -->
     <g transform="translate(36, 22)" fill="#18181B">
       <polygon points="0,18 5,0 10,0 5,18" />
       <polygon points="9,18 14,0 19,0 14,18" />
@@ -43,8 +43,8 @@
     <text x="34" y="176" fill="#141416" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="68" font-weight="900" letter-spacing="-1.5">ANTE MOTUM</text>
 
     <text x="36" y="216" fill="#18181B" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="20" font-weight="700">Time moves when you move. Stand still to freeze the room.</text>
-    <text x="36" y="246" fill="#3F3F46" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400">Suspend crimson volleys and shattering glass in midair, chain rebounds and</text>
-    <text x="36" y="268" fill="#3F3F46" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400">piercing Overprints across eight printworks arenas, and replay every clash.</text>
+    <text x="36" y="246" fill="#3F3F46" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400">It is 17:59 at the Office of Hours. Follow one employee through five floors.</text>
+    <text x="36" y="268" fill="#3F3F46" font-family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="15" font-weight="400">Earn stamps, choose your next department and clock them out at six.</text>
 
     <!-- Red time-speed signature baseline -->
     <rect x="36" y="298" width="168" height="4" fill="#DF0B1B" />
@@ -103,7 +103,7 @@
     <!-- Bottom specifications bar -->
     <line x1="36" y1="336" x2="1244" y2="336" stroke="#18181B" stroke-width="1" stroke-opacity="0.25" />
     <g font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11.5" font-weight="700" fill="#27272A" letter-spacing="1.1">
-      <text x="36" y="359">01 · 8 ARENAS (PULSE &amp; CLASSIC)</text>
+      <text x="36" y="359">01 · 8 OFFICE LOCATIONS</text>
       <text x="346" y="359">02 · NIGHT SHIFT + DAILY CODES</text>
       <text x="656" y="359">03 · PROCEDURAL LUAU ENGINE</text>
       <text x="1244" y="359" text-anchor="end">04 · RETAKE &amp; REPLAY CINEMA</text>

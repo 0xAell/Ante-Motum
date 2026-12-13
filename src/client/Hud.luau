@@ -4,6 +4,10 @@ local Optic = require(script.Parent:WaitForChild("Optic"))
 local Minimal = require(script.Parent:WaitForChild("Minimal"))
 local Loss = require(script.Parent:WaitForChild("Loss"))
 local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Gate"))
+local Card = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Timecard"))
+local office = Color3.fromRGB(9, 46, 49)
+local brass = Color3.fromRGB(255, 192, 73)
+local jade = Color3.fromRGB(29, 73, 74)
 local Hud = {}
 Hud.__index = Hud
 
@@ -72,8 +76,8 @@ end
 local function menu(self, gui, enqueue)
 	local page = box(gui, "Cover", ink, at(0, 0), fill, 1)
 	self.page = page
-	self.edge = box(page, "Edge", vermilion, at(0, 0), fill)
-	self.panel = box(page, "Ink", ink, at(0, 0), fill)
+	self.edge = box(page, "Edge", brass, at(0, 0), fill)
+	self.panel = box(page, "Ink", office, at(0, 0), fill)
 	self.edge.AnchorPoint, self.panel.AnchorPoint = center, center
 	local typeArea = box(page, "Type", ink, at(0, 0), at(410, 472), 1)
 	typeArea.AnchorPoint = center
@@ -81,33 +85,31 @@ local function menu(self, gui, enqueue)
 	self.scale = Instance.new("UIScale")
 	self.scale.Parent = typeArea
 
-	self.blades = {}
-	for i = 0, 5 do
-		local blade = mark(typeArea, "Leaf", vermilion, 9 + i * 8, 16, 5, 28, 24)
-		table.insert(self.blades, blade)
-	end
-	self.edition = label(typeArea, "Edition", 73, 0, 333, 32, 17, mono, muted)
+	-- The same sign hangs above Personnel on every floor.
+	for i=0,1 do mark(typeArea,"Hour mark",stock,9+i*13,16,8,28,17.5) end
+	mark(typeArea,"Period",brass,34,26,7,7)
+	self.edition = label(typeArea, "Edition", 55, 0, 348, 32, 16, mono, mint)
 	self.style = action(typeArea, enqueue, "style", 280, -1, 124, 36, cyan, 13)
 	self.style.TextColor3 = ink
-	self.first = label(typeArea, "FirstLine", -5, 49, 417, 100, 100, display, stock)
+	self.first = label(typeArea, "FirstLine", -5, 38, 417, 100, 100, display, stock)
 	self.second = label(typeArea, "SecondLine", -5, 138, 423, 100, 100, display, stock)
 	self.description = label(typeArea, "Prompt", 0, 251, 409, 52, 20, Enum.Font.GothamMedium, stock)
 	self.description.TextWrapped = true
-	box(typeArea, "Rule", Color3.fromRGB(78, 82, 89), at(0, 321), at(404, 1))
+	box(typeArea, "Rule", Color3.fromRGB(72, 113, 108), at(0, 328), at(404, 1))
 	self.roomName = label(typeArea, "Room", 0, 333, 270, 48, 22, bold, stock)
-	self.left = action(typeArea, enqueue, "left", 294, 332, 51, 51, Color3.fromRGB(45, 49, 55), 26)
-	self.right = action(typeArea, enqueue, "right", 353, 332, 51, 51, Color3.fromRGB(45, 49, 55), 26)
+	self.left = action(typeArea, enqueue, "left", 294, 332, 51, 51, jade, 26)
+	self.right = action(typeArea, enqueue, "right", 353, 332, 51, 51, jade, 26)
 	self.left.Text, self.right.Text = "‹", "›"
-	self.enter = action(typeArea, enqueue, "primary", 0, 401, 404, 65, vermilion, 21)
-	self.night = action(typeArea, enqueue, "night", 0, 274, 300, 43, cyan, 15)
+	self.enter = action(typeArea, enqueue, "primary", 0, 401, 404, 65, jade, 19)
+	self.night = action(typeArea, enqueue, "night", 0, 274, 300, 46, brass, 16)
 	self.night.TextColor3 = ink
-	self.ticket = action(typeArea, enqueue, "watch", 306, 274, 98, 43, Color3.fromRGB(47, 51, 57), 14)
+	self.ticket = action(typeArea, enqueue, "watch", 306, 274, 98, 46, jade, 14)
 	self.ticket.Name = "Ticket"
-	self.watch = action(typeArea, enqueue, "watch", 231, 332, 173, 51, Color3.fromRGB(47, 51, 57), 16)
+	self.watch = action(typeArea, enqueue, "watch", 231, 332, 173, 51, jade, 16)
 	self.highlight = action(typeArea, enqueue, "highlight", 246, 332, 157, 51, mint, 14)
 	self.highlight.Name = "BestShot"
 	self.highlight.TextColor3 = ink
-	self.back = action(typeArea, enqueue, "menu", 0, 332, 207, 51, Color3.fromRGB(47, 51, 57), 16)
+	self.back = action(typeArea, enqueue, "menu", 0, 332, 207, 51, jade, 16)
 	self.keypad = box(typeArea, "Keypad", ink, at(-4, 0), at(412, 472))
 	self.keypad.ZIndex = 2
 	self.keypad.Active = true
@@ -388,7 +390,15 @@ local function showNight(self, size, run, device)
 			panel.item.TextSize = math.clamp(math.floor(width / 14), 10, 14)
 			panel.item.Size, panel.rarity.Size = at(width,22), at(width,21)
 			panel.rarity.TextColor3 = tint
-			panel.rarity.Text = "+"..loot.grade..(if loot.grade==1 then " MARK" else " MARKS")
+			local marks="+"..loot.grade..(if loot.grade==1 then " MARK" else " MARKS")
+			panel.rarity.Text = marks
+			if gate.job then
+				panel.item.Text = loot.name.."  "..marks
+				panel.item.TextSize = math.clamp(math.floor(width / math.max(14,#panel.item.Text*.72)),10,14)
+				panel.rarity.Text = gate.job.label.."  x"..gate.job.target
+				panel.item.TextColor3,panel.rarity.TextColor3=tint,stock
+				panel.rarity.TextSize=if width<175 then 11 else 13
+			end
 		end
 		panel.title.Size, panel.rule.Size = at(width, 23), at(width, 24)
 		panel.title.TextSize = if width < 192 then 13 else 16
@@ -506,6 +516,15 @@ function Hud.new(level, guiParent, enqueue)
 	self.caption = label(self.strip, "Room", 0, 0, 228, 29, 14, mono, stock)
 	self.caption.TextXAlignment = Enum.TextXAlignment.Center
 	self.clock = box(self.strip, "Tempo", vermilion, at(0, 27), at(228, 2))
+	if level.job then
+		self.card = label(self.strip,"Timecard",0,-17,228,17,12,mono,stock)
+		self.card.TextXAlignment=Enum.TextXAlignment.Center
+		self.card.BackgroundTransparency,self.card.BackgroundColor3=0,office
+		self.punches={}
+		for i=1,3 do
+			self.punches[i]=box(self.strip,"Punch",jade,at(177+13*(i-1),10),at(9,9))
+		end
+	end
 	self.ammo = box(gui, "Equipment", ink, at(0, 0), at(118, 32), 0.12)
 	self.ammo.AnchorPoint = Vector2.new(1, 1)
 	self.weapon = label(self.ammo, "Held", 10, 0, 70, 32, 14, mono, stock)
@@ -587,30 +606,26 @@ local function showMenu(self, size, run, device)
 	if portrait then
 		self.panel.Position = UDim2.new(0.5, 0, 0.85, inset)
 		self.panel.Size = UDim2.fromScale(1.4, 0.84)
-		self.panel.Rotation = -3
+		self.panel.Rotation = 0
 		self.edge.Position = UDim2.new(0.5, 0, 0.85, inset - 5)
 		self.scale.Scale = math.clamp(math.min((size.X - 52) / 410, (size.Y * 0.55 - 30) / 472), 0.34, 1.1)
 		self.typeArea.Position = UDim2.new(0.5, 0, 0.71, inset)
 	else
 		self.panel.Position = UDim2.new(0.13, -inset, 0.5, 0)
 		self.panel.Size = UDim2.fromScale(0.665, 1.5)
-		self.panel.Rotation = 5
+		self.panel.Rotation = 0
 		self.edge.Position = UDim2.new(0.13, 5 - inset, 0.5, 0)
 		local scale = math.min(size.X * 0.36 / 410, (size.Y - 94) / 472)
 		self.scale.Scale = math.clamp(scale, 0.35, 1.5)
 		self.typeArea.Position = UDim2.new(0.226, -inset, 0.52, 10)
 	end
 	self.edge.Size, self.edge.Rotation = self.panel.Size, self.panel.Rotation
-	for i, blade in self.blades do
-		local y = 16 + math.sin(run.age * 2.4 - i * 0.45) * 3.5
-		blade.Position = at(9 + (i - 1) * 8, y)
-	end
 	local gamepad = device == "gamepad"
 	local trigger = if gamepad then "RT    " else ""
 	self.style.Visible = title and run.night ~= nil and run.codeInput == nil
 	self.style.Text = (if gamepad then "L3   " elseif device == "touch" then "↔   " else "Z   ")
 		.. (if run.classic then "CLASSIC" else "PULSE")
-	self.style.BackgroundColor3 = if run.classic then muted else cyan
+	self.style.BackgroundColor3 = if run.classic then muted else mint
 	self.keypad.Visible = run.codeInput ~= nil
 	if self.keypad.Visible then
 		self.explain.Text = if run.invalid then "Check the ten digits and try again."
@@ -621,7 +636,7 @@ local function showMenu(self, size, run, device)
 		self.input.TextColor3 = if run.invalid then vermilion else cyan
 		for n, button in self.digits do
 			local selected = gamepad and run.digit == n
-			button.BackgroundColor3 = if selected then cyan else Color3.fromRGB(47, 51, 57)
+			button.BackgroundColor3 = if selected then cyan else jade
 			button.TextColor3 = if selected then ink else stock
 		end
 		self.cancel.Text = if gamepad then "B    BACK" elseif device == "touch" then "BACK" else "M   BACK"
@@ -635,8 +650,12 @@ local function showMenu(self, size, run, device)
 	self.back.Visible = not title
 	self.watch.Visible = not title
 	self.roomName.Visible = title or choosing
-	self.roomName.TextSize = if choosing then 17 else 22
-	self.second.Position = at(-5, if choosing then 118 else 138)
+	self.roomName.TextSize = if choosing then 17 else 20
+	self.roomName.TextColor3 = if choosing and run.shift.choice==3 then brass else stock
+	self.description.TextSize = if title or choosing then 17 else 20
+	self.enter.BackgroundColor3 = if title then jade else brass
+	self.enter.TextColor3 = if title then stock else ink
+	self.second.Position = at(-5, if choosing then 118 elseif title then 119 else 138)
 	local row = if choosing then 263 else 332
 	local best = run.mode == "results" and run.tape.feature ~= nil
 	self.highlight.Visible = best
@@ -648,35 +667,40 @@ local function showMenu(self, size, run, device)
 	self.night.Visible = title and run.night ~= nil
 	self.ticket.Visible = self.night.Visible
 	self.ticket.Text = if gamepad then "LB CODE" elseif device == "touch" then "CODE" else "V CODE"
-	self.description.Position = at(0, if choosing then 199 elseif self.night.Visible then 222 else 251)
+	self.description.Position = at(0, if choosing then 199 elseif self.night.Visible then 215 else 251)
 	self.back.Text = (if gamepad then "B    " else "") .. "ROOMS"
 	local watchKey = if gamepad then "LB  " elseif device == "touch" then "" else "V  "
 	self.watch.Text = watchKey .. "REPLAY"
-	self.first.TextSize, self.second.TextSize = 96, 90
+	self.first.TextSize, self.second.TextSize = if title then 88 else 96, if title then 86 else 90
 	local serial = string.format("%02d / %02d", run.index, #run.levels)
 	if title then
 		local best = run.best[run.index]
 		local nightKey = if gamepad then "D-PAD ↑    " elseif device == "touch" then "" else "N    "
-		self.night.Text = nightKey .. (if run.savedShift then string.format("RESUME   /   ROOM %02d",
-			run.savedShift.number + (if run.savedShift.done then 1 else 0)) else "NIGHT SHIFT    /    ENDLESS")
-		self.edition.Text = if best then string.format("%02d    BEST %.2fs", run.index, best) else "ROOM  " .. serial
+		self.night.Text = nightKey .. (if run.savedShift then string.format("RESUME   /   FLOOR %02d",
+			run.savedShift.number + (if run.savedShift.done then 1 else 0)) else "NIGHT SHIFT    /    CLOCK IN")
+		self.edition.Text = "OFFICE OF HOURS"
 		if run.savedShift and run.savedShift.code then
 			self.edition.Text = "CODE   " .. (run.savedShift:nextCode() or run.savedShift.code)
 		end
 		self.first.Text, self.second.Text = "ANTE", "MOTUM"
-		self.description.Text = if run.classic then "Move to run the clock. Stop to aim." else "Hold to fire. Stop to aim."
-		self.roomName.Text = string.upper(run.level.title)
+		local saved=run.savedShift
+		local chapter=if saved then saved:chapterNumber() + (if saved.options then 1 else 0) else 1
+		local file=Card.file(chapter)
+		self.description.Text = if saved then file.name.."    /    DESK "..file.desk.."\n"..file.notes[1]
+			else "17:59. Nobody has clocked out.\nFind Mara Vale’s timecard. Stop to aim."
+		self.roomName.Text = string.format("%02d    %s",run.index,string.upper(run.level.title))
+			..(if best then string.format("   %.2fs",best) else "")
 		self.enter.Text = trigger .. (if run.classic then "ENTER ROOM" else "ENTER   /   PULSE")
 	elseif run.shift then
 		local shift = run.shift
 		self.edition.Text = "NEXT CODE    " .. (shift:nextCode() or "–")
-		self.first.TextSize, self.second.TextSize = 65, 26
-		self.first.Text = string.format("VOL. %02d", shift:chapterNumber())
+		local file=Card.file(shift:chapterNumber())
+		self.first.TextSize, self.second.TextSize = 83, 23
+		self.first.Text = "18:00"
 		self.second.Text = string.format("CHOOSE A PERK    %d / %d", shift.choice, #shift.options)
-		self.description.Text = string.format("%d points    /    %d seals    /    x%d best\nNext     %s   /   %s",
-			shift.score, shift.seals, shift.peak, shift.next.title, shift.next.label)
-		self.roomName.Text = string.upper(shift:plateName())
-		self.enter.Text = trigger .. "NEXT CHAPTER"
+		self.description.Text = file.home..string.format("\n%d/5 stamps    %d pts    Next  /  %s",shift.chapterSeals,shift.score,shift.next.title)
+		self.roomName.Text = (if shift.choice==3 then "★  " else "")..string.upper(shift:plateName())
+		self.enter.Text = trigger .. "NEXT SHIFT"
 	else
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
@@ -794,7 +818,7 @@ local function tutorial(run, device, count)
 					if s.weapon=="prism" then return prism.."  Pulse   /   Keep Corona in reserve.\nFinish the center figure." end
 					return "Finish the center figure.\nSave Corona for the next three."
 				end
-				local place = if s.item and s.item.frame==2 then "Hold Aim from the doorway." else "Move up to the low plinth."
+				local place = if s.item and s.item.frame==2 then "Hold Aim from the doorway." else "Move up to the low desk."
 				return place.."\n"..(if s.weapon=="prism" then "Fire when the sight reads 3 IN FAN." else prism.."  Prism   /   Line up three figures.")
 			end
 			if s.weapon=="prism" then
@@ -826,12 +850,12 @@ local function tutorial(run, device, count)
 		if not run.shift then return run.level.prompt .. "\n" .. keys end
 		if run.shift.number == 1 then
 			local fold = if device == "touch" then "Mark" elseif device == "gamepad" then "D-pad down" else "F"
-			return keys .. "\n" .. fold .. " to Fold. Jump for the gold seal."
+			return "DESK "..run.level.case.desk.."   /   "..run.level.notice.."\n"..fold.." to Fold. Earn 3 stamps for a rare perk."
 		end
 	end
 	if run.shift then
 		if run.shift.number % 5 == 2 then
-			return run.level.prompt .. "\n3 seals unlock a third perk choice."
+			return run.level.case.name.."   /   "..run.level.notice.."\n3 stamps unlock a rare perk choice."
 		end
 		return run.level.contract .. (if run.level.risk then "    /    DOUBLE POINTS" else "") .. "\n" .. run.level.prompt
 	end
@@ -970,7 +994,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		if active then self.minimal:step(sim,dt or 0,events or {},inspecting) end
 	end
 	self.sight.Visible = active and wind==0 and not inspecting and not sim.gateShot
-	self.strip.Visible = active and not run.waiting and (not corner or (run.shift~=nil and sim.phase=="exit"))
+	self.strip.Visible = active and not run.waiting and (not corner or run.shift~=nil)
 	self.ammo.Visible = active and not corner and sim.weapon ~= "fists"
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
 	if self.count then
@@ -987,11 +1011,30 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		else UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow and not corner then 58 else 20)
 	self.caption.Text = if sim.arrivals then string.format("NEXT    /    WAVE %02d", sim.wave + 1)
 		else string.format("%s    /    %d OF %d", string.upper(self.level.title), sim.wave, #self.level.waves)
-	if run.shift and not sim.arrivals then
-		self.caption.Text = string.format("%02d   %s   %d/%d", run.shift.number, string.upper(self.level.title), sim.wave, #self.level.waves)
-		if sim.phase == "exit" then
-			local seals = run.shift.chapterSeals + (if sim.sealed then 1 else 0)
-			self.caption.Text = if sim.gateShot and sim.gateShot.power then "+1 POWER NEXT ROOM" elseif seals >= 3 then "3 PERK CHOICES UNLOCKED" else string.format("SEALS   %d / 3", seals)
+	if run.shift and self.card then
+		local large=size.X>=900 and size.Y>=540
+		self.card.Visible=large
+		self.card.Text=if sim.phase=="exit" then run.level.notice
+			else string.format("%s   /   FLOOR %d OF 5",run.level.case.name,run.level.floor)
+		if large then self.strip.Position=UDim2.new(.5,-114,0,24) end
+		local count=run.shift.chapterSeals+(if sim.sealed and not run.shift.done then 1 else 0)
+		local job=run.level.job
+		local exit=sim.phase=="exit"
+		local punches=not sim.arrivals and not exit
+		self.caption.Size=at(if punches then 172 else 228,29)
+		self.caption.TextSize=if punches then 13 else 14
+		self.caption.TextColor3=if punches and sim.sealed then mint else stock
+		for i,p in self.punches do
+			p.Visible=punches
+			p.BackgroundColor3=if i<=count then brass else jade
+		end
+		if exit then
+			self.caption.Text = if sim.gateShot and sim.gateShot.power then "+1 POWER NEXT FLOOR"
+				elseif not large then run.level.notice
+				elseif count>=3 then "RARE PERK UNLOCKED" else string.format("STAMPS   %d / 3",count)
+		elseif punches then
+			self.caption.Text=if sim.sealed then "STAMPED   +1 FOLD"
+				else string.format("%s   %d/%d",job.label,Card.count(job,sim),job.target)
 		end
 	end
 	self.clock.Size = UDim2.new(if sim.marks or wind>0 then 0 else sim.clock, 0, 0, 2)

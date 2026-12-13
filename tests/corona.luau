@@ -99,7 +99,7 @@ end
 for _,hz in {20,30,60,90,120,144,240} do
 	for id=0,4 do opening(hz,id) end
 end
-print("Totality opened with two rays, swapped to Pulse and swept three halos on all five frames at 20–240 Hz")
+print("Boardroom opened with two rays, swapped to Pulse and swept three halos on all five frames at 20–240 Hz")
 
 -- Repeated hits along one line, separate fans and broken halos
 -- must not count as distinct finishing rays within a single fan.

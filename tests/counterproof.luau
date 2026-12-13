@@ -40,11 +40,11 @@ local function clearRoom(hz)
 		for _, event in sim:drainEvents() do seen[event.kind] = true end
 		if sim.phase == "dead" or sim.phase == "won" then break end
 	end
-	assert(sim.phase == "won" and sim.wave == 3 and sim.kills == 9, "Counterproof clear failed at " .. hz .. " Hz")
+	assert(sim.phase == "won" and sim.wave == 3 and sim.kills == 9, "Reception clear failed at " .. hz .. " Hz")
 	for _, kind in { "grab", "fire", "throw", "punch", "kill", "exit", "won" } do
 		assert(seen[kind], "Missing encounter event: " .. kind)
 	end
-	print("Counterproof cleared all three waves and reached the exit at " .. hz .. " Hz")
+	print("Reception cleared all three waves and reached the exit at " .. hz .. " Hz")
 end
 
 for _, hz in { 30, 60, 144 } do clearRoom(hz) end

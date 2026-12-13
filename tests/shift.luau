@@ -24,6 +24,7 @@ local run = Director.new(Levels, Combat, Replay, Night, 845)
 local vault = Vault.new(845)
 run:attachVault(vault)
 local function input(dt, x, z, yaw, actions, held, height)
+	assert(not table.find(actions,"jump"),"Night Shift should clear on foot")
 	local a, b = math.sin(yaw), math.cos(yaw)
 	-- Aim high with either frame. Leave the existing body-height
 	-- route untouched when testing primary-only endurance.

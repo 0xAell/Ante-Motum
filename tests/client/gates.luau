@@ -31,7 +31,13 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 		return s
 	end
 	local s=clearRoom()
-	assert(s.level.title=="Loom")
+	assert(s.level.title=="Payroll" and hud("Timecard").Text==s.level.notice)
+	for i,gate in s.level.gates do
+		local panel=view.hud.routes[i]
+		assert(panel.frame.Visible and panel.title.Text:find(string.upper(gate.title),1,true))
+		assert(panel.rarity.Text:find(gate.job.label,1,true))
+		assert(panel.item.Text:find(s.level.offers.doors[i].name,1,true) and panel.item.Text:find("MARK"))
+	end
 	local function point(g,dy)
 		local dx,dz=g.x-s.x,g.z-s.z
 		local yaw=math.atan2(dx,-dz)
@@ -121,5 +127,5 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	send(key.N)
 	assert(session.shift and session.shift.number==2 and session.sim.charge==1)
 	client.render=render
-	print("Gate shots | touch, pause, Power in Lightwell, gamepad and Pulse replay")
+	print("Gate shots | touch, pause, Power in Atrium, gamepad and Pulse replay")
 end

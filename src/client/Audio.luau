@@ -552,6 +552,13 @@ local score = {
 
 function Audio:score(position, time, room, wave)
 	if self.express then room = 8 elseif self.skyline then room = 7 end
+	local second=math.floor(time)
+	if self.second~=second then
+		if self.second and second==self.second+1 and not self.express then
+			self:note("click",position,if second%2==0 then 1.42 else 1.16,.061,.071,-.18)
+		end
+		self.second=second
+	end
 	local beat = math.floor(time * (1.65 + room * 0.14))
 	if beat == self.beat then return end
 	self.beat = beat
@@ -575,6 +582,7 @@ function Audio:score(position, time, room, wave)
 end
 
 function Audio:reset()
+	self.second=nil
 	self.lastClash=nil
 	self.dial=nil
 	self.beat = nil

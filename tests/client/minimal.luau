@@ -11,7 +11,7 @@ return function(session,camera,V2,key,device,input,hud,tap,press,switch,tick)
 	end
 	check(false)
 	assert(hud("Rounds").Text=="08" and hud("Frame name").Text=="ORIGIN")
-	assert(hud("Callout").Text:find("COUNTERPROOF") and not hud("Instruction").Visible)
+	assert(hud("Callout").Text:find("RECEPTION") and not hud("Instruction").Visible)
 	tick(58)
 	assert(hud("Instruction").Visible)
 	press(key.H) tick() check(true)

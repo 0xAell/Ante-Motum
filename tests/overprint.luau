@@ -127,15 +127,15 @@ local function opening(hz)
 	end
 end
 for _, hz in {20, 30, 60, 144, 240} do opening(hz) end
-print("Skyline opening and repeated Best Shot playbacks preserved all three hits and both glass breaks")
+print("Lift opening and repeated Best Shot playbacks preserved all three hits and both glass breaks")
 
 do
 	local run = Night.new(845)
 	run:resetRoom()
 	for i = 1, 3 do run:record({{kind = "kill", gun = "pulse", time = i/10, line = i}}) end
 	assert(run.points == 200+600+1200 and run.last == "OVERPRINT")
-	-- A chapter code may start in Skyline without changing the numeric
-	-- meaning of a previously issued Loom or individual room code.
+	-- A chapter code may start in Lift without changing the numeric
+	-- meaning of a previously issued Payroll or individual room code.
 	for _, chapter in {2, 499, 1000} do
 		for _, seed in {0, 1, 4095} do
 			run.number = (chapter-1)*Night.chapter
@@ -147,5 +147,5 @@ do
 		end
 	end
 	local old = Night.load("0001522509"):build(Levels)
-	assert(old.scene == "loom" and old.gates[2].title == "Roller Room")
+	assert(old.scene == "loom" and old.gates[2].title == "Copy Room")
 end

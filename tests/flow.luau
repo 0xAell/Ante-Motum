@@ -16,7 +16,7 @@ local function simulate(sim, seconds, move)
 	for _ = 1, math.round(seconds * 120) do sim:advance(1 / 120, move) end
 end
 
--- Hold in the central lane of Lightwell, release, then redirect the suspended shot.
+-- Hold in the central lane of Atrium, release, then redirect the suspended shot.
 local sim = Combat.new(Levels[3])
 simulate(sim, 1.5, flow)
 assert(sim.z == Levels[3].spawn.z and sim.clock == 1)

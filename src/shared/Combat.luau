@@ -6,6 +6,7 @@ local firstEnemy, bypass, PRECISION_Y = Trace.firstEnemy, Trace.bypass, Trace.pr
 local reflect, OFFSET = Trace.reflect, Trace.offset
 local Handling = if script then require(script.Parent:WaitForChild("Handling")) else require("./Handling")
 local Holster = if script then require(script.Parent:WaitForChild("Holster")) else require("./Holster")
+local Card = if script then require(script.Parent:WaitForChild("Timecard")) else require("./Timecard")
 local Gate = if script then require(script.Parent:WaitForChild("Gate")) else require("./Gate")
 local Crossing = if script then require(script.Parent:WaitForChild("Crossing")) else require("./Crossing")
 local playerAt, crossing, caught = Crossing.playerAt, Crossing.sweep, Crossing.caught
@@ -311,7 +312,8 @@ function Combat:reset()
 	local gear = self.level.gear
 	self.gateShot=nil
 	self.focusCurve,self.focusRate,self.handFocus=nil,nil,nil
-	self.charge, self.triptychs, self.marks = if gear and gear.power then 1 else 0, 0, nil
+	self.charge = (if gear and gear.power then 1 else 0) + (if self.level.plate==6 then 2 else 0)
+	self.triptychs, self.marks, self.noonFinishes = 0, nil, 0
 	self.solar, self.draw, self.stowed, self.sunKills = 2, 0, nil, 0
 	self.exchange,self.partner,self.handDraw=nil,nil,nil
 	self.recall=nil
@@ -328,9 +330,9 @@ function Combat:reset()
 	if self.level.volley then self:equip(self.level.item, true, self.level.partner) end
 	self.halos, self.banks, self.direct, self.refills, self.crowns = 0, 0, 0, 0, 0
 	self.precision = {waiting = {}, first = 1, streak = 0, best = 0, landed = 0, flash = 0}
-	self.overprint = self.level.volley == true and self.level.scene == "skyline"
+	self.overprint = self.level.volley == true and (self.level.scene == "skyline" or self.level.plate==5)
 	self.prints, self.longestLine = 0, 0
-	self.corona, self.bestFan, self.constellation = false, 0, nil
+	self.corona, self.bestFan, self.constellation = self.level.plate==7, 0, nil
 	self.burst,self.triads=nil,0
 	self.handling=if self.level.volley then Handling.new(self.level.spawn.yaw or 0) else nil
 	self.closeCalls, self.counterReady, self.counters = 0, false, 0
@@ -511,6 +513,7 @@ local function kill(self, e, source): ()
 		self.crossfires += 1
 	elseif source.gun then
 		self.direct += 1
+		if source.gun=="noon" then self.noonFinishes+=1 end
 		if source.gun=="prism" then fanFinish(self, source) end
 		if source.gun == "sunburst" then
 			self.sunKills += 1
@@ -1493,12 +1496,6 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 	if worldDt > 0 then
 		self.worldTime += worldDt
 		stepHeight(self, worldDt)
-		local seal = self.level.seal
-		if seal and not self.sealed and self.phase == "play" and self.feet >= seal.y - 0.1
-			and length(seal.x - self.x, seal.z - self.z) <= 1.65 then
-			self.sealed, self.folds = true, self.folds + 1
-			event(self, "seal", seal.x, seal.y + 1.1, seal.z)
-		end
 		if self.waveDelay then
 			self.waveDelay -= worldDt / WAVE_LEAD
 			local planned = planWave(self.level, self.x, self.z, self.arrivals, self.enemies)
@@ -1517,6 +1514,7 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 		stepShots(self, worldDt)
 		if self.phase == "dead" then return end
 		stepDrops(self, worldDt)
+		if self.level.job then Card.stamp(self,event) end
 	end
 	if self.gateShot then
 		Gate.step(self,cutGlass,event)

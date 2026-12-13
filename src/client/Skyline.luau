@@ -4,7 +4,7 @@ local World = game:GetService("Workspace")
 local V, C, A = Vector3.new, CFrame.new, CFrame.Angles
 local rgb = Color3.fromRGB
 local ivory, ink, slate = rgb(250, 246, 231), rgb(32, 38, 46), rgb(81, 99, 109)
-local brass, sun, mist = rgb(226, 157, 76), rgb(255, 220, 147), rgb(238, 242, 241)
+local blue, sun, mist = rgb(26, 96, 163), rgb(255, 242, 193), rgb(144, 206, 241)
 local neon = Enum.Material.Neon
 local tau = 2 * math.pi
 
@@ -70,8 +70,8 @@ local function skyline(room, level, part)
 		face.Shape = Enum.PartType.Cylinder
 	end
 	disk("Rim", 39, 2, 0, slate)
-	disk("Brass", 38.1, 0.28, 1.1, brass)
-	disk("Dawn", 37.4, 0.24, 1.31, sun, true)
+	disk("Enamel", 38.1, 0.28, 1.1, blue)
+	disk("Opal", 37.4, 0.24, 1.31, sun, true)
 	disk("Pin", 2.2, 1.2, 2.24, ink)
 	for i = 1, 36 do
 		local major = i % 3 == 0
@@ -89,7 +89,7 @@ local function skyline(room, level, part)
 			local span = if endWall then 30 else 49
 			part(cage, "Sill", V(span, 0.28, 0.29), base * C(0, 0.14, 0), ink)
 			part(cage, "Rail", V(span, 0.135, 0.17), base * C(0, 1.7, 0), slate)
-			part(cage, "Cap", V(span, 0.032, 0.175), base * C(0, 1.78, 0), brass)
+			part(cage, "Cap", V(span, 0.032, 0.175), base * C(0, 1.78, 0), blue)
 			part(cage, "Canopy", V(span, 0.36, 0.39), base * C(0, 12.7, 0), slate)
 			local window = part(cage, "Glazing", V(span, 12.4, 0.054), base * C(0, 6.45, 0), rgb(179, 222, 236))
 			window.Transparency, window.CastShadow = 0.92, false
@@ -110,7 +110,7 @@ local function skyline(room, level, part)
 				exterior("Hoist rope", V(0.15, 295, 0.15), post * C(side * 0.6, 0, offset), slate)
 			end
 		end
-		part(cage, "Deck stripe", V(0.16, 0.02, 48.6), C(side * 14.35, 0.01, -1.5), brass)
+		part(cage, "Deck stripe", V(0.16, 0.02, 48.6), C(side * 14.35, 0.01, -1.5), blue)
 	end
 	for _, z in {b.minZ, b.maxZ} do
 		part(cage, "Gantry", V(30, 0.65, 0.62), C(0, 12.76, z), ink)
@@ -134,7 +134,7 @@ local function skyline(room, level, part)
 	for i = 1, 4 do
 		local x = if level.mirror then -4 else 4
 		local base = C(x, 0.012, 19) * A(0, tau*(i + 0.5)/4, 0)
-		part(cage, "Registration diamond", V(1.21, 0.02, 0.098), base * C(0, 0, 0.605), brass)
+		part(cage, "Registration diamond", V(1.21, 0.02, 0.098), base * C(0, 0, 0.605), blue)
 	end
 	local pages = {}
 	for i = 1, 22 do
@@ -143,13 +143,15 @@ local function skyline(room, level, part)
 		local fold = animate(exterior("Fold", V(0.45, 0.032, 0.96), C(), tint))
 		table.insert(pages, {sheet = sheet, fold = fold})
 	end
-	local previous
-	return function(t)
-		if previous == t then return end
-		previous = t
-		local sweep = tau * t / 18
-		poses[short] = dial * A(0, 0, 1.05 - sweep / 12) * C(0, 4, 1.8)
-		poses[long] = dial * A(0, 0, -0.76 - sweep) * C(0, 6.5, 2.18)
+	local previous,closed
+	return function(t,sim)
+		local exit=if not level.case or level.floor==5 then sim.exitTime else nil
+		if previous==t and closed==exit then return end
+		previous,closed=t,exit
+		local seconds=if exit then math.clamp((t-exit)*3,0,1)*60 else t%60
+		local sweep = tau * (59+seconds/60)/60
+		poses[short] = dial * A(0, 0, -5*tau/12 - sweep/12) * C(0, 4, 1.8)
+		poses[long] = dial * A(0, 0, -sweep) * C(0, 6.5, 2.18)
 		for _, span in spans do
 			local y = (span.base.Y - t * 8 + 96) % 192 - 96
 			local cf = C(span.base.X, y, span.base.Z)

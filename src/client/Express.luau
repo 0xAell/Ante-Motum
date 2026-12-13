@@ -1,12 +1,11 @@
--- Whiteout. The player and the deck share a coordinate system. Only the
+-- Staff shuttle. The player and the deck share a coordinate system. Only the
 -- track, bridge and oncoming train translate. A time jump re-evaluates the
 -- same poses as live play, without a velocity accumulator or physics bodies.
-local Art=require(script.Parent:WaitForChild("Art"))
 local World=game:GetService("Workspace")
 local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
 local rgb=Color3.fromRGB
 local pi=math.pi
-local snow,ice,mist=rgb(249,248,239),rgb(210,225,232),rgb(198,222,237)
+local porcelain,ice,mist=rgb(249,248,239),rgb(210,225,232),rgb(127,199,238)
 local rock,slate,ink=rgb(135,160,180),rgb(75,100,119),rgb(26,45,58)
 local brass,amber,hot=rgb(189,111,29),rgb(255,166,28),rgb(255,237,156)
 local teal,blue=rgb(66,246,220),rgb(22,144,193)
@@ -18,49 +17,31 @@ local function group(parent,name)
 	return model
 end
 
--- Ridgelines use actual triangular planes. Keep both bases below the
--- railway and break the silhouette with a second, shorter line of peaks.
-local function valley(add)
-	local function face(a,b,c,color)
-		Art.triangle(a,b,c,function(size,cf)
-			add("Ridge",size,cf,color,"WedgePart")
-		end)
-	end
-	for sign=-1,1,2 do
-		add("Sky",V(1,288,290),C(sign*144,0,0),mist)
-		add("Sky",V(290,288,1),C(0,0,sign*144),mist)
-		add("Sky",V(290,1,290),C(0,sign*144,0),mist)
-	end
-	local dial=C(-48,42,-88)*A(0,.51,.02)
-	local sun=add("Winter sun",V(.28,32,32),dial*A(0,pi/2,0),rgb(255,172,74),nil,neon)
-	sun.Shape=Enum.PartType.Cylinder
-	for i=1,3 do
-		add("Cloud",V(24+i*6,.22*i,.17),dial*C(8-i*4,-10+i*2.25,2+i*.56),snow,nil,neon)
-	end
-	for i=0,13 do
-		local frame=A(0,2*pi*(i+.03)/14,0)*C(0,0,-85+(i*13)%16)
-		local h=if i==0 then 22 elseif i==1 then 27 else 25+(i*29)%27
-		local left=frame*V(-28,-19,0)
-		local tip=frame*V(i%7-3,h,0)
-		local center=frame*V(2,-19,19)
-		local right=frame*V(28,-19,0)
-		local edge=tip:Lerp(center,.36)
-		local cut=tip:Lerp(left,.52)
-		face(left,cut,edge,rock)
-		face(left,center,edge,slate)
-		face(cut,tip,edge,ice)
-		face(tip,right,center,snow)
-	end
-	add("Glacier",V(270,1,278),C(0,-18,0),ice)
-	for sign=-1,1,2 do
-		for i=1,5 do
-			local z=32*i-96
-			local p=V(sign*(42+(i*11)%15),6+(i*11)%17,z)
-			local seam=V(sign*36,-20,z+3)
-			face(V(sign*56,-20,z-28),p,seam,rock)
-			face(V(sign*56,-20,z+28),p,seam,ice)
+-- Sky bridges and ribbon windows run between matching office blocks.
+-- Keep the near track clear for the oncoming commuter service.
+local function campus(add)
+	for side=-1,1,2 do
+		add("Sky",V(1,288,290),C(side*144,0,0),mist)
+		add("Sky",V(290,288,1),C(0,0,side*144),mist)
+		add("Sky",V(290,1,290),C(0,side*144,0),mist)
+		for i=-3,3 do
+			local x=side*(40+((i+side)*13)%27)
+			local h=16+((i+2*side)*23)%31
+			local block=C(x,h-46,i*23)
+			add("Branch",V(17,92,20),block,porcelain)
+			add("Cornice",V(17.2,.86,20.2),block*C(0,44,0),blue)
+			add("Core",V(6,3,8),block*C(2,47,0),ice)
+			for k=1,6 do
+				add("Ribbon window",V(17.06,3.8,20.07),block*C(0,44-6.65*k,0),if i%2==0 then rock else slate)
+			end
+			add("Sun screen",V(.97,57,3.22),block*C(-side*8.52,17.5,4.27),ice)
 		end
+		local bridge=C(0,19,side*67)
+		add("Skywalk",V(84,6,6),bridge,porcelain)
+		add("Skywalk glass",V(84,3.22,6.1),bridge,slate)
+		add("Skywalk stripe",V(84,.49,6.18),bridge*C(0,-2.16,0),blue)
 	end
+	add("Concourse",V(270,1,278),C(0,-18,0),ice)
 end
 
 local function deck(add,level)
@@ -69,14 +50,25 @@ local function deck(add,level)
 	-- The locomotive and the rear coupling close the playable strip.
 	add("Cab",V(25.96,7.86,5.8),C(0,3.7,endZ-2.91),ice)
 	add("Windscreen",V(25.99,2.22,5.86),C(0,5.35,endZ-2.9),slate)
-	add("Sun visor",V(26.24,.34,6.24),C(0,7.68,endZ-2.94),snow)
+	add("Sun visor",V(26.24,.34,6.24),C(0,7.68,endZ-2.94),porcelain)
 	add("Rear",V(26,1.43,.22),C(0,.7,b.maxZ),ice)
 	add("Roof access",V(6,.81,2.5),C(0,7.97,endZ-4),slate)
 	for sign=-1,1,2 do
 		local edge=sign*12.93
 		add("Side plate",V(.18,1.04,50),C(edge,.5,-3),ice)
 		add("Sill",V(.24,.16,50),C(edge,1.09,-3),slate)
-		add("Handrail",V(.14,.128,50),C(edge,1.88,-3),snow)
+		add("Handrail",V(.14,.128,50),C(edge,1.88,-3),porcelain)
+		local pane=add("Observation window",V(.07,9.94,50),C(edge,6.2,-3),mist)
+		pane.Transparency=.88
+		add("Staff stripe",V(.088,.16,50),C(edge,3.25,-3),porcelain)
+		add("Header",V(.37,1.21,50),C(edge,10.94,-3),blue)
+		add("Canopy",V(5.19,.36,50),C(edge*.813,11.65,-3),porcelain)
+		add("Light track",V(.98,.093,50),C(edge*.917,11.41,-3),ink)
+		for i=-2,2 do
+			add("Upright",V(.164,9.68,.319),C(edge,5.97,i*10-3),slate)
+			add("Reading light",V(.7,.073,8.2),C(edge*.917,11.31,i*10-3),hot,nil,neon)
+			add("Skylight",V(10.38,.15,.38),C(sign*5.19,11.65,i*10-3),porcelain)
+		end
 		add("Cable",V(.07,.084,228),C(sign*8,13.1,-3),slate)
 		for i=-2,2 do
 			add("Clamp",V(.16,1.41,.19),C(edge,1.33,i*10-3),slate)
@@ -97,7 +89,7 @@ local function deck(add,level)
 	for _,spot in level.signals do
 		local side=math.sign(spot.x)
 		add("Bracket",V(.26,10,.28),C(12.73*side,5,spot.z),slate)
-		add("Crane",V(7.59,.3,.37),C(9.1*side,9.88,spot.z),snow)
+		add("Crane",V(7.59,.3,.37),C(9.1*side,9.88,spot.z),porcelain)
 		add("Strut",V(.16,3.4,.23),C(11.54*side,8.63,spot.z)*A(0,0,side*.79),slate)
 		add("Dock",V(1.22,.37,.42),C(spot.x,9.61,spot.z),ink)
 	end
@@ -131,7 +123,7 @@ local function line(add,move)
 	end
 	for i=0,1 do
 		local z=-12.8-i*26.28
-		car("Coach",V(8.2,6.06,26),C(0,2.51,z),snow)
+		car("Coach",V(8.2,6.06,26),C(0,2.51,z),porcelain)
 		car("Skirt",V(7.86,.72,26),C(0,-.7,z),ink)
 		car("Window",V(8.26,2.08,25.8),C(0,3.51,z),ink)
 		car("Belt",V(8.3,.41,26),C(0,1.64,z),brass)
@@ -141,10 +133,10 @@ local function line(add,move)
 		end
 	end
 	car("Coupler",V(7,4.8,.72),C(0,2.25,-25.94),slate)
-	car("Bonnet",V(8.2,3.02,5.75),C(0,1.01,3.07),snow)
+	car("Bonnet",V(8.2,3.02,5.75),C(0,1.01,3.07),porcelain)
 	car("Glass nose",V(8.2,3.02,5.75),C(0,4.03,3.07)*A(0,pi,0),ink,"WedgePart")
 	car("Brow",V(8.22,.31,5.75),C(0,2.26,3.07),brass)
-	car("Fairing",V(8.16,1.76,4.3),C(0,1.64,8.09)*A(0,pi,0),snow,"WedgePart")
+	car("Fairing",V(8.16,1.76,4.3),C(0,1.64,8.09)*A(0,pi,0),porcelain,"WedgePart")
 	car("Pilot",V(8.16,1.27,4.3),C(0,.125,8.09),ice)
 	car("Running light",V(8.19,.17,4.31),C(0,.46,8.09),brass)
 	for side=-1,1,2 do
@@ -153,7 +145,7 @@ local function line(add,move)
 end
 
 -- Two lanterns share a single active insert. The dark backing and hot
--- center keep the signal distinct against either snow or a passing car.
+-- center keep the signal distinct against the sky or a passing car.
 local function lamp(add,place)
 	local frame=add("Suspension",V(.058,3.67,.058),C(),slate)
 	local rim=add("Recess",V(1.25,1.25,.21),C(),ink)
@@ -236,8 +228,8 @@ local function pair(add,place,bounds,light)
 end
 
 local function express(room,level,part)
-	local deckModel=group(room,"Whiteout Express")
-	local pass=group(room,"Alpine pass")
+	local deckModel=group(room,"Staff shuttle")
+	local pass=group(room,"Business district")
 	local moving,frames,travel={},{},{}
 	local function addTo(model)
 		return function(name,size,cf,color,class,material)
@@ -252,17 +244,11 @@ local function express(room,level,part)
 	local function move(p,cf,track,offset)
 		travel[#travel+1]={p=p,base=cf,track=track,z=offset}
 	end
-	valley(addTo(pass))
+	campus(addTo(pass))
 	deck(addTo(deckModel),level)
 	line(addTo(pass),move)
 	local lantern=group(deckModel,"Signal")
 	local signal=lamp(addTo(lantern),place)
-	local gust=group(pass,"Spindrift")
-	local flecks={}
-	local add=addTo(gust)
-	for i=1,29 do
-		flecks[i]=add("Snow",V(.04,.06,.16+i%7*.066),C(),snow,nil,neon)
-	end
 	local groups,used={},0
 	local previous,oldLean,oldSignal
 	local function update(t,sim,lean)
@@ -292,15 +278,6 @@ local function express(room,level,part)
 			end
 			place(entry.p,entry.base+V(0,0,z))
 		end
-		if not lean then
-			if not gust.Parent then gust.Parent=pass end
-			for i,p in flecks do
-				local x=(i*13%29)-14+1.15*math.sin(i*2+t*.63)
-				local y=2+((i*17%37)*.243-2.3*t)%9
-				local z=(i*29%61+offset*1.14)%61-33
-				place(p,C(x,y,z)*A(.14,i*.014,.12*i))
-			end
-		elseif gust.Parent then gust.Parent=nil end
 		if oldSignal and not lantern.Parent then lantern.Parent=deckModel
 		elseif not oldSignal and lantern.Parent then lantern.Parent=nil end
 		if sim.signal then signal(sim.signal,t) end
@@ -325,7 +302,6 @@ local function express(room,level,part)
 	end
 	local function destroy()
 		lantern:Destroy()
-		gust:Destroy()
 		for _,slot in groups do slot.root:Destroy() end
 	end
 	return update,destroy

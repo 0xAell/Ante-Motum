@@ -44,7 +44,7 @@ test("a fast shot advances smoothly between fixed steps and stays put on release
 	end
 end)
 
-test("Counterproof opens with a strike, disarm and frozen follow-up", function()
+test("Reception opens with a strike, disarm and frozen follow-up", function()
 	local sim = Combat.new(counterproof)
 	assert(sim.weapon == "fists" and sim.wave == 1)
 	assert(sim:strikeTarget(forward).gun == "pistol")

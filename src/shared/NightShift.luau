@@ -1,14 +1,15 @@
 -- Night Shift owns a route and banked totals. A room is a pure function
 -- of its entry ticket, so trying again never rerolls a bad opening.
+local Card=if script then require(script.Parent:WaitForChild("Timecard")) else require("./Timecard")
 local Shift = {}
 Shift.__index = Shift
-Shift.chapter = 5
+Shift.chapter = Card.length
 Shift.window = 1.65
 
--- A weaving floor. Lateral lanes run the length of the hall. The low
--- tension beds are also springboards to the next aisle.
+-- Payroll opens every new shift. The two rows of counters
+-- channel the approach toward the office's clock terminal.
 local loom = {
-	title = "Loom", scene = "loom",
+	title = "Payroll", scene = "loom",
 	spawn = {x = 0, z = 16, yaw = 0},
 	bounds = {minX = -19, maxX = 19, minZ = -25, maxZ = 21},
 	exit = {x = 0, z = -22.5},
@@ -55,7 +56,7 @@ local function random(seed)
 	end
 end
 
--- Existing chapter codes use 6 for Loom. Skyline follows it in Night
+-- Existing chapter codes use 6 for Payroll. Lift follows it in Night
 -- Shift, while the individual room selector skips the exclusive opener.
 local function room(levels, index)
 	if index == 6 then return loom end
@@ -75,7 +76,8 @@ end
 -- A chapter ticket contains the first room, rule, layout seed and perk.
 -- It is a route shortcut, never a claim on a score or a saved inventory.
 local names = {"relay", "rush", "glass", "dry", "split", "swift"}
-local plates = {"Two Folds per room", "Longer chains", "+4 energy cells", "Kills restore energy"}
+local plates = {"Two Folds per room", "Longer chains", "+4 energy cells", "Kills restore energy",
+	"Open with Overprint","Start with +2 Power","Open with Corona"}
 local function checkDigit(value)
 	local sum = 0
 	for i = 1, 9 do
@@ -85,15 +87,15 @@ local function checkDigit(value)
 	return sum % 10
 end
 
--- The original interleaved codes retain all six room IDs. Skyline
--- and Whiteout each use a contiguous block of 1,000 chapters.
+-- The original interleaved codes retain all six room IDs. Lift
+-- and Shuttle each use a contiguous block of 1,000 chapters.
 local block = 1000 * 4096
 local function encode(chapter, ticket, plate)
 	if chapter > 1000 then return nil end
 	local n = (chapter - 1) * 4096 + ticket.seed % 4096
 	n = if ticket.index >= 7 then (ticket.index-1)*block + n else n * 6 + ticket.index - 1
 	n = n * 6 + table.find(names, ticket.rule) - 1
-	n = n * 5 + plate
+	n = n * 5 + (if plate>=5 then 0 else plate)
 	return string.format("%09d%d", n, checkDigit(n))
 end
 
@@ -111,7 +113,7 @@ function Shift.load(code)
 	local chapter = math.floor(n / 4096) + 1
 	if chapter > 1000 then return nil end
 	if chapter == 1 and (index ~= 6 or rule ~= 1 or plate ~= 0) then return nil end
-	if chapter > 1 and plate == 0 then return nil end
+	if chapter > 1 and plate == 0 then plate = Card.benefit(chapter) end
 	local shift = Shift.new(n % 4096)
 	shift.ticket.index, shift.ticket.rule, shift.ticket.risk = index, names[rule], rule > 3
 	shift.number, shift.plate, shift.code = 1 + (chapter - 1) * Shift.chapter, plate, code
@@ -169,6 +171,7 @@ local function gates(self, levels, level, roll)
 			title = room(levels, index).title, rule = rule, label = contracts[rule].name, risk = side == 2,
 		}
 	end
+	for _,gate in pair do gate.job=Card.job(self.number+1,gate) end
 	return pair
 end
 
@@ -194,14 +197,14 @@ local prompts = {
 	"Hit twice or break the gem in the halo.",
 	"Shoot a red shot to refill your energy.",
 	"Dodge at the gold brackets to arm a countershot.",
-	"Use Bank to rebound around the ring.",
-	"Jump and shoot while the room hangs still.",
+	"Rebound Bank around the cabinets.",
+	"Fire through the glass between the cabinets.",
 	"Strafe right. Line up three figures for Overprint.",
 	"Shoot the hanging gold diamond. Catch two figures for Overprint.",
 }
 
 -- The front trio spans an open Prism. The rear trio fits a focused
--- Vesper from the same spot or a wide fan from the nearer plinth.
+-- Meridian from the same spot or a wide fan from the nearer desk.
 -- Only change the copied Pulse waves. Classic keeps both side lanes.
 local function totality(waves, dry)
 	local front, rear = waves[1], waves[2]
@@ -294,6 +297,10 @@ function Shift:build(levels)
 	level.contract, level.prompt = contracts[ticket.rule].name, contracts[ticket.rule].hint
 	level.gear, level.plate = self.gear, self.plate
 	level.gatePower=floor<Shift.chapter
+	level.job=Card.job(self.number,ticket)
+	level.case=Card.file(self:chapterNumber())
+	level.floor=floor
+	level.notice=level.case.notes[floor] or ("CLOCK OUT   /   "..level.case.name)
 	if ticket.rule == "glass" then
 		for _, side in {-1, 1} do
 			table.insert(level.panes, {x = side * 4.2, z = level.bounds.minZ + 4.7, w = 8.4, d = 0.08, h = 4.6})
@@ -318,7 +325,7 @@ end
 
 local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65, CROWN = 325, DUET = 250,
 	FAN = 180, TRIAD = 225, CORONA = 360, CHIME = 125, CHORUS = 400, CANTOR = 350, SWEEP = 225, SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
-	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200, COUNTER = 275 }
+	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, STAMP = 300, OVERPRINT = 200, COUNTER = 275 }
 function Shift:resetRoom()
 	self.window = if self.plate == 2 then 2.8 else Shift.window
 	self.points, self.multiplier, self.chainTime, self.last = 0, 1, -10, nil
@@ -349,7 +356,7 @@ local function kind(e)
 	elseif e.kind == "halo" and not e.hostile then return "HALO"
 	elseif e.kind == "streak" then return "STREAK"
 	elseif e.kind == "clash" then return "CLASH"
-	elseif e.kind == "seal" then return "SEAL"
+	elseif e.kind == "seal" then return "STAMP"
 	elseif e.kind == "whizz" and e.underfoot then return "VAULT"
 	elseif e.kind == "whizz" and e.overhead then return "DUCK" end
 	return nil
@@ -388,10 +395,13 @@ function Shift:bank(sim)
 		self.next.seed %= 4096
 		local roll = random(self.next.seed)
 		local pool = {1, 2, 3, 4}
-		if self.plate > 0 then table.remove(pool, self.plate) end
+		if self.plate > 0 and self.plate <= #pool then table.remove(pool, self.plate) end
 		self.options, self.choice = {}, 1
-		for _ = 1, if self.chapterSeals >= 3 then 3 else 2 do
+		for _ = 1, 2 do
 			table.insert(self.options, table.remove(pool, roll(#pool)))
+		end
+		if self.chapterSeals>=3 then
+			self.options[3]=Card.benefit(self:chapterNumber()+1)
 		end
 	end
 	self.gear = if sim.weapon then {gun = sim.stowed or sim.weapon,

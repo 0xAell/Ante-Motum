@@ -1,4 +1,4 @@
--- An opening in Whiteout from trigger to two separated contacts, using
+-- An opening in Shuttle from trigger to two separated contacts, using
 -- the same simulation and tape as the client. Steps include partial frames.
 local Combat=require("../src/shared/Combat")
 local Levels=require("../src/shared/Levels")
@@ -107,4 +107,4 @@ for _,chapter in {2,499,1000} do
 	end
 end
 assert(sides[-1] and sides[1])
-print("Whiteout | both tracks, shield, panes, catches, frozen fronts, replay and route codes at 5–240 Hz")
+print("Shuttle | both tracks, shield, panes, catches, frozen fronts, replay and route codes at 5–240 Hz")

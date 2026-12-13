@@ -348,7 +348,7 @@ do
 		end
 		assert(session.sim.zoom==1 and session.sim.worldTime==0)
 		local projection=hud("Projection")
-		local title=workspace.AnteMotumScene:FindFirstChild("Gallery lettering",true):FindFirstChildWhichIsA("TextLabel",true)
+		local title=workspace.AnteMotumScene:FindFirstChild("Department lettering",true):FindFirstChildWhichIsA("TextLabel",true)
 		assert(projection.Visible and not title.Visible)
 		for _,p in field:GetChildren() do
 			local stops=p.UIGradient.Transparency.Keypoints
@@ -853,7 +853,7 @@ assert(session.sim.shotsFired == before)
 switch(device.Keyboard)
 press(key.M)
 tick()
--- Let Lightwell's first round hang at the gold brackets. The world must
+-- Let Atrium's first round hang at the gold brackets. The world must
 -- wait for the player at both ends of the counter, including after firing.
 do
 	local angle = loadModule(scripts.Angle)
@@ -935,16 +935,16 @@ do
 		press(key.Left)
 		tick()
 	end
-	print("Lightwell gold brackets, suspended counter, contact and trail cleanup verified")
+	print("Atrium gold brackets, suspended counter, contact and trail cleanup verified")
 end
 press(key.Z)
 tick()
 assert(session.classic and hud("style").Text:find("CLASSIC"))
 print("Pulse hold and release, pattern selection, guide, recharge and focus loss verified on the packed client")
 tap("right")
-assert(hud("Type").Room.Text == "ROLLER ROOM")
+assert(hud("Type").Room.Text == "02    COPY ROOM")
 tap("left")
-assert(hud("Type").Room.Text == "COUNTERPROOF")
+assert(hud("Type").Room.Text == "01    RECEPTION")
 tap("primary")
 tick()
 assert(input.MouseBehavior == Enum.MouseBehavior.LockCenter)
@@ -1057,7 +1057,7 @@ local caught = pieces()
 tick(12)
 assert(#caught >= 120)
 samePieces(caught, pieces())
-print("Backing up in Counterproof causes a crossfire break with no player hit marker, then freezes the pieces")
+print("Backing up in Reception causes a crossfire break with no player hit marker, then freezes the pieces")
 
 local baseline, splinter, frozen
 for _, hz in {20, 30, 60, 144, 240, 60} do
@@ -1091,7 +1091,7 @@ keys[key.Space] = nil
 tick(3)
 assert(figures() == 0 and hud("Binding").Text == "HOLD SPACE TO ADVANCE")
 local marks = {}
-for _, item in scene.Counterproof:GetChildren() do
+for _, item in scene.Reception:GetChildren() do
 	if item.Name == "Registration" then
 		table.insert(marks, { item.Stroke, item.Stroke.CFrame })
 	end
@@ -1244,7 +1244,7 @@ assert(math.abs(camera.CFrame.Position.Y - 3.35) < 0.001)
 print("Keyboard and stick slides, paused height, retry and touch Duck alongside Flow passed")
 print("Touch portrait help, dual drags, retry, pickup and release passed")
 
--- Lightwell. The frontal return window and a second attack from the left overlap.
+-- Atrium. The frontal return window and a second attack from the left overlap.
 signalFor(overlay.menu):fire()
 tick()
 tap("right")
@@ -1385,13 +1385,16 @@ tap("left")
 tap("primary")
 for index, curve in {4.45, 1, 0, 0, 0, 0.85, 0} do
 	assert(session.index == index and session.mode == "play")
+	local office=assert(workspace.AnteMotumScene:FindFirstChild(session.level.title))
+	local readout=office["Clock display"]:FindFirstChildWhichIsA("TextLabel",true)
+	assert(readout.Text=="17:59" and office:FindFirstChild("Clock face"))
 	if index == 2 then
 		local stage = workspace.AnteMotumScene
 		assert(stage:FindFirstChild("PrismMask", true) and stage:FindFirstChild("JackalMask", true))
 	end
 	local fold, initial
 	if session.level.scene == "bindery" then
-		fold = workspace.AnteMotumScene.Flyleaf["Paper swifts"].Fold
+		fold = workspace.AnteMotumScene.Records.Unfiled.Timesheet
 		initial = fold.CFrame
 		press(key.LeftShift)
 		tick(40)
@@ -1412,7 +1415,7 @@ for index, curve in {4.45, 1, 0, 0, 0, 0.85, 0} do
 	table.clear(keys)
 	assert(session.mode == "clear", session.level.title .. " did not reach the exit")
 	local open = door.CFrame
-	assert(open ~= closed)
+	assert(open ~= closed and readout.Text=="18:00")
 	tick(28)
 	assert(hud("Playback").Visible and door.CFrame == closed)
 	for _ = 1, 35 * 60 do
@@ -1424,7 +1427,7 @@ for index, curve in {4.45, 1, 0, 0, 0, 0.85, 0} do
 		tap("watch")
 		assert(fold.CFrame == initial)
 		tap("skip")
-		print("The folded birds freeze at the apex and return to their initial pose on retry and replay")
+		print("The loose timesheet freezes and returns to the same pose on retry and replay")
 	end
 	if index == 1 then
 		tap("watch")
@@ -1454,7 +1457,7 @@ do
 	tap("primary")
 	tick(19)
 	local s=session.sim
-	local scene=workspace.AnteMotumScene.Whiteout
+	local scene=workspace.AnteMotumScene.Shuttle
 	local train=assert(scene:FindFirstChild("Glass nose",true))
 	local pier=assert(scene:FindFirstChild("Pier",true))
 	local lamp=assert(scene:FindFirstChild("Gold signal",true))
@@ -1493,7 +1496,7 @@ do
 	press(key.M)
 	tick()
 	assert(session.mode=="title" and session.index==7)
-	print("Whiteout | first shot, suspended front, passing train, rail reset and Overprint verified")
+	print("Shuttle | first shot, suspended front, passing train, rail reset and Overprint verified")
 end
 do
 	-- Meridian narrows the fan while focused. Use the live switch.
@@ -1503,7 +1506,7 @@ do
 	tap("switch") tick(18)
 	local sim=session.sim
 	local scene=workspace.AnteMotumScene
-	local moon=assert(scene.Totality:FindFirstChild("Crescent"))
+	local moon=assert(scene.Boardroom:FindFirstChild("Meeting light"))
 	local initial=moon.Color
 	local function fire()
 		switch(device.MouseButton1)
@@ -1610,14 +1613,14 @@ do
 	tick()
 	assert(session.mode=="title" and session.vault:pack()==before)
 	for _=1,3 do tap("right") end
-	print("Totality | two exposed rays, retained Corona, three halos and both replay formats passed")
+	print("Boardroom | two exposed rays, retained Corona, three halos and both replay formats passed")
 end
 -- Take the marked diagonal on the lift with a single tap. Follow with a
 -- real keyboard clear so both playback modes see the same recorded shot.
 tap("left")
 tap("primary")
 assert(session.level.scene == "skyline" and session.sim.overprint and hud("Overprint").Visible)
-local city = workspace.AnteMotumScene.Skyline.City
+local city = workspace.AnteMotumScene.Lift.City
 local girder, minute, leaf = city["Passing girder"], city["Minute hand"], city.Flysheet
 local parked = {girder.CFrame, minute.CFrame, leaf.CFrame}
 local function checkLift(pose)
@@ -1685,7 +1688,7 @@ if mouseHeld then
 	input.InputEnded:fire({UserInputType = device.MouseButton1})
 	mouseHeld = false
 end
-assert(session.mode == "clear", "Skyline Pulse " .. session.mode .. " after " .. session.sim.kills)
+assert(session.mode == "clear", "Lift Pulse " .. session.mode .. " after " .. session.sim.kills)
 local savedTime = session.sim.worldTime
 tick(28)
 assert(session.mode == "replay" and hud("highlight").Visible)
@@ -1775,7 +1778,7 @@ tap("menu")
 tap("right")
 switch(device.Keyboard)
 assert(session.mode == "title" and not session.classic and session.index == 1)
-print("Skyline lift, three-hit Overprint, Best Shot camera, pause, full replay and touch playback verified")
+print("Glass lift, three-hit Overprint, Best Shot camera, pause, full replay and touch playback verified")
 require("./rewards")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,function(delta) mouse=delta end)
 -- The detailed display retains the partner bar and bonus previews.
 press(key.H) tick()
@@ -1787,7 +1790,7 @@ assert(hud("night").Visible and hud("Ticket").Visible)
 switch(device.Keyboard)
 press(key.N)
 tick()
-assert(session.shift and session.level.title == "Loom")
+assert(session.shift and session.level.title == "Payroll")
 switch(device.Touch)
 require("./layout")(gui,camera,session,tick,V2,switch,device)
 switch(device.Keyboard)
@@ -1802,9 +1805,14 @@ do
 	tick()
 end
 local ticket = session.shift.code
-local loom = workspace.AnteMotumScene.Loom
-local shuttle = loom.Shuttle
-local startX = shuttle.Position.X
+local loom = workspace.AnteMotumScene.Payroll
+local shuttle = loom.Sorter
+assert(hud("Timecard").Text:find("MARA VALE") and hud("Register").Room.Text:find("PRECISION HITS"))
+assert(loom["Staff name"]:FindFirstChildWhichIsA("TextLabel",true).Text==session.level.case.name)
+assert(loom:FindFirstChild("Overcoat") and loom:FindFirstChild("Card position"))
+local hand=loom["Second hand"]
+local firstHand=hand.CFrame
+local startX = shuttle.CFrame.Position.X
 local firstGlass = loom.Seal.Hourglass.CFrame
 local anchorX, anchorZ = session.sim.x, session.sim.z
 press(key.F)
@@ -1814,12 +1822,13 @@ keys[key.W] = true
 tick(16)
 keys[key.W] = nil
 tick(10)
-assert(shuttle.Position.X ~= startX and session.sim.z < anchorZ - 2)
+assert(shuttle.CFrame.Position.X ~= startX and session.sim.z < anchorZ - 2)
 local foldTime, still = session.sim.worldTime, shuttle.CFrame
 local turned = loom.Seal.Hourglass.CFrame
-assert(turned ~= firstGlass)
+assert(turned ~= firstGlass and hand.CFrame~=firstHand)
+local heldHand=hand.CFrame
 tick(6)
-assert(session.sim.worldTime == foldTime and shuttle.CFrame == still and loom.Seal.Hourglass.CFrame == turned)
+assert(hand.CFrame==heldHand and session.sim.worldTime == foldTime and shuttle.CFrame == still and loom.Seal.Hourglass.CFrame == turned)
 press(key.F)
 tick()
 assert(session.sim.x == anchorX and session.sim.z == anchorZ and session.sim.folds == 0)
@@ -1863,7 +1872,7 @@ switch(device.Keyboard)
 press(key.R)
 tick()
 assert(not session.sim.anchor and session.sim.folds == 1)
-print("Night Shift title, retry, code entry, Loom motion and Fold work through keyboard, touch and gamepad")
+print("Night Shift title, retry, code entry, Payroll motion and Fold work through keyboard, touch and gamepad")
 
 for frame = 0, 60 * 20 do
 	keyboardFrame(pilot(session, frame, 60, 0, 2))
@@ -1875,7 +1884,7 @@ local bank, nextRoom = session.shift.score, session.shift.next.title
 tick(16)
 assert(session.mode == "play" and session.level.title == nextRoom and session.level.risk)
 assert(session.shift.number == 2 and session.shift.score == bank and session.shift.points == 0)
-assert(not workspace.AnteMotumScene:FindFirstChild("Loom") and hud("Chain").Text:find("2X"))
+assert(not workspace.AnteMotumScene:FindFirstChild("Payroll") and hud("Chain").Text:find("2X"))
 press(key.M)
 tick()
 press(key.N)
@@ -2050,13 +2059,20 @@ do
 		assert(math.abs(part.CFrame.Position.X - gate.x) < .001)
 	end
 	local initial, grain, closed = glass.CFrame, seal.Sand.CFrame, scarab.CFrame
+	local function printed(part)
+		return env.model[part]:FindFirstChildWhichIsA("TextLabel",true).Text
+	end
+	assert(printed("Clock display")=="17:59" and printed("Identity")=="OFFICE OF HOURS")
 	world.sealed = true
 	env:sync(world)
+	assert(printed("Desk record")=="STAMPED")
 	for _, child in seal:GetChildren() do assert(child.CFrame.Position.Y < -20) end
 	world.sealed = false
 	world.exitTime, world.renderTime = 3, 3.2
 	env:sync(world)
 	assert(glass.CFrame.Position.Y < -20 and scarab.CFrame ~= closed)
+	assert(printed("Clock display")==(if session.level.floor==5 then "18:00" else "17:59"))
+	assert(printed("Identity")==session.level.notice)
 	local opening = scarab.CFrame
 	world.renderTime = 3.7
 	env:sync(world)
@@ -2067,10 +2083,11 @@ do
 	world.exitTime, world.renderTime = nil, nil
 	env:sync(world)
 	assert(scarab.CFrame == closed and glass.CFrame == initial and seal.Sand.CFrame == grain)
+	assert(printed("Clock display")=="17:59" and printed("Identity")=="OFFICE OF HOURS")
 	env:destroy()
 	sentinel.clear()
 	assert(geometry.live == 0)
-	print("Optional budget, cancellation, room upgrade, seal pickup and route seeking passed")
+	print("Optional budget, cancellation, timecard, staff messages and route seeking passed")
 end
 -- A denied fourth allocation releases the three successful sections.
 geometry.limit = 3

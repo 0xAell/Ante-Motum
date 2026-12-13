@@ -929,6 +929,10 @@ local function process(self, event, time)
 		self.audio:note("grit", position, 1.92, 0.24, 0.13, -0.56)
 	elseif kind == "seal" then
 		burst(self, position, Vector3.yAxis, amber, 0.88, 0.13, ivory)
+		if event.stamped then
+			self.audio:note("knock",position,1.18,.53,.128,-.71)
+			self.audio:note("click",position,1.48,.45,.108,.16,.055)
+		end
 		self.audio:note("ring", position, 1.5, 0.38, 0.28, 0.14)
 		self.audio:note("ring", position, 2.25, 0.29, 0.36, 0.22, 0.074)
 	elseif kind == "mark" or kind == "unmark" then

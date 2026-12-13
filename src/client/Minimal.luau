@@ -115,7 +115,8 @@ function Minimal:show(hud,sim,device,size,dt,ammo,capacity,chorus,streak,scored)
 		elseif lead then (if sim.leadFrame==sim.item.frame then "SWITCH   /   DUET" else "DUET   /   PRECISION")
 		elseif sim.arrivals then string.format("NEXT   /   WAVE %02d",sim.wave+1)
 		elseif self.arrival>0 and not focused and sim.clock==0 then
-			(if narrow then string.format("WAVE   %02d / %02d",sim.wave,#hud.level.waves) else hud.caption.Text)
+			(if narrow then string.format("WAVE   %02d / %02d",sim.wave,#hud.level.waves) elseif hud.level.job then string.format("%s   /   %d OF %d",string.upper(hud.level.title),sim.wave,#hud.level.waves)
+			else hud.caption.Text)
 		else nil
 	self.lift=math.clamp(self.lift+(if text then 1 else -1)*dt*9,0,1)
 	self.cue.Visible=self.lift>0

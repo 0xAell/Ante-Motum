@@ -7,9 +7,9 @@ export type Level = {
 	walls: {Block}, panes: {Block}, waves: {{Spawn}}, drops: {Spawn}, signals: {Point}?,
 }
 
--- Counterproof. Positions are in studs, with the finished floor at y = 0.
+-- Reception. Positions are in studs, with the finished floor at y = 0.
 local gallery: Level = {
-	title = "Counterproof",
+	title = "Reception",
 	scene = "gallery",
 	prompt = "Strike the figure. Catch the pistol.",
 	panes = { { x = 4, z = -5.8, w = 5.4, d = 0.08, h = 5.6 }, { x = -5.5, z = -5.8, w = 3.6, d = 0.08, h = 5.6 } },
@@ -45,9 +45,9 @@ local gallery: Level = {
 	exit = { x = 0, z = -20.5 },
 }
 
--- A long run between printing cylinders. Break the screens to cross the middle.
+-- A long run between the copiers. Break the screens to cross the middle.
 local press: Level = {
-	title = "Roller Room",
+	title = "Copy Room",
 	scene = "press",
 	prompt = "Shoot an incoming round to break it in midair.",
 	bounds = { minX = -14, maxX = 14, minZ = -30, maxZ = 18 },
@@ -76,7 +76,7 @@ local press: Level = {
 
 -- An exposed central crossing with a long, partially screened perimeter.
 local lightwell: Level = {
-	title = "Lightwell",
+	title = "Atrium",
 	scene = "lightwell",
 	prompt = "Face a close red shot and strike to return it.",
 	bounds = { minX = -24, maxX = 24, minZ = -19, maxZ = 19 },
@@ -106,11 +106,11 @@ local lightwell: Level = {
 	},
 }
 
--- A broken ring of plinths underneath a moving orrery.
+-- A broken ring of walnut cabinets around the conference floor.
 local eclipse: Level = {
-	title = "Totality",
+	title = "Boardroom",
 	scene = "eclipse",
-	prompt = "Use the broken ring to split the crossfire.",
+	prompt = "Use the cabinets to split the crossfire.",
 	bounds = { minX = -20, maxX = 20, minZ = -24, maxZ = 22 },
 	spawn = { x = 0, z = 17, yaw = 0 },
 	exit = { x = 0, z = -21.5 },
@@ -136,12 +136,12 @@ local eclipse: Level = {
 	},
 }
 
--- The two binding tables are shortcuts. Keep a continuous route around
+-- The two filing counters are shortcuts. Keep a continuous route around
 -- both ends so the room can also be cleared entirely on foot.
 local flyleaf: Level = {
-	title = "Flyleaf",
+	title = "Records",
 	scene = "bindery",
-	prompt = "Jump the long tables. Stop to hang in the air.",
+	prompt = "Watch the gaps between filing cabinets.",
 	bounds = { minX = -17, maxX = 17, minZ = -26, maxZ = 22 },
 	spawn = { x = 0, z = 17, yaw = 0 },
 	exit = { x = 0, z = -23.5 },
@@ -171,10 +171,10 @@ local flyleaf: Level = {
 	},
 }
 
--- A freight lift on the outside of the printworks. From the brass
+-- A freight lift on the outside of the tower. From the blue
 -- diamond (4, 19), all three opening figures lie on the same diagonal.
 local skyline: Level = {
-	title = "Skyline",
+	title = "Lift",
 	scene = "skyline",
 	prompt = "Grab the first pickup. The center aisle stays open.",
 	bounds = { minX = -15, maxX = 15, minZ = -26, maxZ = 23 },
@@ -206,10 +206,10 @@ local skyline: Level = {
 	},
 }
 
--- Whiteout. The two collector lanes stay open from end to end.
+-- Shuttle. The two collector lanes stay open from end to end.
 -- Their hanging signals alternate between the two ends of the train.
 local express: Level = {
-	title="Whiteout", scene="express",
+	title="Shuttle", scene="express",
 	prompt="Shoot the suspended gold diamond. Let the light cross the car.",
 	spawn={x=0,z=18,yaw=-.245},
 	bounds={minX=-13,maxX=13,minZ=-28,maxZ=22},

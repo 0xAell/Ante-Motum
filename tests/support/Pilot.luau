@@ -25,8 +25,8 @@ return function(run, frame, hz, curve, door)
 	local yaw = aim(target)
 	local x, z = math.sin(yaw), -math.cos(yaw)
 	local actions = {}
-	-- Take the straight line over the second table when the exit opens.
-	if level.scene == "bindery" and sim.phase == "exit" and sim.z < -10.5 then
+	-- Solo practice still exercises the jump. Walk every Night Shift route.
+	if not level.gates and level.scene == "bindery" and sim.phase == "exit" and sim.z < -10.5 then
 		if sim.z > -14.55 and not sim.airborne and sim.feet == 0 then actions = { "jump" } end
 		return x, z, yaw, actions
 	end

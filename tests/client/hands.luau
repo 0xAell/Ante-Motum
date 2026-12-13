@@ -102,7 +102,7 @@ return function(session,camera,V2,key,device,keys,input,press,switch,tick,run,gu
 		assert(session.sim.zoom==0 and not session.sim.handFocus)
 	end
 	print("All three grips hold palm contact and wrist velocity through six focus reversals")
-	-- Totality has a clear center approach. Check both cuffs through
+	-- Boardroom has a clear center approach. Check both cuffs through
 	-- the pane and through a shot while the wrists are still yielding.
 	send(key.M) tick()
 	for _=1,3 do send(key.Right) tick() end
@@ -134,7 +134,7 @@ return function(session,camera,V2,key,device,keys,input,press,switch,tick,run,gu
 		if id==2 then input.InputEnded:fire({UserInputType=device.MouseButton2}) end
 		assert(peak>.86 and fired and glass and session.sim.shotsFired==1)
 	end
-	-- In Lightwell the opening shot arrives on axis. Follow the same
+	-- In Atrium the opening shot arrives on axis. Follow the same
 	-- grip through focus, impact, the fall, reverse and a fresh duck.
 	-- Compare in camera space so the camera roll can't hide a wrist snap.
 	send(key.M) tick()

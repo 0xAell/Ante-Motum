@@ -43,20 +43,21 @@ do
 	assert(back.renderX == 0 and not back.anchor and S.has(events, "fold"))
 end
 
--- A seal can be touched in the air, exactly once, before leaving the fight.
+-- Crossing the time clock never awards a stamp. Fold still works in the air.
 for _, hz in {30, 60, 144} do
 	local map = lane()
 	map.walls = {{x = 0, z = -8, w = 6, d = 2, h = 2.15}}
 	map.seal = {x = 0, z = -8, y = 2.15}
 	map.plate = 1
+	map.job = {stat="criticals",target=2}
 	local sim = Combat.new(map)
 	assert(sim.folds == 2 and sim:act("fold") and sim:act("jump"))
 	S.run(sim, 0.6, ahead, hz)
-	assert(sim.sealed and sim.folds == 3 and S.has(sim:drainEvents(), "seal"))
+	assert(not sim.sealed and sim.folds == 2 and not S.has(sim:drainEvents(), "seal"))
 	assert(sim:act("fold") and sim.feet == 0 and sim.z == 0 and not sim.airborne)
 	assert(sim:act("jump") and not sim:act("fold") and sim:foldAction() == "LAND")
 	S.run(sim, 0.6, ahead, hz)
-	assert(sim.folds == 2 and not S.has(sim:drainEvents(), "seal"))
+	assert(sim.folds == 1 and not S.has(sim:drainEvents(), "seal"))
 end
 
 do
@@ -112,7 +113,7 @@ do
 	assert(run.points == 1400 and run.multiplier == 2)
 end
 
--- Exiting pays out once. The seal reward lasts through perk selection,
+-- Exiting pays out once. The stamp reward lasts through perk selection,
 -- then the next chapter starts with its own count and chosen perk.
 for count = 2, 3 do
 	local run = Night.new(845)
@@ -167,4 +168,4 @@ for i = 1, 6 do
 		run:advance()
 	end
 end
-print("Night Shift | Fold cuts, seals, overlap, perks, codes, chains and 60 room layouts")
+print("Night Shift | Fold cuts, stamps, overlap, perks, codes, chains and 60 room layouts")
