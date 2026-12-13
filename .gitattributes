@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+# Binary assets and Roblox place outputs
+*.png binary
+*.rbxl binary
+
+# GitHub Linguist classification
+*.luau linguist-language=Luau
+src/client/SentinelData.luau linguist-generated=true
+src/client/OrnamentData.luau linguist-generated=true
+docs/** linguist-documentation=true
