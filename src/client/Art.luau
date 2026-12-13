@@ -467,6 +467,10 @@ function Art.enemy(parent, kind)
 				wrist = shoulder + A(gaze * reach, 0, 0) * (wrist - shoulder)
 			end
 			local elbow = joint(shoulder, wrist, upperLength, lowerLength, V(side * 0.64, -1, 0.38))
+			if frame==0 and side<0 then
+				-- Pass under the clock instead of through its exposed face.
+				elbow=elbow:Lerp(V((.42-.63*focus)*width,-1.93,-1.16),1-emitter.reach)
+			end
 			local arm = arms[side]
 			place(arm[1], body * armSegment(shoulder, elbow))
 			place(arm[2], body * armSegment(elbow, wrist))

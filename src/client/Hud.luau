@@ -746,11 +746,16 @@ local function tutorial(run, device, count)
 	return run.level.prompt .. "\n" .. keys
 end
 
-local function focusRing(self,sim,size,ready)
+local function focusRing(self,sim,size,ready,contact)
 	local zoom=sim.zoom or 0
 	self.orbit.Visible = not ready and not sim.marks
 	local bright = if sim.overprint and sim.weapon=="pulse" then mint elseif sim.weapon=="bank" then amber else stock
-	if ready then
+	local lock=if contact=="precision" then amber elseif contact=="halo" then cyan elseif contact then vermilion else nil
+	if lock then
+		bright=lock
+		self.reticle.BackgroundColor3=ink
+		self.point.BackgroundColor3=lock
+	elseif ready then
 		self.reticle.BackgroundColor3=ink
 		self.point.BackgroundColor3=if sim.overprint and sim.weapon=="pulse" then mint else Color3.fromRGB(255,218,96)
 	else
@@ -825,7 +830,19 @@ local function closeCall(self, sim, camera, run, dt, events)
 	self.passAge += if replay then run.playbackDelta or 0 else dt
 end
 
-function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events)
+-- Keep the projected marks on the actual flight through shoulder motion.
+-- A single parent translation covers the reticle, hit marker and hip arcs.
+function Hud:align(camera,dir)
+	local v=camera.CFrame:VectorToObjectSpace(dir)
+	local k=-camera.ViewportSize.Y/(2*math.tan(math.rad(camera.FieldOfView*.5))*v.Z)
+	local x,y=math.round(k*v.X),math.round(-k*v.Y)
+	if x~=self.aimX or y~=self.aimY then
+		self.aimX,self.aimY=x,y
+		self.sight.Position=UDim2.new(.5,x,.5,y)
+	end
+end
+
+function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events, contact)
 	local size = camera.ViewportSize
 	local active, touch = run.mode == "play", device == "touch"
 	local result = run.mode == "results" or run.mode == "dead"
@@ -964,8 +981,9 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.point.BackgroundColor3 = if sim.marks then amber elseif counter then cyan elseif strike then vermilion else ink
 	if self.orbit then
 		local raised=(sim.zoom or 0)>.74 and not sim.marks
-		focusRing(self,sim,size,raised)
-		self.optic:show(sim,size,raised,counter~=nil,hit)
+		if counter or sim.marks or (sim.draw or 0)>0 or (sim.reload or 0)>0 then contact=nil end
+		focusRing(self,sim,size,raised,contact)
+		self.optic:show(sim,size,raised,counter~=nil,hit,contact)
 	end
 	for i, tick in self.ticks do
 		local a = (i - 1) * math.pi / 2

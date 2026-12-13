@@ -45,7 +45,9 @@ end
 -- keeps a small camera bob from alternating between layers.
 function Foreground:covered(pose,focus,enemies)
 	local start=pose.Position
-	local reach=(if self.active then 3.64 else 3.35)-focus*.62
+	-- Keep the long forward-set case inside the protected distance
+	-- even at the farthest portrait eye position.
+	local reach=(if self.active then 3.64 else 3.35)-focus*.24
 	local offset=.83*(1-focus)
 	local tip=start+pose.LookVector*reach+pose.RightVector*offset-pose.UpVector*.37
 	if not Combat.clearView(self,start,tip)

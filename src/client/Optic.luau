@@ -32,14 +32,15 @@ function Optic.new(parent,mark)
 	return setmetatable({group=group,slots=slots},Optic)
 end
 
-function Optic:show(sim,size,raised,obscured,hit)
+function Optic:show(sim,size,raised,obscured,hit,contact)
 	local noon=sim.weapon=="noon"
 	local empty=not noon and sim.ammo==0 and not (sim.weapon=="pulse" and sim.chord==3)
 	local visible=raised and not obscured and not empty and (sim.draw or 0)==0
 	if self.group.Visible~=visible then self.group.Visible=visible end
 	if not visible then return end
 	local frame=if noon then 5 elseif sim.item then sim.item.frame else 0
-	local hue=if noon and sim.zenith and sim.zenith%2==1 then ice
+	local hue=if contact=="precision" then gold elseif contact=="halo" then ice
+		elseif contact=="body" then rgb(255,94,63) elseif noon and sim.zenith and sim.zenith%2==1 then ice
 		elseif noon or sim.weapon=="bank" then gold
 		elseif sim.weapon=="prism" then tones[3]
 		elseif sim.overprint then (if sim.counterReady then gold else mint)

@@ -345,7 +345,25 @@ do
 		input.InputEnded:fire({UserInputType=device.MouseButton1})
 		assert(session.sim.shotsFired==1)
 		assert(math.abs(light.Position.X.Offset)>math.abs(center.X.Offset))
-		tick(32)
+		-- Project a point on the actual look direction through the moving
+		-- camera. The center stays on the shot throughout recoil, independent
+		-- of the larger motion of the case and its glass.
+		local yaw,pitch=session.yaw,session.pitch
+		local dir=V3.new(math.sin(yaw)*math.cos(pitch),math.sin(pitch),-math.cos(yaw)*math.cos(pitch))
+		local function checkProjection()
+			local p=camera.CFrame:VectorToObjectSpace(dir)
+			local k=-camera.ViewportSize.Y/(2*math.tan(math.rad(camera.FieldOfView*.5))*p.Z)
+			local pos=hud("Sight").Position
+			assert(math.abs(pos.X.Offset-k*p.X)<.501 and math.abs(pos.Y.Offset+k*p.Y)<.501)
+			assert(yaw==session.yaw and pitch==session.pitch)
+			return pos.Y.Offset
+		end
+		local peak=0
+		for _=1,32 do
+			tick()
+			peak=math.max(peak,checkProjection())
+		end
+		assert(peak>0 and peak<22 and checkProjection()==0)
 		local now=session.sim.worldTime
 		tick(3)
 		assert(session.sim.worldTime==now and light.Position==center)

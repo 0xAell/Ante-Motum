@@ -1,5 +1,6 @@
 -- First-person art for the five light emitters. Everything moves from the
 -- glass center, so a new silhouette can't change the direction of a shot.
+local Origin = require(script.Parent:WaitForChild("Origin"))
 local Noon = require(script.Parent:WaitForChild("Noon"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
@@ -141,11 +142,11 @@ end
 
 -- Kick about the shoulder, lift at the glass, focused lift, travel back.
 local response = {
-	[0]={.119,.066,.033,.117},
-	{.095,.047,.021,.085},
-	{.219,.105,.066,.152},
-	{.141,.076,.041,.116},
-	{.182,.085,.055,.145},
+	[0]={.156,.078,.042,.162},
+	{.119,.052,.027,.124},
+	{.248,.127,.078,.201},
+	{.168,.098,.053,.141},
+	{.198,.116,.064,.182},
 }
 
 -- Tilt, yaw, roll and side travel of the frame while the left hand
@@ -172,7 +173,7 @@ end
 function Viewmodel.new(id,bone,add,bind,place)
 	if id==5 then return Noon.new(Shell,bone,add,bind,place) end
 	local s=Shell.style(id)
-	local body,rotor,plate=bone(),bone(),bone()
+	local body,case,rotor,plate=bone(),bone(),bone(),bone()
 	Shell.attach(id,body,add,bind)
 	local lights,leaves,wings,glass,glyph={},{},{},{},{}
 	local casings={}
@@ -193,9 +194,9 @@ function Viewmodel.new(id,bone,add,bind,place)
 	end
 	local counterFace=bone()
 	local show=digits(counterFace,add)
-	local tip=lamp(body,"Pulse core",V(.04,.158,.158),C(0,-.315,-1.125*s.length)*A(0,math.pi/2,0))
+	local tip=lamp(case,"Pulse core",V(.04,.158,.158),C(0,-.315,-1.125*s.length)*A(0,math.pi/2,0))
 	tip.Shape=Enum.PartType.Cylinder
-	local halo=lamp(body,"Arc light",V(.027,.249,.249),C(0,-.315,-.991*s.length)*A(0,math.pi/2,0))
+	local halo=lamp(case,"Arc light",V(.027,.249,.249),C(0,-.315,-.991*s.length)*A(0,math.pi/2,0))
 	halo.Shape=Enum.PartType.Cylinder
 	-- Narrow tinted panes fit behind the bezel. The middle stays optically
 	-- clear enough to read a red figure against white concrete.
@@ -230,11 +231,11 @@ function Viewmodel.new(id,bone,add,bind,place)
 		end
 		add(wing,"Foil",V(.039,.13,.457),C(),ivory,"WedgePart")
 		lamp(wing,"Overprint",V(.043,.017,.432),C(0,-.06,0))
-		lamp(body,"Channel",V(.011,.012,.336),C(side*.613*s.body,-.281,.053))
+		lamp(case,"Channel",V(.011,.012,.336),C(side*.613*s.body,-.281,.053))
 		lamp(plate,"Index",V(.009,.008,.171),C(side*.033,.016,-.015))
-		lamp(body,"Thread",V(.007,.027,.119),C(side*s.body*.561,-.359,.417))
+		lamp(case,"Thread",V(.007,.027,.119),C(side*s.body*.561,-.359,.417))
 	end
-	add(body,"Track",V(.097,.048,.542),C(0,-.199,.633),black)
+	add(case,"Track",V(.097,.048,.542),C(0,-.199,.633),black)
 	local carriage=add(plate,"Pulse plate",V(.089,.035,.312),C(),slate)
 	add(plate,"Spine",V(.047,.009,.225),C(0,.016,-.028),black)
 	for j=1,3 do
@@ -263,13 +264,14 @@ function Viewmodel.new(id,bone,add,bind,place)
 	local cells={}
 	for j=1,4 do
 		local cf,size=Shell.indicator(id,j,not Shell.get(id))
-		cells[j]=add(body,"Reservoir "..j,size,cf,slate)
+		cells[j]=add(case,"Reservoir "..j,size,cf,slate)
 	end
 	if id == 0 then
 		local face=Shell.gauge()
-		lamp(body,"Pendulum",V(.021,.021,.004),face*C(-.161,0,.02)*A(0,0,math.pi/4))
+		lamp(case,"Pendulum",V(.021,.021,.004),face*C(-.161,0,.02)*A(0,0,math.pi/4))
 	end
 	local rig={frame=id,shell=Shell.get(id),tip=tip}
+	local feed=if id==0 then Origin.attach(rig.shell~=nil,bone,add,place) else nil
 	local gear=if rig.shell then mechanism(id,s,bone,add,place) else nil
 	local r,cycle=response[id],cycles[id]
 	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged,counter,charge,discharge)
@@ -309,8 +311,9 @@ function Viewmodel.new(id,bone,add,bind,place)
 			for i,p in glass do
 				local edge=math.abs(i-5)/4
 				local reflection=heat*edge*edge*(if i<5 then 1 else .37)
-				p.Transparency=.49+.368*tint-.106*edge^2-.25*reflection
-				p.Color=s.glass:Lerp(light,math.min(1,reflection*1.27))
+				p.Transparency=.52+.371*tint-.212*edge^2-.276*reflection
+				local prism=if i<5 then s.glass:Lerp(s.glow,.25*edge^2) else s.glass
+				p.Color=prism:Lerp(light,math.min(1,reflection*1.39))
 			end
 			for _,piece in casings do piece.Color=s.paint:Lerp(light,.53*heat) end
 			carriage.Color=slate:Lerp(hue,heat*.42)
@@ -325,16 +328,19 @@ function Viewmodel.new(id,bone,add,bind,place)
 		-- This compensates for the changing projection as the FOV narrows.
 		local offset = V(shift.X*hip^1.80,shift.Y*hip,shift.Z+(-eye-shift.Z)*zoom^1.64)
 			+ V(-.008*settle*width, -.035*settle-.061*change, -.019*settle)
-			+ V(roll*(.029*hip+.004), kick*(r[2]*hip+r[3]*zoom), kick*r[4]*(1-.67*zoom))
+			+ V(roll*(.048*hip+.018), kick*(r[2]*hip+r[3]*zoom), kick*r[4]*(1-.53*zoom))
 			+ V((cycle.x*lift-.12*draw)*width,-.049*lift-.026*latch+.081*draw,-.102*lift+.098*draw)
 		local pitch=.06*hip+kick*(r[1]*hip+r[3]*1.25*zoom)+cycle.pitch*lift+.1*draw-.045*latch
-		local aim = camera*C(offset)*A(pitch,.105*hip+cycle.yaw*lift-.105*draw+.034*roll*hip,
-			s.cant*hip-.121*settle+cycle.roll*lift+.24*draw-.105*change+roll*(.072*hip+.014))
-		place(body,aim)
-		place(counterFace,aim,if endless then loopPose else nil)
+		local optic = camera*C(offset)*A(pitch,.174*hip+cycle.yaw*lift-.105*draw+.051*roll*(1-.65*zoom),
+			s.cant*hip-.121*settle+cycle.roll*lift+.24*draw-.105*change+roll*(.083*hip+.033))
+		place(body,optic)
+		place(counterFace,optic,if endless then loopPose else nil)
+		local aim=optic*s.seat
+		place(case,aim)
 		-- A shorter return on the insert makes the pulse read separately
 		-- from the motion of the wrist. It stays on the real-time clock.
 		local travel=math.clamp(kick*1.84,0,1)
+		if feed then feed(aim,if discharge then discharge.age or 1 else 1,progress,ammo,heat,endless) end
 		if gear then gear(aim,travel,heat,ammo,fan,charged) end
 		line.Transparency=.61*(1-travel)
 		place(plate,aim*C(0,-.184+.014*travel,.52+.119*travel+.147*draw))
@@ -375,7 +381,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 			left=left:Lerp(catch,self.reach)
 		end
 		local right=aim*C(.063,-.485,.298)*A(-.25,.1,-.19)
-		return aim,left,right
+		return optic,left,right
 	end
 	return rig
 end

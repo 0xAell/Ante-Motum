@@ -22,6 +22,10 @@ The starting Origin shares eight cells across all three patterns. An empty emitt
 
 On wide screens, each edge of the diamond beside the ammo counter lights up for one consecutive hit. The compact HUD uses four bars beside the pattern name. Every fourth hit refills the emitter and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
 
+**Read the dot.** Red means the center ray meets a figure. Gold means a precision hit. Cyan means a halo would block the hit. Glass lets the ray through. Solid cover stops it. The sight reads the current pose, so targets can still move out of the way once the room starts running.
+
+**Try all six.** Hold focus on the first figure in Counterproof with Origin. Tap **V** to see the halo cue change to gold as Noon comes up over the mask. In the Vault, select **Spindle + Tempo** and choose **Trial** for continuous fire. Try Meridian for the long round sight, Vesper for the wide violet one and Eclipse for the tall glass. Trials do not spend gear or award drops.
+
 ### Noon
 
 Every Pulse loadout carries **Noon**, a second frame with a gold clock face and three illuminated sockets. Press **V** to draw it without advancing the room. You start each room with two charges. Finish a figure with a precision hit or a rebound from your primary, or intercept a red shot with it, to earn another. The limit is three.
@@ -229,7 +233,9 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 ### First-person models
 
-`src/client/EmitterShell.luau` builds the five primary shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the moving plate, dial, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 8,860 to 10,776 triangles apiece. No external model or texture IDs are needed. The Vault poses a single copy of the selected frame without the gloves in a ViewportFrame. Only the camera moves during a turn. Closing the Vault releases that copy.
+`src/client/EmitterShell.luau` builds the five primary shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the moving plate, dial, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 10,276 to 11,872 triangles apiece. No external model or texture IDs are needed. The Vault poses a single copy of the selected frame without the gloves in a ViewportFrame. Only the camera moves during a turn. Closing the Vault releases that copy.
+
+The five primary cases sit below and ahead of the glass. Each has a separate mount, so the rear panels stay out of the sight picture during focus. Origin's seven gold links advance through an arc over a dark wheel. They reverse while the player winds the dial. The simple model keeps the same movement.
 
 Each primary and Noon has a distinct sight. Hold focus to bring up the illuminated marks. They spread when you shoot and close on the center point as the frame recovers, even when the room is frozen. Gate lettering fades out of the glass. Counter prompts take priority. `Optic.luau` reuses eight pairs of marks across all six models.
 
@@ -249,9 +255,9 @@ In the detailed models, Spindle's vents open on a burst, Meridian's second hand 
 
 `Sparks.luau` draws brief streaks along ballistic arcs and stops them at the first wall, bench or floor. Launch sparks and colored reflections on the glass fade on the hand clock. Impact sparks stop with the shards and return on replay seeks. At most 64 streaks are active at once, or 24 in light mode.
 
-`Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. The spring carries any remaining motion into the next shot and settles even if the room is frozen. In focus the frame can move a little behind the center dot. The simulation always uses the player's look direction.
+`Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. Separate springs model hand motion and the slower movement of the shoulder. They carry momentum into the next shot and settle even if the room is frozen. Noon pivots up and to the right as the rear dial drops. During a run it rides upright while the primaries swing low. The HUD projects the original look direction through the moving camera, so the dot follows the actual shot without adding spread or steering the aim.
 
-The stereo mix measures the distance to cover on either side at release. A nearby wall gives a quick, stronger return. An open side gives a softer, later one. Each Prism fan produces one pair. A pool of six voices handles a continuous Spindle burst and resets on a retry or replay seek.
+A short bright attack over a lower note gives each release a clear start. The decay overlaps the next shot on the faster frames. The stereo mix measures the distance to cover on either side at release. A nearby wall gives a quick, stronger return. An open side gives a softer, later one. Each Prism fan produces one pair. A pool of six reflection voices handles a continuous Spindle burst and resets on a retry or replay seek.
 
 ### Masks and room details
 
@@ -275,7 +281,7 @@ For a headless build run `python3 tools/check.py` from the repository root. It c
 
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all seven rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
-The normal suite checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, Zenith timing at 5–240 Hz, every tick of the winding animation, dial grip and interrupted recharge audio on five frames, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
+The normal suite compares 24 reticle predictions with actual contacts and checks projection to within half a pixel on each axis through recoil. It also checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, Zenith timing at 5–240 Hz, every tick of the winding animation, dial grip and interrupted recharge audio on five frames, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
 
 The client checks the six sight patterns and the return to center, both joins in a long red trail and motion near a wall and bench at 120 Hz. It compares the same break in continuous play and silent seeks, including reduced effects and fallback geometry.
 

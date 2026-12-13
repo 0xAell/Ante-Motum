@@ -1,6 +1,7 @@
 -- The origin of each shell is the middle of its glass. All five share the
 -- same animated attachments. A low-cost solid version works without mesh APIs.
 local AssetService = game:GetService("AssetService")
+local Origin = require(script.Parent:WaitForChild("Origin"))
 local Noon = require(script.Parent:WaitForChild("Noon"))
 local Shell = {}
 local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
@@ -10,21 +11,21 @@ local profiles = {
 	[5]=Noon.style,
 	-- Shape, tint and framing are authored together. The apparent size of
 	-- the window depends on both its dimensions and distance to the eye.
-	[0]={name="Origin", paint=rgb(46,64,74), trim=rgb(186,56,67), glow=rgb(112,255,198),
-		glass=rgb(110,41,99), width=.106, height=.108, curve=.48, flare=.015, body=.304, length=1.08,
-		eye=1.008, carry=V(.741,.068,-1.69), cant=.083},
-	{name="Spindle", paint=rgb(35,112,103), trim=rgb(208,240,216), glow=rgb(84,249,190),
-		glass=rgb(45,107,134), width=.129, height=.094, curve=.42, flare=0, body=.218, length=.80,
-		eye=.942, carry=V(.601,.014,-1.51), cant=.121},
-	{name="Meridian", paint=rgb(181,116,52), trim=rgb(249,204,123), glow=rgb(255,199,89),
-		glass=rgb(110,48,67), width=.142, height=.142, curve=1, flare=0, body=.257, length=1.26,
-		eye=.838, carry=V(.718,.008,-1.79), cant=.038},
-	{name="Vesper", paint=rgb(103,72,156), trim=rgb(218,207,255), glow=rgb(207,154,255),
-		glass=rgb(66,70,150), width=.157, height=.096, curve=.57, flare=-.23, body=.307, length=.89,
-		eye=.963, carry=V(.657,.052,-1.55), cant=.106},
-	{name="Eclipse", paint=rgb(161,52,33), trim=rgb(241,135,65), glow=rgb(255,110,49),
-		glass=rgb(160,69,34), width=.139, height=.126, curve=.73, flare=.28, body=.307, length=1.13,
-		eye=.932, carry=V(.725,.019,-1.78), cant=.056},
+	[0]={name="Origin", paint=rgb(31,34,46), trim=rgb(162,33,39), glow=rgb(255,199,101),
+		glass=rgb(75,19,86), width=.149, height=.14, curve=.48, flare=.015, body=.304, length=1.08,
+		eye=1.39, carry=V(.767,.095,-1.738), cant=.041, seat=C(0,-.083,-.154)*A(.083,0,0)},
+	{name="Spindle", paint=rgb(24,92,86), trim=rgb(171,223,199), glow=rgb(84,249,190),
+		glass=rgb(45,107,134), width=.158, height=.124, curve=.32, flare=0, body=.218, length=.80,
+		eye=1.28, carry=V(.65,.009,-1.52), cant=.112, seat=C(0,-.039,-.064)*A(.136,0,0)},
+	{name="Meridian", paint=rgb(82,63,50), trim=rgb(234,186,109), glow=rgb(255,199,89),
+		glass=rgb(24,97,92), width=.172, height=.172, curve=1, flare=0, body=.257, length=1.26,
+		eye=1.315, carry=V(.718,.019,-1.79), cant=.032, seat=C(0,-.077,-.121)*A(.084,0,0)},
+	{name="Vesper", paint=rgb(81,51,135), trim=rgb(199,185,246), glow=rgb(207,154,255),
+		glass=rgb(66,70,150), width=.174, height=.114, curve=.57, flare=-.23, body=.307, length=.89,
+		eye=1.39, carry=V(.692,.04,-1.63), cant=.082, seat=C(0,-.074,-.197)*A(.074,0,0)},
+	{name="Eclipse", paint=rgb(94,38,35), trim=rgb(245,88,44), glow=rgb(255,110,49),
+		glass=rgb(86,72,42), width=.155, height=.17, curve=.40, flare=-.12, body=.307, length=1.13,
+		eye=1.43, carry=V(.725,.04,-1.78), cant=.033, seat=C(0,-.082,-.18)*A(.078,0,0)},
 }
 
 function Shell.style(id)
@@ -72,6 +73,12 @@ end
 local function lens(s, a, inset, z)
 	local u = curve(math.cos(a),s.curve)
 	local v = curve(math.sin(a),s.curve)
+	-- Tall clear panes run into a thin polished lip at the top. The
+	-- tapered side pillars retain their full depth down to the saddle.
+	local factor=if s==profiles[4] then .83 elseif s==profiles[1] then .61 else 0
+	local lip=1-factor*math.clamp((math.sin(a)-.33)*2.8,0,1)
+	inset*=lip
+	z=.022+(z-.022)*lip
 	local y = v * (s.height-inset)
 	return V(u * (s.width-inset) * (1 - s.flare*v), y * (if v<0 then .88 else 1), z)
 end
@@ -96,8 +103,10 @@ local function sculpt(mesh, id, owner)
 	end
 	local s = profiles[id]
 	local verts, faces, colors = {}, {}, {}
+	local mount = C()
 	local low, high = V(4,4,4),V(-4,-4,-4)
 	local function vertex(v)
+		v=mount*v
 		low, high = low:Min(v), high:Max(v)
 		table.insert(verts,v)
 		step(#verts)
@@ -107,11 +116,17 @@ local function sculpt(mesh, id, owner)
 		table.insert(faces,{a,b,c,tint})
 	end
 	-- Connect ordered contours. Endpoints are shared even at color seams.
-	local function join(a,b,tint)
+	local function join(a,b,tint,polish)
 		for i=1,#a do
 			local j=i%#a+1
-			tri(a[i],a[j],b[j],tint)
-			tri(b[j],b[i],a[i],tint)
+			local color=tint
+			if polish then
+				local angle=(i+.5)*math.pi/18
+				local highlight=math.max(0,math.cos(angle-2.31))^8+.72*math.max(0,math.cos(angle+.55))^13
+				color=tint:Lerp(soot,.32):Lerp(pearl,.39*highlight)
+			end
+			tri(a[i],a[j],b[j],color)
+			tri(b[j],b[i],a[i],color)
 		end
 	end
 	local function cap(ring, back, tint)
@@ -215,19 +230,94 @@ local function sculpt(mesh, id, owner)
 		for i=1,36 do r[i]=vertex(lens(s,i*math.pi/18,cut,z)) end
 		return r
 	end
-	local first=outline(.006,-.091)
+	local deep=id==2
+	local front=if deep then -.346 else -.091
+	local first=outline(.006,front)
 	local row=first
-	for _,section in {
-		{0,-.082,nickel},{0,-.067,s.paint},{.002,-.063,soot},{.002,.037,carbon},
-		{0,.043,iron},{0,.052,s.paint},{.008,.063,s.trim},{.019,.063,carbon},
-		{.023,.059,soot},{.023,.051,s.trim},{.025,.049,brass},{.025,-.08,soot},
-		{.021,-.091,iron}
-	} do
-		local nextRing=outline(section[1],section[2])
-		join(row,nextRing,section[3])
+	local function band(cut,z,tint,polish)
+		local nextRing=outline(cut,z)
+		join(row,nextRing,tint,polish)
 		row=nextRing
 	end
+	if deep then
+		band(0,-.334,brass,true)
+		band(0,-.31,carbon)
+		band(.004,-.306,s.trim,true)
+		band(.004,-.154,soot)
+		band(.009,-.14,nickel,true)
+		band(.009,-.113,s.paint)
+	end
+	local bevel=if id==0 then brass elseif id==1 then iron else s.trim
+	band(0,-.082,nickel,true)
+	band(0,-.067,s.paint)
+	band(.002,-.063,soot)
+	band(.002,.037,carbon)
+	band(0,.043,iron,true)
+	band(0,.052,s.paint)
+	band(.007,.063,bevel,true)
+	band(.018,.063,carbon,true)
+	band(.022,.059,soot)
+	band(.022,.051,s.trim,true)
+	band(.025,.049,brass,true)
+	if deep then
+		band(.025,-.147,soot)
+		band(.023,-.15,brass)
+	end
+	band(.025,front+.011,soot)
+	band(.021,front,iron)
 	join(row,first,carbon)
+
+	-- Each design has its own outer silhouette even if the chamber is
+	-- dark. Keep every strut outside the clear part of the glass.
+	for side=-1,1,2 do
+		local sideFace=C(side*s.width,0,0)
+		if id==0 then
+			local tab=sideFace*C(.006*side,-.07,.002)*A(0,0,-.074*side)
+			slab(tab,.023,.081,.091,carbon,.008)
+			slab(tab*C(0,0,.044),.016,.063,.006,iron,.003,.001)
+			slab(tab*C(0,-.019,.048),.009,.018,.004,s.trim,.002,0)
+		elseif id==1 then
+			local ear=sideFace*C(.011*side,-.045,.003)*A(0,0,-side*.138)
+			slab(ear,.044,.162,.13,soot,.014,.008)
+			slab(ear*C(.003*side,0,.067),.026,.149,.015,s.paint,.009,.002)
+			for j=1,3 do
+				slab(ear*C(0,-.055+.016*j,.077)*A(0,0,.28*side),.019,.007,.005,s.trim,.002,0)
+			end
+		elseif id==2 then
+			local crown=sideFace*C(0,0,-.043)*A(0,side*math.pi*.5,0)
+			slab(crown,.09,.09,.05,carbon,0,.005,14)
+			slab(crown*C(0,0,.026),.067,.067,.01,brass,0,.002,12)
+		elseif id==3 then
+			local swept=sideFace*C(.021*side,.033,-.009)*A(0,0,-.55*side)
+			slab(swept,.038,.151,.101,carbon,.009)
+			slab(swept*C(0,.011,.052),.023,.128,.016,s.paint,.008)
+			slab(swept*C(0,.014,.061),.006,.106,.005,s.trim,.001,0)
+		else
+			local upright=sideFace*C(.023*side,-.018,0)*A(0,0,-.11*side)
+			slab(upright,.046,.327,.122,carbon,.011,.006)
+			slab(upright*C(0,-.002,.057),.031,.314,.017,soot,.011,.003)
+			slab(upright*C(0,.077,.067),.006,.154,.005,s.trim,.003,0)
+			for j=1,3 do
+				slab(upright*C(0,-.124+.018*j,.069)*A(0,0,side*.59),.029,.007,.006,s.trim,.002,0)
+			end
+		end
+	end
+
+	-- Define the hood and the display in the sight plane. The case
+	-- pitches down behind it. The same transform is used by both rigs.
+	slab(C(0,-.195,-.008),.171,.165,.187,soot,.023,.009)
+	slab(C(0,-.132,-.007),.207,.046,.149,carbon,.013)
+	slab(C(0,-.164,.093),.138,.103,.04,iron,.012,.006)
+	slab(C(0,-.163,.112),.116,.076,.016,soot,.013,.003)
+	local collar=if id==0 then s.trim else s.paint
+	slab(C(0,-.226,.042),.25,.068,.177,collar,.013,.007)
+	slab(C(0,-.231,.125),.181,.048,.023,collar:Lerp(soot,.42),.009)
+	slab(C(0,-.236,.138),.128,.017,.008,soot,.003)
+	for _,side in {-1,1} do
+		rivet(C(.085*side,-.145,.089),.013)
+		rivet(C(.105*side,-.222,.132),.011)
+	end
+	mount=s.seat
 
 	local w,len = s.body,s.length
 	slab(C(0,-.33,.043),w,.172,1.16,soot,.047,.014)
@@ -244,7 +334,7 @@ local function sculpt(mesh, id, owner)
 	for j=1,4 do
 		slab(C(0,-.223,.237+j*.029),.169,.023,.018,carbon,.004,.001)
 	end
-	local bright=if id==0 then rgb(242,106,113) else s.trim
+	local bright=if id==0 then rgb(241,88,75) else s.trim
 	for _,side in {-1,1} do
 		local x=side*w*.5
 		local dock=C(x*.67,-.20,.034)*A(0,side*.24,0)
@@ -257,7 +347,8 @@ local function sculpt(mesh, id, owner)
 		if id==0 then
 			rail(C(x*.68,-.252,0),{
 				{.262,.077,.083,soot},{.351,.122,.136,s.paint},{.385,.124,.143,iron},
-				{.41,.12,.14,soot},{.504,.138,.176,s.paint},{1.17,.149,.151,s.paint},{1.2,.144,.145,carbon},
+				{.41,.12,.14,soot},{.504,.138,.159,s.paint},{.591,.143,.157,s.paint},{.673,.137,.149,carbon,-.014},
+				{1.17,.149,.151,s.paint,-.021},{1.2,.144,.145,carbon,-.021},
 			})
 			local cheek=C(x*1.139,-.248,.806)
 			slab(cheek,.022,.124,.64,iron,.01,.005)
@@ -288,7 +379,7 @@ local function sculpt(mesh, id, owner)
 			slab(C(x*.72,-.165,.811),.035,.013,.654,soot,.004,.002)
 			slab(C(x*.72,-.158,.808),.008,.003,.643,nickel,.001,0)
 			slab(C(x*.864,-.364,.641),.055,.055,.653,soot,.014)
-			slab(C(x*.95,-.359,.54),.041,.04,.431,rgb(50,131,113),.009)
+			slab(C(x*.95,-.359,.54),.041,.04,.431,rgb(92,74,58),.009)
 			for j=1,3 do
 				slab(C(x*1.102,-.36,.52+.062*j)*A(.26,0,0),.008,.046,.013,carbon,.002,0)
 			end
@@ -339,7 +430,7 @@ local function sculpt(mesh, id, owner)
 				slab(line*C(0,.013,.067*j)*A(0,.785,0),.018,.003,.018,s.trim,.002,0)
 			end
 		elseif id==3 then
-			local wing=C(x*.964,-.235,0)*A(0,side*.184,-side*.6)
+			local wing=C(x*.792,-.259,0)*A(.078,side*.121,-side*.47)
 			rail(wing,{
 				{.217,.06,.065,soot},{.299,.12,.111,s.trim},{.386,.133,.158,s.paint},
 				{.702,.119,.217,s.paint,.013},{.857,.076,.162,carbon,.012},{.968,.032,.046,s.trim,-.004},
@@ -408,16 +499,6 @@ local function sculpt(mesh, id, owner)
 			slab(f*C(0,0,-.004),size.X+.011,size.Y+.012,.007,soot,.005,.001)
 		end
 	end
-	slab(C(0,-.175,0),.171,.141,.18,soot,.023,.009)
-	slab(C(0,-.115,-.007),.232,.056,.149,s.paint,.013)
-	slab(C(0,-.164,.093),.138,.103,.04,iron,.012,.006)
-	slab(C(0,-.163,.112),.116,.076,.016,soot,.013,.003)
-	slab(C(0,-.236,.113),.109,.026,.023,s.paint,.009)
-	for _,side in {-1,1} do
-		rivet(C(.085*side,-.118,.069),.013)
-		rivet(C(.041*side,-.234,.127),.011)
-	end
-
 	-- The forward silhouette extends down and away from the aiming point.
 	local function hoop(z,r,d,tint)
 		slab(C(0,-.315,z*len),r,r,d*len,tint,0,.007,16)
@@ -475,7 +556,9 @@ local function sculpt(mesh, id, owner)
 		{1.062,w*.83,.248,s.paint,-.073},{1.186,w*.94,.288,s.paint,-.103},
 		{1.209,w*.96,.291,s.trim,-.106},{1.267,w*.94,.273,soot,-.115},
 	})
-	if id==2 or id==3 then
+	if id==0 then
+		Origin.sculpt(slab,rail,rivet)
+	elseif id==2 or id==3 then
 		-- Brass sun wheel and three violet petals, respectively.
 		local axis=C(0,-.457,-.213)*A(0,math.pi*.5,0)
 		slab(axis,.329,.329,.242,carbon,0,.014,16)
@@ -544,7 +627,8 @@ function Shell.request(id)
 			local p=AssetService:CreateMeshPartAsync(Content.fromObject(mesh),{CollisionFidelity=Enum.CollisionFidelity.Box})
 			record.part=p
 			p.Name,p.Size,p.Color=profiles[id].name.." shell",size,Color3.new(1,1,1)
-			p.Material=Enum.Material.SmoothPlastic
+			p.Material=Enum.Material.Metal
+			p.Reflectance=.025
 			p.Anchored,p.CanCollide,p.CanQuery,p.CanTouch=true,false,false,false
 		end)
 		if not ok or cache~=owner then
@@ -580,21 +664,29 @@ function Shell.attach(id, group, add, bind)
 	end
 	local s=profiles[id]
 	local w,len=s.body,s.length
+	local mount=C()
 	local function pad(name,cf,x,y,z,tint)
-		return add(group,name,V(x,y,z),cf,tint)
+		return add(group,name,V(x,y,z),mount*cf,tint)
 	end
 	local function ring(z,r,d,tint)
 		local p=pad("Band",C(0,-.315,z*len)*A(0,math.pi*.5,0),d*len,r,r,tint)
 		p.Shape=Enum.PartType.Cylinder
 	end
-	local n=19
+	local n=if id==0 then 14 else 16
 	for i=1,n do
 		local a,b=lens(s,(i-1)*2*math.pi/n,.012,0),lens(s,i*2*math.pi/n,.012,0)
 		local v=b-a
 		local f=C((a+b)*.5)*A(0,0,math.atan2(v.Y,v.X))
-		pad("Arch",f,(v.Magnitude+.006),.026,.122,carbon)
-		pad("Rim",f*C(0,-.009,.062),v.Magnitude+.001,.004,.004,s.trim)
+		local thin=(id==1 or id==4) and f.Y>s.height*.72
+		local depth=if id==2 then .405 elseif thin then .016 else .122
+		pad("Arch",f*C(0,0,.061-depth*.5),(v.Magnitude+.006),if thin then .007 else .026,depth,carbon)
+		pad("Rim",f*C(0,if thin then -.002 else -.009,.062),v.Magnitude+.001,.004,.004,if id==0 then brass else s.trim)
 	end
+	pad("Seat",C(0,-.194,0),.166,.165,.169,carbon)
+	pad("Display backing",C(0,-.163,.104),.14,.097,.033,soot)
+	pad("Gorget",C(0,-.226,.042),.25,.068,.177,if id==0 then s.trim else s.paint)
+	pad("Notch",C(0,-.236,.132),.128,.017,.008,soot)
+	mount=s.seat
 	local grip,pendant,depth=undersides(id)
 	pad("Stem",grip*C(0,-.015,.224),.164,.177,.442,carbon)
 	pad("Heel",grip*C(0,-.022,.443),.189,.213,.078,s.trim)
@@ -606,20 +698,19 @@ function Shell.attach(id, group, add, bind)
 		p.Shape=Enum.PartType.Cylinder
 		p=pad("Sun",p.CFrame,.297,.181,.181,s.trim)
 		p.Shape=Enum.PartType.Cylinder
-	else
+	elseif id~=0 then
 		pad("Pendant",pendant*C(0,-.02,depth*.5),.188,.226,depth,s.paint)
 		pad("Edge",pendant*C(0,-.02,depth-.052),.195,.241,.036,s.trim)
 	end
-	pad("Seat",C(0,-.148,0),.166,.111,.169,s.paint)
-	pad("Display backing",C(0,-.163,.104),.14,.097,.033,soot)
 	pad("Keel",C(0,-.326,.232),w,.178,1.561,soot)
 	pad("Mantle",C(0,-.293,.804),w,.194,.909,s.paint)
 	pad("Badge",C(0,-.248,.191),.235,.06,.115,if id==0 then s.trim else s.paint)
 	pad("Arch",C(0,-.218,.793),w*.65,.08,.719,carbon)
 	pad("Inlay",C(0,-.179,.769),w*.38,.025,.635,s.paint)
 	pad("Bridge",C(0,-.295,.16),w*.94,.127,.11,carbon)
-	pad("Crown",C(0,-.268,.24),.147,.074,.291,carbon)
-	for i=1,5 do pad("Land",C(0,-.232,.16+.04*i),.163,.016,.022,iron) end
+	if id~=0 then
+		for i=1,3 do pad("Land",C(0,-.232,.16+.04*i),.163,.016,.022,iron) end
+	end
 	for _,side in {-1,1} do
 		local x=side*w*.49
 		pad("Relief",C(x,-.298,.021),.061,.174,.688,s.paint)
@@ -627,7 +718,6 @@ function Shell.attach(id, group, add, bind)
 		pad("Flange",C(x*.83,-.23,.751)*A(0,0,-side*.56),.078,.088,.768,iron)
 		pad("Edge",C(x*.76,-.186,.767),.039,.015,.64,if id==0 then iron else s.trim)
 		if id==0 then
-			pad("Panel",C(x,-.246,.8),.063,.134,.658,carbon)
 			pad("Inset",C(x*1.088,-.242,.795),.041,.105,.637,iron)
 			if side == -1 then
 				pad("Enamel",Shell.gauge(),.607,.11,.024,soot)

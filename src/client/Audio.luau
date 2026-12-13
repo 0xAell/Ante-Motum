@@ -7,6 +7,8 @@ local carriers = {
 	cloth = { file = "action_get_up.mp3", attack = .106, voices = 1, gain = 3.3, bands = {-8, 0, 1} },
 	knock = { file = "action_jump_land.mp3", attack = 0.037, voices = 4, gain = 2.6, bands = {5, 2, -5} },
 	reflection = { file = "impact_explosion_03.mp3", attack = .731, voices = 6, gain = 1.5, bands = {3,-3,-14} },
+	edge = { file = "impact_explosion_03.mp3", attack = .213, voices = 2, gain = 1.08, bands = {-32, 4, 9} },
+	wash = { file = "impact_explosion_03.mp3", attack = .452, voices = 3, gain = 1.03, bands = {-7, 3, 5} },
 	crack = { file = "impact_explosion_03.mp3", attack = 0.043, voices = 3, gain = 0.72, bands = {0, -1, -3} },
 	glass = { file = "volume_slider.ogg", attack = 0, voices = 5, gain = 0.95, bands = {-12, -2, 3} },
 	grit = { file = "impact_water.mp3", attack = 0.073, voices = 3, gain = 0.76, bands = {-22, -6, 2} },
@@ -85,8 +87,9 @@ function Audio:note(kind, position, pitch, gain, duration, bend, delay)
 	voice.origin.Position = position
 	voice.remaining, voice.delay = 0, delay or 0
 	voice.duration = duration
-	voice.soft = kind=="reflection"
+	voice.soft = kind=="reflection" or kind=="wash"
 	voice.start = carriers[kind].attack
+	if kind=="edge" or kind=="wash" then voice.start+=.047*(index-1) end
 	voice.pitch = pitch
 	voice.bend = bend
 	voice.gain = gain
@@ -113,7 +116,7 @@ function Audio:reflections(position, direction, event)
 	side = if side.Magnitude<.001 then Vector3.xAxis else side.Unit
 	local frame = event.frame or 0
 	local duration = if event.overprint then .362 else registers[frame][4]*1.74
-	local level = if event.overprint then .132 elseif frame==5 then .153 elseif frame==1 then .051 else .089
+	local level = if event.overprint then .163 elseif frame==5 then .182 elseif frame==1 then .079 else .115
 	-- Three pairs rotate through the pool. Limit the longest tail on
 	-- the fastest roll so it fades out before a pair is needed again.
 	local window = if frame==1 then .185 elseif frame==3 then .28 elseif frame==0 then .35 else .60
@@ -164,7 +167,15 @@ function Audio:release(position, frame, bank, focused, id, cells)
 	-- replay of the same shot always gets the same tuning and return tick.
 	local pitch = 1 + (((id or 0)*13)%11-5)*.006
 	local tail = if bank then 1.78 else r[3]
-	self:note("crack", position, (if bank then 1.43 else r[1])*pitch, .51, r[4], -.28)
+	-- A short bright front, a slower low note and a wide textured decay.
+	-- Leave space between successive strikes even on a 15 Hz Spindle.
+	local rate=if bank then 1.43 else r[1]
+	local duration=r[4]
+	local tap=if frame==1 then .18 elseif frame==5 then .33 else .258
+	self:note("edge",position,(2.14+rate*.88)*pitch,tap,math.min(.076,duration*.6),-1.36)
+	self:note("crack",position,rate*.78*pitch,.46,duration*1.17,-.34)
+	self:note("wash",position,(.81+rate*.25)*pitch,if frame==1 then .132 else .21,
+		math.min(.41,duration*1.86),-.31,math.min(.054,duration*.27))
 	self:note("knock", position, r[2]*pitch, if focused then .37 else .3, r[4] * .94, -.32)
 	self:note("ring", position, tail*pitch, .091, r[4] * 1.2, -.28, .012)
 	local low=cells and cells<=2
@@ -213,7 +224,8 @@ function Audio:turn(sim)
 	local r=registers[frame]
 	if prev<.13 and progress>=.13 then
 		self:note("grit",p,1.12+.41*r[1],.24,.13,-.81)
-		self:note("tone",p,.42+.23*r[2],.28,dial.duration*.48,.33*r[3])
+		self:note("air",p,.87+.17*r[2],.43,dial.duration*.58,.49*r[2])
+		self:note("cloth",p,.68,.215,dial.duration*.47,.68)
 	end
 	if prev<.38 and progress>=.38 then
 		if frame==1 then
@@ -232,7 +244,8 @@ function Audio:turn(sim)
 	if frame==1 and prev<.515 and progress>=.515 then self:note("click",p,3.16,.29,.061,-.48) end
 	if prev<.78 and progress>=.78 then self:note("knock",p,r[2]*1.14,.33,.105,-.48) end
 	if progress>=.83 then
-		self:note("glass",p,r[3]*1.05,.22,.11,-.50)
+		self:note("glass",p,r[3]*1.05,.135,.092,-.31)
+		self:note("click",p,1.56*r[2],.36,.107,-.58)
 		self.dial=nil
 	end
 end

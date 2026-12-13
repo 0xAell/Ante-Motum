@@ -153,7 +153,7 @@ local function reset(self)
 	self.angle, self.handFrame = nil, nil
 	self.walk = 0
 	self.fold = 0
-	self.gait = 0
+	self.gait,self.cruise = 0,0
 	self.slide = 0
 	self.lift, self.landing, self.weight = 0, 1, 0
 	self.muzzleLocal, self.grip = nil, nil
@@ -572,7 +572,7 @@ end
 -- Light decays in display time. Fragments below it keep the encounter's clock.
 local function burst(self, position, direction, color, radius, duration, rays, wings)
 	local basis = look(position, direction)
-	local seed = self.rng:NextNumber(0, 2 * math.pi)
+	local seed = if wings then wings.id*2.39996 else self.rng:NextNumber(0,2*math.pi)
 	local lit = false
 	local function blade(size, cf, tint, drift)
 		local flare = obtainFlare(self, not lit)
@@ -608,13 +608,18 @@ local function burst(self, position, direction, color, radius, duration, rays, w
 					blade(size,cf,tint,(x*3.4+y*1.35)*drift)
 				end)
 			end
-			local peak = rng:NextNumber(.08,.24)
-			tongue(.91,peak,.144,rays,1.2)
-			tongue(.44,.34,.128,rays,1.65)
-			tongue(.66,-.102,.101,rays,.91)
-			tongue(.7,peak*.8,.102,color,1.15)
-			tongue(.32,.31,.084,color,1.58)
-			tongue(.45,-.093,.089,color,1.09)
+			local streak=wings.frame==5 or wings.frame==2
+			local peak = if streak then rng:NextNumber(-.035,.114) else rng:NextNumber(.03,.36)
+			local reach = if streak then 1.09 else rng:NextNumber(.69,.99)
+			local rise = if streak then .23 else rng:NextNumber(.38,.57)
+			local tip=rng:NextNumber(.28,.54)
+			local wash=rays:Lerp(color,.38)
+			tongue(reach,peak,.165,rays,1.21)
+			tongue(tip,rise,.149,wash,1.68)
+			tongue(.61,-.143,.112,rays,.87)
+			tongue(reach*.86,peak*.75,.128,color,1.15)
+			tongue(tip*.76,rise*.78,.108,color,1.67)
+			tongue(.45,-.127,.096,color,1.12)
 		end
 	end
 	for i = 1, if rays then 8 else 4 do
@@ -687,7 +692,7 @@ local function fire(self, event)
 	local scale = 1 - .62*focus
 	if event.overprint then
 		if event.counter then self.audio:note("ring",muzzle,1.19,.31,.27,1.63) end
-		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, if event.counter then amber else mint, {span=.85+.43*focus,id=event.id})
+		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, if event.counter then amber else mint, {span=.85+.43*focus,id=event.id,frame=event.frame})
 		self.audio:note("knock", muzzle, 0.78, 0.37, 0.19, -0.34)
 		self.audio:note("crack", muzzle, 1.38, 0.70, 0.17, -0.46)
 		self.audio:note("air", muzzle, 2.30, 0.31, 0.26, -1.4)
@@ -696,7 +701,7 @@ local function fire(self, event)
 	end
 	if event.gun == "noon" then
 		local sun=event.zenith and event.zenith%2==0
-		burst(self,muzzle+direction*.21,direction,ivory,(if sun then 1.14 else .87)*scale,.069,if sun then azur else spectrum[5],{span=1.12+.28*focus,id=event.id})
+		burst(self,muzzle+direction*.21,direction,ivory,(if sun then 1.14 else .87)*scale,.069,if sun then azur else spectrum[5],{span=1.04+.21*focus,id=event.id,frame=5})
 		if event.zenith then
 			self.audio:note("tone",muzzle,1.09*2^(event.zenith/6),.36,.27,-.24,.018)
 			if sun then self.audio:note("air",muzzle,2.43,.34,.245,-1.48) end
@@ -706,7 +711,7 @@ local function fire(self, event)
 	end
 	local edge = if event.hostile then scarlet elseif event.chorus then amber elseif split or event.gun == "pulse" then spectrum[event.frame] or ice else amber
 	burst(self, muzzle + direction * 0.19, direction, ivory, if event.hostile then .84 elseif split then .62*scale else .49*scale, if event.hostile then .062 else .047, edge,
-		if not event.hostile and self.level.volley then {span=(if split then .88 else .68)+.22*focus,id=event.id} else nil)
+		if not event.hostile and self.level.volley then {span=(if split then .93 elseif event.frame==1 then .7 else .81)+.15*focus,id=event.id,frame=event.frame} else nil)
 	if not event.hostile then
 		if not self.level.volley then self.kickVelocity = if split then 66 else 48 end
 		if event.gun == "pulse" or event.gun == "bank" then
@@ -1216,6 +1221,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		local roll = CFrame.Angles(0, 0, (-self.kick * 0.012 - self.roll) * (1 - .87 * focus) + fall * 0.19)
 		view = look(eye, dir) * roll
 		gripView = if sim.aimYaw then CFrame.new(eye) * CFrame.Angles(0, -aimYaw, 0) * CFrame.Angles(aimPitch, 0, 0) * roll else view
+		if self.discharge and not sim.aimYaw and (playing or replaying) and not run.feature then
+			view *= self.discharge:camera(focus)
+		end
 		camera.FieldOfView = 76 - 22 * focus + (self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 + self.lift * 1.8) * (1 - .8 * focus)
 			- run.focus * 7 + self.fold * 6
 	end
@@ -1269,6 +1277,27 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	-- A little residual motion inside the focused window lets the frame
 	-- settle after a turn. Its movement is separate from the centered dot.
 	local hands = gripView * sway:Lerp(CFrame.identity, focus * .87)
+	-- Swing from the wrist during an uninterrupted run. Keep the grip
+	-- close to the shoulder while firing. Looking down the glass always
+	-- suppresses the carry, even midway through a turn or a direction change.
+	if self.discharge then
+		local forward=(sim.vx or 0)*math.sin(yaw)-(sim.vz or 0)*math.cos(yaw)
+		local strideWeight=math.clamp((forward-6)/9,0,1)*stride
+		local relaxed=self.discharge.age>.32 and (sim.draw or 0)==0 and (sim.reload or 0)==0 and not sim.marks
+		local targetCruise=if relaxed and focus<.01 then strideWeight else 0
+		local rate=if targetCruise>self.cruise then 7.8 else 27
+		self.cruise+=(targetCruise-self.cruise)*(1-math.exp(-rate*elapsed))
+		if self.cruise<.001 then self.cruise=0 end
+		local amount=self.cruise*(1-focus)
+		if amount>0 then
+			local offset=CFrame.new(.61*handWidth,-.28,-1.52)
+			local turn=math.sin(self.walk+.74)
+			local high=held=="noon"
+			hands *= offset*CFrame.new(.048*turn*amount*handWidth,(-.084+.034*turn*turn)*amount,.08*amount)
+				*CFrame.Angles((if high then .93 else -.072)*amount,(if high then -.074 else .28)*amount*handWidth,
+					(.048*turn+(if high then -.37 else .41))*amount)*offset:Inverse()
+		end
+	end
 	-- The first seven hand ticks lower the old grip. Exchange rigs under
 	-- the bottom edge, then use the other thirteen ticks to lift and settle.
 	local draw = sim.draw or 0
@@ -1353,9 +1382,13 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local target = if playing then sim:grabTarget(aim) else nil
 	local counter = playing and sim:returnTarget(aim)
 	local strike = playing and sim.weapon == "fists" and sim.recovery == 0 and sim:strikeTarget(aim)
-	local count = if playing and sim.overprint then sim:lineCount(aim) else 0
+	local count,contact=0,nil
+	if self.discharge and playing then
+		count,contact=sim:alignment(aim)
+		self.hud:align(camera,dir)
+	end
 	self.hud:update(sim, camera, device, run, self.hit, self.flash, target, counter, strike, self.coolHit,
-		self.shots, count, if self.lineAge > 0 then self.lineCount else 0, elapsed, events)
+		self.shots, count, if self.lineAge > 0 then self.lineCount else 0, elapsed, events, contact)
 end
 
 function Presentation:destroy()

@@ -4,8 +4,8 @@
 local Zenith = require(script.Parent:WaitForChild("Zenith"))
 local Noon = {}
 local V,C,A,rgb = Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
-local ink,graphite,steel = rgb(15,18,29),rgb(37,39,57),rgb(79,80,103)
-local ceramic,brass,edge = rgb(239,231,196),rgb(182,97,32),rgb(255,188,74)
+local ink,graphite,steel = rgb(15,18,29),rgb(27,31,42),rgb(67,74,86)
+local ceramic,brass,edge = rgb(222,222,195),rgb(146,85,36),rgb(232,166,66)
 local flame,heat,coal = rgb(255,106,19),rgb(255,233,135),rgb(104,39,26)
 local half = math.pi*.5
 -- Keep a full figure's shoulders in the gap at medium distance.
@@ -14,8 +14,8 @@ local disc = C(0,-.207,.086)
 local grip = C(0,-.282,.021)*A(1.197,0,0)
 
 Noon.style = {
-	name="Noon",paint=graphite,trim=edge,glow=flame,body=.312,eye=1.194,
-	carry=V(.596,-.043+clear,-1.316),cant=.127,
+	name="Noon",paint=graphite,trim=edge,glow=flame,body=.312,eye=1.411,
+	carry=V(.632,-.079+clear,-1.49),cant=.101,
 }
 
 function Noon.sculpt(slab,rail,rivet)
@@ -157,6 +157,15 @@ function Noon.new(shell,bone,add,bind,place)
 		add(body,"Setting",V(.077,.048,.022),bezel,ink)
 		cells[j]=lit(body,"Sun "..j,V(.057,.029,.013),bezel*C(0,0,.013),heat)
 	end
+	-- A three-stroke gnomon sits on a dark facet above the hour wheel.
+	local mark=C(0,-.056,.12)
+	add(body,"Obsidian",V(.083,.086,.036),mark*A(0,0,.785),ink)
+	local crest={}
+	for k=0,2 do
+		local axis=mark*A(0,0,k*math.pi*2/3)
+		crest[k+1]=lit(body,"Crest",V(.062,.007,.004),axis*C(0,-.017,.022),heat)
+		lit(body,"Echo",V(.033,.003,.004),axis*C(0,-.009,.022),ceramic)
+	end
 	local rig={frame=5,shell=shell.get(5),tip=tip}
 	function rig:pose(camera,_mode,focus,width,kick,roll,change,_reload,ammo,_primed,_counter,_charge,discharge)
 		local glow=if discharge then discharge.heat else 0
@@ -169,6 +178,7 @@ function Noon.new(shell,bone,add,bind,place)
 				light.Material=if ammo>=j then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			end
 			spine.Color=heat:Lerp(flame,glow)
+			for _,bar in crest do bar.Color=if ammo==0 then coal else heat:Lerp(ceramic,glow) end
 			for _,p in trim do p.Color=ceramic:Lerp(flame,.68*glow) end
 		end
 		local base=Noon.style.carry
@@ -178,10 +188,10 @@ function Noon.new(shell,bone,add,bind,place)
 		local lift=math.max(0,kick)
 		-- The rear sight arcs to the right. Pivot the long axis upward
 		-- and bring it back through the aiming line without steering the eye.
-		local drift=width*(.038*roll*hip+lift*(.024*hip+.129*focus))
-		local mount=camera*C(pos+V(drift,kick*(.117*hip-.005*focus)-.049*change,kick*(.166*hip+.111*focus)))
-			*A(.063*hip+kick*(.34*hip+.456*focus),.095*hip+.026*roll+.012*focus*lift,
-				.127*hip-.079*math.sin(focus*math.pi)+.068*roll+.17*focus*lift-.09*change)
+		local drift=width*(.063*roll*hip+lift*(.063*hip+.175*focus))
+		local mount=camera*C(pos+V(drift,kick*(.076*hip-.158*focus)-.049*change,kick*(.22*hip+.187*focus)))
+			*A(.063*hip+kick*(.518*hip+.854*focus),.12*hip+.032*roll+.047*focus*lift,
+				.127*hip-.079*math.sin(focus*math.pi)+.09*roll+.199*focus*lift-.09*change)
 		if wind>0 then mount=Zenith.raise(camera,mount,width,wind) end
 		local cf=mount*C(0,-clear,0)
 		place(body,cf)
@@ -189,7 +199,7 @@ function Noon.new(shell,bone,add,bind,place)
 		local turn=(ammo+glow-.21*lift)*math.pi*2/3-math.pi*4*wind
 		self.hub=cf*disc*C(0,0,.099)
 		place(rotor,self.hub*A(0,0,turn))
-		local right=cf*C(.029,-.463,.093)*A(-.28,.09,-.073)
+		local right=cf*C(.026,-.537,.071)*A(-.19,.09,-.115)
 		local left=camera*C(-.42*width,-1.34,-.73)*A(-.76,-.33,-.69)
 		return mount,left,right
 	end

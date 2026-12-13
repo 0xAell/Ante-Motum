@@ -23,6 +23,7 @@ local GUN_FLOOR = 0.32
 local OUTGOING_SPEED = 95
 local PRISM_SPREAD = 0.21
 local EPS = 1e-7
+local PRECISION_Y = 3.47
 local INF = math.huge
 -- Pattern timings are whole 120 Hz steps. An empty emitter refills on the
 -- input clock, so taking the last shot can never strand a stationary player.
@@ -737,8 +738,13 @@ end
 
 -- A Curator guards the last room of a chapter. Every ray retires
 -- independently even when a Prism fan meets the same armored figure.
+local function bypass(gun,frame,zenith,y)
+	return gun=="triptych" or (zenith and zenith%2==0)
+		or ((frame==2 or gun=="noon") and y>=PRECISION_Y)
+end
+
 local function damage(self, enemy, shot): ()
-	local critical = not shot.hostile and shot.y >= 3.47
+	local critical = not shot.hostile and shot.y >= PRECISION_Y
 	local power = if shot.hostile then 100 elseif shot.overprint then (if enemy.armor then 300 else 600)
 		elseif shot.gun == "noon" then (if critical then 300 else 150)
 		elseif shot.gun == "sunburst" or shot.gun == "signal" then 200
@@ -965,15 +971,26 @@ end
 
 -- Count only aligned silhouettes in the present pose. Glass is permeable.
 -- This readout never turns the shot or predicts future movement.
-function Combat:lineCount(dir)
-	if not self.overprint or self.weapon ~= "pulse" or self.phase ~= "play" then return 0 end
+function Combat:alignment(dir)
+	if not self.level.volley or self.phase~="play" or self.marks then return 0,nil end
 	local x, y, z = self.x, self.eye, self.z
 	local vx, vy, vz = dir.x * 100, dir.y * 100, dir.z * 100
 	local limit = solidAt(self.level, x, y, z, vx, vy, vz)
-	local count = 0
-	for _, e in self.enemies do
-		if figureAt(e, x, y, z, vx, vy, vz) < limit then count += 1 end
+	local count,near,first=0,limit,nil
+	for _,e in self.enemies do
+		local t=figureAt(e,x,y,z,vx,vy,vz)
+		if t<limit then count+=1 end
+		if t<near then near,first=t,e end
 	end
+	if not first then return 0,nil end
+	local height=y+near*vy
+	local piercing=self.overprint and self.weapon=="pulse"
+	local blocked=first.halo and not piercing and not bypass(self.weapon,self.item and self.item.frame,self.zenith,height)
+	return if piercing then count else 0, if blocked then "halo" elseif height>=PRECISION_Y then "precision" else "body"
+end
+
+function Combat:lineCount(dir)
+	local count=self:alignment(dir)
 	return count
 end
 
@@ -1252,8 +1269,7 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 					surface = if enemy then "figure" elseif player then "player" else "room",
 					overprint = s.overprint,
 				})
-				if enemy and enemy.halo and not s.banked and s.gun ~= "triptych"
-					and not (s.zenith and s.zenith%2==0) and not ((s.frame == 2 or s.gun == "noon") and s.y >= 3.47) then
+				if enemy and enemy.halo and not s.banked and not bypass(s.gun,s.frame,s.zenith,s.y) then
 					enemy.halo, enemy.windup, enemy.lockYaw = false, 0, nil
 					enemy.stagger, enemy.cooldown = 0.21, 0.18
 					if not s.hostile then self.halos += 1 end

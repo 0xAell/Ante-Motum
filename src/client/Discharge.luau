@@ -10,6 +10,13 @@ local responses = {
 	[0]={34,25,30,.50}, {29,33,43,.72}, {44,18,21,.53}, {39,24,30,.43}, {43,21,24,.32}, {43,13,12.7,.48},
 }
 
+-- A slower second response takes the weight after the hand moves.
+-- Radians per second of pitch, damping, return speed and sideways ratio.
+local shoulders = {
+	[0]={.92,22,24,.22}, {.68,31,36,.31}, {1.42,18,19,.13},
+	{1.05,22,24,.35}, {1.32,20,23,.18}, {1.78,14,14,.21},
+}
+
 -- Analytic underdamped motion. Splitting a frame does not change either
 -- displacement or speed. Keep both when a second pulse arrives mid-return.
 local function step(x, velocity, decay, rate, dt)
@@ -65,21 +72,35 @@ end
 function Discharge:reset()
 	self.index,self.offset,self.velocity,self.roll,self.spin=0,0,0,0,0
 	self.decay,self.frequency=25,30
-	self.heat,self.hue=0,nil
+	self.pitch,self.pitchSpeed,self.yaw,self.yawSpeed=0,0,0,0
+	self.rate=shoulders[0]
+	self.heat,self.hue,self.age=0,nil,1
 	self.winding,self.zenith=0,nil
 	for _,slot in self.slots do hide(slot) end
 end
 
 function Discharge:advance(dt)
+	self.age=math.min(1,self.age+dt)
 	if self.heat>0 then
 		self.heat *= math.exp(-dt*31)
 		if self.heat<.009 then self.heat=0 end
 	end
 	self.offset,self.velocity=step(self.offset,self.velocity,self.decay,self.frequency,dt)
 	self.roll,self.spin=step(self.roll,self.spin,self.decay*.9,self.frequency*1.05,dt)
+	local r=self.rate
+	self.pitch,self.pitchSpeed=step(self.pitch,self.pitchSpeed,r[2],r[3],dt)
+	self.yaw,self.yawSpeed=step(self.yaw,self.yawSpeed,r[2],r[3]*1.18,dt)
 	for _,slot in self.slots do
 		if slot.time then slot.time+=dt end
 	end
+end
+
+-- The look direction for gameplay never passes through this transform.
+-- Render both the room and the grip from the displaced eye and reproject
+-- the aim reference once, including when playing back at quarter speed.
+function Discharge:camera(focus)
+	local weight=1-.46*focus
+	return A(math.clamp(self.pitch,-.008,.044)*weight,self.yaw*weight,-self.yaw*.48)
 end
 
 function Discharge:triptych()
@@ -89,7 +110,7 @@ function Discharge:triptych()
 end
 
 function Discharge:launch(event,style,hue)
-	self.heat,self.hue=1,hue or style.glow
+	self.heat,self.hue,self.age=1,hue or style.glow,0
 	local r=responses[event.frame or 0]
 	local force=if event.overprint then 54 elseif event.gun=="prism" then 50
 		elseif event.gun=="bank" then 44 else r[1]
@@ -101,6 +122,12 @@ function Discharge:launch(event,style,hue)
 	self.offset=math.clamp(self.offset+.005*force,-.13,.83)
 	self.velocity=force*.83+math.clamp(self.velocity,-7,2)*.42
 	self.spin=side*r[4]*force+.18*self.spin
+	local mass=shoulders[event.frame or 0]
+	self.rate=mass
+	local impulse=mass[1]*(if event.overprint then 1.34 elseif event.zenith then .74 else 1)
+	local drift=math.sin(event.id*2.31+.38)
+	self.pitchSpeed=impulse+.18*self.pitchSpeed
+	self.yawSpeed=drift*mass[4]*impulse+.23*self.yawSpeed
 
 	self.index=self.index%#self.slots+1
 	local slot=self.slots[self.index]

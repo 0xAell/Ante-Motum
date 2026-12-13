@@ -42,10 +42,12 @@ local function response(workspace,scripts,loadModule,shell)
 			model:advance(0)
 			model:render(C.identity,C.new(0,0,-1),true)
 			assert(slot.core.CFrame==cf)
-			table.insert(samples,{model.offset,model.roll,cf.X,cf.Y,cf.LookVector.Z})
+			local pitch,yaw=model:camera(1):ToOrientation()
+			assert(math.abs(pitch)<.024 and math.abs(yaw)<.012)
+			table.insert(samples,{model.offset,model.roll,cf.X,cf.Y,cf.LookVector.Z,pitch,yaw,model.age})
 		end
 		step(3.2)
-		assert(model.offset==0 and model.roll==0 and model.heat==0)
+		assert(model.offset==0 and model.roll==0 and model.heat==0 and model:camera(0)==C.identity)
 		for _,slot in model.slots do assert(slot.core.Transparency==1) end
 		return samples
 	end
@@ -61,7 +63,7 @@ local function response(workspace,scripts,loadModule,shell)
 	model:launch({frame=0,id=19,gun="prism"},shell.style(0))
 	model:render(C.identity,C.new(0,0,-1),true)
 	model:reset()
-	assert(model.velocity==0 and model.spin==0)
+	assert(model.velocity==0 and model.spin==0 and model:camera(1)==C.identity and model.age==1)
 	assert(#parent:GetDescendants()==count)
 	for _,slot in model.slots do
 		for _,part in slot.parts do assert(part.Transparency==1 and not part.CanQuery) end
@@ -266,6 +268,26 @@ return function(workspace, scripts, loadModule, geometry)
 			wind(.82,width)
 			assert(wind(.5,width)==atHalf)
 		end
+		if id==0 then
+			local links={}
+			local function clock(age,heat)
+				local state={age=age,heat=heat}
+				local origin=rig:pose(C.identity,"pulse",0,0,0,0,false,1,0,8,false,0,0,0,false,0,state)
+				local frames={}
+				for i,p in links do frames[i]=origin:ToObjectSpace(p.CFrame) end
+				return frames
+			end
+			for _,p in parts do
+				if p.Name=="Link" then table.insert(links,p) end
+			end
+			assert(#links==7)
+			local rest=clock(1,0)
+			local mid=clock(.036,.4)
+			assert((rest[4].Position-mid[4].Position).Magnitude>.04)
+			assert(clock(.036,.4)[4]==mid[4])
+			local complete=clock(.073,0)
+			for i,cf in rest do assert(complete[i]==cf) end
+		end
 		assert(#model:GetChildren() == #parts)
 		rig:destroy()
 	end
@@ -304,10 +326,18 @@ return function(workspace, scripts, loadModule, geometry)
 			response:launch({frame=5,id=1,gun="noon",zenith=if power>0 then power else nil},shell.style(5))
 			local delay=if power>0 then .033 else .055
 			response:advance(delay)
-			rig:pose(C.identity,"noon",response.offset,0,0,0,false,1,0,2,false,1,0,response.roll)
-			local bead=model.Bead.Position
+			local mount=rig:pose(C.identity,"noon",response.offset,0,0,0,false,1,0,2,false,1,0,response.roll)
+			local view=response:camera(1)
+			local bead=view:PointToObjectSpace(model.Bead.Position)
+			local rear=view:PointToObjectSpace(mount.Position)
 			local span=-bead.Z*2*math.tan(math.rad(27))
-			assert(bead.X>0 and bead.Y/span>(if power>0 then .07 else .17) and bead.Y/span<.24)
+			assert(bead.X>0 and rear.X>bead.X and rear.Y<0)
+			if power==0 then
+				assert(bead.Y/span>.24 and bead.Y/span<.26)
+				assert(rear.Y/rear.Z>.14 and rear.Y/rear.Z<.17)
+			else
+				assert(bead.Y/span>.12 and bead.Y/span<.19)
+			end
 			response:advance((if power>0 then .2 else .375)-delay)
 			assert(math.abs(response.offset)<.04)
 		end
