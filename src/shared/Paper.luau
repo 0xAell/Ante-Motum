@@ -1,5 +1,6 @@
--- The clock stores one impulse for each pile of forms. Sheet poses are
--- sampled from it, so a stop, rewind or seek needs no particle history.
+-- A burst lifts the whole pile. Once the sheets separate a second
+-- passing wake can catch an individual page. Both motions are sampled
+-- in room time, so a stop, rewind or seek needs no particle history.
 local Trace=if script then require(script.Parent:WaitForChild("Trace")) else require("./Trace")
 local Paper={}
 local abs,min,max=math.abs,math.min,math.max
@@ -8,9 +9,33 @@ local slab=Trace.slab
 local clearance=.88
 Paper.count=4
 
+type Surface={x:number,z:number,w:number,d:number,h:number}
+type Desk={index:number,x:number,y:number,z:number,yaw:number}
+type Level={
+	bounds:{minX:number,maxX:number,minZ:number,maxZ:number},
+	scene:string?,seal:{x:number,z:number}?,
+	walls:{Surface},panes:{Surface}?,
+}
+type Path={
+	start:number,base:number,delay:number,dx:number,dz:number,drag:number,terminal:number,
+	lift:number,spin:number,seed:number,sway:number,duration:number,range:number,
+}
+type Draft={time:number,id:number,power:number,angle:number,span:number,side:number}
+type Impulse={source:number,time:number,angle:number,side:number,seed:number,panes:number,hard:boolean,paths:{Path}}
+type Room={
+	level:Level,worldTime:number,panes:{[number]:Surface},paperDesks:{Desk},
+	papers:{[number]:Impulse},paperLeft:number,drafts:{[number]:Draft},paperOpen:number,
+}
+type Flight={id:number,x:number,y:number,z:number,dx:number,dz:number,gun:string?,overprint:boolean?}
+
+function Paper.reset(sim:Room)
+	sim.papers,sim.paperLeft=table.freeze({}),#sim.paperDesks
+	sim.drafts,sim.paperOpen=table.freeze({}),0
+end
+
 -- Keep the counter layout identical in the scene and the simulation.
 -- On the clock desk the stack must clear the punch and its token.
-function Paper.layout(level)
+function Paper.layout(level:Level):{Desk}
 	local desks={}
 	if not level.scene then return desks end
 	for i,w in level.walls do
@@ -32,14 +57,68 @@ local function cross(p,x,z,vx,vz,pad)
 	return if enter<=min(right,back,1) then enter else math.huge
 end
 
+-- A second pass acts on the actual page, even after it has settled on
+-- another surface. Test only the segment that survived the room. Keep
+-- one immutable impulse per sheet and one quiet sound per passing shot.
+local function lift(sim:Room,shot:Flight,vx:number,vy:number,vz:number,span:number,p:Desk,i:number,release:Impulse,emit): ()
+	if shot.id==release.source or sim.worldTime-release.time<.1 then return end
+	local reach=if shot.overprint or shot.gun=="noon" then 2.25 else 1.84
+	local r2=reach*reach
+	local heard=false
+	for j,path in release.paths do
+		local key=(i-1)*Paper.count+j
+		if sim.drafts[key] or sim.worldTime<path.delay+.1 then continue end
+		-- Reject a settled sheet by its final position before sampling
+		-- the hinge. There are at most four paths per desk.
+		local x,y,z
+		if sim.worldTime>=path.delay+path.duration then
+			x,y,z=p.x+path.dx,path.base,p.z+path.dz
+		else
+			x,y,z=Paper.sample(p,path,sim.worldTime)
+		end
+		local dx,dy,dz=shot.x-x,shot.y-y,shot.z-z
+		if abs(dx)>reach+abs(vx) or abs(dy)>reach+abs(vy) or abs(dz)>reach+abs(vz) then continue end
+		local t=math.clamp(-(dx*vx+dy*vy+dz*vz)/span,0,1)
+		dx,dy,dz=dx+vx*t,dy+vy*t,dz+vz*t
+		local gap=dx*dx+dy*dy+dz*dz
+		if gap>=r2 or Trace.solidAt(sim.level,x,y,z,dx,dy,dz)<math.huge then continue end
+		local blocked=false
+		for _,pane in sim.panes do
+			if cross(pane,x,z,dx,dz,0)<1 then
+				blocked=true
+				break
+			end
+		end
+		if blocked then continue end
+		local nextState=table.clone(sim.drafts)
+		nextState[key]=table.freeze({
+			time=sim.worldTime,angle=math.atan2(shot.dx,-shot.dz),id=shot.id,
+			power=(.75+.34*path.seed)*reach/1.84,span=.54+.23*path.seed,
+			side=if dx*shot.dz-dz*shot.dx<0 then -1 else 1,
+		})
+		sim.drafts=table.freeze(nextState)
+		sim.paperOpen-=1
+		if not heard then
+			emit(sim,"flutter",x,y,z,{id=key})
+			heard=true
+		end
+	end
+end
+
 -- Test the finite segment that survived collisions, including either
 -- half of a bank shot. A sheet never opens through an intact screen.
-function Paper.sweep(sim,shot,vx:number,vy:number,vz:number,emit): ()
+function Paper.sweep(sim:Room,shot:Flight,vx:number,vy:number,vz:number,emit): ()
 	local span=vx*vx+vy*vy+vz*vz
 	if span<1e-12 then return end
 	local reach=if shot.overprint or shot.gun=="noon" then 3.55 else 2.78
 	for i,p in sim.paperDesks do
-		if sim.papers[i] then continue end
+		local release=sim.papers[i]
+		if release then
+			if sim.paperOpen>0 and abs(shot.x-p.x)<9+abs(vx) and abs(shot.z-p.z)<9+abs(vz) then
+				lift(sim,shot,vx,vy,vz,span,p,i,release,emit)
+			end
+			continue
+		end
 		local x,z=shot.x-p.x,shot.z-p.z
 		if abs(x)>reach+abs(vx) or abs(z)>reach+abs(vz) then continue end
 		local y=shot.y-p.y-.15
@@ -63,15 +142,19 @@ function Paper.sweep(sim,shot,vx:number,vy:number,vz:number,emit): ()
 		local side=math.clamp(x*shot.dz-z*shot.dx,-1,1)
 		local dx,dz=shot.dx*.72-shot.dz*side,shot.dz*.72+shot.dx*side
 		if dx*dx+dz*dz<.001 then dx,dz=0,-1 end
-		local impulse=table.freeze({
-			time=sim.worldTime,angle=math.atan2(dx,-dz),side=side,
+		local impulse={
+			time=sim.worldTime,angle=math.atan2(dx,-dz),side=side,source=shot.id,
 			seed=(shot.id*83+i*151)%211/211,panes=panes,
 			hard=shot.overprint or shot.gun=="noon" or false,
-		})
+		}
+		local paths=table.create(Paper.count)
+		for j=1,Paper.count do paths[j]=table.freeze(Paper.path(sim.level,p,impulse,j)) end
+		impulse.paths=table.freeze(paths)
 		local nextState=table.clone(sim.papers)
-		nextState[i]=impulse
+		nextState[i]=table.freeze(impulse)
 		sim.papers=table.freeze(nextState)
 		sim.paperLeft-=1
+		sim.paperOpen+=Paper.count
 		emit(sim,"paper",p.x,p.y+.15,p.z,{id=i})
 	end
 end
@@ -101,6 +184,7 @@ end
 -- Solve the descending contact once. A short throw stays on the desk.
 -- Longer throws have to clear the edge before gravity takes them below it.
 function Paper.path(level,p,motion,i:number)
+	if motion.paths then return motion.paths[i] end
 	local u=(motion.seed+i*.618034)%1
 	local fan=(i-2.5)*(.79-.29*abs(motion.side))
 	local angle=motion.angle+fan+(u-.5)*.27
@@ -138,7 +222,7 @@ end
 
 -- Pitch and curl come out of phase as the sheet stalls and reverses.
 -- The two halves flatten against their support, never tumbling through it.
-function Paper.sample(p,path,now:number)
+function Paper.sample(p:Desk,path:Path,now:number,draft:Draft?):(number,number,number,number,number,number,number)
 	local age=math.clamp(now-path.delay,0,path.duration)
 	local u=age/path.duration
 	local w=(1-exp(-3.61*age))*path.range
@@ -151,6 +235,20 @@ function Paper.sample(p,path,now:number)
 	local curl=flex*(.26*cos(phase)+.13*sin(2*phase))
 	local yaw=p.yaw+path.spin*(w*.57+u*.43)
 	local drift=path.sway*flex*sin(phase*.91)
+	if draft and now>draft.time and now<draft.time+draft.span then
+		-- A short lift followed by a longer soft landing. Rotate the
+		-- crease toward the wake in the sheet's moving local axes.
+		-- The original horizontal corridor remains clear of cabinets.
+		local v=(now-draft.time)/draft.span
+		local lift=draft.power*6.75*v*(1-v)^2
+		local fold=sin(10.7*v+path.seed*3)
+		local wind=draft.angle+yaw
+		y+=lift
+		pitch+=lift*(.48*cos(wind)+.21*fold)
+		roll+=lift*(.51*sin(wind)+.18*draft.side*fold)
+		curl+=lift*(.31*fold-.12)
+		yaw+=lift*draft.side*.84
+	end
 	return p.x+path.dx*w+drift,y,p.z+path.dz*w-drift*.58,pitch,yaw,roll,curl
 end
 return Paper

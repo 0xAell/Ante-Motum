@@ -138,6 +138,70 @@ do
 	assert(S.has(events,"bank") and S.has(events,"paper"))
 end
 
+-- Once separated, individual pages react at their own position. A
+-- second pass is reversible, entirely visual and bounded to one gust
+-- per page. An intact window or the first flight itself cannot do it.
+local function secondPass(stamp)
+	local sim,tape=Combat.new(desk()),Replay.new()
+	local run={sim=sim,tape=tape,level=sim.level}
+	Retake.start(run)
+	local stack=sim.paperDesks[1]
+	local quiet=function() end
+	Paper.sweep(sim,{x=0,y=3,z=0,id=1,dx=0,dz=-1},0,0,-10,quiet)
+	local release=sim.papers[1]
+	assert(release.source==1 and table.isfrozen(release.paths) and sim.paperOpen==4)
+	local path=release.paths[1]
+	local t=if stamp then path.duration+.6 else .224
+	local x,y,z=Paper.sample(stack,path,t)
+	local shot={x=x+.75,y=y+.36,z=z+.28,id=1,dx=0,dz=-1,hostile=true}
+	local notes={}
+	local function note(_,kind,_,_,_,event)
+		assert(kind=="flutter")
+		table.insert(notes,event.id)
+	end
+	sim.worldTime=t-.095
+	Retake.capture(run,tape:record(sim,0,0,0,sim:drainEvents()))
+	local before=run.history[1]
+	sim.worldTime=t
+	Paper.sweep(sim,shot,0,0,-.56,note)
+	assert(not next(sim.drafts))
+	shot.id=2
+	sim.panes[1]={x=x+.34,z=z,w=.05,h=9,d=6}
+	Paper.sweep(sim,shot,0,0,-.56,note)
+	assert(not sim.drafts[1])
+	sim.panes[1]=nil
+	table.clear(notes)
+	Paper.sweep(sim,shot,0,0,-.56,note)
+	local wake=assert(sim.drafts[1])
+	assert(wake.id==2 and wake.time==t and #notes==1 and sim.paperOpen<4)
+	assert(table.isfrozen(sim.drafts) and table.isfrozen(wake) and sim.papers[1]==release)
+	assert(not next(before.sim.drafts) and before.sim.drafts==before.frame.drafts)
+	local state=sim.drafts
+	Paper.sweep(sim,shot,0,0,-.56,note)
+	assert(sim.drafts==state and #notes==1 and sim.paperOpen>=0)
+	local peak=t+wake.span/3
+	local _,top=Paper.sample(stack,path,peak,wake)
+	local _,old=Paper.sample(stack,path,peak)
+	assert(math.abs(top-old-wake.power)<.00001)
+	for _,now in {t-.001,t,t+wake.span,t+1} do
+		local original={Paper.sample(stack,path,now)}
+		for i,v in {Paper.sample(stack,path,now,wake)} do assert(v==original[i]) end
+	end
+	sim.worldTime=t+.105
+	tape:record(sim,0,0,.2,{})
+	tape:begin()
+	assert(not tape:sample(.094).drafts[1])
+	assert(tape:sample(.002).drafts[1]==wake)
+	assert(not tape:still(.02).drafts[1])
+	assert(tape:still(.18).drafts[1]==wake)
+	tape:branch(before.slot)
+	assert(not next(tape.frames[tape.tail].drafts))
+	sim:reset()
+	assert(sim.paperOpen==0 and not next(sim.drafts))
+end
+secondPass(false)
+secondPass(true)
+
 local count,fall=0,0
 local function audit(level)
 	local b=level.bounds

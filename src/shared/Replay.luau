@@ -106,7 +106,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		suns = if sim.suns and next(sim.suns) then table.clone(sim.suns) else nil,
 		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge, breaches = sim.breaches, duets = sim.duets,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
-		passLeft = sim.passLeft, passWave = sim.passWave, papers = sim.papers,
+		passLeft = sim.passLeft, passWave = sim.passWave, papers = sim.papers, drafts = sim.drafts,
 		exitTime = sim.exitTime, gateShot = sim.gateShot, sealed = sim.sealed, anchor = sim.anchor, cut = cut,
 		imprint=sim.imprint,copyPairs=sim.copyPairs,
 		enemies = copyActors(sim.enemies, nil, "enemies"), shots = copyActors(sim.shots, nil, "shots"),
@@ -386,6 +386,20 @@ function Replay:still(time)
 	return frame,{{kind="reset",still=true,debris=recentBreaks(self,frame.worldTime,true)}}
 end
 
+-- Both the initial release and the secondary lift are append-only,
+-- immutable maps. A long display frame can span either or both.
+local function atTime(a,b,time)
+	if a==b or not b then return a end
+	local entered
+	for id,motion in b do
+		if not a[id] and motion.time<=time then
+			entered=entered or table.clone(a)
+			entered[id]=motion
+		end
+	end
+	return if entered then table.freeze(entered) else a
+end
+
 function Replay:sample(dt)
 	local events = {}
 	local function emit(frame)
@@ -438,16 +452,8 @@ function Replay:sample(dt)
 	frame.worldTime = interpolate(a.worldTime, b.worldTime, t)
 	-- At low capture rates an impulse can fall between two samples.
 	-- Expose only the releases whose own timestamp has passed.
-	if a.papers~=b.papers and b.papers then
-		local entered
-		for id,motion in b.papers do
-			if not a.papers[id] and motion.time<=frame.worldTime then
-				entered=entered or table.clone(a.papers)
-				entered[id]=motion
-			end
-		end
-		if entered then frame.papers=table.freeze(entered) end
-	end
+	frame.papers=atTime(a.papers,b.papers,frame.worldTime)
+	frame.drafts=atTime(a.drafts,b.drafts,frame.worldTime)
 	if a.waveDelay then frame.waveDelay = interpolate(a.waveDelay, b.waveDelay or 0, t) end
 	frame.yaw = a.yaw + angleDelta(a.yaw, b.yaw) * t
 	frame.pitch = interpolate(a.pitch, b.pitch, t)

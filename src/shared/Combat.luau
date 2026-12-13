@@ -254,7 +254,7 @@ function Combat:reset(): ()
 	self.lastId, self.waveDelay, self.arrivals = 0, nil, nil
 	self.imprint, self.copyPairs, self.issueWave = nil, 0, 0
 	self.panes = table.clone(self.level.panes or {})
-	self.papers,self.paperLeft=table.freeze({}),#self.paperDesks
+	Paper.reset(self)
 	self.returns, self.shotsFired, self.clashes, self.crossfires = 0, 0, 0, 0
 	event(self, "reset", self.x, EYES, self.z)
 	for _, item in self.level.drops do
@@ -752,11 +752,11 @@ local function clash(self, a, b, da: number, db: number, fraction: number, from:
 	if not a.overprint then
 		tripSignal(self,a,ax,ay,az,1)
 		cutGlass(self, a.x, a.y, a.z, ax, ay, az, 0)
-		if self.paperLeft>0 then Paper.sweep(self,a,ax,ay,az,event) end
+		if self.paperLeft>0 or self.paperOpen>0 then Paper.sweep(self,a,ax,ay,az,event) end
 		self.shots[a.id] = nil
 	end
 	cutGlass(self, b.x, b.y, b.z, bx, by, bz, 0)
-	if self.paperLeft>0 then Paper.sweep(self,b,bx,by,bz,event) end
+	if self.paperLeft>0 or self.paperOpen>0 then Paper.sweep(self,b,bx,by,bz,event) end
 	self.shots[b.id] = nil
 	self.clashes += 1
 	if not a.zenith and a.gun ~= "triptych" then charge(self,2) end
@@ -914,7 +914,7 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 		local step = math.min(1, t)
 		tripSignal(self,s,vx,vy,vz,step)
 		cutGlass(self, s.x, s.y, s.z, vx * step, vy * step, vz * step, 0)
-		if self.paperLeft>0 then Paper.sweep(self,s,vx*step,vy*step,vz*step,event) end
+		if self.paperLeft>0 or self.paperOpen>0 then Paper.sweep(self,s,vx*step,vy*step,vz*step,event) end
 		if s.hostile and not captured and not player and not s.passed and step > 0 then
 			passBy(self,s,vx,vy,vz,step,span,from)
 		end

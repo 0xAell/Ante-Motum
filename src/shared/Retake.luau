@@ -22,6 +22,7 @@ local function save(sim)
 	-- Pile locations and the impulses already recorded are immutable.
 	if sim.paperDesks then shared[sim.paperDesks]=sim.paperDesks end
 	if sim.papers then shared[sim.papers]=sim.papers end
+	if sim.drafts then shared[sim.drafts]=sim.drafts end
 	if sim.item then shared[sim.item] = sim.item end
 	if sim.partner then shared[sim.partner.item] = sim.partner.item end
 	return copy(sim, shared)

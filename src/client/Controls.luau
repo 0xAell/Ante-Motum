@@ -219,6 +219,8 @@ function Controls.new(guiParent, onAction)
 		end
 	end)
 	bind(Input.InputEnded, function(input)
+		-- A release and a second press can both arrive between render ticks.
+		if self.carried and input.KeyCode then self.carried[input.KeyCode]=nil end
 		local d=self.drag
 		if d and (input==d.touch or (d.mouse and input.UserInputType==Enum.UserInputType.MouseButton1)) then
 			if not d.axis and self:available() then onAction("hide") end
@@ -291,6 +293,58 @@ local function stickValue(pos)
 	return pos.Unit * math.clamp((radius - 0.15) / 0.85, 0, 1)
 end
 
+local function controller()
+	local pad=Input:GetLastInputType()
+	return if pad.Name:match("^Gamepad") then pad else Enum.UserInputType.Gamepad1
+end
+
+local function sticks(pad,dt)
+	local move,look=Vector2.zero,Vector2.zero
+	for _,input in Input:GetGamepadState(pad) do
+		local pos=Vector2.new(input.Position.X,-input.Position.Y)
+		if input.KeyCode==Enum.KeyCode.Thumbstick1 then
+			move=stickValue(pos)
+		elseif input.KeyCode==Enum.KeyCode.Thumbstick2 then
+			local axis=stickValue(pos)
+			look=axis*axis.Magnitude*math.min(dt,.1)*3.5
+		end
+	end
+	return move,look
+end
+
+-- A held confirm doubles as Flow. Capture only inputs already down at
+-- the handoff so the first new press can move time without a grace timer.
+function Controls:handoff()
+	local move,look=self.moveTouch,self.lookTouch
+	clearTouches(self)
+	-- On a live touch retry, re-center a resting thumb where it is.
+	if move then self.moveTouch,self.moveOrigin=move,Vector2.new(move.Position.X,move.Position.Y) end
+	if look then self.lookTouch,self.lastLook=look,Vector2.new(look.Position.X,look.Position.Y) end
+	local carried={}
+	local k=Enum.KeyCode
+	for _,code in {k.W,k.A,k.S,k.D,k.Up,k.Left,k.Down,k.Right,k.Space,k.C} do
+		if Input:IsKeyDown(code) then carried[code]=true end
+	end
+	if self.device=="gamepad" then
+		local pad=controller()
+		for _,code in {k.ButtonA,k.ButtonR3} do
+			if Input:IsGamepadButtonDown(pad,code) then carried[code]=true end
+		end
+		local axis=sticks(pad,0)
+		if axis.Magnitude>0 then carried[k.Thumbstick1]=axis end
+	end
+	self.carried=if next(carried) then carried else nil
+end
+
+local function held(self,code,pad)
+	local down=if pad then Input:IsGamepadButtonDown(pad,code) else Input:IsKeyDown(code)
+	if self.carried and self.carried[code] then
+		if not down then self.carried[code]=nil end
+		return false
+	end
+	return down
+end
+
 function Controls:frame(still)
 	if self.framing~=still then
 		self.framing=still
@@ -303,8 +357,7 @@ function Controls:adjust(run,dt)
 	local turn,seconds=self.dragTurn,self.dragTime
 	self.dragTurn,self.dragTime=0,0
 	if self.device=="gamepad" then
-		local pad=Input:GetLastInputType()
-		if not pad.Name:match("^Gamepad") then pad=Enum.UserInputType.Gamepad1 end
+		local pad=controller()
 		for _,input in Input:GetGamepadState(pad) do
 			local p=stickValue(Vector2.new(input.Position.X,input.Position.Y))
 			if input.KeyCode==Enum.KeyCode.Thumbstick1 then turn+=p.X*dt*1.6
@@ -374,27 +427,22 @@ function Controls:sample(dt, active, volley, visiting)
 		self.aimDelta = Vector2.zero
 		return self.stick, look, self.flowTouch ~= nil, self.lowTouch ~= nil
 	elseif self.device == "gamepad" then
-		local move, look = Vector2.zero, Vector2.zero
-		local pad = Input:GetLastInputType()
-		if not pad.Name:match("^Gamepad") then pad = Enum.UserInputType.Gamepad1 end
-		for _, input in Input:GetGamepadState(pad) do
-			local pos = Vector2.new(input.Position.X, -input.Position.Y)
-			if input.KeyCode == Enum.KeyCode.Thumbstick1 then
-				move = stickValue(pos)
-			elseif input.KeyCode == Enum.KeyCode.Thumbstick2 then
-				local axis = stickValue(pos)
-				look = axis * axis.Magnitude * math.min(dt, 0.1) * 3.5
-			end
+		local pad=controller()
+		local move,look=sticks(pad,dt)
+		local prior=self.carried and self.carried[Enum.KeyCode.Thumbstick1]
+		if prior then
+			if move.Magnitude==0 or (move-prior).Magnitude>.15 then self.carried[Enum.KeyCode.Thumbstick1]=nil
+			else move=Vector2.zero end
 		end
-		return move, look, Input:IsGamepadButtonDown(pad, Enum.KeyCode.ButtonA), Input:IsGamepadButtonDown(pad, Enum.KeyCode.ButtonR3)
+		return move,look,held(self,Enum.KeyCode.ButtonA,pad),held(self,Enum.KeyCode.ButtonR3,pad)
 	end
 	local function key(a, b)
-		return if Input:IsKeyDown(a) or Input:IsKeyDown(b) then 1 else 0
+		return if held(self,a) or held(self,b) then 1 else 0
 	end
 	local move = Vector2.new(key(Enum.KeyCode.D, Enum.KeyCode.Right) - key(Enum.KeyCode.A, Enum.KeyCode.Left),
 		key(Enum.KeyCode.S, Enum.KeyCode.Down) - key(Enum.KeyCode.W, Enum.KeyCode.Up))
 	if move.Magnitude > 1 then move = move.Unit end
-	return move, Input:GetMouseDelta() * 0.0027, Input:IsKeyDown(Enum.KeyCode.Space), Input:IsKeyDown(Enum.KeyCode.C)
+	return move,Input:GetMouseDelta()*.0027,held(self,Enum.KeyCode.Space),held(self,Enum.KeyCode.C)
 end
 
 function Controls:destroy()

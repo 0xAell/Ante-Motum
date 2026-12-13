@@ -36,6 +36,13 @@ Say only **“See if you can help Mara get home.”** Leave the menus and camera
 
 Record elapsed seconds, leaving a dash for unseen events. Use session numbers only. Afterwards ask what changed when they stopped, how they could tell a figure was armored, and what they expected the two doors to do. If two players stall at the same step, revise that interaction first and test with fresh players.
 
+## First dodge and retry
+
+1. Hold the confirm button as the lift opens. Payroll should stay at 17:59:00. Release and press it again to advance time. Repeat after a loss and check that a held movement key cannot start the retry.
+2. Miss the first figure on purpose. Stop with only an incoming red shot in the air. Read the prompt, turn a quarter turn and check that the keyboard directions change. Try the same situation on a portrait phone while focused.
+3. In Records, watch a red flight pass the counter and lift the forms. Turn while time is stopped. The paper should hold its pose. With Steady enabled the reflected streak should be absent.
+4. Keep walking through a normal route door. Check that the next floor accepts the held movement. On a phone, try Retry without lifting either thumb, then drag to move again.
+
 ## Sound and motion
 
 Let Mara finish her first sentence before punching the card. Ring the bell and listen for her copy. Check that only the speaking face moves its mouth, the music dips under each line and the last word clears before the next turn. Try **Next** mid-sentence, **Back**, a pause and a quick exit into the lift. Listen for stray syllables. At the end of the case, compare the narration with the text. Turn **Voices** off in Gear and repeat. Captions, music and the two clicks should remain. A regular build with no voice ID should show **Captions Only**.

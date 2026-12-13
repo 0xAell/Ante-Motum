@@ -13,6 +13,7 @@ local Audio = require(script.Parent:WaitForChild("Audio"))
 local Fragments = require(script.Parent:WaitForChild("Fragments"))
 local Glass = require(script.Parent:WaitForChild("Glass"))
 local Slipstream = require(script.Parent:WaitForChild("Slipstream"))
+local Reflections = require(script.Parent:WaitForChild("Reflections"))
 local Interception = require(script.Parent:WaitForChild("Interception"))
 local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Gate"))
 local GateLight = require(script.Parent:WaitForChild("GateLight"))
@@ -225,6 +226,7 @@ function Presentation.new(level, guiParent, enqueue, comfort)
 	self.sparks = Sparks.new(level,folder)
 	self.interception = Interception.new(level,folder)
 	self.slipstream = Slipstream.new(folder)
+	self.reflections = Reflections.new(folder,level)
 	self.debris = Fragments.new(level, fx, self.audio, self.sparks)
 	self.sunburst = Sunburst.new(folder)
 	if level.cantor then self.cantor = Cantor.new(folder) end
@@ -960,6 +962,8 @@ local function process(self, event, time)
 	elseif kind == "paper" then
 		self.audio:note("paper",position,1.68+.066*event.id,.33,.131,-.69)
 		self.audio:note("paper",position,1.12,.27,.187,.28,.062)
+	elseif kind == "flutter" then
+		self.audio:note("paper",position,1.19+.081*(event.id%4),.136,.147,-.29,.018)
 	elseif kind == "timecard" then
 		self.audio:note("click",position,1.71,.36,.09,.18)
 		self.audio:note("ring",position,1.88,.3,.24,.12,.042)
@@ -1674,6 +1678,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.flightFov,self.flightLean,self.flightEye=camera.FieldOfView,self.lean,eye
 	end
 	self.sparks:render(renderTime)
+	self.reflections:render(self.slipstream.first,view.Position,self.lean,steady)
+	self.world.forms:light(if steady or self.lean then nil else self.slipstream.first)
 	self.audio:flyby(elapsed,self.near,self.nearDistance,self.closing)
 	local aim = { x = dir.X, y = dir.Y, z = dir.Z }
 	bankGuide(self, if playing and not sim.marks and sim.weapon == "bank" then sim:bankPath(aim) else nil)

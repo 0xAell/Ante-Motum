@@ -1,0 +1,118 @@
+-- Confirm and Flow share a button. Keep the physical key down across
+-- the handoff rather than sending a one-frame menu tap.
+return function(session,key,device,keys,pad,input,press,switch,tick,gui,signalFor,V3)
+	local function down(code)
+		keys[code]=true
+		press(code)
+	end
+	local function up(kind,code)
+		keys[code]=nil
+		input.InputEnded:fire({UserInputType=kind,KeyCode=code})
+	end
+	local function stopped()
+		tick(8)
+		local sim=session.sim
+		assert(session.mode=="play" and sim.worldTime==0 and sim.clock==0 and sim.crouch==0)
+		assert(sim.shotsFired==0 and not sim.aiming)
+	end
+	assert(session.mode=="title" and session.index==1 and not session.frontDesk)
+	switch(device.Keyboard)
+	down(key.Space)
+	stopped()
+	-- Release and re-press in one render interval. The new Flow must
+	-- count immediately, even if there was no sample with the key up.
+	up(device.Keyboard,key.Space)
+	down(key.Space)
+	tick()
+	assert(session.sim.worldTime>0)
+	down(key.W)
+	down(key.C)
+	tick(4)
+	press(key.R)
+	stopped()
+	down(key.D)
+	tick(4)
+	assert(session.sim.x>session.level.spawn.x and session.sim.z==session.level.spawn.z)
+	for _,code in {key.Space,key.W,key.C,key.D} do up(device.Keyboard,code) end
+	press(key.R) tick()
+	down(key.Space)
+	for _=1,240 do
+		tick()
+		if session.mode=="dead" then break end
+	end
+	assert(session.mode=="dead")
+	up(device.Keyboard,key.Space)
+	tick(13)
+	switch(device.Gamepad1)
+	pad[1]={KeyCode=key.Thumbstick1,Position=V3.new(.92,0,0)}
+	down(key.ButtonA)
+	stopped()
+	pad[1].Position=V3.new(.94,.03,0)
+	pad[2]={KeyCode=key.Thumbstick2,Position=V3.new(.6,0,0)}
+	local yaw=session.yaw
+	stopped()
+	assert(yaw~=session.yaw)
+	pad[1].Position=V3.new(0,1,0)
+	tick(3)
+	assert(session.sim.worldTime>0)
+	table.clear(pad)
+	up(device.Gamepad1,key.ButtonA)
+	press(key.ButtonY)
+	tick()
+	down(key.ButtonA)
+	tick()
+	assert(session.sim.clock==1)
+	up(device.Gamepad1,key.ButtonA)
+
+	-- Keep a thumb down on Retry. Returning to neutral must not require
+	-- lifting it, and a further drag of the same thumb must work.
+	switch(device.Touch)
+	local overlay=gui.AnteMotumControls.TouchControls
+	local finger={UserInputType=device.Touch,Position=V3.new(82,420,0)}
+	local look={UserInputType=device.Touch,Position=V3.new(710,210,0)}
+	input.InputBegan:fire(finger,false)
+	input.InputBegan:fire(look,false)
+	finger.Position=V3.new(126,420,0)
+	input.TouchMoved:fire(finger)
+	for _,button in {overlay.flow,overlay.duck,overlay.aim,overlay.primary} do
+		signalFor(button):fire({UserInputType=device.Touch})
+	end
+	tick(4)
+	assert(session.sim.shotsFired>0 and session.sim.aiming)
+	signalFor(overlay.retry):fire()
+	stopped()
+	assert(overlay.Visible and overlay.Move.Thumb.Position.X.Scale==.5)
+	local facing=session.yaw
+	look.Position=V3.new(744,210,0)
+	input.TouchMoved:fire(look)
+	tick()
+	assert(session.sim.worldTime==0 and session.yaw~=facing)
+	input.TouchEnded:fire(look)
+	finger.Position=V3.new(126,390,0)
+	input.TouchMoved:fire(finger)
+	tick(4)
+	assert(session.sim.z<session.level.spawn.z)
+	input.TouchEnded:fire(finger)
+	signalFor(overlay.retry):fire()
+	tick()
+	local fire={UserInputType=device.Touch}
+	signalFor(overlay.primary):fire(fire)
+	tick()
+	assert(session.sim.shotsFired==1)
+	input.TouchEnded:fire(fire)
+	switch(device.Keyboard)
+	press(key.M) tick()
+	local saved=session.savedShift
+	press(key.N) tick()
+	assert(session.mode=="concourse")
+	press(key.Space) tick()
+	down(key.Space)
+	stopped()
+	up(device.Keyboard,key.Space)
+	press(key.M) tick()
+	session.savedShift=saved
+	press(key.Right) tick()
+	press(key.Left) tick()
+	assert(session.mode=="title" and session.index==1 and not session.frontDesk)
+	print("Room entry | held confirms, retry, new press, analog drift, touch re-center and desk exit")
+end

@@ -12,6 +12,16 @@ At 17:59 a train crosses the window in Reception. Stand still and it stops on th
 - **Look across for the department.** Each floor repeats a color on a large surface and a smaller fixture. Follow the lime wall to the Copy Room tubes, or the yellow gallery fascia to the Atrium banners. Keep the middle of the room pale so red figures remain distinct.
 - **Look down for time.** Blue shade under a desk and strips of light between window posts stay still. A loose page, the passing train and the clock hands move together. When all three stop, the room still has a readable sense of depth.
 
+## A close pass in Records
+
+![A red round passes above the counter while loose time sheets rise into the light](records-flight.jpg)
+
+*Offline render of a recorded first-person run. The preview approximates Roblox lighting and type.*
+
+The first pass scatters the stack on the counter. The next one can lift a single sheet again, even after it lands. Pause on a near miss and look at the folded edges. A red reflection on the paper holds still with the shot. On a polished counter the reflection moves with your viewpoint.
+
+In Payroll, the clock hangs in the blue bay on the left. The pale register straight ahead leaves the first figure and the incoming red shot easy to see.
+
 ## A door is a view of the next department
 
 ![Two open doors in Payroll, then a closer view through the left door to the Atrium](transfers.jpg)

@@ -57,6 +57,11 @@ return function(game,scripts,loadModule,rbx)
 		assert((tram~=nil)==day)
 		local hands=model:FindFirstChild("District minute") or model:FindFirstChild("Minute hand",true)
 		local wallHand=model:FindFirstChild("Minute",true)
+		if scene=="loom" then
+			local dial=model["Clock face"]
+			assert(dial.CFrame.Position.X<level.spawn.x-10 and dial.CFrame.Position.Y>4)
+			assert(model["Blank register"].CFrame.Position.X==level.spawn.x)
+		end
 		local function checkTime()
 			if hands then assert(math.abs(wallHand.CFrame.UpVector.Y-hands.CFrame.UpVector.Y)<1e-5) end
 			if (level.night or 0)>40 then

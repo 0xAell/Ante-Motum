@@ -2,12 +2,14 @@
 -- leading edge its own angle, including when sampled backwards.
 local shared=game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum")
 local Paper=require(shared:WaitForChild("Paper"))
+local Trace=require(shared:WaitForChild("Trace"))
 local Looseleaf={}
 Looseleaf.__index=Looseleaf
 local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
 local rgb=Color3.fromRGB
 local stock={rgb(255,253,236),rgb(186,221,222),rgb(250,243,223),rgb(247,196,115)}
 local ink,gold=rgb(19,62,67),rgb(255,165,51)
+local ember=rgb(255,83,42)
 local first=C(0,0,-.223)
 local second=C(0,0,.223)
 local header=C(-.19,0,-.341)
@@ -69,11 +71,12 @@ end
 function Looseleaf:render(sim,eye,lean,aim)
 	local t=sim.renderTime or sim.worldTime
 	local states=sim.papers
-	if self.state==states and self.lean==lean then
+	if self.state==states and self.lean==lean and self.drafts==sim.drafts then
 		if not states or not next(states) then return end
 		if self.time==t and self.eye==eye and self.aim==aim then return end
 	end
-	local changed=self.time~=t or self.state~=states or self.lean~=lean
+	local changed=self.time~=t or self.state~=states or self.lean~=lean or self.drafts~=sim.drafts
+	self.drafts=sim.drafts
 	self.time,self.state,self.eye,self.lean,self.aim=t,states,eye,lean,aim
 	for i,desk in self.desks do
 		local release=states and states[i]
@@ -91,7 +94,7 @@ function Looseleaf:render(sim,eye,lean,aim)
 			if not release then
 				if refresh then
 					pose(self,page,page.atRest,0)
-					page.path,page.age=nil,nil
+					page.path,page.age,page.gust=nil,nil,nil
 					fade(page,0)
 				end
 				continue
@@ -103,9 +106,11 @@ function Looseleaf:render(sim,eye,lean,aim)
 			local path=page.path
 			if changed or refresh then
 				local age=math.clamp(t-path.delay,0,path.duration)
-				if page.age~=age then
-					page.age=age
-					local x,y,z,pitch,yaw,roll,curl=Paper.sample(desk.root,path,t)
+				local draft=sim.drafts and sim.drafts[(i-1)*Paper.count+j]
+				local gust=if draft and t>draft.time and t<draft.time+draft.span then t-draft.time else nil
+				if page.age~=age or page.gust~=gust or page.draft~=draft then
+					page.age,page.gust,page.draft=age,gust,draft
+					local x,y,z,pitch,yaw,roll,curl=Paper.sample(desk.root,path,t,draft)
 					pose(self,page,C(x,y,z)*A(0,yaw,0)*A(pitch,0,roll),curl)
 				end
 			end
@@ -127,6 +132,39 @@ function Looseleaf:render(sim,eye,lean,aim)
 		workspace:BulkMoveTo(self.moving,self.frames,Enum.BulkMoveMode.FireCFrameChanged)
 		table.clear(self.frames)
 		table.clear(self.moving)
+	end
+end
+
+-- Light catches each side of a folded page at a different angle.
+-- Only the nearest red flight can tint the paper.
+function Looseleaf:light(shot)
+	local point=if shot and not shot.evaded then shot.tip.Position else nil
+	if self.source==point and (not point or self.shadedAt==self.time) then return end
+	self.source,self.shadedAt=point,self.time
+	for _,desk in self.desks do
+		for j,page in desk.sheets do
+			local level=0
+			if point and page.visible then
+				local delta=point-page.pose.Position
+				local distance=delta:Dot(delta)
+				if distance<14 and Trace.clearView(self,point,page.pose.Position) then
+					level=.64*(1-distance/14)^2
+				end
+			end
+			if level>0 or page.lit then
+				for i=1,2 do
+					local half=page.pieces[i]
+					local power=0
+					if level>0 then
+						local offset=point-half.CFrame.Position
+						local face=math.abs(half.CFrame.UpVector:Dot(offset))/math.max(.12,offset.Magnitude)
+						power=level*(.39+.61*face)
+					end
+					half.Color=stock[j]:Lerp(ember,power)
+				end
+				page.lit=level>0
+			end
+		end
 	end
 end
 

@@ -56,6 +56,32 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	assert(upper.CFrame==front and lower.CFrame==back and forms.desks[1].sheets[2].pieces[1].Transparency==0)
 	forms:render({worldTime=5,papers=sim.papers},eye,false)
 	assert(upper.CFrame.UpVector.Y>.999 and lower.CFrame.UpVector.Y>.999)
+	-- A page can be lifted a second time even after its landing age
+	-- has clamped. Seeking backwards must restore the exact crease.
+	local down=upper.CFrame
+	local lifted={worldTime=5.17,papers=sim.papers,drafts={{time=5,angle=1.1,span=.6,power=.96,side=1}}}
+	forms:render(lifted,eye,false)
+	local caught=upper.CFrame
+	assert(caught.Y>down.Y+.52)
+	assert(((caught.Position+caught.ZVector*.223)-(lower.CFrame.Position-lower.CFrame.ZVector*.223)).Magnitude<.001)
+	local stock=upper.Color
+	local glow={tip={Position=upper.CFrame.Position+upper.CFrame.UpVector*.55}}
+	forms:light(glow)
+	assert(upper.Color.G<stock.G-.16 and lower.Color~=upper.Color)
+	local reflected=upper.Color
+	forms:light(nil)
+	assert(upper.Color==stock and upper.CFrame==caught)
+	forms:light(glow)
+	assert(upper.Color==reflected)
+	glow.evaded=true
+	forms:light(glow)
+	assert(upper.Color==stock)
+	lifted.worldTime=6
+	forms:render(lifted,eye,false)
+	assert(upper.CFrame==down)
+	lifted.worldTime=5.17
+	forms:render(lifted,eye,false)
+	assert(upper.CFrame==caught)
 	forms:render(sim,eye,false)
 	assert(upper.CFrame==front and view.audio.cursor.paper==2)
 	send(key.R)
@@ -77,6 +103,37 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	local rim=stream.first.folder.Rim
 	assert(tip.Color==rim.Color and rim.Color.G>stream.first.folder.Edge.Color.G+.65)
 	local hold=session.sim.worldTime
+	local reflectedFlight=view.reflections
+	assert(reflectedFlight.point==tip.Position)
+	local function hidden()
+		for _,p in reflectedFlight.bands do assert(p.Transparency==1) end
+	end
+	-- Equal-height endpoints over a clear floor reflect at the midpoint.
+	-- Shadowing either leg or enabling Steady removes the highlight.
+	local actualLevel=reflectedFlight.level
+	local V=require("@lune/roblox").Vector3.new
+	local room={bounds={minX=-18,maxX=18,minZ=-18,maxZ=18},walls={}}
+	reflectedFlight.level=room
+	local light={tip={Position=V(0,3,-6)},travel=4}
+	local lens=V(0,3,6)
+	reflectedFlight:render(light,lens,false,false)
+	local bands=reflectedFlight.bands
+	local center=bands[1].CFrame.Position
+	assert(#bands==4 and math.abs(center.Z)<.001 and center.Y<.04 and bands[1].Transparency<1)
+	reflectedFlight:render(light,lens,true,false)
+	hidden()
+	reflectedFlight:render(light,lens,false,true)
+	hidden()
+	room.walls[1]={x=0,z=0,w=3,h=2,d=1.4}
+	reflectedFlight:render(light,lens,false,false)
+	assert(bands[1].CFrame.Position.Y>2 and bands[1].Size.Z<1.4)
+	for _,z in {-3,3} do
+		room.walls[2]={x=0,z=z,w=4,h=6,d=.5}
+		reflectedFlight:render(light,lens+V(.01*z,0,0),false,false)
+		hidden()
+	end
+	reflectedFlight.level=actualLevel
+	reflectedFlight:render(stream.first,camera.CFrame.Position,false,false)
 	tick(26)
 	assert(session.sim.clock==0 and session.sim.worldTime==hold and initial==slot[4].CFrame)
 	flow(9)
@@ -98,6 +155,7 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	assert(slot[8].Transparency<1 and slot[4].CFrame==shifted)
 	send(key.R)
 	assert(not slot.root.Parent)
+	hidden()
 	flow(80)
 	assert(slot==stream.slots[1] and slot[4].CFrame==initial and #stream.slots<=2)
 	camera.ViewportSize=size

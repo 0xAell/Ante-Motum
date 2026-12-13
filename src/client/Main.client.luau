@@ -95,6 +95,7 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 		run.pending = false
 	end
 	local oldLevel = run.level
+	local oldTape,walkingThrough=run.tape,run.mode=="turn"
 	local composing, noon, item = run.sim.marks, run.sim.weapon == "noon", run.sim.item
 	local frozen = vault.open or table.find(actions, "vault") ~= nil
 	local simDt = if visiting then 0 else view:simulationDelta(if frozen then 0 else dt)
@@ -117,6 +118,11 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 		controls:setActive(active)
 	elseif playing~=active and not atDesk then
 		controls:setActive(active)
+	end
+	-- A retry starts a fresh tape even in the same room. Let players
+	-- walk through an ordinary floor exit without lifting the stick.
+	if run.mode=="play" and (visiting or (oldTape~=run.tape and not walkingThrough)) then
+		controls:handoff()
 	end
 	if oldLevel ~= run.level or visiting~=atDesk then
 		view:destroy()

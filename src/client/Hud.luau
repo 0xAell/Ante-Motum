@@ -6,6 +6,7 @@ local Optic = require(script.Parent:WaitForChild("Optic"))
 local RoomClock = require(script.Parent:WaitForChild("RoomClock"))
 local Minimal = require(script.Parent:WaitForChild("Minimal"))
 local Loss = require(script.Parent:WaitForChild("Loss"))
+local readThreats = require(script.Parent:WaitForChild("Threats"))
 local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Gate"))
 local Card = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Timecard"))
 local office = Color3.fromRGB(9, 46, 49)
@@ -588,32 +589,6 @@ function Hud.new(level, guiParent, enqueue)
 	return self
 end
 
--- Ignore head-on threats before ranking. A shot in the sights must not hide a flanking strike.
-local function incoming(sim, camera, player)
-	local bestTime, alert = math.huge, nil
-	local function consider(delta, time)
-		if time >= bestTime then return end
-		local v = camera.CFrame:VectorToObjectSpace(delta)
-		if v.Z < -0.5 and math.abs(v.X) + math.abs(v.Y) <= -v.Z * 0.45 then return end
-		local axis = Vector2.new(v.X, -v.Y + math.max(0, v.Z))
-		if axis.Magnitude > 0.001 then bestTime, alert = time, axis.Unit end
-	end
-	for _, shot in sim.shots do
-		if not shot.hostile then continue end
-		local delta = Vector3.new(shot.x, shot.y, shot.z) - player
-		local time = sim:threat(shot)
-		if time then consider(delta, time) end
-	end
-	for _, enemy in sim.enemies do
-		if enemy.windup <= 0.12 or not sim:chargeThreat(enemy) then continue end
-		local delta = Vector3.new(enemy.x, 3.35, enemy.z) - player
-		local armed = enemy.gun ~= "fists"
-		local windup = sim.windupTime[enemy.gun]
-		consider(delta, (1 - enemy.windup) * windup + (if armed then delta.Magnitude / sim.incomingSpeed else 0))
-	end
-	return alert
-end
-
 local function showMenu(self, size, run, device)
 	local title = run.mode == "title"
 	local portrait = size.X / math.max(1, size.Y) < 0.92
@@ -766,22 +741,7 @@ local function showMenu(self, size, run, device)
 end
 
 -- Project the nearest incoming shot so a head-on round is still visible against a red target.
-local function approach(self, sim, camera, counter, shots)
-	local closest, range, opening = nil, 23, false
-	for _, shot in sim.shots do
-		if not shot.hostile or (counter and shot ~= counter) or (not counter and not sim:threat(shot)) then continue end
-		local drawn = shots[shot.id]
-		local position = if drawn then drawn.tip.Position else Vector3.new(shot.x, shot.y, shot.z)
-		local delta = position - camera.CFrame.Position
-		local distance = delta.Magnitude
-		if distance > range or delta.X * shot.dx + delta.Z * shot.dz >= 0 then continue end
-		local localDir = camera.CFrame:VectorToObjectSpace(delta)
-		if localDir.Z < -0.25 then
-			closest, range = localDir, distance
-			opening = shot.danger ~= nil and not shot.passed and not (shot.volley and shot.volley.spent)
-				and sim.worldTime - shot.danger <= .43
-		end
-	end
+local function approach(self, camera, counter, closest, opening)
 	if not closest then return end
 	local viewport = camera.ViewportSize
 	local scale = -viewport.Y / (2 * math.tan(math.rad(camera.FieldOfView / 2)) * closest.Z)
@@ -800,7 +760,7 @@ local function approach(self, sim, camera, counter, shots)
 		arc.inner.Size = if opening then at(14, 2) else at(9, 2)
 		arc.inner.BackgroundColor3 = if counter then cyan elseif opening then amber else vermilion
 	end
-	return cx - viewport.X / 2, cy - viewport.Y / 2, radius, opening
+	return cx - viewport.X / 2, cy - viewport.Y / 2, radius
 end
 
 local function hintText(sim, device, target, counter, strike, waiting, quiet)
@@ -855,19 +815,35 @@ end
 
 -- Teach what is happening right now. Waiting or looking around never
 -- costs the player a line, and nothing is gated by reading the help.
-local function firstShift(sim,device)
+local function firstShift(sim,device,incoming,contact,yaw)
 	local pad,touch=device=="gamepad",device=="touch"
 	local move=if pad then "Left stick" elseif touch then "Left thumb" else "WASD"
 	local flow=if pad then "A" elseif touch then "Flow" else "Space"
 	local fire=if pad then "Hold RT" elseif touch then "Hold Fire" else "Hold click"
+	if incoming then
+		if sim.clock>0 then return "Red shot incoming. Stop to freeze it." end
+		local across=incoming.dx*math.cos(yaw)+incoming.dz*math.sin(yaw)
+		local along=incoming.dx*math.sin(yaw)-incoming.dz*math.cos(yaw)
+		local dodge=if pad then "Left stick to dodge." elseif touch then "Drag left side to dodge."
+			elseif math.abs(across)>math.abs(along) then "W or S to dodge." else "A or D to dodge."
+		if contact=="intercept" then
+			local intercept=if pad then "RT" elseif touch then "Tap Fire" else "Click"
+			return intercept.." to intercept.\n"..dodge
+		end
+		return "Red shot incoming.\n"..dodge
+	end
 	if sim.arrivals then return "Hold "..flow.." to let time run." end
 	if sim.airborne and sim.clock==0 then return "Hold "..flow.." to land." end
+	if sim.counterReady and sim.weapon=="pulse" then
+		return "Counter ready.\nOne shot can hit two figures."
+	end
 	if sim.shotsFired==0 and sim.kills==0 then
 		if sim.clock>.15 then return "Stop moving to freeze the room." end
 		return "Time is stopped.\n"..fire.." on the red figure."
 	end
 	if sim.kills==0 then
-		if next(sim.shots) then
+		for _,shot in sim.shots do
+			if shot.hostile then continue end
 			if sim.clock==0 then return "Hold "..flow.." to move the shots." end
 			return "Stop moving to freeze the shots."
 		end
@@ -1284,7 +1260,8 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 			petal.BackgroundColor3=color
 		end
 	end
-	local sx, sy, radius, opening = approach(self, sim, camera, counter, shots)
+	local aimDirection, closest, opening, incoming = readThreats(sim, camera, shots, counter)
+	local sx, sy, radius = approach(self, camera, counter, closest, opening)
 	self.point.BackgroundColor3 = if sim.marks then amber elseif counter then cyan elseif strike then vermilion else ink
 	if self.orbit then
 		local raised=(sim.zoom or 0)>.74 and not sim.marks
@@ -1301,7 +1278,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		tick.BackgroundColor3 = if counter then cyan elseif count > 1 then Color3.fromRGB(0, 91, 86) else ink
 		tick.Position = at(math.cos(a) * distance, math.sin(a) * distance)
 	end
-	local aimDirection = if run.waiting then nil else incoming(sim, camera, camera.CFrame.Position)
+	if run.waiting then aimDirection=nil end
 	if sim.phase == "exit" and not aimDirection and not self.gate and not sim.gateShot then
 		local exit = self.level.exit
 		if self.level.gates then
@@ -1336,6 +1313,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	local hint = if self.gate then (if power then "FIRE   /   +1 POWER" elseif run.shift then "FIRE TO ENTER" else "FIRE TO EXIT")
 		elseif opening and sim.clock == 0 and not sim.airborne then "DODGE FOR COUNTER"
 		elseif contact=="intercept" and sim.clock==0 and not run.waiting then "FIRE TO INTERCEPT"
+		elseif incoming and sim.level.volley and sim.clock==0 and not run.waiting and not counter then "DODGE"
 		elseif self.emptySun and self.emptySun>0 and not sim.zenith and sim.solar==0 then "PRECISION FOR NOON"
 		else hintText(sim, device, target, counter, strike, not quiet or self.minimal.rest>=.72, quiet)
 	-- At small landscape sizes the door cards and the touch buttons
@@ -1371,7 +1349,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.help.Size=at(w-16,h)
 		self.help.TextSize=if w<340 or narrowPhone then 12 else 14
 		self.help.TextTransparency=0
-		self.help.Text=firstShift(sim,device)
+		self.help.Text=firstShift(sim,device,incoming,contact,run.yaw)
 		return
 	end
 	local stacked = touch and size.X < 605 and size.Y >= 550

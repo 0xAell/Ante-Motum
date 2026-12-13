@@ -16,6 +16,14 @@ The checker reads the Vorbis headers and last page of each of the [nine audio fi
 
 [RoomClock](../src/client/RoomClock.luau) uses the same seconds and clock-out sweep as the physical office clock. [Shoulder](../src/client/Shoulder.luau) offsets both wrists at rest and suppresses the offset when aiming or using Steady. Release starts from the last displayed pose at every refresh rate. [Sparks](../src/client/Sparks.luau) retains at most twelve recent contact positions in room time. The client reduces secondary flashes and particles near the same line of sight while preserving each figure's full fracture pose. A replay seek rebuilds this history in event order.
 
+### Starting a room
+
+[Controls](../src/client/Controls.luau) remembers held buttons when a fresh attempt begins. A release and another press can arrive between frames. The release clears that button immediately. Walking through an ordinary floor exit keeps continuous movement. The [input tests](../tests/client/handoff.luau) hold a confirmation through a loss, move a resting thumb after Retry and cross from the counter into Payroll.
+
+[Threats](../src/client/Threats.luau) checks the actual field of view before choosing a visible shot for the brackets. The arrow can point toward another threat outside the screen. The first-shift lesson uses the earliest projected contact. [The opening test](../tests/client/threats.luau) misses the first figure, turns on a stopped clock and earns a counter by dodging.
+
+[Paper](../src/shared/Paper.luau) stores four paths per stack and at most one additional lift per page. Replay and Retake share those immutable values. [Looseleaf](../src/client/Looseleaf.luau) samples both sides of each fold in room time. [Reflections](../src/client/Reflections.luau) reuses four thin layers for the nearest flight and checks both paths to the reflecting surface. Steady and the reduced rendering budget disable this lighting.
+
 ### Replay timing
 
 [Replay](../src/shared/Replay.luau) finds the first opening in a break using room time. A bounded search on the recording keeps a long freeze from pushing the camera beyond the shot. Silent seeks reconstruct the visible events at the destination, including contacts on the oldest retained frame. Orbiting reuses the paused frame. Turning changes the light on exposed glass without advancing the pieces.

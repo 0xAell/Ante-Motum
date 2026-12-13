@@ -11,7 +11,7 @@ In this Roblox game you have your own clock and share the last bus home. Stop mo
 ## Your first shift
 
 1. Choose **Clock In** or press **Space** or **A**. Walk up to Mara, then into the lift. Two more taps work too.
-2. In Payroll, hold fire on the red figure. Release and stand still to freeze the room. Turn freely while you decide where to move.
+2. In Payroll, hold fire on the red figure. Release and stand still to freeze the room. Turn freely. If a red shot is coming your way, follow the dodge cue. A close pass powers up your next Pulse.
 3. Clear the floor. Compare the next rooms, their rewards and their optional stamps. Take the blue door for a safer route or amber for double points.
 4. Meet Mara again after floor three. On floor five, try her card once for free if you haven't pinned one. Three stamps give you an extra perk to choose from. No stamps are needed to get her home.
 5. Watch a short highlight or skip to clock-out. Take a perk into Ivo’s case. **Replay** still plays the whole recording.

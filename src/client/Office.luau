@@ -193,8 +193,12 @@ local function landing(add,sign,frame,level,w,h,scheme)
 			add("Vent",bay*C(0,1.08+.177*j,.09),4.69,.057,.027,ink)
 		end
 		if i==-1 then
-			sign(add("Floor code",bay*C(0,4.95,.089),4.69,3.61,.033,paint),scheme.code,if level.scene=="press" then ink else paper)
-			insignia(add,bay*C(-.48,8.46,.103),1.26,paper)
+			if level.scene=="loom" then
+				sign(add("Floor code",bay*C(0,8.38,.089),4.69,1.9,.033,paint),scheme.code,paper)
+			else
+				sign(add("Floor code",bay*C(0,4.95,.089),4.69,3.61,.033,paint),scheme.code,if level.scene=="press" then ink else paper)
+				insignia(add,bay*C(-.48,8.46,.103),1.26,paper)
+			end
 		else
 			add("Service door",bay*C(0,3.63,.109),4.07,7.26,.07,ink)
 			add("Personnel door",bay*C(0,3.56,.164),3.78,7.12,.054,paint)
@@ -280,10 +284,13 @@ function Office.build(room,level,part,letter,model)
 	local slab=if mobile then 9.4 else 8.7
 	add("Recorder",machine*C(0,-.24,0),5.23,slab,.337,ink)
 	local clockAt=machine*C(0,.149,.207)
-	-- Payroll frames the first red figure against a plain panel.
-	-- Keep the dial above its silhouette, clear of the aim line.
-	if level.scene=="loom" then clockAt=clockAt*C(0,1.08,0) end
-	local animate=clock(add,clockAt,if level.scene=="loom" then 1.27 else 1.923,paint)
+	-- From the first desk, a dial on the center panel lines up with
+	-- the first figure's face. Keep the time on the left service bay.
+	if scene=="loom" then
+		clockAt=front*C(-(w-6.52)/2,4.95,.46)
+		add("Blank register",machine*C(0,.354,.182),4.93,4.13,.023,ivory)
+	end
+	local animate=clock(add,clockAt,if scene=="loom" then 1.72 else 1.923,paint)
 	local readout=letter(add("Clock display",machine*C(0,-2.53,.192),4.18,.81,.06,ink),
 		if overtime then District.readout(120) else "17:59",mint)
 	local case=level.case

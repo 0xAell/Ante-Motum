@@ -301,6 +301,8 @@ do
 	input.InputEnded:fire({UserInputType=device.MouseButton1}) tick(14)
 	assert(session.sim.kills==1 and session.sim.clock==0 and hud("Controls").Text:find("dodge"))
 	assert(touch.jump.Visible and touch.grab.Visible and hud("fold").Visible)
+	require("./threats")(session,camera,key,device,keys,input,hud,press,switch,tick,V2,
+		function(delta) mouse=delta end,loadModule(scripts.Threats))
 	switch(device.Keyboard) press(key.M) tick()
 	assert(session.mode=="title" and session.savedShift and session.index==1)
 	-- The rest of the fixture starts from a clean unsaved ticket.
@@ -339,6 +341,7 @@ require("./retake")(session,camera,V2,key,device,keys,input,hud,tap,press,switch
 	loadModule(scripts.Presentation),function(delta) mouse=delta end)
 require("./interception")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,run,
 	loadModule(scripts.Presentation),function(delta) mouse=delta end,V3,loadModule(scripts.Angle))
+require("./handoff")(session,key,device,keys,pad,input,press,switch,tick,gui,signalFor,V3)
 do
 	local vault, before = session.vault, session.vault:pack()
 	tap("vault")
