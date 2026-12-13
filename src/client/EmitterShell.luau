@@ -75,6 +75,13 @@ local function lens(s, a, inset, z)
 end
 
 local cache
+local function undersides(id)
+	local grip = C(0,-.371,.227)*A(if id==2 then 1.10 else 1.23,0,0)
+	local slant = if id==1 then 1.79 elseif id==4 then 1.38 else 1.99
+	local depth = if id==1 then .452 elseif id==4 then .28 else .372
+	return grip,C(0,-.353,-.218)*A(slant,0,0),depth
+end
+
 local function sculpt(mesh, id, owner)
 	-- Spread the initial geometry work across frames. Leave the current
 	-- solid model in place until the complete shell can take its place.
@@ -371,6 +378,61 @@ local function sculpt(mesh, id, owner)
 		end
 		slab(C(.097*side,-.211,-.338),.031,.09,.261,carbon,.012)
 	end
+	-- The hourglass-shaped grip meets the right palm. A return band
+	-- and a different pendant under each frame break up the profile.
+	local grip,pendant,depth = undersides(id)
+	rail(grip,{
+		{0,.181,.234,carbon},{.081,.202,.21,s.paint},{.118,.176,.192,iron},
+		{.171,.159,.18,soot},{.347,.151,.168,carbon,-.028},
+		{.396,.166,.181,soot,-.029},{.409,.188,.213,s.trim,-.022},
+		{.468,.189,.206,s.paint,-.022},{.487,.137,.168,carbon,-.018},
+	})
+	for _,side in {-1,1} do
+		local face=grip*C(side*.078,-.013,.26)*A(0,side*math.pi*.5,side*.075)
+		slab(face,.251,.113,.017,iron,.03,.005)
+		slab(face*C(0,0,.007),.235,.098,.01,carbon,.026,.002)
+		for j=-2,2 do
+			slab(face*C(.035*j,0,.014)*A(0,0,-.35),.013,.083,.004,if j==2 then s.trim else soot,.003,0)
+		end
+	end
+	rail(C(0,-.386,0),{
+		{-.086,.144,.104,iron},{-.042,.138,.101,carbon},{.042,.123,.053,carbon,-.115},
+		{.25,.104,.042,iron,-.157},{.321,.092,.063,s.paint,-.134},
+	})
+	rail(C(0,-.37,0),{
+		{.431,.168,.057,soot},{.57,.135,.109,carbon,-.01},{.956,w*.64,.173,iron,-.036},
+		{1.062,w*.83,.248,s.paint,-.073},{1.186,w*.94,.288,s.paint,-.103},
+		{1.209,w*.96,.291,s.trim,-.106},{1.267,w*.94,.273,soot,-.115},
+	})
+	if id==2 or id==3 then
+		-- Brass sun wheel and three violet petals, respectively.
+		local axis=C(0,-.457,-.213)*A(0,math.pi*.5,0)
+		slab(axis,.329,.329,.242,carbon,0,.014,16)
+		for _,side in {-1,1} do
+			local face=axis*A(0,if side==1 then 0 else math.pi,0)*C(0,0,.124)
+			slab(face,.298,.298,.035,s.paint,0,.01,16)
+			slab(face*C(0,0,.021),.221,.221,.024,soot,0,.012,16)
+			slab(face*C(0,0,.034),.097,.097,.019,s.glow,0,.006,8)
+			local n=if id==2 then 9 else 3
+			for k=1,n do
+				local a=face*A(0,0,k*math.pi*2/n)*C(0,-.114,.027)*A(0,0,.42)
+				slab(a,if id==2 then .012 else .059,if id==2 then .056 else .103,.014,s.trim,.004,0)
+			end
+		end
+	else
+		rail(pendant,{
+			{0,.211,.26,carbon},{.11,.207,.249,iron},{.134,.169,.221,s.trim},
+			{depth*.75,.149,.216,carbon,-.019},{depth-.059,.161,.198,s.paint,-.044},
+			{depth-.041,.188,.231,s.trim,-.051},{depth,.184,.226,soot,-.054},
+		})
+		for _,side in {-1,1} do
+			local face=pendant*C(.086*side,-.019,depth*.5)*A(0,side*math.pi*.5,0)
+			slab(face,depth*.64,.151,.026,s.paint,.019,.008)
+			for k=-1,1 do
+				slab(face*C(0,.039*k,.014),depth*.46,.015,.008,if k==0 then s.glow else carbon,.003,0)
+			end
+		end
+	end
 	-- A clock face sits on the long brass frame. The other receivers
 	-- have a clear ledge, so the index stays visible in motion.
 	if id==2 then
@@ -469,13 +531,28 @@ function Shell.attach(id, group, add, bind)
 		local p=pad("Band",C(0,-.315,z*len)*A(0,math.pi*.5,0),d*len,r,r,tint)
 		p.Shape=Enum.PartType.Cylinder
 	end
-	local n=22
+	local n=19
 	for i=1,n do
 		local a,b=lens(s,(i-1)*2*math.pi/n,.012,0),lens(s,i*2*math.pi/n,.012,0)
 		local v=b-a
 		local f=C((a+b)*.5)*A(0,0,math.atan2(v.Y,v.X))
 		pad("Arch",f,(v.Magnitude+.006),.026,.122,carbon)
 		pad("Rim",f*C(0,-.009,.062),v.Magnitude+.001,.004,.004,s.trim)
+	end
+	local grip,pendant,depth=undersides(id)
+	pad("Stem",grip*C(0,-.015,.224),.164,.177,.442,carbon)
+	pad("Heel",grip*C(0,-.022,.443),.189,.213,.078,s.trim)
+	pad("Band",C(0,-.5,.095)*A(.19,0,0),.117,.05,.384,iron)
+	pad("Return",C(0,-.433,.965)*A(.29,0,0),w*.83,.16,.57,s.paint)
+	pad("Return",C(0,-.482,1.206),w*.94,.27,.111,soot)
+	if id==2 or id==3 then
+		local p=pad("Sun",C(0,-.457,-.213),.278,.321,.321,s.paint)
+		p.Shape=Enum.PartType.Cylinder
+		p=pad("Sun",p.CFrame,.297,.181,.181,s.trim)
+		p.Shape=Enum.PartType.Cylinder
+	else
+		pad("Pendant",pendant*C(0,-.02,depth*.5),.188,.226,depth,s.paint)
+		pad("Edge",pendant*C(0,-.02,depth-.052),.195,.241,.036,s.trim)
 	end
 	pad("Seat",C(0,-.148,0),.166,.111,.169,s.paint)
 	pad("Display backing",C(0,-.163,.104),.14,.097,.033,soot)

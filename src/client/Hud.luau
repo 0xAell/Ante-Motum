@@ -554,7 +554,7 @@ local function showMenu(self, size, run, device)
 	self.ticket.Visible = self.night.Visible
 	self.ticket.Text = if gamepad then "LB CODE" elseif device == "touch" then "CODE" else "V CODE"
 	self.description.Position = at(0, if choosing then 199 elseif self.night.Visible then 222 else 251)
-	self.back.Text = if gamepad then "B    ROOMS" else "ROOMS"
+	self.back.Text = (if gamepad then "B    " else "") .. (if run.trial then "VAULT" else "ROOMS")
 	local watchKey = if gamepad then "LB  " elseif device == "touch" then "" else "V  "
 	self.watch.Text = watchKey .. (if dead then "LAST HIT" else "REPLAY")
 	self.first.TextSize, self.second.TextSize = 96, 90
@@ -602,8 +602,14 @@ local function showMenu(self, size, run, device)
 			elseif run.level.volley then string.format("%d shots    /    %d streak    /    %d banks",
 			run.sim.shotsFired, run.sim.precision.best, run.sim.banks)
 			else string.format("%d shattered   /   %d returned   /   %d blocked", run.sim.kills, run.sim.returns, run.sim.clashes)
-		self.description.Text = string.format("%.2fs    /    Best %.2fs\n%s", run.sim.worldTime, run.best[run.index], report)
-		self.enter.Text = trigger .. (if run.index == #run.levels then "FINISH" else "NEXT ROOM")
+		if run.trial then
+			self.edition.Text = run.trial.name .. "   /   " .. run.trial.trait
+			self.description.Text = string.format("%.2fs    /    Trial complete\n%s", run.sim.worldTime, report)
+			self.enter.Text = trigger .. "BACK TO VAULT"
+		else
+			self.description.Text = string.format("%.2fs    /    Best %.2fs\n%s", run.sim.worldTime, run.best[run.index], report)
+			self.enter.Text = trigger .. (if run.index == #run.levels then "FINISH" else "NEXT ROOM")
+		end
 	end
 end
 
@@ -827,7 +833,9 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		else UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow then 58 else 20)
 	self.caption.Text = if sim.arrivals then string.format("NEXT    /    WAVE %02d", sim.wave + 1)
 		else string.format("%s    /    %d OF %d", string.upper(self.level.title), sim.wave, #self.level.waves)
-	if run.shift and not sim.arrivals then
+	if run.trial and not sim.arrivals then
+		self.caption.Text = string.format("TRIAL   %s   %d/%d", run.trial.name, sim.wave, #self.level.waves)
+	elseif run.shift and not sim.arrivals then
 		self.caption.Text = string.format("%02d   %s   %d/%d", run.shift.number, string.upper(self.level.title), sim.wave, #self.level.waves)
 		if sim.phase == "exit" then
 			local seals = run.shift.chapterSeals + (if sim.sealed then 1 else 0)

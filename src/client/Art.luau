@@ -62,8 +62,17 @@ local function puppet(parent, name, castsShadow)
 		group.frame = frame
 		for _, i in ipairs(group) do worldFrames[i] = frame * offsets[i] end
 	end
-	local function commit()
-		World:BulkMoveTo(pieces, worldFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	local function commit(display)
+		if not display then
+			World:BulkMoveTo(pieces, worldFrames, Enum.BulkMoveMode.FireCFrameChanged)
+			return
+		end
+		-- Viewport parts live outside Workspace. Bake the pose once and
+		-- discard attachments that the live rig parks outside the scene.
+		for i,p in pieces do
+			local cf = display * worldFrames[i]
+			if cf.Position.Magnitude > 10 then p:Destroy() else p.CFrame = cf end
+		end
 	end
 	return root, bone, add, place, commit, bind
 end
@@ -498,6 +507,14 @@ function Art.enemy(parent, kind)
 	function actor:muzzle() return muzzle.Position end
 	function actor:destroy() root:Destroy() end
 	return actor
+end
+
+function Art.exhibit(parent, item)
+	local root,bone,add,place,commit,bind = puppet(parent,"Exhibit",false)
+	local rig = Viewmodel.new(item.frame,bone,add,bind,place)
+	local aim = rig:pose(CFrame.identity,"pulse",0,1,0,0,0,0,item.capacity,item.frame==4,false,0)
+	commit(aim:Inverse())
+	return root
 end
 
 function Art.hands(parent, frame)

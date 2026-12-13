@@ -259,6 +259,53 @@ for _, viewport in {V2.new(1366, 768), V2.new(390, 844)} do
 end
 camera.ViewportSize = V2.new(1366, 768)
 tap("left")
+do
+	local vault, before = session.vault, session.vault:pack()
+	tap("vault")
+	assert(hud("Orbit").Parent == hud("Display") and hud("trial").Visible)
+	tap("slot:2")
+	local exhibit, orbit = hud("Exhibit"), hud("Orbit")
+	local original = orbit.CFrame
+	assert(hud("equip").Text=="LOCKED" and #exhibit:GetChildren()>60)
+	tap("equip")
+	assert(vault.open and session.mode=="title")
+	local shell = assert(exhibit:FindFirstChildWhichIsA("MeshPart"))
+	local points = {}
+	for i,vertex in geometry:shape(shell).v do points[i] = shell.CFrame*vertex end
+	local factor = math.tan(math.rad(orbit.FieldOfView/2))
+	for i=1,4 do
+		if i==1 then switch(device.Keyboard) press(key.R)
+		elseif i==2 then switch(device.Gamepad1) press(key.ButtonY)
+		else switch(device.Touch) tap("rotate") end
+		for _=1,7 do
+			tick(4)
+			assert(hud("Exhibit")==exhibit)
+			for j=1,#points,5 do
+				local p = orbit.CFrame:PointToObjectSpace(points[j])
+				assert(math.abs(p.Y)<-p.Z*factor and math.abs(p.X)<-p.Z*factor*346/122,"clipped display")
+			end
+		end
+		if i==2 then assert(orbit.CFrame.LookVector:Dot(original.LookVector)<-.86) end
+	end
+	assert(orbit.CFrame.LookVector:Dot(original.LookVector)>.999)
+	for _,kind in {device.Touch,device.Keyboard,device.Gamepad1} do
+		switch(kind)
+		camera.ViewportSize = if kind==device.Touch then V2.new(390,844) else V2.new(1366,768)
+		tick()
+		if kind==device.Touch then tap("trial") elseif kind==device.Keyboard then press(key.V) else press(key.ButtonL1) end
+		tick(2)
+		assert(session.trial and session.trial.id==2 and session.sim.ammo==9 and not session.level.offers)
+		assert(not gui:FindFirstChild("Exhibit",true))
+		switch(device.Keyboard)
+		press(key.G)
+		tick()
+		assert(session.mode=="title" and vault.open and vault.cursor==2 and vault:pack()==before)
+	end
+	tap("slot:0")
+	tap("vault")
+	assert(not gui:FindFirstChild("Exhibit",true))
+	print("Vault camera, locked gear, touch, keyboard and gamepad trials preserve the original loadout")
+end
 -- Pulse is the default. Only a press made after entering may latch fire.
 assert(session.level.volley and hud("style").Text:find("PULSE"))
 switch(device.MouseButton1)

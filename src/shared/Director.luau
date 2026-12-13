@@ -29,7 +29,7 @@ function Director:attachVault(vault)
 end
 
 function Director:applyItem()
-	if self.level.volley then
+	if self.level.volley and not self.trial then
 		self.level.item = self.vault:current()
 		if self.mode == "play" or self.mode == "title" then
 			self.sim:equip(self.level.item, self.mode == "title" or self.sim.shotsFired == 0)
@@ -37,20 +37,53 @@ function Director:applyItem()
 	end
 end
 
+local function loadRoom(self, index, mode, level)
+	self.index = index
+	if self.trial then
+		self.level = table.clone(self.practice[index])
+		self.level.item, self.level.offers = self.trial, nil
+	else
+		self.level = level or (if self.classic then self.levels[index] else self.practice[index])
+		outfit(self)
+	end
+	self.sim = self.combat.new(self.level)
+	self.tape = self.replay.new()
+	self.yaw, self.pitch = self.level.spawn.yaw, 0
+	self.pending = false
+	setMode(self, mode)
+end
+
 -- An overlay can be opened over a live take. It consumes the whole frame
 -- even if the last input closes it, so a menu click cannot also shoot.
 local function inventory(self, actions)
 	local v = self.vault
+	if self.trial then
+		local finish = self.mode == "results" and (table.find(actions,"start") or table.find(actions,"primary"))
+		if not finish and not table.find(actions,"vault") and not table.find(actions,"menu") then return false end
+		v.open, v.cursor = true, self.trial.id
+		self.trial, self.attempts, self.priorAttempts = nil, self.priorAttempts, nil
+		loadRoom(self, self.index, "title")
+		return true
+	end
 	if not v or self.codeInput or self.mode == "replay" or self.mode == "turn" or self.mode == "clear" then return false end
 	if not v.open then
 		if not table.find(actions, "vault") then return false end
-		v.open = true
+		v.open, self.inspectStep = true, 0
 		self.pending = false
 		return true
 	end
 	for _, action in actions do
 		if action == "vault" or action == "menu" then
 			v.open = false
+			break
+		elseif action == "rotate" or action == "retry" then
+			self.inspectStep += 1
+		elseif (action == "trial" or action == "watch") and self.mode == "title" and self.practice[self.index] then
+			-- Trial copies are never equipped, rolled for rewards or saved.
+			self.trial = v.item(v.cursor, math.max(1, v.marks[v.cursor] or 0))
+			self.priorAttempts, self.attempts = self.attempts, 1
+			v.open = false
+			loadRoom(self, self.index, "play")
 			break
 		elseif action == "left" or action == "right" or action == "night" or action == "fold" then
 			local delta = if action == "left" then -1 elseif action == "right" then 1 elseif action == "night" then -4 else 4
@@ -69,17 +102,6 @@ local function inventory(self, actions)
 		end
 	end
 	return true
-end
-
-local function loadRoom(self, index, mode, level)
-	self.index = index
-	self.level = level or (if self.classic then self.levels[index] else self.practice[index])
-	outfit(self)
-	self.sim = self.combat.new(self.level)
-	self.tape = self.replay.new()
-	self.yaw, self.pitch = self.level.spawn.yaw, 0
-	self.pending = false
-	setMode(self, mode)
 end
 
 function Director.new(levels, combat, replay, night, seed)
@@ -104,7 +126,7 @@ end
 local function start(self, index)
 	if self.shift then self.shift:resetRoom() end
 	if index == self.index then
-		if self.vault and self.level.volley then self.level.item = self.vault:current() end
+		if self.vault and self.level.volley and not self.trial then self.level.item = self.vault:current() end
 		self.sim:reset()
 		self.tape = self.replay.new()
 		self.yaw, self.pitch = self.level.spawn.yaw, 0
@@ -307,7 +329,9 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 			self.shift:bank(sim)
 			setMode(self, if self.shift.number % self.night.chapter == 0 then "clear" else "turn")
 		else
-			self.best[self.index] = math.min(self.best[self.index] or math.huge, sim.worldTime)
+			if not self.trial then
+				self.best[self.index] = math.min(self.best[self.index] or math.huge, sim.worldTime)
+			end
 			setMode(self, "clear")
 		end
 	elseif sim.phase == "dead" then
@@ -318,7 +342,15 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 end
 
 function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low, held, aim)
-	if inventory(self, actions) then return self.sim, {} end
+	if inventory(self, actions) then
+		self.catalogueTime = (self.catalogueTime or 0) + dt
+		if self.mode == "play" and self.trial then
+			local events = self.sim:drainEvents()
+			self.tape:record(self.sim, self.yaw, self.pitch, 0, events)
+			return self.sim, events
+		end
+		return self.sim, {}
+	end
 	if self.vault and self.vault.age and self.mode ~= "replay" then self.vault.age += dt end
 	self.sim.aiming = self.mode == "play" and self.level.volley and aim == true
 	local sensitivity = 1 - .44 * (self.sim.zoom or 0)

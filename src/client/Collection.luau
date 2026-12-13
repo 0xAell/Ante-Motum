@@ -1,5 +1,9 @@
 -- Private collection, award banners, armor telemetry and floating damage.
 -- The inventory itself is built lazily and only redrawn on a change.
+local Art = require(script.Parent:WaitForChild("Art"))
+local Shell = require(script.Parent:WaitForChild("EmitterShell"))
+local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
+
 local Collection = {}
 Collection.__index = Collection
 
@@ -55,7 +59,8 @@ local function build(self, v)
 	local grid = block(canvas,"Collection",0,0,548,524)
 	for i = 0, 4 do block(grid,"Blade",5+i*7,7,4,23,coral,24) end
 	text(grid,"Heading",48,0,210,37,32,paper,"VAULT",left,heavy)
-	self.amount = text(grid,"Owned",203,1,200,35,16,faint)
+	self.amount = text(grid,"Owned",185,1,136,35,16,faint)
+	self.trial = button(grid,self.send,"trial",324,0,106,37,"TRY",ink,mint)
 	button(grid,self.send,"vault",440,0,108,37,"BACK",paper,slate)
 	block(grid,"Hairline",0,55,548,1,line)
 	self.slot = {}
@@ -82,25 +87,15 @@ local function build(self, v)
 	self.rail = block(plate,"Grade",0,0,382,4,sky)
 	self.rank = text(plate,"Rarity",22,12,224,34,17,sky)
 	self.stockLabel = text(plate,"Using",217,12,143,34,14,mint,nil,right)
-	-- A cut-paper diagram of the selected frame. The leaves separate
-	-- differently for the four families, matching their in-world pose.
-	self.sigil = {}
-	local emblem = block(plate,"Emblem",191,110,0,0)
-	for i=0,23 do
-		local a = i * math.pi / 12
-		local notch = block(emblem,"Index",math.sin(a)*53,-math.cos(a)*53,2,if i%6 == 0 then 11 else 5,line,i*15)
-		notch.AnchorPoint = center
-	end
-	for _,side in {-1,1} do
-		block(emblem,"Rule",side*109-34,0,68,1,line)
-		for i=1,3 do
-			local leaf = block(emblem,"Vane",0,0,8,44,paper)
-			leaf.AnchorPoint = center
-			table.insert(self.sigil,{leaf,side,i})
-		end
-	end
-	self.core = block(emblem,"Prism",-7,-7,14,14,sky,45)
-	block(emblem,"Aperture",-3,-3,6,6,panel,45)
+	self.stage = piece(plate,"ViewportFrame","Display",18,46,346,122,slate)
+	self.stage.Ambient = rgb(149,159,175)
+	self.stage.LightColor = rgb(255,242,208)
+	self.stage.LightDirection = Vector3.new(.66,-.7,-.45)
+	local orbit = Instance.new("Camera")
+	orbit.Name,orbit.FieldOfView,orbit.Parent = "Orbit",22,self.stage
+	self.orbit,self.stage.CurrentCamera = orbit,orbit
+	button(plate,self.send,"rotate",18,46,346,122,"",paper)
+	self.rotate = text(plate,"Rotate",262,190,98,18,12,faint,nil,right)
 	self.name = text(plate,"Frame",22,173,338,48,38,paper,nil,left,heavy)
 	self.trait = text(plate,"Ability",24,218,338,25,17,sky)
 	self.frameAction = text(plate,"Frame action",24,249,334,44,16,paper)
@@ -150,21 +145,14 @@ local function redraw(self, v, size, device)
 	end
 	self.stock.BackgroundColor3 = if v.cursor == 0 then paper else slate
 	self.stock.TextColor3 = if v.cursor == 0 then ink else paper
-	self.rail.BackgroundColor3, self.core.BackgroundColor3 = tint,tint
+	self.rail.BackgroundColor3 = tint
+	self.trial.Text = if device=="touch" then "TRY" elseif device=="gamepad" then "LB   TRY" else "V   TRY"
+	self.rotate.Text = if device=="touch" then "TAP TO TURN" elseif device=="gamepad" then "Y   ROTATE" else "R   ROTATE"
 	local locked = v.cursor > 0 and selected.grade == 0
 	self.rank.Text = v.grades[selected.grade] or (if locked then "UNDISCOVERED" else "STANDARD")
 	self.rank.TextColor3 = tint
 	self.stockLabel.Text = if v.selected == v.cursor then "EQUIPPED" else ""
 	self.name.Text, self.trait.Text, self.trait.TextColor3 = selected.name,selected.trait,tint
-	for _,leaf in self.sigil do
-		local piece,side,i = leaf[1],leaf[2],leaf[3]
-		local f = selected.frame
-		local angle = ({0,23,-11,39,-32})[f+1]
-		piece.Size = at(if f==2 then 5 else 8, 57-8*i)
-		piece.Position = at(side*(10+i*9), (i-2)*(if f==3 then 12 else 6))
-		piece.Rotation = side*(angle+5*(i-2))
-		piece.BackgroundColor3 = if i==1 then tint elseif i==2 then paper else line
-	end
 	self.frameAction.Text, self.detail.Text = selected.ability,selected.detail
 	self.stats.Text = string.format("%02d CELLS   %.1f / S   %.2f S RECHARGE",selected.capacity,120/selected.ticks,selected.refill)
 	self.progress.Text = if locked then "Track this pairing for a sure drop."
@@ -176,6 +164,38 @@ local function redraw(self, v, size, device)
 	self.equip.Text = if locked then "LOCKED" elseif v.cursor == v.selected then "RETURN" else "EQUIP"
 	self.equip.BackgroundColor3 = if locked then line else tint
 	self.equip.TextColor3 = if locked then paper else ink
+end
+
+-- Move just the viewport camera. Hold still at each stop so an idle
+-- catalogue never has to move or reskin individual parts.
+local function showcase(self,v,run)
+	local now,step = run.catalogueTime or 0,run.inspectStep or 0
+	local item = self.selection
+	if not item or item.id ~= v.cursor or item.marks ~= (v.marks[v.cursor] or 0) then
+		item = v:get(v.cursor)
+		self.selection = item
+	end
+	if Sentinel.decorated then Shell.request(item.frame) end
+	local shell = Shell.get(item.frame)
+	if not self.exhibit or self.shown ~= item or self.shell ~= shell then
+		if self.exhibit then self.exhibit:Destroy() end
+		self.exhibit = Art.exhibit(self.stage,item)
+		self.shown,self.shell = item,shell
+	end
+	if self.step ~= step then
+		self.from,self.target = self.angle or .32,.32-step*math.pi*.5
+		self.step,self.turn = step,now
+	end
+	if not self.turn then return end
+	local t = math.min(1,(now-self.turn)/.42)
+	local angle = self.from+(self.target-self.from)*t*t*(3-2*t)
+	-- Flatten the orbit as the long tail approaches the lens.
+	local tail = math.sin(angle)
+	local centerPoint = Vector3.new(0,-.394,-.02)
+	local eye = Vector3.new(-math.cos(angle),.156-.128*math.max(0,tail),tail)
+	self.orbit.CFrame = CFrame.lookAt(centerPoint+eye*3.26,centerPoint)
+	self.angle = angle
+	if t==1 or self.from==self.target then self.turn=nil end
 end
 
 local function ability(self,gui,send)
@@ -450,11 +470,17 @@ function Collection:update(sim,camera,device,run,dt,events)
 	end
 	if visible then
 		if not self.veil then build(self,v) end
+		self.trial.Visible = run.mode=="title" and run.practice[run.index]~=nil
+		showcase(self,v,run)
 		if not self.veil.Visible or self.lastSlot~=v.cursor or self.lastVersion~=v.revision
 			or size~=self.size or self.device~=device or self.saved~=v.status then
 			redraw(self,v,size,device)
 			self.lastSlot,self.lastVersion,self.size,self.device,self.saved = v.cursor,v.revision,size,device,v.status
 		end
+	elseif self.exhibit then
+		self.exhibit:Destroy()
+		self.exhibit,self.shown,self.shell = nil,nil,nil
+		self.step,self.angle,self.turn = nil,nil,nil
 	end
 	if self.veil then self.veil.Visible = visible == true end
 
@@ -484,7 +510,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 			else "DROP  /  "..item.name.."  "..item.trait.."  "..(if bonus then "+ BONUS" else v.grades[item.grade])
 		self.offer.TextColor3 = if bonus then mint elseif run.shift then paper else colors[item.grade]
 	end
-	local show = v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")
+	local show = not run.trial and v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")
 	for i,p in self.alerts do
 		local item = show and v.recent[i]
 		if compact and item then
