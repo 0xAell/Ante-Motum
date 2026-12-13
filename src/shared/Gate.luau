@@ -28,14 +28,6 @@ local function hit(sim,door,dx:number,dy:number,dz:number)
 	local margin=math.abs(x-door.x)+math.abs(y-Gate.height)
 	if margin>Gate.radius+EPS then return nil end
 	if Trace.solidAt(sim.level,sim.x,sim.eye,sim.z,x-sim.x,y-sim.eye,door.z-sim.z)<math.huge then return nil end
-	-- A Cantor can leave playable chimes in front of an exit.
-	-- A press on one of them still belongs to the current room.
-	for _,note in sim.chimes do
-		local px,py,pz=sim.chimePosition(note,sim.worldTime)
-		local ax,ay,az=px-sim.x,py-sim.eye,pz-sim.z
-		local along=math.clamp((ax*dx+ay*dy+az*dz)/(dx*dx+dy*dy+dz*dz),0,t)
-		if (ax-along*dx)^2+(ay-along*dy)^2+(az-along*dz)^2<=.53^2 then return nil end
-	end
 	return t,margin<=Gate.core+EPS
 end
 

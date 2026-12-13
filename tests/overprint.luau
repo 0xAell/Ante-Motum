@@ -9,8 +9,8 @@ local ahead = {x = 0, y = 0, z = -1}
 local function lane()
 	local map = S.level()
 	map.volley = true
-	map.waves = {{{x = 0, z = -6, gun = "pistol", halo = true}, {x = 0, z = -11, gun = "pistol", halo = true},
-		{x = 0, z = -16, gun = "pistol", halo = true}, {x = 0, z = -25, gun = "pistol"}}}
+	map.waves = {{{x = 0, z = -6, gun = "pistol", shell = true}, {x = 0, z = -11, gun = "pistol", shell = true},
+		{x = 0, z = -16, gun = "pistol", shell = true}, {x = 0, z = -25, gun = "pistol"}}}
 	map.panes = {{x = 0, z = -10, w = 4, h = 5, d = 0.06}}
 	map.walls = {{x = 0, z = -18, w = 6, h = 5, d = 0.04}}
 	return map
@@ -37,7 +37,7 @@ for _, hz in {5, 20, 30, 60, 144, 240} do
 	S.run(sim, 0.4, idle, hz)
 	local printRay
 	for _, shot in sim.shots do if shot.overprint then printRay = shot end end
-	assert(printRay and sim.kills == 2 and sim.halos == 0 and not next(sim.panes))
+	assert(printRay and sim.kills == 2 and sim.shells == 0 and not next(sim.panes))
 	local frozen = printRay.z
 	S.run(sim, 0.4, idle, hz)
 	assert(printRay.z == frozen and sim.clock == 0)
@@ -60,7 +60,7 @@ for _, hz in {5, 20, 30, 60, 144, 240} do
 	sim:reset()
 	assert(not sim.overprint and sim.longestLine == 0 and sim.prints == 0)
 end
-print("Overprint crossed glass and halos in contact order, stopped at thin cover and held between hits at 5–240 Hz")
+print("Overprint crossed glass and shells in contact order, stopped at thin cover and held between hits at 5–240 Hz")
 
 do
 	local map = lane()

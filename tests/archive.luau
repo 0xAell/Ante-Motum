@@ -5,7 +5,6 @@ local Vault=require("../src/shared/Vault")
 local Combat=require("../src/shared/Combat")
 local Director=require("../src/shared/Director")
 local Replay=require("../src/shared/Replay")
-local Trace=require("../src/shared/Trace")
 local S=require("./support/Scenario")
 
 -- Play through the real shift ledger in Director order. No partial
@@ -62,7 +61,7 @@ do
 	assert(v:collected()==8 and v:pin(8))
 	assert(other:merge(v:pack(),true) and other:pack()==v:pack() and other.pinned==8)
 	assert(not Card.matches(1,{kind="kill",critical=true,crossfire=true}))
-	assert(not Card.matches(4,{kind="halo",hostile=true}))
+	assert(not Card.matches(4,{kind="shell",hostile=true}))
 end
 
 -- Switching the selected card is an inventory edit. The current
@@ -103,7 +102,7 @@ local ahead={x=0,y=0,z=-1}
 local function lane(id)
 	local level=S.level()
 	level.volley,level.night=true,1
-	level.waves={{{x=0,z=-8,gun="pistol",halo=id==3 or id==4}}}
+	level.waves={{{x=0,z=-8,gun="pistol",shell=id==3 or id==4}}}
 	level.pass={id=id,uses=1}
 	return level
 end
@@ -112,10 +111,10 @@ local function trigger(id,hz)
 	local map=lane(id)
 	local dir=ahead
 	if id==1 then
-		dir={x=0,y=.38,z=-8}
+		dir={x=0,y=-.68,z=-8}
 	elseif id==2 then
 		map.bounds.maxX=8
-		map.waves={{{x=0,z=-16,halo=true}}}
+		map.waves={{{x=0,z=-16,shell=true}}}
 		dir={x=1,y=0,z=-1}
 	elseif id==5 then
 		map.waves={{{x=17,z=-23}}}
@@ -123,9 +122,9 @@ local function trigger(id,hz)
 		local v=Vault.new(1)
 		map.item,map.partner=v:current(),v:second()
 		map.waves={{{x=-4,z=-8},{x=4,z=-8},{x=0,z=-36}}}
-		dir={x=4,y=.38,z=-8}
+		dir={x=4,y=-.68,z=-8}
 	elseif id==7 then
-		map.waves={{{x=0,z=-18,gun="pistol",halo=true}}}
+		map.waves={{{x=0,z=-18,gun="pistol",shell=true}}}
 	elseif id==8 then
 		map=Shift.practice(Levels[4],4)
 		map.pass={id=id,uses=1}
@@ -135,10 +134,10 @@ local function trigger(id,hz)
 	tape:record(s,0,0,1/hz,s:drainEvents())
 	for _,e in s.enemies do if id~=7 then e.stagger=2 end end
 	if id==2 then assert(s:act("bank"))
-	elseif id==3 then dir={x=0,y=Trace.crownHeight(false)-s.eye,z=-8}
+	elseif id==3 then dir={x=0,y=2.68-s.eye,z=-8}
 	elseif id==5 then s.shots[99]={id=99,x=0,y=s.eye,z=-9,dx=0,dy=0,dz=1,hostile=true}
 	elseif id==6 then
-		assert(s:act("primary",{x=-4,y=.38,z=-8}))
+		assert(s:act("primary",{x=-4,y=-.68,z=-8}))
 		S.run(s,.21,flow,hz)
 		assert(s:act("switch"))
 		S.run(s,.35,{x=0,z=0},hz)
@@ -188,7 +187,7 @@ for _,hz in {20,30,60,144,240} do
 			assert(s.wave==2)
 		end
 		for _,e in s.enemies do e.stagger=2 end
-		assert(s:act("primary",{x=x,y=.38,z=-8}))
+		assert(s:act("primary",{x=x,y=-.68,z=-8}))
 		S.run(s,.32,flow,hz)
 		assert(S.has(s:drainEvents(),"timecard")==(x~=4))
 	end

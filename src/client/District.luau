@@ -2,7 +2,7 @@
 -- Everything past the glazing is scenery. Distant forms are broad slabs,
 -- with reveals and mechanical detail reserved for the nearest facades.
 local District={}
-local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local C,A=CFrame.new,CFrame.Angles
 local rgb=Color3.fromRGB
 local pi=math.pi
 local moon,white=rgb(194,216,246),rgb(245,249,253)
@@ -118,7 +118,7 @@ local function block(add,base,w,roof,i,dusk)
 		for j=1,4 do
 			add("Mullion",base*C(0,roof-j*4.46,5.11),w,.193,.11,glass)
 		end
-		add("Crown",base*C(0,roof-.168,0),w+.28,.743,10.28,wall)
+		add("Cornice",base*C(0,roof-.168,0),w+.28,.743,10.28,wall)
 		add("Beacon",base*C(.34*w,roof+2.67,0),.165,5.43,.165,ink)
 	else
 		local pitch=if i%3==2 then 2.64 else 3.23

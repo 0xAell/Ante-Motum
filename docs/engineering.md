@@ -1,0 +1,55 @@
+# Building the place
+
+Run `python3 tools/check.py` from the repository root. The [checker](../tools/check.py) downloads temporary copies of pinned tools and Roblox type definitions, verifies their SHA-256 digests and writes `dist/Ante-Motum.rbxl`. No editor or account is required.
+
+To run offline, point `LUAU_BIN_DIR` at the folder containing Luau, luau-compile and luau-analyze. Set `ROJO`, `LUNE`, `LUAU_LSP` and `ROBLOX_TYPES` to the individual executables and the Roblox declaration file. These overrides trust your local files.
+
+## What the check covers
+
+1. Compile all scripts and tests. Run luau-analyze on the shared modules, test helpers and simulation suites. Generate a Rojo sourcemap and run luau-lsp against the full game, including both entry points. Flight, Handling, Lens, Meter, Timecard and Trace currently use strict mode.
+2. Run 45 simulation suites. The [body tests](../tests/body.luau) compare the sight, collision and replay at several frame rates. The [Carbon tests](../tests/carbon.luau) check paired shots, obstructions and charge refunds.
+3. Build an XML place and match each of its 75 scripts to source by name, class and content. Build the binary place. Run the [Lune harness](../tests/client/smoke.luau) against that file. The 23 client test files cover controls, layouts, animation, replay, rendering budgets and save recovery. The harness substitutes engine services. [Real device checks](playtest.md) are separate.
+
+### Longer runs
+
+Use a local Luau executable for these optional runs. The pilot feeds inputs into the same director as the client and continues across chapter boundaries.
+
+```sh
+luau tests/shift.luau -a endurance
+luau tests/shift.luau -a paired
+luau tests/shift.luau -a duet
+luau tests/shift.luau -a gates
+```
+
+## Where things live
+
+| Area | Start here |
+| --- | --- |
+| Input and flow of time | [Controls](../src/client/Controls.luau), [Director](../src/shared/Director.luau) |
+| Sight, hits and scoring | [Trace](../src/shared/Trace.luau), [Flight](../src/shared/Flight.luau), [Combat](../src/shared/Combat.luau) |
+| The red figure | [Sentinel](../src/client/Sentinel.luau), [Gait](../src/client/Gait.luau), [Carapace](../src/client/Carapace.luau), [Fragments](../src/client/Fragments.luau) |
+| Office, routes and records | [Environment](environment.md), [Night Shift](../src/shared/NightShift.luau), [Timecard](../src/shared/Timecard.luau) |
+| Collection and persistence | [Vault](../src/shared/Vault.luau), [server session](../src/server/Session.server.luau) |
+
+The client owns a solo encounter. Its collection is personal and cannot be traded. The server validates and merges updates for the sending player. Studio and unpublished sessions keep changes in memory. After a failed cloud read, one worker waits 2, 6, 15 and then 45 seconds between attempts, repeating the last delay. The server withholds writes until it has a valid base record. Malformed or incompatible saves stay protected.
+
+## Rebuilding the art
+
+Use the checked-in mesh tables for ordinary builds. Only regenerate them when working on the [credited source assets](credits.md). The Blender scripts verify the original GLBs before conversion. Keep the inputs outside the repository. The game reuses 16 Sentinel pieces and three room ornaments, totaling 5,314 triangles across the templates. A parts fallback covers devices where mesh creation fails.
+
+```sh
+# Regenerate src/client/SentinelData.luau
+blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path/to/Meshy_AI_Crimson_Sentinel_20261212_texture.glb"
+
+# Regenerate src/client/OrnamentData.luau (folder containing hourglass.glb, swift.glb, scarab.glb)
+blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/path/to/Ante-Motum-Meshy"
+```
+
+| Source Asset | Pinned SHA-256 Digest Enforced by Build Script |
+| --- | --- |
+| `Meshy_AI_Crimson_Sentinel_20261212_texture.glb` | `6de6f24d57458aa4c628768bfcbc2acce2f42a8dfb718bbb080b7bb95ba1832c` |
+| `hourglass.glb` | `699c69bde4aebbf383350d3da03339e85bfa3ec2034289ea1417ad300af84f00` |
+| `swift.glb` | `3c9a3e5bfaf2fcbd0a83cdc942a157076081effe5e0e1a123295da868bd5d588` |
+| `scarab.glb` | `56ca135eb15095fefcde52ee0d62b428b9974ff23a17059e11ec3b99b0b2a005` |
+
+[Back to Ante Motum](../README.md)

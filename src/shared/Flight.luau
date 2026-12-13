@@ -1,9 +1,10 @@
+--!strict
 -- World-time contacts for the visual debris. Between contacts, horizontal
 -- velocity is constant and height follows a parabola. Solve once per arc.
 local Flight = { gravity = 28 }
 local infinity = math.huge
 
-local function window(x, vx, low, high)
+local function window(x:number, vx:number, low:number, high:number):(number,number)
 	if math.abs(vx) < 1e-7 then
 		if x < low or x > high then return infinity, -infinity end
 		return -infinity, infinity
@@ -12,13 +13,13 @@ local function window(x, vx, low, high)
 	return math.min(a, b), math.max(a, b)
 end
 
-local function descending(height, speed)
+local function descending(height:number, speed:number): number
 	local d = speed * speed + 2 * Flight.gravity * height
 	if d < 0 then return infinity end
 	return (speed + math.sqrt(d)) / Flight.gravity
 end
 
-local function edge(x, v, low, high)
+local function edge(x:number, v:number, low:number, high:number): number
 	if v > 0 then return (high - x) / v end
 	if v < 0 then return (low - x) / v end
 	return infinity
@@ -26,7 +27,11 @@ end
 
 -- Return time and outward normal. The same room rectangles stop the
 -- encounter and the debris, including the tops of the low benches.
-function Flight.contact(room, x, y, z, vx, vy, vz, radius)
+type Room = {
+	bounds:{minX:number, maxX:number, minZ:number, maxZ:number},
+	walls:{{x:number, y:number?, z:number, w:number, d:number, h:number}},
+}
+function Flight.contact(room:Room, x:number, y:number, z:number, vx:number, vy:number, vz:number, radius:number): (number,number,number,number)
 	local b = room.bounds
 	local hit = descending(math.max(0, y - radius), vy)
 	local nx, ny, nz = 0, 1, 0

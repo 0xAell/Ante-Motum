@@ -1,3 +1,4 @@
+--!strict
 -- Sample real display intervals independently from the simulation clock.
 -- P exposes local diagnostics. No telemetry leaves this client.
 local Meter = {}
@@ -5,11 +6,13 @@ Meter.__index = Meter
 
 function Meter.new()
 	return setmetatable({
-		window={}, seconds=0, cost=0, full=0, slow=0, lean=false, visible=false,
+		window={}::{number}, summary=nil::string?, seconds=0, cost=0, full=0, slow=0, lean=false, visible=false,
 	}, Meter)
 end
 
-function Meter:sample(delta, started)
+type State = typeof(Meter.new())
+
+function Meter.sample(self:State, delta:number, started:number)
 	if delta <= 0 then return end
 	local frames=self.window
 	table.insert(frames,delta)
@@ -32,7 +35,7 @@ function Meter:sample(delta, started)
 	self.seconds,self.cost=0,0
 end
 
-function Meter:toggle()
+function Meter.toggle(self:State)
 	self.visible=not self.visible
 	self.summary=nil
 	table.clear(self.window)

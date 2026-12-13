@@ -11,7 +11,7 @@ local low, right = {x=0,z=0,flow=true,low=true}, {x=1,z=0,flow=true}
 local function lane(hz, kind)
 	local level=S.level()
 	level.volley,level.night=true,1
-	level.waves={{{x=0,z=-18,gun=kind or "pistol",halo=true}}}
+	level.waves={{{x=0,z=-18,gun=kind or "pistol",shell=true}}}
 	local sim=Combat.new(level)
 	for _=1,2*hz do
 		sim:advance(1/hz,flow)
@@ -85,7 +85,7 @@ local function example(hz,method)
 			break
 		end
 	end
-	assert(sim.counters==1 and sim.kills==1 and sim.criticals==0 and sim.halos==0)
+	assert(sim.counters==1 and sim.kills==1 and sim.criticals==0 and sim.shells==0)
 	assert(Vault.bonus(sim))
 	tape:begin()
 	assert(tape.feature and tape.feature.hits[1].counter and tape.feature.counter)
@@ -98,7 +98,7 @@ end
 for _,hz in {20,30,60,120,144,240} do
 	for _,method in {"jump","duck","step"} do example(hz,method) end
 end
-print("Late jumps, ducks and sidesteps earn one counter and a flight through a halo at 20–240 Hz")
+print("Late jumps, ducks and sidesteps earn one counter and a flight through a shell at 20–240 Hz")
 
 do
 	local sim=lane(120)

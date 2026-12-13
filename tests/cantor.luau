@@ -5,8 +5,8 @@ local Levels=require("../src/shared/Levels")
 local Night=require("../src/shared/NightShift")
 local Vault=require("../src/shared/Vault")
 local S=require("./support/Scenario")
-local still,flow={x=0,z=0},{x=0,z=0,flow=true}
-local high,low={x=0,y=.061,z=-1},{x=0,y=0,z=-1}
+local still={x=0,z=0}
+local center,low={x=0,y=-.061,z=-1},{x=0,y=0,z=-1}
 local function arena()
 	local map=S.level()
 	map.volley,map.cantor=true,1
@@ -26,76 +26,38 @@ for _,hz in {5,20,30,60,120,144,240} do
 	local singer=S.only(sim.enemies)
 	assert(singer.cantor and singer.armor==600)
 	hit(sim,low,hz)
-	assert(singer.armor==500 and not next(sim.chimes))
-	hit(sim,low,hz)
-	local first=S.only(sim.chimes)
-	assert(singer.armor==400 and first.tier==1 and not singer.enraged and sim.chord==0)
-	local x,y,z=Combat.chimePosition(first,sim.worldTime)
-	assert(y<first.y and x>first.x and z==first.z)
-	local frozen=sim.worldTime
-	S.run(sim,1,still,hz)
-	assert(sim.worldTime==frozen and S.only(sim.chimes)==first)
-	-- A precision hit takes a full pair and never enables the Curator's fan.
-	hit(sim,high,hz)
-	assert(singer.armor==200 and not singer.enraged and not singer.halo)
-	hit(sim,high,hz)
-	assert(sim.phase=="exit" and sim.kills==1 and sim.chimes[3] and sim.chimes[2])
-	local log=sim:drainEvents()
-	local count=0
-	for _,e in log do
-		if e.kind=="shed" then
-			count+=1
-			assert(e.tier==count)
-		end
-		if e.kind=="kill" then assert(e.cantor and not e.curator) end
-	end
-	assert(count==3 and sim.overprint)
+	assert(singer.armor==500 and sim.chord==0)
 	local tape=Replay.new()
-	tape:record(sim,0,0,1,log)
-	sim.solar=1
-	-- All three can still be played in any order before crossing the exit.
-	S.run(sim,.4,flow,hz)
-	for i,k in {2,3,1} do
-		local note=sim.chimes[k]
-		local dir={x=note.x,y=note.y-sim.eye,z=note.z}
-		assert(sim:act("primary",dir))
-		S.run(sim,.4,flow,hz)
+	tape:record(sim,0,0,0,sim:drainEvents())
+	for i=1,3 do
+		local before=sim.shotsFired
+		hit(sim,if i==1 then low else center,hz)
 		local events=sim:drainEvents()
-		assert(sim.chord==i and not sim.chimes[k] and S.has(events,"chime"))
-		assert(sim.solar==2 and (i~=2 or sim.overprint))
+		local count=0
+		for _,e in events do
+			if e.kind=="chime" then
+				count+=1
+				assert(e.tier==i and e.count==i and e.y<4.1 and e.y>2)
+			end
+		end
+		assert(count==1 and S.has(events,"shed") and sim.chord==i and sim.shotsFired==before+1)
+		if i<3 then assert(singer.armor==600-i*200 and not singer.enraged) end
 		tape:record(sim,0,0,.4,events)
+		local frozen=sim.worldTime
+		S.run(sim,.4,still,hz)
+		assert(sim.chord==i and sim.worldTime==frozen and not S.has(sim:drainEvents(),"chime"))
 	end
-	assert(sim.ammo==sim.capacity and not next(sim.chimes) and not sim:act("primary",high))
-	assert(sim.precision.landed==7 and sim.charge==2)
+	assert(sim.phase=="exit" and sim.kills==1 and sim.ammo==sim.capacity)
+	assert(sim.shotsFired==4 and sim.precision.landed==4 and not sim:act("primary",center))
 	tape:begin()
-	local a=tape:sample(0)
-	assert(a.chord==0 and a.chimes[1]==first and a.chimes[3])
-	local b=tape:sample(10)
-	assert(b.chord==3 and not b.chimes)
-	assert(#tape.marks==4 and tape.marks[4].kind=="chime")
-	assert(tape:jump(-1))
-	local cut,cues=tape:sample(0)
-	assert(cut.chord==1 and cut.chimes[1] and not cut.chimes[2] and cut.chimes[3])
-	assert(tape:jump(1))
-	cut,cues=tape:sample(0)
-	assert(cut.chord==2 and cut.chimes[1] and not cut.chimes[2] and not cut.chimes[3])
-	assert(#cues==1 and cues[1].kind=="reset" and S.has(cues[1].debris,"chime"))
-	local finish,notes=tape:sample(1)
-	assert(finish.chord==3 and S.has(notes,"chime"))
+	assert(#tape.marks==3 and tape.feature and #tape.feature.hits==1)
+	assert(tape.frames[tape.head].chord==0 and tape.frames[tape.tail].chord==3)
+	local finish,events=tape:sample(2)
+	assert(finish.chord==3 and S.has(events,"chime"))
+	local _,quiet=tape:sample(0)
+	assert(not next(quiet))
 	sim:reset()
-	assert(sim.chord==0 and not next(sim.chimes) and not sim.chimeOrigin)
-end
-
--- A shot can meet a chime in the rising part of its arc. The test
--- predicts contact from the room clock instead of waiting for the apex.
-for _,hz in {5,30,60,144,240} do
-	local sim=arena()
-	hit(sim,high,hz)
-	local n=S.only(sim.chimes)
-	local x,y,z=Combat.chimePosition(n,sim.worldTime+.05)
-	assert(math.abs(x-n.x)>.25)
-	hit(sim,{x=x,y=y-sim.eye,z=z},hz)
-	assert(sim.chord==1 and not next(sim.chimes) and sim.worldTime-n.birth<.224)
+	assert(sim.chord==0 and S.only(sim.enemies).armor==600)
 end
 
 -- A spent Bank reserve does not mute Chorus. Its cadence follows the
@@ -133,24 +95,19 @@ for _,hz in {5,30,60,144,240} do
 	end
 end
 
--- A screen gives way on contact. A solid wall and a shot arriving from
--- the other side cannot claim the same chime through the wall.
+-- Fired into the same lane, overhead shots and shots stopped by
+-- cover award nothing. A center hit through glass earns the first note.
 do
 	local sim=arena()
-	hit(sim,high,60)
-	S.run(sim,.3,flow)
-	local n=S.only(sim.chimes)
-	local dir={x=n.x,y=n.y-sim.eye,z=n.z}
-	sim.level.walls={{x=-1.35,z=-2.5,w=1.5,h=8,d=.08}}
-	hit(sim,dir,60)
-	assert(sim.chord==0 and sim.chimes[1])
-	sim.panes,sim.level.walls=sim.level.walls,{}
-	sim.shots[190]={id=190,x=n.x,y=n.y,z=n.z-2,dx=0,dy=0,dz=1,hostile=true}
-	S.run(sim,.2,flow)
-	assert(sim.chord==0)
-	hit(sim,dir,60)
-	S.run(sim,.2,flow)
-	assert(not next(sim.panes) and sim.chord==1 and not sim.chimes[1])
+	hit(sim,{x=0,y=.5,z=-1},60)
+	assert(sim.chord==0 and S.only(sim.enemies).armor==600)
+	sim.level.walls={{x=0,z=-2.5,w=2,h=8,d=.08}}
+	hit(sim,center,60)
+	assert(sim.chord==0 and S.only(sim.enemies).armor==600)
+	sim.level.walls={}
+	sim.panes={{x=0,z=-2.5,w=2,h=8,d=.08}}
+	hit(sim,center,60)
+	assert(not next(sim.panes) and sim.chord==1 and S.only(sim.enemies).armor==400)
 end
 
 do
@@ -189,4 +146,4 @@ do
 		end
 	end
 end
-print("Cantor wing pairs, suspended chimes, cover, glass, directed gear, score and replay passed at 5–240 Hz")
+print("Cantor wing pairs, automatic notes from body hits, cover, glass, directed gear, score and replay passed at 5–240 Hz")

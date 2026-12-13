@@ -2,7 +2,7 @@
 local Lens = if script then require(script.Parent:WaitForChild("Lens")) else require("./Lens")
 local Trace = if script then require(script.Parent:WaitForChild("Trace")) else require("./Trace")
 local slab, solidAt, bodyAt = Trace.slab, Trace.solidAt, Trace.bodyAt
-local firstEnemy, bypass, PRECISION_Y = Trace.firstEnemy, Trace.bypass, Trace.precisionY
+local firstEnemy, bypass, centered = Trace.firstEnemy, Trace.bypass, Trace.centered
 local reflect, OFFSET = Trace.reflect, Trace.offset
 local Handling = if script then require(script.Parent:WaitForChild("Handling")) else require("./Handling")
 local Holster = if script then require(script.Parent:WaitForChild("Holster")) else require("./Holster")
@@ -128,7 +128,7 @@ end
 
 -- Mark the next entrances while the last figure is breaking up. Replace the
 -- list only when a player enters a marked spot so replay can share old lists.
-type Arrival = { x: number, z: number, gun: string?, ammo: number?, halo: boolean? }
+type Arrival = { x: number, z: number, gun: string?, ammo: number?, shell: boolean? }
 local function planWave(level, px: number, pz: number, pending: {Arrival}, active): {Arrival}
 	local planned: {Arrival} = pending
 	local b = level.bounds
@@ -176,7 +176,7 @@ local function startWave(self): ()
 		local cantor = self.level.cantor == self.wave and i == 1 and not curator
 		local gun = if curator then "prism" else entry.gun or "fists"
 		local x, z = entry.x, entry.z
-		self.enemies[id] = {id = id, x = x, z = z, gun = gun, halo = entry.halo,
+		self.enemies[id] = {id = id, x = x, z = z, gun = gun, shell = entry.shell,
 			armor = if curator or cantor then 600 else nil, cantor = cantor,
 			lane = if i % 2 == 1 then 1 else -1, shuffle = 0,
 			yaw = math.atan2(self.x - x, z - self.z),
@@ -230,12 +230,12 @@ function Combat:reset(): ()
 	self.signal,self.surges,self.surgeHits=nil,nil,nil
 	if self.level.signals then self.surges,self.surgeHits={},{} end
 	self.bestSweep,self.caught=0,0
-	self.chimes, self.chord, self.chimeOrigin = {}, 0, nil
+	self.chord = 0
 	self.zoom, self.aiming, self.criticals, self.paid = 0, false, 0, false
 	self.refill, self.refillLength, self.sustained = 0, 0, false
 	self.capacity = 8
 	if self.level.volley then self:equip(self.level.item, true, self.level.partner) end
-	self.halos, self.banks, self.direct, self.refills, self.crowns = 0, 0, 0, 0, 0
+	self.shells, self.banks, self.direct, self.refills, self.breaches = 0, 0, 0, 0, 0
 	self.precision = {waiting = {}, first = 1, streak = 0, best = 0, landed = 0, flash = 0}
 	self.overprint = self.level.volley == true and (self.level.scene == "skyline" or self.level.plate==5)
 	self.prints, self.longestLine = 0, 0
@@ -252,6 +252,7 @@ function Combat:reset(): ()
 	self.folds = if self.level.plate == 1 then 2 elseif self.level.night then 1 else 0
 	self.enemies, self.shots, self.drops, self.events = {}, {}, {}, {}
 	self.lastId, self.waveDelay, self.arrivals = 0, nil, nil
+	self.imprint, self.copyPairs, self.issueWave = nil, 0, 0
 	self.panes = table.clone(self.level.panes or {})
 	self.papers,self.paperLeft=table.freeze({}),#self.paperDesks
 	self.returns, self.shotsFired, self.clashes, self.crossfires = 0, 0, 0, 0
@@ -294,7 +295,7 @@ local function stagger(self, e)
 	event(self, "stagger", e.x, 2.8, e.z, {id = e.id, disarmed = disarmed})
 end
 
--- A late Echo, Crown or Bank refund follows its original frame, even
+-- A late Echo, Breach or Bank refund follows its original frame, even
 -- if the other grip is up by the time the projectile arrives.
 type Ammo = {item:{frame:number}, ammo:number, capacity:number, refill:number}
 type ChargeState = {
@@ -380,31 +381,19 @@ end
 -- A fan has three physical flights, even if one of them pierces
 -- several figures. Only the first finish on each ray can earn a point.
 -- A contact list travels with the event, never the mutable shot group.
-type FanPoint = {x:number,y:number,z:number,crown:boolean?}
+type FanPoint = {x:number,y:number,z:number}
 local function fanFinish(self, shot): ()
 	local group = shot.group
 	if not group or not group.fan or group.scored[shot.id] then return end
 	group.scored[shot.id] = true
 	local points:{FanPoint} = group.points
-	table.insert(points, {x=shot.x, y=shot.y, z=shot.z, crown=shot.crown})
+	table.insert(points, {x=shot.x, y=shot.y, z=shot.z})
 	self.bestFan = math.max(self.bestFan, #points)
 	if #points < 2 then return end
 	if #points == 2 and not shot.corona then self.corona = true end
 	local arc = {points=table.clone(points), fan=group.fan, corona=shot.corona}
 	event(self, "fan", shot.x, shot.y, shot.z, arc)
 	self.constellation = arc
-end
-
--- Keep the original orbit with the impact, even if the actor is
--- immediately removed. Replay cuts do not require the live rig.
-type Ring = {x:number,y:number,z:number,yaw:number}
-local function haloPose(e:{x:number,z:number,lastX:number?,lastZ:number?,yaw:number,armor:number?},fraction:number?): Ring
-	local x,z=e.x,e.z
-	if fraction and e.lastX and e.lastZ then
-		x=e.lastX+(x-e.lastX)*fraction
-		z=e.lastZ+(z-e.lastZ)*fraction
-	end
-	return {x=x,y=Trace.crownHeight(e.armor~=nil),z=z,yaw=e.yaw}
 end
 
 local function kill(self, e, source): ()
@@ -417,6 +406,18 @@ local function kill(self, e, source): ()
 	disarm(self, e)
 	self.enemies[e.id] = nil
 	self.kills += 1
+	-- Original and copy may land in either order, even on different
+	-- ticks. Extra rays in a fan cannot pay out more than once.
+	local pair=source.pair
+	if pair and not source.hostile and not pair.paid then
+		if source.carbon then pair.copy=true else pair.original=true end
+		if pair.copy and pair.original then
+			pair.paid=true
+			self.copyPairs+=1
+			if self.weapon==pair.weapon and self.ammo<pair.ceiling then self.ammo+=1 end
+			event(self,"carbonPair",e.x,2.6,e.z,{count=self.copyPairs})
+		end
+	end
 	if source.hostile then
 		self.crossfires += 1
 	elseif source.gun then
@@ -453,10 +454,10 @@ local function kill(self, e, source): ()
 	event(self, "kill", source.x, source.y, source.z, {
 		duet=opener~=nil,
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
-		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
+		pair=source.pair and source.pair.id, carbon=source.carbon, returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
 		gun = source.gun, zenith=source.zenith, banked = source.banked, line = source.line, shotId = source.id, counter = source.counter,
 		fan = source.group and source.group.fan, corona = source.corona, series = source.series, beat=source.beat,
-		crown=source.crown, haloPose=source.haloPose or (if e.halo then haloPose(e) else nil),
+		breach=source.breach,
 		critical = source.critical, damage = source.damage, curator = e.armor ~= nil and not e.cantor, cantor = e.cantor,
 		wake = if source.line then source.wake else nil,
 	})
@@ -498,14 +499,6 @@ local function sunburst(self, shot, enemy)
 	event(self,"sun",sun.x,sun.y,sun.z,{id=sun.id,zenith=shot.zenith})
 end
 
-type Chime = {x:number,y:number,z:number,ox:number,oy:number,oz:number,birth:number,tier:number,yaw:number}
-type ChimeState = {
-	x:number,z:number,worldTime:number,previousTime:number,chord:number,
-	chimeOrigin:{x:number,z:number,rx:number,rz:number}?,
-	chimes:{[number]:Chime}, events:{[number]:{[string]:unknown}},
-	level:{bounds:{minX:number,minZ:number,maxX:number,maxZ:number},walls:{{x:number,z:number,w:number,d:number,h:number}},volley:boolean},
-}
-
 type Enemy = {
 	id: number, x: number, z: number, yaw: number, stride: number, motion: number, shuffle: number,
 	lastX: number?, lastZ: number?, lastYaw: number?, lastStride: number?, lastMotion: number?, lastShuffle: number?,
@@ -515,42 +508,18 @@ type Enemy = {
 	shift: {x:number,z:number,dx:number,dz:number,age:number,side:number}?,
 }
 
--- Each wing pair releases one chime. Anchor the chord at the first
--- break so a later sidestep can't pile all three targets on one spot.
--- Once launched the flight record is immutable and shared with the tape.
-local function shed(self:ChimeState, enemy, tier: number): ()
-	if not self.chimeOrigin then
-		local dx,dz = self.x-enemy.x,self.z-enemy.z
-		local range = length(dx,dz)
-		if range<EPS then dx,dz,range = 0,1,1 end
-		self.chimeOrigin = { x=enemy.x,z=enemy.z,rx=dz/range,rz=-dx/range }
-	end
-	local root = self.chimeOrigin
-	local side = if tier==1 then -1 elseif tier==2 then 1 else 0
-	local dx,dz = side*root.rx,side*root.rz
-	local reach = 2.65
-	if side~=0 then
-		local limit = solidAt(self.level,root.x,3.95,root.z,dx*3.4,0,dz*3.4)
-		reach = math.clamp(limit*3.4-.58,.28,2.65)
-	end
-	-- In a narrow lane fan upward instead of into the press housing.
-	local raise = if reach<1.55 then (if tier==1 then -.42 else .15) else 0
-	local note = {
-		tier=tier, birth=self.worldTime, yaw=enemy.yaw,
-		x=root.x+dx*reach, y=if side==0 then 6.52 else 5.14+raise, z=root.z+dz*reach,
-		ox=root.x+dx*math.min(1.22,reach), oy=if side==0 then 4.52 else 4.13,
-		oz=root.z+dz*math.min(1.22,reach),
-	}
-	self.chimes[tier]=note
+-- Breaking a pair of wings rings a note at the body contact. A
+-- single flight may break two layers. Never create extra targets.
+local function shed(self,enemy,tier:number,shot)
 	event(self,"shed",enemy.x,3.04,enemy.z,{tier=tier,yaw=enemy.yaw})
-end
-
--- The physical and drawn centers follow the same short arc. They stop
--- at the apex of the display and stay available until the player exits.
-function Combat.chimePosition(note:Chime,time:number): (number,number,number)
-	local t=math.clamp((time-note.birth)/.224,0,1)
-	local u=t*(2-t)
-	return note.ox+(note.x-note.ox)*u,note.oy+(note.y-note.oy)*u+1.75*t*(1-t),note.oz+(note.z-note.oz)*u
+	if shot.hostile or self.chord>=3 then return end
+	self.chord+=1
+	if self.chord==1 then gainSun(self)
+	elseif self.chord==2 then prime(self)
+	else restore(self,self.capacity) end
+	event(self,"chime",shot.x,shot.y,shot.z,{
+		tier=tier,count=self.chord,shotId=shot.id,dx=shot.dx,dy=shot.dy,dz=shot.dz,
+	})
 end
 
 -- A signal is transparent to friendly light. Hit it with any part of a
@@ -577,39 +546,16 @@ local function tripSignal(self,s,vx:number,vy:number,vz:number,step:number)
 	event(self,"signal",lamp.x,lamp.y,lamp.z,{id=s.id,dx=s.dx,dy=s.dy,dz=s.dz})
 end
 
--- Sweep each segment relative to the moving diamond. Chimes are
--- transparent to a shot. A fan can hit several but only earns one streak.
-local function triggerLights(self, s, vx:number, vy:number, vz:number, step:number, from:number, span:number): ()
-	if self.signal then tripSignal(self,s,vx,vy,vz,step) end
-	if not s.group or not next(self.chimes) or step<=0 then return end
-	local elapsed=self.worldTime-self.previousTime
-	for tier,note in self.chimes do
-		if self.worldTime<=note.birth then continue end
-		local x,y,z=Combat.chimePosition(note,self.previousTime+elapsed*from)
-		local ex,ey,ez=Combat.chimePosition(note,self.previousTime+elapsed*(from+span*step))
-		local dx,dy,dz=vx*step+x-ex,vy*step+y-ey,vz*step+z-ez
-		local rx,ry,rz=x-s.x,y-s.y,z-s.z
-		local t=math.clamp((rx*dx+ry*dy+rz*dz)/math.max(EPS,dx*dx+dy*dy+dz*dz),0,1)
-		local a,b,c=rx-t*dx,ry-t*dy,rz-t*dz
-		if a*a+b*b+c*c>.53^2 then continue end
-		local px,py,pz=s.x+vx*step*t,s.y+vy*step*t,s.z+vz*step*t
-		if solidAt(self.level,px,py,pz,a,b,c)<INF then continue end
-		self.chimes[tier]=nil
-		self.chord+=1
-		settle(self,s,true)
-		if self.chord==1 then gainSun(self)
-		elseif self.chord==2 then prime(self)
-		else restore(self,self.capacity) end
-		event(self,"chime",px+a,py+b,pz+c,{tier=tier,count=self.chord,shotId=s.id,dx=s.dx,dy=s.dy,dz=s.dz})
-	end
-end
-
 -- A Curator guards the last room of a chapter. Every ray retires
 -- independently even when a Prism fan meets the same armored figure.
 local function damage(self, enemy, shot): ()
-	local critical = not shot.hostile and shot.y >= PRECISION_Y
+	local critical = not shot.hostile and shot.gun~="signal" and shot.gun~="sunburst" and centered(shot.y)
+	-- A single center hit can split an intact shell. Each contact
+	-- consumes the layer, even on bosses or a penetrating flight.
+	shot.breach = critical and enemy.shell == true
+	enemy.shell = false
 	local power = if shot.hostile then 100 elseif shot.overprint then (if enemy.armor then 300 else 600)
-		elseif shot.crown then 300
+		elseif shot.breach then 300
 		elseif shot.gun == "noon" then (if critical then 300 else 150)
 		elseif shot.gun == "sunburst" or shot.gun == "signal" then 200
 		elseif shot.gun == "triptych" then (if critical then 300 else 200)
@@ -617,9 +563,8 @@ local function damage(self, enemy, shot): ()
 		elseif shot.banked then 175 else 100
 	if critical then self.criticals += 1 end
 	shot.critical, shot.damage = critical, power
-	if shot.crown then
-		enemy.halo=false
-		self.crowns+=1
+	if shot.breach then
+		self.breaches+=1
 		restore(self,1,shot.frame)
 	end
 	if shot.gun == "noon" and (critical or (shot.zenith and shot.zenith%2==0)) then
@@ -629,7 +574,7 @@ local function damage(self, enemy, shot): ()
 	if enemy.cantor then
 		local before = math.ceil(enemy.armor/200)
 		local after = math.max(0,math.ceil((enemy.armor-power)/200))
-		for count=before,after+1,-1 do shed(self,enemy,4-count) end
+		for count=before,after+1,-1 do shed(self,enemy,4-count,shot) end
 		lost = after<before
 		if lost then
 			enemy.stagger, enemy.windup, enemy.lockYaw = .15,0,nil
@@ -646,13 +591,11 @@ local function damage(self, enemy, shot): ()
 	local broken = not enemy.cantor and enemy.armor <= 300 and not enemy.enraged
 	if broken then
 		enemy.enraged, enemy.cooldown = true, 0.14
-		if enemy.halo then shot.haloPose=haloPose(enemy) end
-		enemy.halo = false
 		enemy.stagger, enemy.windup, enemy.lockYaw = .17, 0, nil
 	end
 	event(self, "armor", shot.x, shot.y, shot.z, {
 		id = enemy.id, dx = shot.dx, dy = shot.dy, dz = shot.dz,
-		crown=shot.crown, haloPose=shot.haloPose, gun=shot.gun, shotId=shot.id,
+		breach=shot.breach, gun=shot.gun, shotId=shot.id,
 		damage = power, critical = critical, broken = broken or lost, hostile = shot.hostile, cantor = enemy.cantor,
 	})
 end
@@ -807,7 +750,7 @@ local function clash(self, a, b, da: number, db: number, fraction: number, from:
 	local x,y,z=Crossing.point(self,a,b,da,db,fraction,from)
 	if not x then return end
 	if not a.overprint then
-		triggerLights(self,a,ax,ay,az,1,from,fraction)
+		tripSignal(self,a,ax,ay,az,1)
 		cutGlass(self, a.x, a.y, a.z, ax, ay, az, 0)
 		if self.paperLeft>0 then Paper.sweep(self,a,ax,ay,az,event) end
 		self.shots[a.id] = nil
@@ -843,14 +786,13 @@ end
 -- Removing the nearest figure exposes the next one, even inside one tick.
 local function pierce(self, s, vx: number, vy: number, vz: number, wall: number, span: number, from: number): ()
 	while true do
-		local t, enemy, crown = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, wall, nil, nil, span, from, self.level.volley)
+		local t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, wall, nil, nil, span, from)
 		if not enemy then return end
 		cutGlass(self, s.x, s.y, s.z, vx*t, vy*t, vz*t, 0)
 		settle(self, s, true)
 		s.line = (s.line or 0) + 1
 		self.longestLine = math.max(self.longestLine, s.line)
 		local hit = table.clone(s)
-		if crown then hit.crown,hit.haloPose=true,haloPose(enemy,from+span*t) end
 		hit.x, hit.y, hit.z = s.x + vx*t, s.y + vy*t, s.z + vz*t
 		local traveled = distance3(hit.x - s.ox, hit.y - s.oy, hit.z - s.oz)
 		hit.wake = math.clamp(traveled - (s.lastContact or 3.8), 0, 15)
@@ -860,10 +802,9 @@ local function pierce(self, s, vx: number, vy: number, vz: number, wall: number,
 			surface = "figure", overprint = true,
 		})
 		damage(self, enemy, hit)
-		-- An intact crown catches this ray. A second pass can pierce
-		-- the exposed core. Never retest the same segment against it.
+		-- Surviving armor stops the ray. Never retest the same segment.
 		if self.enemies[enemy.id] then
-			triggerLights(self,s,vx,vy,vz,t,from,span)
+			tripSignal(self,s,vx,vy,vz,t)
 			self.shots[s.id] = nil
 			return
 		end
@@ -954,13 +895,13 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 		local t, nx, ny, nz = solidAt(self.level, s.x, s.y, s.z, vx, vy, vz)
 		-- A returned round can strike its original owner. An incoming
 		-- round can hit any other figure before it reaches the player.
-		local player, enemy, captured, crown
+		local player, enemy, captured
 		if s.overprint then
 			pierce(self, s, vx, vy, vz, t, span, from)
 			if not self.shots[id] then continue end
 		else
-			t, enemy, crown = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, t, nil, if s.hostile then s.enemyId else nil,
-				span, from, self.level.volley and not s.hostile)
+			t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, t, nil, if s.hostile then s.enemyId else nil,
+				span, from)
 		end
 		if s.hostile then
 			local u = playerAt(self, s, vx, vy, vz, span, from)
@@ -971,7 +912,7 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 			end
 		end
 		local step = math.min(1, t)
-		triggerLights(self,s,vx,vy,vz,step,from,span)
+		tripSignal(self,s,vx,vy,vz,step)
 		cutGlass(self, s.x, s.y, s.z, vx * step, vy * step, vz * step, 0)
 		if self.paperLeft>0 then Paper.sweep(self,s,vx*step,vy*step,vz*step,event) end
 		if s.hostile and not captured and not player and not s.passed and step > 0 then
@@ -1003,14 +944,12 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 					surface = if enemy then "figure" elseif player then "player" else "room",
 					overprint = s.overprint,
 				})
-				if enemy and enemy.halo and not crown and not s.banked and not bypass(s.gun,s.frame,s.zenith,s.y) then
-					enemy.halo, enemy.windup, enemy.lockYaw = false, 0, nil
+				if enemy and enemy.shell and not s.banked and (s.hostile or not bypass(s.gun,s.zenith,s.y)) then
+					enemy.shell, enemy.windup, enemy.lockYaw = false, 0, nil
 					enemy.stagger, enemy.cooldown = 0.21, 0.18
-					if not s.hostile then self.halos += 1 end
-					event(self, "halo", s.x, s.y, s.z, {id = enemy.id, hostile = s.hostile, dx = s.dx, dy = s.dy, dz = s.dz,
-						haloPose=haloPose(enemy,from+span*t)})
+					if not s.hostile then self.shells += 1 end
+					event(self, "shell", s.x, s.y, s.z, {id = enemy.id, hostile = s.hostile, dx = s.dx, dy = s.dy, dz = s.dz})
 				elseif enemy then
-					if crown then s.crown,s.haloPose=true,haloPose(enemy,from+span*t) end
 					damage(self, enemy, s)
 				end
 				if player then
@@ -1826,7 +1765,7 @@ function Combat:act(kind: string, dir: Aim?): boolean
 		end
 		if kind == "grab" or kind == "throw" then return false end
 	end
-	if kind == "fold" then return fold(self) end
+	if kind == "fold" and not self.level.carbon then return fold(self) end
 	if kind == "jump" then
 		if self.airborne or self.feet >= APEX then return false end
 		-- One absolute ceiling keeps every launch clear of the suspended art.
@@ -1840,6 +1779,17 @@ function Combat:act(kind: string, dir: Aim?): boolean
 	local n = distance3(dx, dy, dz)
 	if n < EPS then return false end
 	dx, dy, dz = dx / n, dy / n, dz / n
+	if kind=="fold" and self.level.carbon then
+		if self.phase~="play" then return false end
+		-- Record a location and direction only. This never follows a
+		-- figure. Glass, cover and moving figures resolve on each flight.
+		local reach=math.min(1,(solidAt(self.level,self.x,self.eye,self.z,dx*65,dy*65,dz*65)))*65
+		self.imprint=table.freeze({x=self.x,y=self.eye,z=self.z,dx=dx,dy=dy,dz=dz,reach=reach})
+		local issued=self.issueWave~=self.wave and (self.weapon=="fists" or self.ammo==0)
+		if issued then self.weapon,self.ammo,self.issueWave="pistol",2,self.wave end
+		event(self,"stamp",self.x,self.eye,self.z,{issued=issued})
+		return true
+	end
 	if kind == "grab" then return grab(self, {x = dx, z = dz}) end
 	if kind == "throw" then
 		if self.weapon == "fists" then return false end
@@ -1863,7 +1813,7 @@ function Combat:act(kind: string, dir: Aim?): boolean
 					break
 				end
 			end
-			if not danger and not next(self.chimes) then return false end
+			if not danger then return false end
 		end
 		self.shotsFired += 1
 		if noon then
@@ -1918,7 +1868,17 @@ function Combat:act(kind: string, dir: Aim?): boolean
 		self.shotsFired += 1
 		release(self, 16)
 		self.recovery = if self.weapon == "prism" then 0.44 else 0.24
+		local first=self.lastId+1
 		fire(self, self.x, self.eye, self.z, dx, dy, dz, self.weapon, nil)
+		local p=self.imprint
+		if p and self.phase=="play" then
+			local id=nextId(self)
+			local pair={id=first,weapon=self.weapon,ceiling=self.ammo+1}
+			for i=first,id-1 do self.shots[i].pair=pair end
+			self.shots[id]={id=id,x=p.x,y=p.y,z=p.z,ox=p.x,oy=p.y,oz=p.z,dx=p.dx,dy=p.dy,dz=p.dz,
+				hostile=false,gun="pistol",carbon=true,pair=pair}
+			event(self,"duplicate",p.x,p.y,p.z,{id=id,dx=p.dx,dy=p.dy,dz=p.dz})
+		end
 	else
 		local aim = {x = dx, y = dy, z = dz}
 		local shot = self:returnTarget(aim)

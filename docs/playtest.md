@@ -1,0 +1,31 @@
+# First playtest
+
+**Can someone clock in, stop time deliberately and leave Payroll without help?** Start with five people who have never seen the game. Use two phones, two keyboard and mouse sessions including an M5 MacBook Air, and one controller. Use the same build throughout.
+
+## Preflight
+
+- Start from a clean collection in an isolated test experience. Confirm the intended accounts can join using Roblox’s [publishing and access guide](https://create.roblox.com/docs/production/publishing/publish-games-and-places). Check the [asset credits](credits.md) first.
+- For the detailed Sentinel, check the publishing account’s eligibility and **Experience Settings → Security → Allow Mesh & Image APIs** against Roblox’s [EditableMesh requirements](https://create.roblox.com/docs/reference/engine/classes/EditableMesh). With a keyboard connected, press **P** after the first room loads. Record **MESH** or **PARTS**. Check both paths for recognizable silhouettes, readable armor and a clear view of the next figure during a break.
+- Check saves separately with a published test account. Earn a card, pin it, change the starting weapon, wait for save confirmation and rejoin. Verify all three changes. Studio sessions do not write cloud data.
+
+## First five minutes
+
+Say only **“See if you can help Mara get home.”** Leave the menus and camera alone. Start the timer at the title. Let players decide when to stop. If someone asks for help, record their words and the time before helping. Mark the rest of that run as assisted.
+
+| Session | Device / input | Clock in | First hit | Intentional freeze | First exit | First stall or help | Chose another room |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Phone | | | | | | |
+| 2 | Phone | | | | | | |
+| 3 | MacBook Air | | | | | | |
+| 4 | Keyboard | | | | | | |
+| 5 | Controller | | | | | | |
+
+Record elapsed seconds, leaving a dash for unseen events. Use session numbers only. Afterwards ask what changed when they stopped, how they could tell a figure was armored, and what they expected the two doors to do. If two players stall at the same step, revise that interaction first and test with fresh players.
+
+## Second pass
+
+1. Try Carbon in Reception. Stamp one direction, turn, fire and replay. Ask the player to explain the second break. Check that solid cover blocks the stamped path.
+2. Watch the Cantor. Each lost pair of wings should sound a note while the player keeps the same figure in view. Check that the final note changes Pulse.
+3. On the Mac, capture **P** readings during a quiet room, a crowded break and replay. Record resolution, graphics level, FPS, P95 frame interval, Lua time and FULL or LIGHT. Repeat after ten minutes. On phones, record heat, stutter, accidental input and whether either thumb hides the next figure. The meter keeps data on the device.
+
+[Controls](handbook.md#controls) · [Offline checks](engineering.md) · [Back to Ante Motum](../README.md)

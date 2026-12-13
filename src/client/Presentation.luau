@@ -5,7 +5,7 @@ local Discharge = require(script.Parent:WaitForChild("Discharge"))
 local Inspection = require(script.Parent:WaitForChild("Inspection"))
 local Shoulder = require(script.Parent:WaitForChild("Shoulder"))
 local Foreground = require(script.Parent:WaitForChild("Foreground"))
-local Crown = require(script.Parent:WaitForChild("Crown"))
+local Carapace = require(script.Parent:WaitForChild("Carapace"))
 local Cantor = require(script.Parent:WaitForChild("Cantor"))
 local Sunburst = require(script.Parent:WaitForChild("Sunburst"))
 local Art = require(script.Parent:WaitForChild("Art"))
@@ -98,7 +98,10 @@ local function releaseShot(self, shot)
 		shot.closeUp=nil
 	end
 	local pool = self.roundPool[shot.hostile]
-	if #pool >= 24 then shot.folder:Destroy() return end
+	if #pool >= 24 then
+		shot.folder:Destroy()
+		return
+	end
 	shot.folder.Parent = nil
 	table.insert(pool, shot)
 end
@@ -247,7 +250,7 @@ end
 -- Hold it on the room clock so a frozen shot still shows its path.
 local function wake(self, event, basis)
 	if not event.wake or event.wake < 0.1 then return end
-	if #self.wakes >= 12 then table.remove(self.wakes, 1).part:Destroy() end
+	if #self.wakes >= 12 then assert(table.remove(self.wakes, 1)).part:Destroy() end
 	local item = part(self.fx, "Part", "Afterlight", teal, Vector3.one)
 	table.insert(self.wakes, {part = item, born = event.time, basis = basis, span = event.wake})
 end
@@ -284,13 +287,6 @@ local function shatter(self, event)
 	local direction = Vector3.new(event.dx, event.dy, event.dz)
 	local basis = look(center, direction)
 	wake(self, event, basis)
-	if event.crown then
-		-- The gold pieces come from the orbit. Red fragments start at
-		-- the mask, even when an overhead shot catches the very top.
-		center=rig.joints.Head.frame.Position
-		event=table.clone(event)
-		event.x,event.y,event.z=center.X,center.Y,center.Z
-	end
 	-- Local randomness makes a replay jump independent of earlier breaks.
 	local rng = Random.new(3151 + event.id * 97)
 	local power = if event.line then 1.38 elseif event.returned then 1.32 elseif event.melee then 1.13 else 1
@@ -317,13 +313,13 @@ local function shatter(self, event)
 		face += 1
 		if (not held and charge > .46 and face % 7 == 1) or (held and face % 19 == 1) then
 			fragment.glowAt = if held then held.delay else 0
-			fragment.tint, fragment.hot = color, if event.line then mint elseif event.returned then ice else amber
+			fragment.tint, fragment.hot = color, if event.line then mint elseif event.returned then ice else scarlet
 		end
 	end)
 	if borrowed then releaseRig(self, actor) end
 	debris.born = event.time
 	response:seams(debris, if event.line then mint elseif event.returned then ice else ivory)
-	-- A short fan of sharp splinters reads even when the clock stops on contact.
+	-- Throw red splinters across the impact plane before time arrests.
 	debris.born = event.time - 0.033
 	local phase = rng:NextNumber(0, math.pi)
 	for i = 1, 24 do
@@ -332,7 +328,7 @@ local function shatter(self, event)
 		local heading = (tangent - direction * rng:NextNumber(-0.55, 0.85)).Unit
 		local width = rng:NextNumber(0.023, 0.067)
 		local length = rng:NextNumber(0.055, 0.238)
-		local color = if i % 5 == 0 then (if event.returned then ice else ivory) else glass[1 + i % 4]
+		local color = if i%7==0 then ivory elseif i%3==0 then scarlet else glass[1+i%4]
 		local frame = look(center, heading) * CFrame.Angles(0, 0, theta)
 		debris:add(frame, Vector3.new(width, width * 1.65, length), color,
 			heading * rng:NextNumber(4.3, 14.8) * power, randomVector(rng, 9), rng:NextNumber(0.21, 0.45))
@@ -396,7 +392,7 @@ local function newShot(self, hostile)
 	-- legible even when the entire length of its trail is hidden behind it.
 	local diamond = CFrame.Angles(0, 0, math.pi / 4)
 	local hot = if hostile then scarlet else ivory
-	local slender = self.level.volley and not hostile
+	local slender = (self.level.volley or self.level.carbon) and not hostile
 	if slender then
 		-- Needle and collar share the tip's projected width up close.
 		piece("Core","Part",Vector3.new(.05,.05,.45),CFrame.new(0,0,.058)*diamond,ivory,true)
@@ -454,7 +450,10 @@ end
 
 local function streak(item, a, b, width, opacity)
 	local span = a - b
-	if span.Magnitude < 0.012 then item.Transparency = 1 return end
+	if span.Magnitude < 0.012 then
+		item.Transparency = 1
+		return
+	end
 	item.Size = Vector3.new(width, width, span.Magnitude)
 	item.CFrame = look((a + b) * 0.5, span.Unit)
 	item.Transparency = opacity
@@ -541,8 +540,14 @@ local function poseShot(self, shot, round, actual, eye, pixel)
 	-- Preserve its actual path. Limit the diameter at the near end of
 	-- each segment independently as the head gathers distance.
 	local reach = if round.gun == "noon" then 12 elseif round.gun == "triptych" then 14 elseif round.overprint then 20 else 5.75
-	local a,b,c,d=point(.21),point(reach*.33),point(reach*.68),point(reach)
-	local strong=round.overprint or round.gun=="triptych" or round.gun=="noon"
+	-- A copy originates at the old eye position. Keep its tail off
+	-- the lens when turning in place or crossing the stamped line.
+	if round.carbon then
+		local close=math.max(0,1.18-(shot.start-eye).Magnitude)
+		reach=math.clamp(distance-close,.21,reach)
+	end
+	local a,b,c,d=point(.21),point(math.max(.21,reach*.33)),point(math.max(.21,reach*.68)),point(reach)
+	local strong=round.carbon or round.overprint or round.gun=="triptych" or round.gun=="noon"
 	local first,middle,endWidth=1,1,1
 	if shot.slender and self.crossing then
 		-- In the external replay, the outgoing thread is often
@@ -566,13 +571,13 @@ local function poseShot(self, shot, round, actual, eye, pixel)
 		shot.parts[2].Size=Vector3.new(size,size,.23)
 		shot.tip.Size=Vector3.new(size*.77,size*.77,.075)
 	end
-	local color = if round.corona then violet elseif round.zenith then azur elseif round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded or round.chorus then amber elseif round.gun == "bank" then amber
+	local color = if round.carbon then teal elseif round.corona then violet elseif round.zenith then azur elseif round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded or round.chorus then amber elseif round.gun == "bank" then amber
 		elseif round.beat==3 then amber elseif round.frame then Shell.style(round.frame).glow
 		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
 	if strong then
 		if round.counter or (round.zenith and round.zenith%2==0) then braid(self,shot,point,cf,distance,round.zenith,math.sqrt(first)) end
-		local light = if round.corona then lilac elseif round.zenith and round.zenith%2==0 then azur elseif round.overprint and not round.counter then mint else amber
+		local light = if round.carbon then mint elseif round.corona then lilac elseif round.zenith and round.zenith%2==0 then azur elseif round.overprint and not round.counter then mint else amber
 		shot.tip.Color, shot.trail.Color = light, light
 		streak(shot.trail, a, b, 0.138*first, 0.06)
 		streak(shot.tail, b, c, 0.092*middle, 0.19)
@@ -763,7 +768,7 @@ local function process(self, event, time)
 				if event.reverse then self.debris.cut, self.sparks.cut = prior.time, prior.time end
 				self.sparks:contact(prior, if event.reverse then math.max(prior.time,time-event.lead) else time)
 				self.debris.born = prior.time
-				if prior.haloPose then Crown.release(self.debris,prior) end
+				if prior.kind=="shell" or prior.breach then Carapace.release(self.debris,prior) end
 				if prior.kind == "kill" then shatter(self, prior)
 				elseif prior.kind == "clash" then self.interception:split(prior,self.debris)
 				elseif prior.kind == "glass" then breakGlass(self, prior)
@@ -775,10 +780,10 @@ local function process(self, event, time)
 		return
 	end
 	self.sparks:contact(event,time)
-	if event.haloPose then Crown.release(self.debris,event) end
+	if event.kind=="shell" or event.breach then Carapace.release(self.debris,event) end
 	local position = Vector3.new(event.x, event.y, event.z)
-	if event.crown and self.discharge and self.discharge:collectCell() then
-		self.audio:crown(position)
+	if event.breach and self.discharge and self.discharge:collectCell() then
+		self.audio:breach(position)
 		self.stop=math.max(self.stop,.047)
 	end
 	if kind=="unlock" then
@@ -878,10 +883,10 @@ local function process(self, event, time)
 	elseif kind=="sweep" then
 		self.audio:note("tone",position,1.41,.46,.37,.04)
 		self.audio:note("ring",position,2.83,.38,.24,-.18,.052)
-	elseif kind == "halo" then
+	elseif kind == "shell" then
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
-		burst(self, position, back, amber, 0.64, 0.08, ivory)
-		impact(self, event, {amber, ivory, amber}, 12)
+		burst(self, position, back, scarlet, 0.64, 0.08, ivory)
+		impact(self, event, {scarlet, ivory, scarlet}, 6)
 		self.audio:note("glass", position, 2.17, 0.47, 0.16, -0.23)
 		self.audio:note("ring", position, 1.94, 0.33, 0.27, -0.46)
 		if not event.hostile then self.hit, self.coolHit = 0.09, true end
@@ -906,7 +911,7 @@ local function process(self, event, time)
 	elseif kind == "armor" then
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
 		burst(self, position, back, ivory, if event.broken then 1.25 else .4, .052, amber)
-		impact(self, event, {ink, amber, ivory}, if event.broken then 13 else 4)
+		impact(self, event, {scarlet, glass[2], ivory}, if event.broken then 13 else 4)
 		if not event.hostile then
 			self.hit, self.coolHit = .105, true
 			if event.broken then self.stop = math.max(self.stop, .046) end
@@ -994,7 +999,7 @@ local function process(self, event, time)
 	elseif kind == "kill" then
 		shatter(self, event)
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
-		local edge = if event.corona then lilac elseif event.counter then amber elseif event.line then mint elseif event.crossfire or event.banked or event.critical then amber elseif event.returned then ice else scarlet
+		local edge = if event.corona then lilac elseif event.counter then amber elseif event.line then mint elseif event.crossfire or event.banked then amber elseif event.returned then ice else scarlet
 		burst(self, position, back, ivory, if event.melee then 0.47 else 0.72, 0.062, edge)
 		if event.crossfire then
 			self.audio:note("ring", position, 1.78, 0.28, 0.23, 0.6)
@@ -1002,7 +1007,7 @@ local function process(self, event, time)
 			self.hit, self.stop = 0.15, math.max(self.stop, if self.level.volley and not event.banked then 0.022 else 0.035)
 			self.coolHit = event.returned == true or event.banked == true or event.line ~= nil
 			self.flash = math.max(self.flash, 0.10)
-			if event.critical and not event.crown then
+			if event.critical and not event.breach then
 				self.audio:note("tone", position, 2.53, .43, .17, .24, .008)
 				impact(self, event, {scarlet, glass[2], glass[3]}, 5)
 			end
@@ -1018,8 +1023,18 @@ local function process(self, event, time)
 			end
 		end
 		self.audio:note("knock", position, 1.65, 0.47, 0.095, -0.4)
-		self.audio:note("glass", position, 1.42, 0.5, 0.22, -0.48)
+		self.audio:note("glass", position, 1.42, .50, .22, -.48)
+		self.audio:note("glass", position, 2.12, .24, .13, -.8, .045)
 		self.audio:fracture(position, false)
+	elseif kind=="stamp" then
+		if event.issued then self.grab=.61 end
+		self.audio:note("latch",position,1.02,.39,.12,-.28)
+		self.audio:note("paper",position,1.6,.35,.18,-.05,.035)
+	elseif kind=="duplicate" then
+		self.audio:note("air",position,1.84,.35,.19,-.05,.036)
+	elseif kind=="carbonPair" then
+		self.audio:note("ring",position,1.54,.46,.24,-.21)
+		self.audio:note("ring",position,2.31,.4,.22,-.1,.066)
 	elseif kind == "punch" then
 		self.offHand = not self.offHand
 		self.punch, self.connected = 1, event.hit
@@ -1073,7 +1088,10 @@ local function syncScene(self, sim)
 		return Vector3.new(blend(v.lastX, v.x), blend(v.lastY, v.y), blend(v.lastZ, v.z))
 	end
 	for id, actor in pairs(self.actors) do
-		if not sim.enemies[id] then releaseRig(self, actor) self.actors[id] = nil end
+		if not sim.enemies[id] then
+			releaseRig(self, actor)
+			self.actors[id] = nil
+		end
 	end
 	for id, enemy in pairs(sim.enemies) do
 		local actor = self.actors[id]
@@ -1092,31 +1110,37 @@ local function syncScene(self, sim)
 		local shuffle = if enemy.shuffle == 0 then 0 else blend(enemy.lastShuffle, enemy.shuffle)
 		local yaw = blend(enemy.lastYaw, enemy.yaw)
 		if actor.preview or actor.x ~= x or actor.z ~= z or actor.yaw ~= yaw or actor.stride ~= stride or actor.motion ~= motion
-			or actor.shuffle ~= shuffle or actor.halo ~= enemy.halo or enemy.armor or actor.armor
+			or actor.shuffle ~= shuffle or actor.shell ~= enemy.shell or enemy.armor or actor.armor
 			or actor.windup ~= enemy.windup or actor.stagger ~= enemy.stagger or actor.gun ~= enemy.gun
 			or actor.recoil ~= enemy.recoil or actor.aimPitch ~= enemy.aimPitch then
 			actor.rig:pose(x, z, yaw, stride, enemy.windup, enemy.stagger, enemy.gun,
-				enemy.recoil, enemy.aimPitch, motion, false, shuffle, enemy.halo, nil, nil, if enemy.cantor then nil else enemy.armor,
+				enemy.recoil, enemy.aimPitch, motion, false, shuffle, enemy.shell, nil, nil, if enemy.cantor then nil else enemy.armor,
 				sim.renderTime or sim.worldTime, enemy.ringTime, enemy.ringSide, enemy.cantor)
 			local joints = actor.rig.joints
 			self.world.shadow(id, joints.FootL.frame, joints.FootR.frame)
 			actor.armor = enemy.armor
 			actor.preview = false
-			actor.shuffle, actor.halo = shuffle, enemy.halo
+			actor.shuffle, actor.shell = shuffle, enemy.shell
 			actor.x, actor.z, actor.yaw, actor.stride, actor.motion = x, z, yaw, stride, motion
 			actor.windup, actor.stagger, actor.gun = enemy.windup, enemy.stagger, enemy.gun
 			actor.recoil, actor.aimPitch = enemy.recoil, enemy.aimPitch
 		end
 	end
 	for id, gun in pairs(self.drops) do
-		if not sim.drops[id] then gun:Destroy() self.drops[id] = nil end
+		if not sim.drops[id] then
+			gun:Destroy()
+			self.drops[id] = nil
+		end
 	end
 	for id in self.launches do
 		if not sim.drops[id] then self.launches[id] = nil end
 	end
 	for id, drop in pairs(sim.drops) do
 		local gun = self.drops[id]
-		if not gun then gun = Art.gun(self.folder, drop.gun) self.drops[id] = gun end
+		if not gun then
+			gun = Art.gun(self.folder, drop.gun)
+			self.drops[id] = gun
+		end
 		-- On its side at rest. The simulated angle supplies rotation in flight.
 		local spin = blend(drop.lastSpin, drop.spin)
 		local frame = CFrame.new(position(drop)) * CFrame.Angles(spin, 1.1 + spin * 0.4, math.pi / 2)
@@ -1134,10 +1158,49 @@ local function syncScene(self, sim)
 	return position
 end
 
+-- Two offset edges leave the center of the body clear when facing
+-- the recorded direction. Clip the line against actual room geometry.
+-- Build this set once. Restamps and replay seeks only change transforms.
+local function stamp(self, mark)
+	if self.stamped==mark then return end
+	self.stamped=mark
+	if not self.guides then self.guides={} end
+	for i=1,10 do
+		local bar=self.guides[i]
+		if not bar then
+			bar=part(self.folder,"Part","Carbon line",if i%2==0 then teal else mint,Vector3.one)
+			bar.Material=Enum.Material.Neon
+			self.guides[i]=bar
+		end
+		bar.Transparency=1
+		if not mark then continue end
+		local p=Vector3.new(mark.x,mark.y,mark.z)
+		local dir=Vector3.new(mark.dx,mark.dy,mark.dz)
+		local cf=look(p,dir)
+		local side=if i%2==0 then -1 else 1
+		if i<=2 then
+			bar.Size=Vector3.new(.058,.014,.95)
+			bar.CFrame=CFrame.new(mark.x,.019,mark.z)*cf.Rotation*CFrame.Angles(-math.asin(math.clamp(dir.Y,-1,1)),0,0)*CFrame.new(.32*side,0,0)
+			bar.Transparency=.09
+			continue
+		end
+		local index=math.floor((i-3)*.5)
+		local start=1.24+index*1.36
+		local span=math.min(.76,mark.reach-start-.025)
+		if span<.035 then continue end
+		bar.CFrame=cf*CFrame.new(.056*side,0,-start-span*.5)
+		bar.Size=Vector3.new(.012,.012,span)
+		bar.Transparency=.38+index*.11
+	end
+end
+
 local function syncFlights(self, sim, eye, position, camera)
 	local pixel=math.tan(math.rad(camera.FieldOfView*.5))/360
 	for id, shot in pairs(self.shots) do
-		if not sim.shots[id] then releaseShot(self, shot) self.shots[id] = nil end
+		if not sim.shots[id] then
+			releaseShot(self, shot)
+			self.shots[id] = nil
+		end
 	end
 	self.slipstream:begin()
 	local distance,near,closing,chosen=12,nil,0,nil
@@ -1199,7 +1262,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if self.discharge then
 		self.discharge:advance(elapsed)
 	else
-		-- Classic retains its critical spring.
+		-- Carbon retains its critical spring.
 		local frequency = 26
 		local tangent = self.kickVelocity + frequency * self.kick
 		local decay = math.exp(-frequency * elapsed)
@@ -1307,20 +1370,21 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		for _, actor in self.actors do
 			if actor.z == entry.z and actor.x == entry.x then
 				actor.rig:pose(entry.x, entry.z, actor.yaw, 0, 0, 0, actor.gun,
-					0, 0, 0, false, 0, actor.halo, run.age, orbit)
+					0, 0, 0, false, 0, actor.shell, run.age, orbit)
 				actor.preview = true
 				break
 			end
 		end
 		local toSpawn = math.atan2(spawn.x - entry.x, spawn.z - entry.z)
-		local radius = (if portrait then 5.2 elseif entry.halo then 4.86 else 4.29) + math.exp(-run.age * 2) * 0.5
+		local radius = (if portrait then 5.2 else 4.29) + math.exp(-run.age * 2) * 0.5
 		-- The press has a glazed partition four studs from the first mask.
 		-- Move the lens inside it and widen the angle to keep the same framing.
 		local distance = if self.level.scene == "press" then math.min(radius, 3.84) else radius
 		local zoom = if self.level.scene == "press" then 1.05 * radius / distance else 1
 		-- Allow the top pair to clear the Vault control as the Cantor turns.
-		if winged then zoom *= if portrait then 1.12 else 1.24 end
-		local center = Vector3.new(entry.x, if portrait then 1.37 elseif winged then 2.55 elseif entry.halo then 2.25 else 2.13, entry.z)
+		if winged then zoom *= if portrait then 1.12 else 1.24
+		end
+		local center = Vector3.new(entry.x, if portrait then 1.37 elseif winged then 2.55 else 2.13, entry.z)
 		eye = Vector3.new(entry.x + math.sin(toSpawn + orbit) * distance, 2.73, entry.z + math.cos(toSpawn + orbit) * distance)
 		view = CFrame.lookAt(eye, center)
 		if not portrait then view *= CFrame.Angles(0, math.atan(math.min(2.8, aspect) * .23 * zoom), 0) end
@@ -1375,7 +1439,10 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 	end
 	if title and self.cantor then self.cantor:update(sim,self.actors,run.age,self.lean) end
-	if refresh then self.debris:render(renderTime, self.reversing or (events[1] and events[1].kind == "reset"),eye) end
+	if refresh then
+		self.debris:render(renderTime, self.reversing or (events[1] and events[1].kind == "reset"),eye)
+	end
+	if self.level.carbon then stamp(self,if sim.phase=="play" then sim.imprint else nil) end
 	camera.CFrame = view
 	self.world.forms:render(sim,view.Position,self.lean,view.LookVector)
 	camera.Focus = view * CFrame.new(0, 0, -12)
@@ -1402,10 +1469,10 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if self.pickup then
 		local pickup = self.pickup
 		pickup.age += elapsed
-		local t = math.min(1, pickup.age / 0.11)
+		local progress = math.min(1, pickup.age / 0.11)
 		local target = gripView * CFrame.new(0.45 * handWidth, -0.54, -0.89)
-		pickup.model:PivotTo(pickup.start:Lerp(target, 1 - (1 - t)^2))
-		if t == 1 or sim.weapon == "fists" or self.kickVelocity > 20 or self.kick > 0.25 then
+		pickup.model:PivotTo(pickup.start:Lerp(target, 1 - (1 - progress)^2))
+		if progress == 1 or sim.weapon == "fists" or self.kickVelocity > 20 or self.kick > 0.25 then
 			pickup.model:Destroy()
 			self.pickup = nil
 		else
@@ -1440,7 +1507,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	end
 	local ammo = if noon then sim.zenith or sim.solar elseif chorus then sim.capacity else sim.ammo
 	local reload = if noon or chorus then 0 else run.combat.rechargePose(sim)
-	local design = if noon then 5 elseif self.level.volley then (if sim.item then sim.item.frame else 0) else nil
+	local design = if noon then 5 elseif self.level.volley then (if sim.item then sim.item.frame else 0)
+		elseif self.level.carbon and held~="fists" then (if held=="prism" then 0 else 2) else nil
 	if previous then
 		design=previous.frame
 		reload=if noon or chorus then 0 else previous.reload
@@ -1453,7 +1521,10 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local limit=if not self.lean and (sim.partner or sim.exchange or sim.paired) then 2 else 1
 	if self.hands.frame ~= design or (design and self.hands.template ~= Shell.get(design)) then
 		local old=self.hands
-		if not rack then rack={} self.rack=rack end
+		if not rack then
+			rack={}
+			self.rack=rack
+		end
 		local found
 		for i,model in rack do
 			if model.frame~=design then continue end
@@ -1472,7 +1543,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.handFrame=nil
 	end
 	if rack then
-		while #rack>limit do table.remove(rack,1):destroy() end
+		while #rack>limit do assert(table.remove(rack,1)):destroy() end
 	end
 	local shownItem=if previous then previous.item else sim.item
 	self.hands.grade=if shownItem and not noon then shownItem.grade else nil

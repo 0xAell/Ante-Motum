@@ -7,7 +7,7 @@ local Night=require("../src/shared/NightShift")
 local S=require("./support/Scenario")
 
 local still,flow={x=0,z=0},{x=0,z=0,flow=true}
-local left,right={x=-4,y=.38,z=-8},{x=4,y=.38,z=-8}
+local left,right={x=-4,y=-.65,z=-8},{x=4,y=-.65,z=-8}
 local high={x=0,y=1,z=-1}
 local function arena(a,b)
 	local m=S.level()
@@ -173,7 +173,7 @@ end
 -- near figure. The two precision finishes arrive in reverse order.
 do
 	local s=arena(0,2)
-	assert(s:act("primary",{x=0,y=.42,z=-36}))
+	assert(s:act("primary",{x=0,y=-.65,z=-36}))
 	S.run(s,.17,still)
 	assert(s.kills==0 and s:act("switch"))
 	S.run(s,.3,still)

@@ -52,7 +52,7 @@ function Optic.new(parent,mark)
 	return setmetatable({group=group,slots=slots,edges=edges,pinch=pinch,corners=corners},Optic)
 end
 
-local contacts={intercept=ice,crown=rgb(255,238,158),precision=gold,halo=ice,body=rgb(255,94,63)}
+local contacts={intercept=ice,precision=gold,shell=ice,body=rgb(255,94,63)}
 
 -- The two diamonds follow the actual fan. Apply the same
 -- view transform as the central mark, even during a turn or recoil.
@@ -67,7 +67,6 @@ function Optic:fan(sim,aim,camera,scale,x,y,obscured,targetId)
 		return 0
 	end
 	local distinct = if targetId then 1 else 0
-	local gems=0
 	local prior
 	self.fanVisible=true
 	for side,edge in self.edges do
@@ -90,7 +89,6 @@ function Optic:fan(sim,aim,camera,scale,x,y,obscured,targetId)
 		end
 		if id and id~=targetId and id~=prior then
 			distinct+=1
-			if contact=="crown" then gems+=1 end
 			prior=id
 		end
 		local tint=contacts[contact] or tones[3]
@@ -101,7 +99,7 @@ function Optic:fan(sim,aim,camera,scale,x,y,obscured,targetId)
 			edge.tint=tint
 		end
 	end
-	return distinct,gems
+	return distinct
 end
 
 function Optic:show(sim,size,raised,obscured,hit,contact,beat,span)

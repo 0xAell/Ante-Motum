@@ -34,7 +34,7 @@ local function opening(hz, id)
 	step(.2,still)
 	assert(first==sim.worldTime)
 	step(.1,flow)
-	assert(sim.kills==2 and sim.halos==1 and sim.corona and sim.bestFan==2)
+	assert(sim.kills==2 and sim.shells==1 and sim.corona and sim.bestFan==2)
 	assert(sim.shotsFired==1 and sim.precision.landed==1)
 	assert(Vault.bonus(sim) and sim.overprint==(id==4))
 	assert(sim:act("prism") and sim:act("primary",ahead))
@@ -53,7 +53,7 @@ local function opening(hz, id)
 	step(.35,still)
 	assert(sim.wave==2 and sim.corona)
 	local _,blocked = sim:alignment(ahead)
-	assert(blocked==(if id==4 then "body" else "halo"))
+	assert(blocked==(if id==4 then "body" else "shell"))
 	assert(sim:act("prism"))
 	for side=-1,1 do
 		local ray={}
@@ -76,7 +76,7 @@ local function opening(hz, id)
 	end
 	step(.35,flow)
 	assert(sim.kills==6 and sim.bestFan==3 and not sim.corona)
-	assert(sim.halos==1 and sim.precision.landed==3 and sim.shotsFired==3)
+	assert(sim.shells==1 and sim.precision.landed==3 and sim.shotsFired==3)
 	assert(#scored==3 and #scored[1].points==2 and #scored[2].points==2 and #scored[3].points==3)
 	assert(scored[1].fan~=scored[2].fan and scored[2].fan==scored[3].fan)
 	tape:begin()
@@ -99,14 +99,14 @@ end
 for _,hz in {20,30,60,90,120,144,240} do
 	for id=0,4 do opening(hz,id) end
 end
-print("Boardroom opened with two rays, swapped to Pulse and swept three halos on all five frames at 20–240 Hz")
+print("Boardroom opened with two rays, swapped to Pulse and swept three shells on all five frames at 20–240 Hz")
 
--- Repeated hits along one line, separate fans and broken halos
+-- Repeated hits along one line, separate fans and broken shells
 -- must not count as distinct finishing rays within a single fan.
-local function rows(halo)
+local function rows(shell)
 	local lane=S.level()
 	lane.volley=true
-	lane.waves={{{x=0,z=-10,gun="pistol",halo=halo},{x=0,z=-17,gun="prism",halo=halo}}}
+	lane.waves={{{x=0,z=-10,gun="pistol",shell=shell},{x=0,z=-17,gun="prism",shell=shell}}}
 	local sim=Combat.new(lane)
 	assert(sim:act("prism"))
 	return sim
@@ -140,10 +140,10 @@ do
 end
 do
 	local sim=Combat.new(Night.practice(Levels[4],4))
-	for _,e in sim.enemies do e.halo=true end
+	for _,e in sim.enemies do e.shell=true end
 	assert(sim:act("prism") and sim:act("primary",ahead))
 	S.run(sim,.33,flow)
-	assert(sim.halos==3 and sim.kills==0 and sim.bestFan==0 and not sim.corona)
+	assert(sim.shells==3 and sim.kills==0 and sim.bestFan==0 and not sim.corona)
 	assert(sim:act("primary",ahead))
 	S.run(sim,.33,flow)
 	assert(sim.bestFan==3 and sim.corona)
@@ -161,7 +161,7 @@ do
 	assert(counts==2)
 end
 
--- Check the actual chapter generator as well as practice. Amber Halo
+-- Check the actual chapter generator as well as practice. Amber Shell
 -- still protects the first pair, while Prisms keeps every spread.
 for _,rule in {"relay","dry","split","swift","glass","rush"} do
 	local shift=Night.new(845)
@@ -180,7 +180,7 @@ for _,rule in {"relay","dry","split","swift","glass","rush"} do
 	assert(sim:act("prism") and sim:act("primary",ahead))
 	S.run(sim,.36,flow)
 	if rule=="dry" then
-		assert(sim.halos==3 and not sim.corona)
+		assert(sim.shells==3 and not sim.corona)
 		assert(sim:act("primary",ahead))
 		S.run(sim,.36,flow)
 		assert(sim.bestFan==3 and sim.corona)

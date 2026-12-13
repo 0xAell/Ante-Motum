@@ -1,7 +1,7 @@
 -- Original first-person silhouettes. Both render paths use these contours.
 -- Values are grey levels. Only narrow edges pick up the brightest reflections.
 local Shapes = {}
-local C,A,V = CFrame.new,CFrame.Angles,Vector3.new
+local C,A = CFrame.new,CFrame.Angles
 local half=math.pi/2
 local black,rubber,body,steel,edge = 12,22,35,48,67
 

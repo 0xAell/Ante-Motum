@@ -45,7 +45,7 @@ return function(session,camera,V2,V3,key,device,input,hud,tap,press,switch,tick,
 	local function aim(x,z)
 		local dx,dz=x-s.x,z-s.z
 		local yaw=(math.atan2(dx,-dz)-session.yaw+math.pi)%(math.pi*2)-math.pi
-		local pitch=math.atan2(.36,math.sqrt(dx*dx+dz*dz))-session.pitch
+		local pitch=math.atan2(-.6,math.sqrt(dx*dx+dz*dz))-session.pitch
 		local power=session.combat.magnification(s)
 		moveMouse(V2.new(yaw*power/.0027,-pitch*power/.0027))
 		tick()

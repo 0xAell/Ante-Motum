@@ -15,6 +15,15 @@ ROOT = Path(__file__).resolve().parents[1]
 LUAU = "0.749"
 ROJO = "7.7.1"
 LUNE = "0.11.2"
+LSP = "1.70.1"
+LSP_HASH = {
+    "linux-aarch64": ("linux-arm64", "6062345b95124ca937b8c324b74bc3fddb1d6919ba133c58f8b17945ce1acbc2"),
+    "linux-x86_64": ("linux-x86_64", "1a2ea1ae4f98f8946cefd970a4b54853e11ab4775e6932faa7f60cf920346567"),
+    "macos": ("macos", "7d3936e8dec6dc77547abd061d2e950da392562a5f94858b880f23dba50d84cd"),
+    "windows-x86_64": ("win64", "64225b9738102a30de6ee09fb28e5a3827edc402ecf2a6364af570312468159f"),
+}
+TYPES_COMMIT = "9a2368fc721f430302da7f48fceef4d6d96e2a86"
+TYPES_HASH = "e722cb7e0c4f50402f29c1d60d45fa9be107a5166627b0d3fa503c307df4069f"
 LUNE_HASH = {
     "linux-aarch64": "54cddb21812ef229769036b63ddd69ab1fecdc66f72ee1559f5c7874bf2ec33a",
     "linux-x86_64": "319d7ffaca3a0c18ce3bea918f05a9c4d92baec66b9dde4b497d528bdead6b7e",
@@ -37,19 +46,44 @@ ROJO_HASH = {
 }
 
 
-def fetch_tools(directory, url, digest, names):
+def download(url, digest):
     print(f"Fetching {url.rsplit('/', 1)[-1]}", flush=True)
     request = urllib.request.Request(url, headers={"User-Agent": "Ante-Motum-build"})
     with urllib.request.urlopen(request, timeout=90) as response:
         data = response.read()
     if hashlib.sha256(data).hexdigest() != digest:
         raise RuntimeError("Tool download does not match the pinned SHA-256")
-    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+    return data
+
+
+def fetch_tools(directory, url, digest, names):
+    with zipfile.ZipFile(io.BytesIO(download(url, digest))) as archive:
         for name in names:
             member = next(path for path in archive.namelist() if Path(path).name == name)
             binary = directory / name
             binary.write_bytes(archive.read(member))
             binary.chmod(0o755)
+
+
+def analyze_game(temp, rojo, system, target, suffix):
+    """Resolve the actual Rojo tree. Include the server and client entry points."""
+    server = "luau-lsp" + suffix
+    lsp = Path(os.environ.get("LUAU_LSP", temp / server)).resolve()
+    types = Path(os.environ.get("ROBLOX_TYPES", temp / "globalTypes.d.luau")).resolve()
+    if "LUAU_LSP" not in os.environ:
+        platform_key = "macos" if system == "macos" else target
+        if platform_key not in LSP_HASH:
+            raise SystemExit("Set LUAU_LSP to the native luau-lsp on this architecture")
+        label, digest = LSP_HASH[platform_key]
+        fetch_tools(temp, f"https://github.com/JohnnyMorganz/luau-lsp/releases/download/{LSP}/luau-lsp-{label}.zip",
+                    digest, [server])
+    if "ROBLOX_TYPES" not in os.environ:
+        types.write_bytes(download(
+            f"https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/{TYPES_COMMIT}/scripts/globalTypes.d.luau",
+            TYPES_HASH))
+    sourcemap = temp / "sourcemap.json"
+    subprocess.run([rojo, "sourcemap", "default.project.json", "--output", sourcemap], check=True)
+    subprocess.run([lsp, "analyze", f"--sourcemap={sourcemap}", f"--definitions={types}", "src"], check=True)
 
 
 def check_place(place, sources):
@@ -106,6 +140,7 @@ def main():
         client_files = sorted(client.parent.glob("*.luau"))
         subprocess.run([luau_dir / luau_names[1], "--null", *sources, *support, *tests, *client_files], check=True)
         subprocess.run([luau_dir / luau_names[2], *sorted(Path("src/shared").glob("*.luau")), *support, *tests], check=True)
+        analyze_game(temp, rojo, system, target, suffix)
         for suite in tests:
             subprocess.run([luau_dir / luau_names[0], suite], check=True)
         xml = temp / "inspect.rbxlx"

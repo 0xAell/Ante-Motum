@@ -172,7 +172,7 @@ do
 	local art = loadModule(scripts.Art)
 	local scene = workspace.AnteMotumScene
 	local fallback = scene.Impression
-	assert(baking and not api.ready and fallback:FindFirstChild("Visor") and not fallback:FindFirstChild("Head"))
+	assert(baking and not api.ready and fallback:FindFirstChild("Visor") and fallback:FindFirstChild("Red shell") and not fallback:FindFirstChild("Clock card") and not fallback:FindFirstChild("Head"))
 	geometry.pauseAt = 18
 	assert(coroutine.resume(baking))
 	assert(api.ready and not api.decorated and geometry.live == 18)
@@ -180,7 +180,7 @@ do
 	local base = scene.Impression
 	assert(base:FindFirstChild("Head") and not fallback.Parent and session.sim.worldTime == 0)
 	assert(coroutine.resume(baking))
-	assert(api.ready and api.decorated and geometry.live == 21 and geometry.faces == 7010)
+	assert(api.ready and api.decorated and geometry.live == 19 and geometry.faces == 5314)
 	tick()
 	assert(not base.Parent and session.sim.worldTime == 0)
 	local visible = scene.Impression
@@ -244,17 +244,47 @@ do
 	print("Crimson Sentinel swapped on a stopped clock,", parts, "pieces per figure, shared templates, soles and replay verified")
 end
 assert(hud("Cover").Visible)
--- The first glass pane used to pass through the crown during the menu orbit.
+do
+	assert(session.frontDesk and hud("night").Text:find("SPACE"))
+	switch(device.Keyboard)
+	press(key.Space) tick(60)
+	assert(session.mode=="concourse")
+	press(key.Space) tick(95)
+	press(key.Space) tick(15)
+	assert(session.guided and session.mode=="play" and session.sim.worldTime==0)
+	for _,e in session.sim.enemies do assert(not e.shell) end
+	assert(hud("Controls").Text:find("red figure") and not hud("Night score").Visible)
+	switch(device.Touch) tick()
+	local touch=gui.AnteMotumControls.TouchControls
+	assert(not touch.jump.Visible and not touch.grab.Visible and touch.primary.Visible)
+	assert(hud("Controls").Text:find("Hold Fire") and not hud("fold").Visible)
+	local size=camera.ViewportSize
+	for _,wh in {V2.new(390,844),V2.new(568,320),size} do
+		camera.ViewportSize=wh
+		tick()
+		assert(hud("Instruction").Size.X.Offset<wh.X)
+	end
+	switch(device.MouseButton1) press(nil) tick(16)
+	input.InputEnded:fire({UserInputType=device.MouseButton1}) tick(14)
+	assert(session.sim.kills==1 and session.sim.clock==0 and hud("Controls").Text:find("dodge"))
+	assert(touch.jump.Visible and touch.grab.Visible and hud("fold").Visible)
+	switch(device.Keyboard) press(key.M) tick()
+	assert(session.mode=="title" and session.savedShift and session.index==1)
+	-- The rest of the fixture starts from a clean unsaved ticket.
+	session.savedShift=nil
+	print("First visit | Clock In, Mara, one cue, touch reveal, red figure and frozen follow-through")
+end
+-- The first glass pane used to pass through the model during the menu orbit.
 tap("right")
 for _, viewport in {V2.new(1366, 768), V2.new(390, 844)} do
 	camera.ViewportSize = viewport
 	tick()
 	local pane = session.level.panes[1]
 	assert(camera.CFrame.Position.Z < pane.z - .1)
-	local mask = workspace.AnteMotumScene:FindFirstChild("PrismMask", true)
+	local mask = workspace.AnteMotumScene.Impression.Head
 	for _, v in geometry:shape(mask).v do
 		local p = camera.CFrame:PointToObjectSpace(mask.CFrame * v)
-		assert(math.abs(p.Y) < -p.Z * math.tan(math.rad(camera.FieldOfView / 2)), "clipped crown")
+		assert(math.abs(p.Y) < -p.Z * math.tan(math.rad(camera.FieldOfView / 2)), "clipped head")
 	end
 end
 camera.ViewportSize = V2.new(1366, 768)
@@ -515,25 +545,28 @@ do
 	print("Projected turn at 20–240 Hz and a mobile flash with fixed trail origin verified")
 end
 do
-	-- Use the center of the actual diamond in the live scene. A mask or
-	-- rim displaced from the shared hit volume should break this test.
+	-- Aim through the actual chest, keeping every other part of the
+	-- silhouette eligible for damage. Nothing floats over the head.
 	switch(device.Keyboard)
 	press(key.Space) tick(6)
 	local s=session.sim
-	local gem
+	local center
 	for _,v in workspace.AnteMotumScene:GetChildren() do
-		if v.Name=="Impression" and v.Crown.Position.Y>0 then gem=v.Crown.Position break end
+		if v.Name=="Impression" then
+			assert(not v:FindFirstChild("Crown") and not v:FindFirstChild("Halo") and not v:FindFirstChild("Diadem"))
+			if v["Red shell"].Position.Y>0 and v.Chest.Position.Z>9 then center=v.Chest.Position end
+		end
 	end
-	assert(gem and math.abs(gem.Y-4.68)<.001)
-	local pitch=math.atan2(gem.Y-s.eye,s.z-gem.Z)
-	mouse=V2.new(math.atan2(gem.X-s.x,s.z-gem.Z)/.0027,-pitch/.0027)
+	assert(center and math.abs(center.Y-2.76)<.25)
+	local pitch=math.atan2(center.Y-s.eye,s.z-center.Z)
+	mouse=V2.new(math.atan2(center.X-s.x,s.z-center.Z)/.0027,-pitch/.0027)
 	tick(11)
-	assert(hud("Aligned").Text=="CROWN" and hud("Line").Visible)
+	assert(not hud("Line").Visible)
 	switch(device.MouseButton1) press(nil) tick()
 	input.InputEnded:fire({UserInputType=device.MouseButton1}) tick(14)
-	assert(s.crowns==1 and s.clock==0 and s.ammo==s.capacity)
-	assert(hud("Aligned").Text=="CROWN ×1")
-	assert(not hud("Line").Visible and hud("Callout").Text=="CROWN ×1")
+	assert(s.breaches==1 and s.clock==0 and s.ammo==s.capacity)
+	assert(hud("Aligned").Text=="BREACH ×1")
+	assert(not hud("Line").Visible and hud("Callout").Text=="BREACH ×1")
 	assert(not hud("Drop preview").Visible and not hud("Damage").Visible)
 	switch(device.Keyboard)
 	press(key.H) tick()
@@ -543,30 +576,30 @@ do
 	local tape=session.tape
 	tape:begin()
 	local take=assert(tape.feature)
-	assert(take.crowns==1)
+	assert(take.breaches==1)
 	tape:begin(0)
 	local frame,events=tape:sample(0)
 	local reset=events[1]
-	assert(reset.kind=="reset" and #events==1 and frame.crowns==1)
+	assert(reset.kind=="reset" and #events==1 and frame.breaches==1)
 	local hit=reset.debris[1]
-	assert(hit.crown and hit.haloPose)
+	assert(hit.breach and hit.y>2 and hit.y<3.2)
 	local angle=loadModule(scripts.Angle)
 	for _,aspect in {16/9,390/844} do
 		local plan=assert(angle.plan(s,take,aspect))
 		for i=0,60 do
 			local view,fov=angle.sample(plan,tape.duration*i/60)
-			for _,y in {.19,3.5,gem.Y+.28} do
-				local p=view:PointToObjectSpace(V3.new(gem.X,y,gem.Z))
+			for _,y in {.19,3.5,4.09} do
+				local p=view:PointToObjectSpace(V3.new(hit.pose.x,y,hit.pose.z))
 				local scale=-p.Z*math.tan(math.rad(fov*.5))
 				assert(math.abs(p.Y)<scale*.8 and math.abs(p.X)<scale*aspect)
 			end
 		end
 	end
-	local crown=loadModule(scripts.Crown)
+	local plates=loadModule(scripts.Carapace)
 	local folder=roblox.Instance.new("Folder")
 	local debris=loadModule(scripts.Fragments).new(s.level,folder)
 	local function pose()
-		crown.release(debris,hit)
+		plates.release(debris,hit)
 		debris:render(hit.time+.04,true)
 		assert(#debris.active==12 and debris.count<=24)
 		return debris.active[1].part.CFrame
@@ -585,7 +618,7 @@ do
 	folder:Destroy()
 	switch(device.Keyboard)
 	press(key.M) tick(2)
-	print("Visible Crown, cell return, silent seek, both debris budgets and two camera aspects verified")
+	print("Visible body hit, cell return, silent seek, both debris budgets and two camera aspects verified")
 end
 do
 	-- Warm swaps reuse both rigs. A stopped room must retain the exact
@@ -621,7 +654,7 @@ do
 	assert(scene["First person"]==now and hud("Cells").Text=="02/03")
 	camera.ViewportSize=V2.new(1366,768)
 	switch(device.Keyboard)
-	mouse=V2.new(0,-.061/.0027)
+	mouse=V2.new(0,.119/.0027)
 	tick()
 	switch(device.MouseButton1)
 	press(nil)
@@ -692,19 +725,11 @@ do
 		keys[key.Space]=nil
 		tick(24)
 	end
-	burst(-3.1,3.65,0,34)
+	burst(-3.1,2.65,0,34)
 	advance()
 	assert(sim.kills==1 and not wing.Parent and not hud("Wing meter").Visible)
-	local note=assert(scene:FindFirstChild("Hanging chime"))
-	local cf=note.Heart.CFrame
-	tick(13)
-	assert(note.Heart.CFrame==cf)
-	for count,tier in {1,3,2} do
-		local target=assert(sim.chimes[tier])
-		burst(target.x,target.y,target.z,1)
-		advance()
-		assert(sim.chord==count and scene:FindFirstChild("Chorus "..count))
-	end
+	assert(sim.chord==3)
+	for count=1,3 do assert(scene:FindFirstChild("Chorus "..count)) end
 	assert(not scene:FindFirstChild("Hanging chime") and hud("Trait").Text=="CHORUS")
 	assert(hud("Remaining").Text=="∞" and hud("Capacity").Text=="")
 	local casing=scene["First person"]:FindFirstChildWhichIsA("MeshPart")
@@ -717,7 +742,7 @@ do
 	tick(12)
 	assert(scene:FindFirstChild("Chorus 3") and hud("Remaining").Text=="∞" and scene["Chorus 3"]==trim and scene["First person"]:FindFirstChildWhichIsA("MeshPart")==casing)
 	local previous=sim.shotsFired
-	burst(8,3.61,8,15)
+	burst(8,2.61,8,15)
 	assert(sim.shotsFired==previous+3 and sim.ammo==sim.capacity and sim.kills>=2)
 	-- The same full meter can also drive the paired dial. Choose it
 	-- with a different input device and pause halfway through the turn.
@@ -762,7 +787,7 @@ do
 	press(key.Left)
 	tick()
 	assert(session.mode=="title" and session.index==1)
-	print("Cantor flinch, frozen chimes, three pairs on the sight, sustained Chorus and retry passed")
+	print("Cantor flinch, body notes, three pairs on the sight, sustained Chorus and retry passed")
 end
 -- Pulse is the default. Only a press made after entering may latch fire.
 assert(session.level.volley and hud("style").Text:find("PULSE"))
@@ -806,7 +831,7 @@ end
 press(nil)
 tick(24)
 local firstBurst = session.sim.shotsFired
-assert(firstBurst >= 3 and session.sim.halos == 1 and session.sim.kills == 1)
+assert(firstBurst >= 3 and session.sim.shells == 1 and session.sim.kills == 1)
 input.InputEnded:fire({UserInputType = active})
 tick(61)
 assert(session.sim.shotsFired == firstBurst and session.sim.ammo == 8)
@@ -941,7 +966,34 @@ do
 end
 press(key.Z)
 tick()
-assert(session.classic and hud("style").Text:find("CLASSIC"))
+assert(session.carbon and hud("style").Text:find("CARBON"))
+do
+	tap("primary")
+	tick(2)
+	assert(session.sim.level.carbon and hud("fold").Visible)
+	press(key.F) tick(2)
+	local s=session.sim
+	assert(s.imprint and s.ammo==2 and s.worldTime==0)
+	assert(workspace.AnteMotumScene["First person"]:FindFirstChildWhichIsA("MeshPart"))
+	assert(hud("fold").Text:find("RESTAMP") and workspace.AnteMotumScene:FindFirstChild("Carbon line"))
+	local mark=s.imprint
+	switch(device.Gamepad1) press(key.DPadDown) tick()
+	assert(s.imprint~=mark and s.ammo==2)
+	switch(device.Touch) tick()
+	tap("fold") tick()
+	assert(hud("fold").Text=="RESTAMP")
+	switch(device.MouseButton1) press(nil) tick()
+	input.InputEnded:fire({UserInputType=device.MouseButton1})
+	local n=0
+	for _,v in s.shots do if v.carbon then n+=1 end end
+	assert(n==1 and s.shotsFired==1 and s.ammo==1)
+	switch(device.Keyboard) press(key.R) tick(2)
+	assert(not s.imprint and s.weapon=="fists")
+	for _,p in workspace.AnteMotumScene:GetChildren() do
+		if p.Name=="Carbon line" then assert(p.Transparency==1) end
+	end
+	press(key.M) tick(2)
+end
 print("Pulse hold and release, pattern selection, guide, recharge and focus loss verified on the packed client")
 tap("right")
 assert(hud("Type").Room.Text == "02    COPY ROOM")
@@ -1392,7 +1444,7 @@ for index, curve in {4.45, 1, 0, 0, 0, 0.85, 0} do
 	assert(readout.Text=="17:59" and office:FindFirstChild("Clock face"))
 	if index == 2 then
 		local stage = workspace.AnteMotumScene
-		assert(stage:FindFirstChild("PrismMask", true) and stage:FindFirstChild("JackalMask", true))
+		assert(stage:FindFirstChild("Head", true) and not stage:FindFirstChild("JackalMask", true) and not stage:FindFirstChild("PrismMask", true))
 	end
 	local fold, initial
 	if session.level.scene == "bindery" then
@@ -1591,8 +1643,7 @@ do
 	tick(4)
 	assert(sim.bestFan==0 and not sim.corona and moon.Color==initial)
 	assert(not scene:FindFirstChild("Sunlight"))
-	-- Repeat from the doorway, this time bringing the three suspended
-	-- crystals into the focused fan instead of aiming through the masks.
+	-- A single focused fan can pierce all three armored bodies.
 	tap("switch") tick(18)
 	assert(sim.item.frame==2)
 	press(key.E) tick(9)
@@ -1601,21 +1652,21 @@ do
 	fire() tick(11) flow(35) tick(6)
 	assert(sim.wave==2 and sim.corona)
 	press(key.E) tick(12)
-	mouse=V2.new(0,-math.atan2(4.68-sim.eye,sim.z+7.5)/.0027)
+	mouse=V2.new(0,-math.atan2(2.68-sim.eye,sim.z+7.5)/.0027)
 	tick()
 	switch(device.MouseButton2) press(nil) tick(16)
-	assert(hud("Aligned").Text=="3 CROWNS")
+	assert(hud("Aligned").Text=="3 IN FAN")
 	fire() tick(19) flow(26)
 	input.InputEnded:fire({UserInputType=device.MouseButton2})
 	tick(5)
-	assert(sim.crowns==3 and sim.bestFan==3 and sim.kills==6 and hud("Aligned").Text=="3 CROWNS")
+	assert(sim.breaches==3 and sim.bestFan==3 and sim.kills==6 and hud("Aligned").Text=="3 RAYS")
 	session.tape:begin()
-	assert(session.tape.feature.fan and session.tape.feature.crowns==3)
+	assert(session.tape.feature.fan and session.tape.feature.breaches==3)
 	press(key.M)
 	tick()
 	assert(session.mode=="title" and session.vault:pack()==before)
 	for _=1,3 do tap("right") end
-	print("Boardroom | two exposed rays, retained Corona, three halos and both replay formats passed")
+	print("Boardroom | two exposed rays, retained Corona, three shells and both replay formats passed")
 end
 -- Take the marked diagonal on the lift with a single tap. Follow with a
 -- real keyboard clear so both playback modes see the same recorded shot.
@@ -1779,7 +1830,7 @@ assert(not gui.AnteMotumHUD:FindFirstChild("Rewards") or not hud("Rewards").Visi
 tap("menu")
 tap("right")
 switch(device.Keyboard)
-assert(session.mode == "title" and not session.classic and session.index == 1)
+assert(session.mode == "title" and not session.carbon and session.index == 1)
 print("Glass lift, three-hit Overprint, Best Shot camera, pause, full replay and touch playback verified")
 require("./rewards")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,function(delta) mouse=delta end)
 -- The detailed display retains the partner bar and bonus previews.
@@ -1901,7 +1952,7 @@ print("Both destinations opened and the gold door carried the run into the risk 
 do
 	press(key.P)
 	tick()
-	assert(hud("Performance").Visible)
+	assert(hud("Performance").Visible and hud("Performance").Text:find("MESH"))
 	press(key.P)
 	tick()
 	assert(not hud("Performance").Visible)
@@ -2025,7 +2076,7 @@ print("Frontal return, simultaneous flank warning and client cleanup passed")
 require("./architecture")(game,scripts,loadModule,roblox)
 require("./progress")(game,signal,scripts,loadModule)
 
-assert(geometry.live == 0 and geometry.builds == 21 + loadedShells, "geometry cache leaked or rebuilt on room change")
+assert(geometry.live == 0 and geometry.builds == 19 + loadedShells, "geometry cache leaked or rebuilt on room change")
 -- Pause the optional pass, fail it, then rebuild in a room already in play.
 do
 	local sentinel = loadModule(scripts.Sentinel)
@@ -2037,7 +2088,7 @@ do
 	assert(fallbackWarning:find("simple ornaments"))
 	for gun, crest in {prism = "Prism fin", fists = "Jackal ear"} do
 		local rig = art.enemy(workspace, gun)
-		assert(rig.model:FindFirstChild("Head") and rig.model:FindFirstChild(crest))
+		assert(rig.model:FindFirstChild("Head") and not rig.model:FindFirstChild(crest))
 		rig:destroy()
 	end
 	local env = room.build(session.level, workspace)

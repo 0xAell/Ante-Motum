@@ -24,20 +24,43 @@ local meter = require(shared:WaitForChild("Meter")).new()
 local vault = Vault.new(run.seed)
 run:attachVault(vault)
 local profile = Profile.new(vault, function() run:applyItem() end)
+-- A fresh title defaults to Mara. Picking a room is always explicit,
+-- including tapping its button while Night Shift has keyboard focus.
+run.frontDesk,run.orientation=true,true
 local actions = {}
 local view
 local function enqueue(action)
-	if action == "meter" then meter:toggle() return end
+	if action == "meter" then
+		meter:toggle()
+		return
+	end
 	-- One preference across retries, rooms and replay. It never enters the input tape or save.
-	if action == "hud" then run.fullHud = not run.fullHud return end
+	if action == "hud" then
+		run.fullHud = not run.fullHud
+		return
+	end
 	if action=="inspect" then
 		if run.mode=="play" and run.level.volley and not vault.open then view.inspectRequested=true end
 		return
 	end
+	if run.mode=="title" and not vault.open and not run.codeInput then
+		if action=="left" or action=="right" or action=="style" or action=="primary" then
+			run.frontDesk=false
+		elseif action=="night" then
+			run.frontDesk=true
+		end
+	end
 	if action=="throw" and run.mode=="concourse" then action="bell" end
 	table.insert(actions, action)
 end
-local controls = Controls.new(gui, enqueue)
+local controls = Controls.new(gui, function(action)
+	if run.mode=="title" and not vault.open and not run.codeInput and run.frontDesk
+		and (action=="primary" or action=="start" or action=="load") then
+		enqueue("night")
+	else
+		enqueue(action)
+	end
+end)
 view = Presentation.new(run.level, gui, enqueue)
 local stepName = "AnteMotumEncounter"
 
@@ -80,6 +103,12 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 		view:destroy()
 		view = if atDesk then Concourse.new(run.shift.concourse, gui) else Presentation.new(run.level, gui, enqueue)
 	end
+	if run.orientation and run.mode=="play" and (not run.shift or run.shift.number~=1 or run.sim.wave>1) then
+		run.orientation=false
+	end
+	run.guided=run.orientation and run.mode=="play" and run.shift~=nil and not run.fullHud and not vault.open
+		and not run.sim.anchor and run.sim.folds>0 and not run.rescued
+	if not atDesk then controls:guidance(run.guided and run.sim.shotsFired==0) end
 	if atDesk then
 		controls:deskBell(run.shift.concourse.bell)
 		view:renderDesk(camera,controls.device,focused)
@@ -89,7 +118,7 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	view.lean = meter.lean
 	view:render(frame, camera, frame.yaw or run.yaw, frame.pitch or run.pitch, if vault.open then 0 else dt, events, controls.device, run)
 	if focused and not vault.open then meter:sample(delta,started) end
-	view.hud:meter(meter)
+	view.hud:meter(meter,view.detailed)
 end)
 
 task.defer(function()

@@ -9,13 +9,18 @@ return function(place, signal, scripts, loadModule)
 	local a,b,c={UserId=19},{UserId=20},{UserId=21}
 	local player=a
 	local saved,updates,miss={},0,0
+	local reads,late=0,{UserId=22}
 	local store={}
 	function store:GetAsync(key)
 		if key=="v1/20" then error("Read refused") end
+		if key=="v1/22" then
+			reads+=1
+			if reads<3 then error("Transient read failure") end
+		end
 		return saved[key]
 	end
 	function store:UpdateAsync(key,change)
-		assert(key=="v1/19","unexpected write")
+		assert(key=="v1/19" or (key=="v1/22" and reads==3),"unexpected write")
 		updates+=1
 		if miss>0 then
 			miss-=1
@@ -119,7 +124,30 @@ return function(place, signal, scripts, loadModule)
 		assert(coroutine.resume(worker,1))
 		assert(updates==3)
 		offline:destroy()
+		players.PlayerRemoving:fire(player)
 	end
+	player=late
+	local prior=Vault.new(1)
+	prior.marks[0],prior.cards[1]=30,4
+	saved["v1/22"]=prior:pack()
+	local active=Vault.new(1)
+	local synced=0
+	local reconnect=Profile.new(active,function() synced+=1 end)
+	assert(reads==1 and active.status=="SESSION")
+	active.marks[2],active.cards[1]=9,1
+	assert(active:equip(2))
+	reconnect:sync()
+	for i=1,8 do
+		remote:FireServer("load")
+		assert(coroutine.resume(worker,1))
+		assert(reads==(if i<2 then 1 elseif i<8 then 2 else 3))
+		assert(updates==3)
+	end
+	assert(active.status=="SAVING" and active.selected==2 and active.cards[1]==5)
+	assert(active.marks[0]==30 and active.marks[2]==9 and synced==1)
+	assert(coroutine.resume(worker,1))
+	assert(updates==4 and active.status=="CLOUD" and saved["v1/22"]==active:pack())
+	reconnect:destroy()
 	shutdown()
 	assert(not saved["v1/20"] and saved["v1/21"]=="unknown-version")
 	print("Packaged save bridge merges concurrent unlocks, coalesces updates, retries final writes and protects failed reads")

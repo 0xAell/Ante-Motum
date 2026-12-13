@@ -5,7 +5,7 @@ local shared=game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum")
 local Flight=require(shared:WaitForChild("Flight"))
 local Fall={}
 Fall.__index=Fall
-local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local V,A=Vector3.new,CFrame.Angles
 local up,flat=Vector3.yAxis,V(1,0,1)
 
 local function ease(t)

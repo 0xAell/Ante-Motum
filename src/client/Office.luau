@@ -22,7 +22,7 @@ local floors={
 	bindery={code="05",h=10.7,paint=rgb(201,131,6),floor=rgb(214,199,151),notice="NO RECORD OF YOUR ARRIVAL"},
 	skyline={code="06",h=13,paint=rgb(9,69,205),floor=rgb(122,154,194),notice="GROUND FLOOR UNAVAILABLE"},
 	express={code="07",h=12.7,paint=rgb(9,68,206),floor=rgb(105,140,191),notice="NEXT STOP    /    OFFICE OF HOURS"},
-	loom={code="08",h=11.4,paint=rgb(19,83,211),floor=rgb(155,179,203),notice="ALL OVERTIME IS VOLUNTARY"},
+	loom={code="08",h=11.4,paint=rgb(30,85,147),floor=rgb(189,206,215),notice="ALL OVERTIME IS VOLUNTARY"},
 }
 
 function Office.palette(scene)
@@ -277,7 +277,10 @@ function Office.build(room,level,part,letter,model)
 	local slab=if mobile then 9.4 else 8.7
 	add("Recorder",machine*C(0,-.24,0),5.23,slab,.337,ink)
 	local clockAt=machine*C(0,.149,.207)
-	local animate=clock(add,clockAt,1.923,paint)
+	-- Payroll frames the first red figure against a plain panel.
+	-- Keep the dial above its silhouette, clear of the aim line.
+	if level.scene=="loom" then clockAt=clockAt*C(0,1.08,0) end
+	local animate=clock(add,clockAt,if level.scene=="loom" then 1.27 else 1.923,paint)
 	local readout=letter(add("Clock display",machine*C(0,-2.53,.192),4.18,.81,.06,ink),"17:59",mint)
 	local case=level.case
 	local punches={}

@@ -1,11 +1,11 @@
 -- Walk and run share a distance clock but use different arcs. Exercise
--- both masks and both feet across a wrap, then seek back without blending.
+-- both roles and both feet across a wrap, then seek back without blending.
 local function checkMasks(art, geometry, host)
 	local peaks = {}
-	for kind, mask in {prism = "PrismMask", fists = "JackalMask"} do
+	for _,kind in {"prism","fists"} do
 		local actor = art.enemy(host, kind)
-		local part = actor.model[mask]
-		assert(part:IsA("MeshPart") and not actor.model:FindFirstChild("Head"))
+		local part = actor.model.Head
+		assert(part:IsA("MeshPart") and not actor.model:FindFirstChild("PrismMask") and not actor.model:FindFirstChild("JackalMask"))
 		local bind, saved
 		local peak = 0
 		local support = {}
@@ -40,15 +40,16 @@ local function checkMasks(art, geometry, host)
 		peaks[kind] = peak
 		actor:pose(0, -2, 0, 2, 0, 0, kind, 0, .11, 1, false, 0, true)
 		assert(saved == part.CFrame)
-		local tips = 0
-		actor:fracture(function(frame, _, tint)
-			if frame.Position.Y > actor.joints.Head.frame.Position.Y + .25 and tint.B > .9 then tips += 1 end
+		local red=0
+		actor:fracture(function(_, _, tint)
+			assert(tint.R>tint.B and tint.R>tint.G)
+			red+=1
 		end)
-		assert(tips == (if kind == "prism" then 3 else 0))
+		assert(red>50)
 		actor:destroy()
 	end
 	assert(peaks.fists > peaks.prism + .2)
-	print("Prism and Jackal masks tracked, fractured and replayed with distinct planted gaits")
+	print("Red Sentinels tracked, fractured and replayed with distinct planted gaits")
 end
 
 return checkMasks

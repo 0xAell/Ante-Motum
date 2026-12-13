@@ -1,7 +1,7 @@
 -- All playable furniture fits the existing collision prisms. Full chairs,
 -- plants and open desks belong behind the perimeter glazing, out of play.
 local Furniture={}
-local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
+local C,A=CFrame.new,CFrame.Angles
 local rgb=Color3.fromRGB
 local ivory,linen,dust=rgb(244,243,232),rgb(214,216,203),rgb(162,175,168)
 local graphite,ink,steel=rgb(47,61,63),rgb(22,37,40),rgb(84,104,103)
@@ -109,6 +109,7 @@ function Furniture.personal(add,desk,seat,prop)
 			add("Seat number",g*C(-.21,.029,.091),.47,.019,.138,ink)
 		end
 	end
+	return nil
 end
 
 function Furniture.bay(add,f,i,prop)
@@ -194,7 +195,10 @@ function Furniture.cover(add,level,w,index,accent)
 	end
 	add("Kick plate",f*C(0,.104,0),width-.19,.208,d-.19,graphite)
 	local scene=level.scene
-	if d>width and not low then f*=A(0,-math.sign(w.x)*math.pi/2,0) width,d=d,width end
+	if d>width and not low then
+		f*=A(0,-math.sign(w.x)*math.pi/2,0)
+		width,d=d,width
+	end
 	if low then
 		counter(add,f,width,h,d,accent,scene=="eclipse")
 		if width>3.1 and not stamped then

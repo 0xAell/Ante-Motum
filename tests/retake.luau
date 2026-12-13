@@ -18,7 +18,7 @@ local function room(index, hz, mode)
 		assert(run.mode=="concourse")
 		step("retry")
 	else
-		if mode=="classic" then step("style") end
+		if mode=="carbon" then step("style") end
 		for _=2,index do step("right") end
 		step("start")
 	end
@@ -115,7 +115,7 @@ do
 	step("retry")
 	assert(run.mode=="play" and run.attempts==3 and not run.waiting and not run.rescued)
 	assert(run.sim.worldTime==0 and run.tape.duration==0)
-	run,step=room(3,60,"classic")
+	run,step=room(3,60,"carbon")
 	lose(run,step,60)
 	assert(not run.retake and not run.history)
 end
@@ -127,7 +127,7 @@ do
 	local shift=run.shift
 	local vault=run.vault:pack()
 	local yaw=math.atan2(12,3)
-	local pitch=math.atan2(.34,math.sqrt(153))
+	local pitch=math.atan2(-.64,math.sqrt(153))
 	step("fold",false,false,yaw,pitch)
 	assert(run.sim.anchor)
 	for _=1,75 do step(nil,true) end
@@ -248,4 +248,4 @@ do
 	for _,mark in tape.marks do assert(mark.kind~="dead") end
 end
 
-print("Retake | same shot, free look, dodge, single use, score, shared fan, full tape and Classic verified")
+print("Retake | same shot, free look, dodge, single use, score, shared fan, full tape and Carbon verified")

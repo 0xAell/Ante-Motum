@@ -16,9 +16,7 @@ end
 
 local function frame(shot)
 	local pose = shot.pose
-	-- Keep the top of a shattered crown clear of the replay title.
-	local center=if shot.crown then (shot.haloPose.y+.64)*.5 else 2.28
-	return V(pose.x,center,pose.z)
+	return V(pose.x,2.28,pose.z)
 end
 
 -- Circle a single split from its leading edge through the opening cloud.
@@ -34,9 +32,7 @@ end
 local function fits(sim, plan, aspect)
 	local previous
 	local tan = math.tan(math.rad(plan.fov * .5))
-	local hit=plan.take.hits[1]
-	local heights=if hit.crown then {.19-plan.target.Y,0,3.5-plan.target.Y,hit.haloPose.y+.28-plan.target.Y}
-		else {-2.1,0,1.22,2.1}
+	local heights={-2.1,0,1.22,2.1}
 	for i = 0, 16 do
 		local eye = orbit(plan, i/16 - .5)
 		if not inside(sim.level, eye) or previous and not sim:clearView(previous, eye) then return false end
@@ -143,7 +139,6 @@ function Angle.plan(sim, take, aspect)
 				local point = frame(hit)
 				if not sim:clearView(eye, point) then cost += 150 end
 				if not sim:clearView(eye, point + up * 1.22) then cost += 80 end
-				if hit.crown and not sim:clearView(eye,V(hit.haloPose.x,hit.haloPose.y,hit.haloPose.z)) then cost+=100 end
 				if not sim:clearView(eye, point - up * 1.4) then cost += 6 end
 				local p = view:PointToObjectSpace(point)
 				if p.Z >= -1 then return end
@@ -152,7 +147,7 @@ function Angle.plan(sim, take, aspect)
 				for i=1,index-1 do separation=math.min(separation,math.abs(x-projected[i])) end
 				projected[index]=x
 				tangent = math.max(tangent, (math.abs(p.X) + 1.4) / (-p.Z * 0.86 * aspect),
-					(math.abs(p.Y) + (if hit.crown then point.Y+.27 else 2.67)) / (-p.Z * 0.76))
+					(math.abs(p.Y) + 2.67) / (-p.Z * 0.76))
 			end
 		end
 		local angle = math.deg(2 * math.atan(tangent))

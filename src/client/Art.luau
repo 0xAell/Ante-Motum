@@ -1,5 +1,5 @@
--- Geometry and the retargeted Sentinel shells are bundled with the place.
-local Crown = require(script.Parent:WaitForChild("Crown"))
+-- Original Crimson Sentinel. All roles use the same silhouette.
+local Carapace = require(script.Parent:WaitForChild("Carapace"))
 local Gait = require(script.Parent:WaitForChild("Gait"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
@@ -14,9 +14,8 @@ local V = Vector3.new
 local C = CFrame.new
 local A = CFrame.Angles
 local rgb = Color3.fromRGB
-local chalk, plaster = rgb(223, 224, 220), rgb(197, 200, 197)
-local concrete, ink = rgb(167, 172, 170), rgb(31, 33, 34)
-local black, steel = rgb(17, 18, 19), rgb(69, 73, 74)
+local plaster = rgb(197, 200, 197)
+local black = rgb(17, 18, 19)
 local red, ruby, oxblood = rgb(250, 24, 28), rgb(212, 9, 29), rgb(142, 5, 28)
 local flare = rgb(251, 45, 48)
 
@@ -168,7 +167,7 @@ local function firearm(add,group)
 	return muzzle
 end
 
--- Compact variants for Classic pickups and distant actors. The three
+-- Compact variants for Carbon pickups and distant actors. The three
 -- stepped cuts distinguish the fan silhouette without a glowing skin.
 local function prism(add,group)
 	local tip=firearm(add,group)
@@ -206,9 +205,9 @@ local function footfall(phase, side, motion, shuffle, running)
 	-- Each half of the lateral move is a lead step followed by a close.
 	-- Subtract the hips' displacement to keep the other foot on the floor.
 	if shuffle ~= 0 then
-		local phase, direction = (math.abs(shuffle) * 2) % 1, math.sign(shuffle)
-		local swing = math.clamp(phase * 2 - (if side == direction then 0 else 1), 0, 1)
-		local shift = 1.30 * direction * (swing * swing * (3 - 2 * swing) - phase)
+		local step, direction = (math.abs(shuffle) * 2) % 1, math.sign(shuffle)
+		local swing = math.clamp(step * 2 - (if side == direction then 0 else 1), 0, 1)
+		local shift = 1.30 * direction * (swing * swing * (3 - 2 * swing) - step)
 		local lift = math.sin(math.pi * swing)^2
 		return V(side * 0.335 + shift, 0.132 + lift * 0.215, 0.04 - side * 0.20), -0.31 * lift
 	end
@@ -249,29 +248,12 @@ local function armSegment(a, b)
 	return CFrame.fromMatrix((a + b) / 2, right, up, right:Cross(up))
 end
 
--- Share the silhouette cuts between the lightweight version and the first
--- frame of a shatter. Each tip follows its own trajectory after contact.
-local function crest(prismatic, emit)
-	for side = -1, 1 do
-		if side == 0 and not prismatic then continue end
-		if prismatic then
-			local h = if side == 0 then .37 else .29
-			local cf = C(side * .231, .19 + h / 2, if side == 0 then -.1 else -.045) * A(.22, 0, -side * .46)
-			emit(cf, V(.08, h, .17), ink, "Prism fin")
-			emit(cf * C(0, .15 * h, .035), V(.088, .054, .111), rgb(81, 211, 243), "Prism tip")
-		else
-			local cf = C(side * .17, .376, .025) * A(.32, 0, -side * .12)
-			emit(cf, V(.136, .354, .176), ruby, "Jackal ear")
-			emit(cf * C(0, .103, .05), V(.10, .164, .088), black, "Jackal tip")
-		end
-	end
-end
-
+-- Share the red silhouette between both detail levels and the fracture hull.
 function Art.enemy(parent, kind)
 	local root, bone, add, place, commit, bind = puppet(parent, "Impression", true)
 	local pelvis, chest, head, neck, weapon = bone(), bone(), bone(), bone(), bone()
-	local halo = bone()
-	Crown.attach(add,halo)
+	local plates = bone()
+	Carapace.attach(add,plates)
 	head.faces, chest.faces = headFaces, chestFaces
 	local arms, legs = {}, {}
 	local groups = { Pelvis = pelvis, Chest = chest, Head = head, Neck = neck }
@@ -282,14 +264,13 @@ function Art.enemy(parent, kind)
 		groups["UpperArm" .. suffix], groups["Forearm" .. suffix], groups["Hand" .. suffix] = arm[1], arm[2], arm[3]
 		groups["Thigh" .. suffix], groups["Shin" .. suffix], groups["Foot" .. suffix] = leg[1], leg[2], leg[3]
 	end
-	local mask = if kind == "prism" then "PrismMask" elseif kind == "fists" then "JackalMask" else nil
 	if Sentinel.ready then
 		Sentinel.attach(groups, function(group, item, offset)
 			-- Keep the exact colored surface and its true pivot for the
 			-- moment between a contact and the release of this section.
 			group.skin, group.pivot = item, offset
 			bind(group, item, offset)
-		end, mask)
+		end)
 	else
 		surface(add, head)
 		surface(add, chest)
@@ -318,13 +299,6 @@ function Art.enemy(parent, kind)
 			add(foot, "Toe", V(0.25, 0.18, 0.25), C(0, -0.032, -0.28) * A(0.065, 0, 0), oxblood)
 		end
 	end
-	-- Keep the threat silhouettes visible even without mesh access.
-	if mask and not Sentinel.decorated then
-		crest(kind == "prism", function(frame, size, tint, name)
-			local item = add(head, name, size, frame, tint, "WedgePart")
-			if name == "Prism tip" then item.Material = Enum.Material.Neon end
-		end)
-	end
 	local muzzle = if kind == "prism" then prism(add, weapon) else firearm(add, weapon)
 	local signal = bone()
 	local glint = add(signal, "Charge", V(0.08, 0.08, 0.08), C(), rgb(255, 207, 124))
@@ -337,40 +311,9 @@ function Art.enemy(parent, kind)
 		ray.Material, ray.CastShadow = Enum.Material.Neon, false
 		table.insert(rays, ray)
 	end
-	-- Six independent facets orbit the Curator. Only the actor that
-	-- actually carries the armor ever allocates these parts.
-	local coronet
-	local function armorPose(floor, hp, t, bob)
-		if not hp and not coronet then return end
-		if not coronet then
-			coronet = {}
-			for i = 1, 6 do
-				local group = bone()
-				local color = if i % 2 == 0 then rgb(240, 171, 49) else rgb(255, 209, 115)
-				local blade = add(group, "Diadem", V(.225,.7,.21), C(), color, "WedgePart")
-				local rail = add(group, "Obsidian", V(.19,.74,.09), C(0,0,.08), oxblood)
-				local line = add(group, "Flare edge", V(.046,.62,.034), C(0,.02,-.088), chalk)
-				blade.CastShadow, rail.CastShadow, line.CastShadow = false, false, false
-				line.Material = Enum.Material.Neon
-				coronet[i] = group
-			end
-		end
-		for i, group in coronet do
-			if not hp or i > math.ceil(hp / 100) then
-				place(group, C(0,-24,0))
-			else
-				local broken = hp <= 300
-				local orbit = (i - 1) * math.pi / (if broken then 1.5 else 3) + t * (if broken then -3.4 else 1.2)
-				local height = (if broken then 3.08 else 4.58) + bob + .1 * math.sin(orbit * 2.5)
-				local radius = if broken then 1.23 else .64
-				place(group, floor * C(0,height,0) * A(0,orbit,0) * C(0,0,radius)
-					* A(if broken then 1.3 else .44, .3, -.31))
-			end
-		end
-	end
 	for name, group in groups do group.name = name end
 	local actor = { model = root, joints = groups }
-	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle, shield, displayTime, bearing, armor, worldTime, ringTime, ringSide, cantor)
+	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle, shield, displayTime, bearing, _armor, worldTime, ringTime, ringSide, _cantor)
 		shuffle = shuffle or 0
 		local running = gun == "fists"
 		local stridePhase = (stride / strideLength + .17) % 1
@@ -425,7 +368,7 @@ function Art.enemy(parent, kind)
 		local lean = A(-0.08 - forward * transfer + 0.023 * breath - 0.12 * tell
 			+ 0.16 * hit + 0.19 * flinch + 0.08 * kick + .39*response, twist + flinch * 0.19, roll)
 		local body = floor * C(sway, 1.94 + bob, 0) * lean * C(0, -1.94, 0)
-		place(halo, if shield then Crown.pose(floor,armor~=nil or cantor==true) else C(0,-25,0))
+		place(plates, if shield then body * C(0, 2.76, 0) else C(0,-25,0))
 		place(pelvis, body * C(0, 1.93, 0))
 		place(chest, body * C(0, 2.76, 0))
 		place(neck, body * C(0, 3.32, -0.008))
@@ -477,7 +420,6 @@ function Art.enemy(parent, kind)
 				place(signal, held * C(tip) * A(0, 0, if locked then 0 else charge * math.pi))
 			end
 		end
-		armorPose(floor, armor, worldTime or 0, bob)
 		if not sampleOnly then commit() end
 	end
 	function actor:fracture(emit)
@@ -489,11 +431,6 @@ function Art.enemy(parent, kind)
 				emit(group.frame * a.cf, V(thickness, a.size.Y, a.size.Z), face.color,
 					b and group.frame * b.cf, b and V(thickness, b.size.Y, b.size.Z), group.name)
 			end
-		end
-		if mask then
-			crest(kind == "prism", function(frame, size, color)
-				emit(head.frame * frame, size, color, nil, nil, "Head")
-			end)
 		end
 		-- Complementary diagonal cuts fill the volume of each limb.
 		local function split(group, width, height, depth, offset)

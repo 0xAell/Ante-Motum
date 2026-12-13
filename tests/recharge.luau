@@ -1,6 +1,5 @@
 local sample=require("./support/Frames")
 local Combat=require("../src/shared/Combat")
-local Trace=require("../src/shared/Trace")
 local Replay=require("../src/shared/Replay")
 local S=require("./support/Scenario")
 local still,flow={x=0,z=0},{x=0,z=0,flow=true}
@@ -10,15 +9,15 @@ local function make(frame,depth)
 	map.volley=true
 	map.item=sample(frame,1)
 	map.partner=sample(2-frame,1)
-	map.waves={{{x=0,z=-depth,gun="pistol",halo=true},{x=11,z=-6,gun="pistol"}}}
+	map.waves={{{x=0,z=-depth,gun="pistol",shell=true},{x=11,z=-6,gun="pistol"}}}
 	local s=Combat.new(map)
 	s.ammo=1
 	s:drainEvents()
 	return s
 end
 
-local function crown(s,depth)
-	local height=Trace.crownHeight(false)-s.eye
+local function breach(s,depth)
+	local height=2.68-s.eye
 	local length=math.sqrt(height*height+depth*depth)
 	return {x=0,y=height/length,z=-depth/length}
 end
@@ -36,18 +35,18 @@ for _,id in {0,2} do
 	s:advance(0,still,forward,nil,4/240)
 	assert(s.shotsFired==2 and s.ammo==s.capacity-1 and Combat.rechargePose(s)==0)
 
-	-- A near Crown reverses the reach. A distant one finishes the
+	-- A near Breach reverses the reach. A distant one finishes the
 	-- return. Both pay immediately, including during a held trigger.
 	for _,d in {18,30} do
 		local t=make(id,d)
 		local tape=Replay.new()
-		assert(t:act("primary",crown(t,d)))
+		assert(t:act("primary",breach(t,d)))
 		local function capture(dt)
 			t:advance(dt,flow)
 			tape:record(t,0,0,dt,t:drainEvents())
 		end
 		repeat capture(1/120) until t.ammo>0 or t.worldTime>.45
-		assert(t.crowns==1 and t.ammo==1 and t.recall)
+		assert(t.breaches==1 and t.ammo==1 and t.recall)
 		local start=Combat.rechargePose(t)
 		S.close(start,t.recall.from)
 		local backwards=d==18
@@ -88,7 +87,7 @@ for _,id in {0,2} do
 		-- A switch during that same feedback frame carries the exact
 		-- departing pose but the incoming frame starts clean.
 		local other=make(id,d)
-		assert(other:act("primary",crown(other,d)))
+		assert(other:act("primary",breach(other,d)))
 		repeat other:advance(1/120,flow) until other.ammo>0
 		assert(other.recall)
 		local amount=Combat.rechargePose(other)

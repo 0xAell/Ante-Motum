@@ -29,7 +29,7 @@ for _, hz in {30,60,144,240} do
 	level.waves = {{{x=0,z=-7},{x=0,z=-14}}}
 	local sim = Combat.new(level)
 	for i=1,2 do
-		assert(sim:act("primary",{x=0,y=.35/(i*7),z=-1}))
+		assert(sim:act("primary",{x=0,y=-.65/(i*7),z=-1}))
 		S.run(sim,.32,{x=0,z=0,flow=true},hz)
 		assert(sim.kills==i and Card.count(level.job,sim)==i)
 		assert(sim.sealed==(i==2) and sim.folds==i and sim.feet==0)

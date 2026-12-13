@@ -15,17 +15,36 @@ local function notify(record, tag, data)
 	if not record.closing then remote:FireClient(record.player, tag, data) end
 end
 
-local function load(player)
-	local record = {player = player, key = "v1/" .. tostring(player.UserId), delayUntil = 0}
-	records[player] = record
+-- Only a failed request can be retried. A malformed or newer save stays
+-- read-only. Never write over it with a fresh profile. One worker owns
+-- the retry schedule, even if a client sends repeated load requests.
+local delays = {2, 6, 15, 45}
+local function read(record)
 	local ok, data = pcall(function() return store:GetAsync(record.key) end)
-	if records[player] ~= record or record.closing then return end
-	if not ok or (data ~= nil and not Vault.valid(data)) then
+	if records[record.player] ~= record or record.closing then return end
+	if not ok then
+		record.attempt = math.min(#delays, record.attempt + 1)
+		record.retryIn = delays[record.attempt]
+		if record.attempt == 1 then notify(record, "offline") end
+		return
+	end
+	if data ~= nil and not Vault.valid(data) then
 		notify(record, "offline")
 		return
 	end
+	-- A late load uses the usual client merge, including any progress or
+	-- selection made while offline. That revision is then synced normally.
 	record.saved = data or Vault.new(1):pack()
 	notify(record, "loaded", record.saved)
+end
+
+local function load(player)
+	local record = {
+		player = player, key = "v1/" .. tostring(player.UserId), delayUntil = 0,
+		closing = false, attempt = 0, retryIn = 0,
+	}
+	records[player] = record
+	read(record)
 end
 
 local function flush(record)
@@ -70,7 +89,11 @@ end)
 task.spawn(function()
 	while task.wait(1) do
 		for _, record in records do
-			if record.pending and not record.closing and not record.busy and os.clock() >= record.delayUntil then
+			if record.closing then continue end
+			if record.retryIn > 0 then
+				record.retryIn -= 1
+				if record.retryIn == 0 then task.spawn(read, record) end
+			elseif record.pending and not record.busy and os.clock() >= record.delayUntil then
 				task.spawn(flush, record)
 			end
 		end

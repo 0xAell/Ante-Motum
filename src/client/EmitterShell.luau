@@ -154,18 +154,18 @@ function Shell.request(id)
 	owner[id]=false
 	task.defer(function()
 		if owner~=cache then return end
-		local record={}
+		local record={faces=0}
 		local ok,problem=pcall(function()
 			-- All rigid pieces share a lifetime. Keep the solid fallback
 			-- intact until every group is ready, even across deferred yields.
 			bake(record,id,owner,"shell")
 			if id~=0 and cache==owner then
-				record.lower={}
+				record.lower={faces=0}
 				bake(record.lower,id,owner,"grip")
 				record.faces+=record.lower.faces
 			end
 			if profiles[id].seat and cache==owner then
-				record.cell={}
+				record.cell={faces=0}
 				bake(record.cell,id,owner,"cell")
 				record.faces+=record.cell.faces
 			end
@@ -193,7 +193,10 @@ end
 local function solid(group,add)
 	return function(cf,w,h,d,tone,_cut,_bevel,sides)
 		local size=V(w,h,d)
-		if sides then size=V(d,h,w) cf*=A(0,math.pi*.5,0) end
+		if sides then
+			size=V(d,h,w)
+			cf*=A(0,math.pi*.5,0)
+		end
 		local p=add(group,"Casing",size,cf,shade(tone))
 		if sides then p.Shape=Enum.PartType.Cylinder end
 		if tone>37 then p.Material=Enum.Material.Metal end

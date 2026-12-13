@@ -47,7 +47,7 @@ function Clerk.new(add,anchor,id,copy)
 	face("Nose",C(0,-.059,.357)*A(-.26,0,0),.105,.18,.098,skin)
 	local mouth=face("Lip",C(0,-.225,.321),.168,.021,.034,trim)
 	local features={}
-	face("Crown of hair",C(0,.291,-.045)*A(-.15,0,0),.871,.51,.832,hair,true)
+	face("Hair",C(0,.291,-.045)*A(-.15,0,0),.871,.51,.832,hair,true)
 	face("Nape",C(0,.037,-.247),.726,.62,.339,hair,true)
 	local long=cut=="bob" or cut=="curl"
 	if cut=="bun" then face("Knot",C(0,.456,-.285),.54,.5,.51,hair,true) end
@@ -155,7 +155,7 @@ function Clerk.new(add,anchor,id,copy)
 			joints.dial.CFrame=lower*C(0,.235,.146)
 		end
 	end
-	local state={}
+	local state=Gestures.new()
 	local last
 	local side=if copy then -1 else 1
 	return function(stop)

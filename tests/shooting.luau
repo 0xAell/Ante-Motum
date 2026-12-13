@@ -90,7 +90,7 @@ print("Held Pulse, refill, release and a 200 ms hitch agreed from 5 to 240 Hz")
 
 do
 	local map = lane()
-	map.waves = {{{x = 0, z = -4, gun = "pistol", halo = true}, {x = 0, z = -8, gun = "pistol", halo = true}}}
+	map.waves = {{{x = 0, z = -4, gun = "pistol", shell = true}, {x = 0, z = -8, gun = "pistol", shell = true}}}
 	local sim = Combat.new(map)
 	for i = 1, 4 do
 		assert(sim:act("primary", ahead))
@@ -105,7 +105,7 @@ do
 	sim:act("prism")
 	assert(sim:act("primary", ahead))
 	S.run(sim, 0.33, flow)
-	assert(sim.halos == 1 and sim.kills == 1 and sim.precision.streak == 1)
+	assert(sim.shells == 1 and sim.kills == 1 and sim.precision.streak == 1)
 	assert(sim:act("primary", side))
 	S.run(sim, 0.6, flow)
 	assert(sim.precision.streak == 0 and sim.precision.best == 1 and sim.precision.landed == 1)
@@ -113,13 +113,13 @@ end
 
 do
 	local map = lane()
-	map.waves = {{{x = 0, z = -4, gun = "pistol", halo = true}}}
+	map.waves = {{{x = 0, z = -4, gun = "pistol", shell = true}}}
 	local sim = Combat.new(map)
 	assert(sim:act("primary", side))
 	S.run(sim, 0.14, flow)
 	assert(sim:act("primary", ahead))
 	S.run(sim, 0.1, flow)
-	assert(sim.halos == 1 and sim.precision.first == 1 and sim.precision.streak == 0)
+	assert(sim.shells == 1 and sim.precision.first == 1 and sim.precision.streak == 0)
 	S.run(sim, 0.31, flow)
 	assert(sim.precision.first == 3 and sim.precision.streak == 1 and not next(sim.precision.waiting))
 end
@@ -144,16 +144,16 @@ end
 
 do
 	local map = lane()
-	map.waves = {{{x = 0, z = -5, gun = "pistol", halo = true}}}
+	map.waves = {{{x = 0, z = -5, gun = "pistol", shell = true}}}
 	local sim = Combat.new(map)
 	assert(sim:act("primary", ahead))
 	S.run(sim, 0.28, idle)
 	local e = S.only(sim.enemies)
-	assert(not e.halo and e.stagger > 0 and sim.halos == 1 and sim.kills == 0)
+	assert(not e.shell and e.stagger > 0 and sim.shells == 1 and sim.kills == 0)
 	assert(sim:act("primary", ahead))
 	S.run(sim, 0.18, idle)
 	assert(sim.direct == 1 and sim.phase == "exit" and sim.shotsFired == 2)
 	assert(not sim:act("primary", ahead))
 	sim:reset()
-	assert(S.only(sim.enemies).halo and sim.halos == 0)
+	assert(S.only(sim.enemies).shell and sim.shells == 0)
 end

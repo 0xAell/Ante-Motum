@@ -11,7 +11,7 @@ local models = {
 	[0] = {name="ORIGIN", role="AUTO", ticks=15, capacity=8, refill=.74, empty=.58,
 		ability="Hold fire for a steady stream. Four hits refill the cells. The next shot pierces."},
 	[2] = {name="MERIDIAN", role="PRECISION", ticks=30, capacity=7, refill=.56, empty=.4368,
-		ability="Precision hits pierce halos for 300 damage. Focus to tighten the Prism fan."},
+		ability="Center hits deal 300 damage. Focus to tighten the Prism fan."},
 }
 
 function Vault.item(id:number, marks:number)
@@ -119,13 +119,13 @@ function Vault:offers(level,index,seed)
 end
 
 function Vault.bonus(sim)
-	return (sim.duets or 0)>0 or (sim.crowns or 0)>0 or (sim.triads or 0)>0 or (sim.bestFan or 0)>=2 or (sim.bestSweep or 0)>=2 or sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
+	return (sim.duets or 0)>0 or (sim.breaches or 0)>0 or (sim.triads or 0)>0 or (sim.bestFan or 0)>=2 or (sim.bestSweep or 0)>=2 or sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
 end
 
 -- Use the same grade for the exit sign and the item that is banked.
 function Vault.bonusGrade(sim)
 	local steps = (if sim.chord==3 then 1 else 0) + (if sim.bestFan==3 then 1 else 0)
-		+ math.floor((sim.crowns or 0)/2) + (if (sim.duets or 0)>0 then 1 else 0)
+		+ math.floor((sim.breaches or 0)/2) + (if (sim.duets or 0)>0 then 1 else 0)
 	return math.min(3, sim.level.offers.bonus.grade + steps)
 end
 
@@ -149,7 +149,7 @@ function Vault:bank(sim)
 	local drops={gain(self,door.id,door.grade)}
 	if Vault.bonus(sim) then
 		local bonus=gain(self,2-door.id,Vault.bonusGrade(sim))
-		bonus.crowns,bonus.duets=sim.crowns or 0,sim.duets or 0
+		bonus.breaches,bonus.duets=sim.breaches or 0,sim.duets or 0
 		drops[2]=bonus
 	end
 	self.recent,self.cursor,self.age,self.prize=drops,drops[1].id,0,#drops
@@ -247,7 +247,7 @@ function Vault:merge(s,useSelection)
 		if #s>stop and not self.legacy then self.legacy=s:sub(stop+1) end
 	else
 		self.legacy=self.legacy or s
-		selected=oldFrame(tonumber(s:sub(1,2)))
+		selected=oldFrame(assert(tonumber(s:sub(1,2))))
 		marks={[0]=0,[2]=0}
 		local floor={[0]=0,[2]=0}
 		for id=1,math.min(#s-5,30) do

@@ -58,13 +58,13 @@ print("Spindle held through all 27 Tempo pulses with one final recharge from 20 
 
 -- Item changes never manufacture ammunition or modify a ray in flight.
 do
-	local sim=Combat.new(map(2,{{x=0,z=-15,gun="pistol",halo=true}}))
-	assert(sim:act("primary",{x=0,y=.03,z=-1}))
+	local sim=Combat.new(map(2,{{x=0,z=-15,gun="pistol",shell=true}}))
+	assert(sim:act("primary",{x=0,y=-.04,z=-1}))
 	local before=sim.ammo
 	sim:equip(sample(1,7),false)
 	assert(sim.ammo==before and sim.capacity==30 and S.only(sim.shots).frame==2)
 	S.run(sim,.25,flow)
-	assert(sim.criticals==1 and sim.halos==0 and sim.kills==1 and sim.charge==2)
+	assert(sim.criticals==1 and sim.shells==0 and sim.kills==1 and sim.charge==2)
 	assert(sim.refill>0)
 	local found = false
 	for _,e in sim:drainEvents() do
@@ -76,11 +76,11 @@ end
 do
 	local sim = Combat.new(map(5))
 	sim.ammo=4
-	assert(sim:act("primary",{x=0,y=.05,z=-1}))
+	assert(sim:act("primary",{x=0,y=-.068,z=-1}))
 	S.run(sim,.15,flow)
 	assert(sim.ammo==5 and sim.criticals==1)
 	local cold = Combat.new(map(17,{{x=0,z=-8,gun="pistol"},{x=4,z=-8,gun="prism"}}))
-	assert(cold:act("primary",{x=0,y=.05,z=-1}))
+	assert(cold:act("primary",{x=0,y=-.068,z=-1}))
 	S.run(cold,.15,flow)
 	assert(S.only(cold.enemies).stagger>.2 and S.has(cold:drainEvents(),"quench"))
 	local rush=Combat.new(map(13))
@@ -99,7 +99,7 @@ do
 	mapBoss.curator=true
 	local sim=Combat.new(mapBoss)
 	for i=1,2 do
-		assert(sim:act("primary",{x=0,y=.05,z=-1}))
+		assert(sim:act("primary",{x=0,y=-.068,z=-1}))
 		S.run(sim,.20,flow)
 		if i==1 then
 			local e=S.only(sim.enemies)
@@ -109,14 +109,14 @@ do
 	assert(sim.kills==1 and sim.criticals==2 and sim.phase=="exit")
 end
 do
-	local boss=map(4,{{x=0,z=-8,gun="prism",halo=true},{x=0,z=-18,gun="pistol"}})
+	local boss=map(4,{{x=0,z=-8,gun="prism",shell=true},{x=0,z=-18,gun="pistol"}})
 	boss.curator=true
 	local sim=Combat.new(boss)
 	assert(sim:act("primary",ahead))
 	S.run(sim,.25,flow)
 	assert(sim.kills==0 and not next(sim.shots) and sim.longestLine==1)
 	local curator=sim.enemies[1]
-	assert(curator and curator.enraged and not curator.halo and curator.armor==300)
+	assert(curator and curator.enraged and not curator.shell and curator.armor==300)
 	S.run(sim,1.17,flow)
 	local rays=0
 	for _,e in sim:drainEvents() do
@@ -143,9 +143,9 @@ for _,hz in {20,30,60,144,240} do
 	S.close(sim.zoom,0)
 
 	local trio=Combat.new(map(0,{{x=-3,z=-8,gun="pistol"},{x=0,z=-8,gun="pistol"},
-		{x=3,z=-8,gun="pistol",halo=true},{x=0,z=-18,gun="prism"},{x=5,z=-16,gun="pistol"}}))
+		{x=3,z=-8,gun="pistol",shell=true},{x=0,z=-18,gun="prism"},{x=5,z=-16,gun="pistol"}}))
 	assert(not trio:act("compose"))
-	for _,d in {{x=0,y=.42,z=-8},{x=-3,y=.42,z=-8}} do
+	for _,d in {{x=0,y=-.64,z=-8},{x=-3,y=-.64,z=-8}} do
 		assert(trio:act("primary",d))
 		S.run(trio,.2,flow,hz)
 	end

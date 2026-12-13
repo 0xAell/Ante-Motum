@@ -8,7 +8,7 @@ local still,flow={x=0,z=0},{x=0,z=0,flow=true}
 local function encounter(frame,shield,blocked)
 	local map=S.level()
 	map.volley=true
-	map.waves={{{x=0,z=-11,gun="pistol",halo=shield},{x=0,z=-17,gun="pistol"}}}
+	map.waves={{{x=0,z=-11,gun="pistol",shell=shield},{x=0,z=-17,gun="pistol"}}}
 	map.panes={{x=0,z=-4,w=4,h=6,d=.1}}
 	if blocked then map.walls={{x=0,z=-7,w=4,h=5,d=.04}} end
 	local s=Combat.new(map)
@@ -29,9 +29,9 @@ for frame=0,5 do
 			local a=math.atan2(height-s.eye,11)
 			local aim={x=0,y=math.sin(a),z=-math.cos(a)}
 			local line,contact=s:alignment(aim)
-			local precise=height>3
-			local halo=shield and not (precise and (frame==2 or frame==5))
-			assert(line==0 and contact==(if halo then "halo" elseif precise then "precision" else "body"))
+			local precise=height<3
+			local shell=shield and not precise
+			assert(line==0 and contact==(if shell then "shell" elseif precise then "precision" else "body"))
 			assert(select(2,s:alignment({x=1,y=0,z=0}))==nil)
 			assert(select(2,encounter(frame,shield,true):alignment(aim))==nil)
 			assert(s.shotsFired==0 and s.worldTime==0 and #s:drainEvents()==0)
@@ -41,9 +41,9 @@ for frame=0,5 do
 			S.close(shot.dy,aim.y)
 			S.close(shot.dz,aim.z)
 			S.run(s,.25,flow)
-			assert(s.halos==(if halo then 1 else 0))
-			assert(s.kills==(if halo then 0 else 1))
-			assert(s.criticals==(if precise and not halo then 1 else 0))
+			assert(s.shells==(if shell then 1 else 0))
+			assert(s.kills==(if shell then 0 else 1))
+			assert(s.criticals==(if precise and not shell then 1 else 0))
 		end
 	end
 end

@@ -277,7 +277,10 @@ function Discharge:render(camera,grip,visible)
 	for _,slot in self.slots do
 		local t=slot.time
 		if not t then continue end
-		if not visible or not grip or t>=.165 then hide(slot) continue end
+		if not visible or not grip or t>=.165 then
+			hide(slot)
+			continue
+		end
 		if not slot.origin then
 			slot.origin=camera:PointToObjectSpace(grip*slot.port)
 		end

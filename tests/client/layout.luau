@@ -35,7 +35,7 @@ return function(gui,camera,session,tick,V2,switch,device)
 	sim.partner={item=vault:get(2),ammo=7,refill=0}
 	local _,actor = next(sim.enemies)
 	local armor,stored,fan = actor.armor,sim.overprint,sim.corona
-	local originalChimes,originalCantor,originalChord = sim.chimes,actor.cantor,sim.chord
+	local originalCantor,originalChord = actor.cantor,sim.chord
 	local items = {vault:get(0),vault:get(2)}
 	for _,d in items do d.note,d.grade,d.gain="MASTERY",2,2 end
 	for _,size in {V2.new(390,844),V2.new(844,390),V2.new(1024,768),V2.new(360,780),V2.new(667,375),V2.new(568,320)} do
@@ -48,7 +48,6 @@ return function(gui,camera,session,tick,V2,switch,device)
 			actor.cantor = step=="cantor"
 			actor.armor = if step=="boss" then 600 elseif actor.cantor then 400 else nil
 			sim.chord = if step=="chime" then 1 else 0
-			sim.chimes = if step=="chime" or actor.cantor then {[2]=true} else {}
 			vault.recent = items
 			vault.age = if step=="award" then 1 elseif step=="second" then 2.3 else 6
 			tick()
@@ -67,7 +66,7 @@ return function(gui,camera,session,tick,V2,switch,device)
 	end
 	switch(device.Touch)
 	sim.phase,sim.exitTime,actor.armor,sim.overprint,sim.corona = "play",nil,armor,stored,fan
-	sim.chimes,actor.cantor,sim.chord = originalChimes,originalCantor,originalChord
+	actor.cantor,sim.chord = originalCantor,originalChord
 	vault.recent,vault.age,camera.ViewportSize = recent,age,original
 	sim.partner=other
 	tick()

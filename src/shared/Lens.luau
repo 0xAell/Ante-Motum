@@ -1,3 +1,4 @@
+--!strict
 local Lens = {}
 local STEP, EPS = 1/120, 1e-7
 

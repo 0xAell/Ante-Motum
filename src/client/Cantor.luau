@@ -1,10 +1,9 @@
 -- One Cantor per room. Each pair has its own hinge, number of enamel
--- cuts and pitch. The model and its three chimes survive a retry or seek.
+-- cuts and pitch. Each layer breaks from body contact alone.
 local World = game:GetService("Workspace")
-local Combat = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Combat"))
 local V,C,A,rgb = Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
-local ink, slate, brass = rgb(31,27,49),rgb(73,61,78),rgb(171,80,19)
-local sun, edge, pearl = rgb(253,161,24),rgb(255,200,65),rgb(255,248,165)
+local ink, slate, brass = rgb(73,4,20),rgb(142,6,24),rgb(173,7,21)
+local sun, edge, pearl = rgb(246,19,26),rgb(255,69,48),rgb(255,169,128)
 local calls = {.41,.83,1.19}
 local Cantor = {}
 Cantor.__index = Cantor
@@ -73,21 +72,8 @@ local function hinge(body,tier,side,t,hit,tell)
 	return body*C(.37*side,(tier-2)*.24+.06,.258)*A(.13+.14*hit,-side*.18,side*(sweep-math.pi*.5))
 end
 
-local function diamond(self)
-	local group=model(self,"Hanging chime")
-	panel(group,"Heart",V(.4,.4,.4),C()*A(.615,0,math.pi*.25),pearl,true)
-	for i=0,3 do
-		local r=A(0,0,(i+.5)*math.pi*.5)
-		panel(group,"Setting",V(.695,.103,.15),r*C(0,.322,0),ink)
-		panel(group,"Leaf",V(.544,.058,.167),r*C(0,.328,0),edge,true)
-		panel(group,"Inlay",V(.25,.047,.059),r*C(.19,.394,0),brass,false,false,true)
-		panel(group,"Accent",V(.136,.095,.19),r*C(.31,.31,0)*A(0,0,-.7854),sun,false,false,true)
-	end
-	return group
-end
-
 function Cantor.new(folder)
-	return setmetatable({folder=folder,models={},wings={},notes={},trim={},opening={},parts={},frames={}},Cantor)
+	return setmetatable({folder=folder,models={},wings={},trim={},opening={},parts={},frames={}},Cantor)
 end
 
 function Cantor:update(sim,actors,time,lean)
@@ -119,15 +105,6 @@ function Cantor:update(sim,actors,time,lean)
 		elseif pair then
 			for _,group in pair do pose(self,group,nil) end
 		end
-		local note=sim.chimes and sim.chimes[tier]
-		local group=self.notes[tier]
-		if note then
-			if not group then group=diamond(self) self.notes[tier]=group end
-			local x,y,z=Combat.chimePosition(note,time)
-			local t=math.max(0,time-note.birth)
-			local turn=math.pi*math.min(1,t/.224)
-			pose(self,group,C(x,y,z)*A(.19*math.sin(t*3),-note.yaw+.44*math.sin(turn+t*.91),.12*math.sin(t*4)+turn*.5))
-		elseif group then pose(self,group,nil) end
 	end
 	if #self.parts>0 then World:BulkMoveTo(self.parts,self.frames,Enum.BulkMoveMode.FireCFrameChanged) end
 end

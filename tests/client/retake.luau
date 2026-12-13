@@ -31,7 +31,7 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	send(key.Space)
 	send(key.Two)
 	tick(25)
-	aim(math.atan2(-1.9,13),math.atan2(.36,math.sqrt(13*13+1.9^2)))
+	aim(math.atan2(-1.9,13),math.atan2(-.6,math.sqrt(13*13+1.9^2)))
 	down(device.MouseButton2)
 	tick(19)
 	keys[key.Space]=true

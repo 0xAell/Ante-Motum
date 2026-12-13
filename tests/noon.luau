@@ -4,7 +4,7 @@ local Vault=require("../src/shared/Vault")
 local Night=require("../src/shared/NightShift")
 local Replay=require("../src/shared/Replay")
 local S=require("./support/Scenario")
-local ahead,high={x=0,y=0,z=-1},{x=0,y=.058,z=-1}
+local ahead,center={x=0,y=0,z=-1},{x=0,y=-.058,z=-1}
 local still,flow={x=0,z=0},{x=0,z=0,flow=true}
 
 local function arena()
@@ -13,8 +13,8 @@ local function arena()
 	map.walls={{x=-4,z=-6,w=.48,d=5,h=8}}
 	map.panes={{x=3,z=-6,w=.2,d=4,h=6},{x=-6,z=-6,w=.2,d=4,h=6},{x=0,z=-10,w=4,d=.2,h=6}}
 	map.waves={{
-		{x=0,z=-6,gun="pistol",halo=true},
-		{x=8,z=-6,gun="prism",halo=true},
+		{x=0,z=-6,gun="pistol",shell=true},
+		{x=8,z=-6,gun="prism",shell=true},
 		{x=-7,z=-6,gun="pistol"},
 		{x=0,z=-24,gun="pistol"},
 	}}
@@ -48,9 +48,9 @@ end
 for _,hz in {5,20,30,60,120,144,240} do
 	local sim=arena()
 	assert(sim:act("bank") and sim:act("noon"))
-	assert(sim.stowed=="bank" and sim.draw==1 and not sim:act("primary",high))
+	assert(sim.stowed=="bank" and sim.draw==1 and not sim:act("primary",center))
 	S.run(sim,.4,still,hz)
-	assert(sim.worldTime==0 and sim.draw==0 and sim:act("primary",high))
+	assert(sim.worldTime==0 and sim.draw==0 and sim:act("primary",center))
 	assert(sim.solar==1 and sim.ammo==27 and sim.weapon=="noon")
 	S.run(sim,.6,still,hz)
 	S.close(sim.worldTime,17/120)
@@ -58,7 +58,7 @@ for _,hz in {5,20,30,60,120,144,240} do
 	local sun=S.only(sim.suns)
 	assert(sun.rim[18].limit<.5 and sun.rim[36].limit==1)
 	local events=sim:drainEvents()
-	assert(S.has(events,"sun") and not S.has(events,"halo"))
+	assert(S.has(events,"sun") and not S.has(events,"shell"))
 	local tape=Replay.new()
 	tape:record(sim,0,0,1,events)
 	assert(sim:act("noon") and sim.weapon=="bank")
@@ -88,9 +88,9 @@ do
 	assert(sim:act("primary",ahead))
 	assert(sim:act("noon") and sim.weapon=="pulse")
 	S.run(sim,.22,still)
-	assert(not sim:act("primary",ahead) and sim.halos==1 and not next(sim.suns))
+	assert(not sim:act("primary",ahead) and sim.shells==1 and not next(sim.suns))
 	S.run(sim,.19,still)
-	assert(sim:act("primary",high))
+	assert(sim:act("primary",center))
 	S.run(sim,.2,still)
 	assert(sim.kills==1 and sim.solar==2)
 	assert(sim:act("noon"))
@@ -118,7 +118,7 @@ do
 	sim.charge=4
 	assert(sim:act("noon") and not sim:act("compose"))
 	S.run(sim,.2,still)
-	assert(sim:act("primary",high))
+	assert(sim:act("primary",center))
 	S.run(sim,.47,flow)
 	assert(sim.counterReady and sim.overprint and sim.kills==0 and sim.criticals==1)
 	local n=0

@@ -130,7 +130,10 @@ end
 -- An empty chair has no reply. Resuming a visit must never ring twice.
 local function sound(self,dt,eye,focused)
 	local s,bank=self.stop,self.audio
-	if not focused then bank:update(0,0,1) return end
+	if not focused then
+		bank:update(0,0,1)
+		return
+	end
 	local left,right=V(-3.84,3.5,-6.3),V(3.84,3.5,-6.3)
 	if not self.rang then
 		self.rang=true

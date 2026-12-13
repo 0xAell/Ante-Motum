@@ -207,21 +207,21 @@ for _,ticks in {0,6,12,18} do
 	local gap=math.tan(.145-.093*u)*19
 	for _,cover in {false,true} do
 		local room=lane(3)
-		room.waves={{{x=-gap,z=-19,gun="pistol",halo=true},{x=gap,z=-19,gun="pistol"}}}
+		room.waves={{{x=-gap,z=-19,gun="pistol",shell=true},{x=gap,z=-19,gun="pistol"}}}
 		room.panes={{x=0,z=-3,w=7,h=5,d=.06}}
 		if cover then room.walls={{x=gap*.6,z=-11,w=.4,h=6,d=.1}} end
 		local sim=Combat.new(room)
 		assert(sim:act("prism"))
 		sim.aiming=true
 		sim:advance(ticks/120,still)
-		local pitch=.021
+		local pitch=if cover then 0 else -.031
 		local aim={x=0,y=math.sin(pitch),z=-math.cos(pitch)}
 		local rays={}
 		for side=-1,1,2 do
 			local ray={}
 			sim:fanRay(aim,side,ray)
 			local _,contact=sim:alignment(ray)
-			assert(contact==(if side<0 then "halo" elseif cover then nil else "precision"))
+			assert(contact==(if not cover then "precision" elseif side<0 then "shell" else nil))
 			rays[side]=ray
 		end
 		assert(sim.worldTime==0 and sim:act("primary",aim))
@@ -232,7 +232,7 @@ for _,ticks in {0,6,12,18} do
 			S.close(shot.dz,ray.z)
 		end
 		S.run(sim,.25,{x=0,z=0,flow=true})
-		assert(sim.halos==1 and sim.criticals==(if cover then 0 else 1))
+		assert(sim.shells==(if cover then 1 else 0) and sim.criticals==(if cover then 0 else 2) and sim.breaches==(if cover then 0 else 1))
 	end
 end
-print("Both Vesper marks matched halo, precision, glass and cover through four focus positions")
+print("Both Vesper marks matched shell, precision, glass and cover through four focus positions")

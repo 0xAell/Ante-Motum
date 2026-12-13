@@ -1,7 +1,7 @@
 """Bake the supplied Crimson Sentinel into the rigid pieces used by Art.enemy.
 
 Run with Blender in background mode from the root of the checkout. The source
-GLB stays outside the place. See README for the command and reference checksum.
+GLB stays outside the place. See docs/engineering.md for the command and checksum.
 """
 import base64
 import hashlib

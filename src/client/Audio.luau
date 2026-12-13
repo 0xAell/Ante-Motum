@@ -326,7 +326,10 @@ end
 function Audio:turn(sim,cell)
 	local dial=self.dial
 	if not dial then return end
-	if sim.ammo~=0 or sim.chord==3 or sim.weapon=="noon" then self.dial=nil return end
+	if sim.ammo~=0 or sim.chord==3 or sim.weapon=="noon" then
+		self.dial=nil
+		return
+	end
 	local progress=1-(sim.cycle or sim.reload or (sim.refill-(sim.handRemainder or 0))/dial.duration)
 	local prev=dial.progress
 	if progress<=prev then return end
@@ -408,7 +411,7 @@ end
 -- The pool owns the delayed notes so none can spill into the next attempt.
 -- A short strike with a rising fifth and octave. Keep the notes on
 -- separate voices from the break itself so the tail stays audible.
-function Audio:crown(position)
+function Audio:breach(position)
 	self:note("strike",position,2.21,.37,.109,-.71)
 	self:note("tone",position,1.44,.50,.24,-.08,.009)
 	self:note("ring",position,2.16,.52,.34,.09,.046)

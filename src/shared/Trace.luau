@@ -1,29 +1,27 @@
+--!strict
 -- The sight, replay camera and moving shots all use this geometry.
+type Room = {
+	bounds:{minX:number,maxX:number,minZ:number,maxZ:number},
+	walls:{{x:number,z:number,w:number,h:number,d:number}},
+	volley:boolean?,
+}
+type Figure = {
+	id:number,x:number,z:number,lastX:number?,lastZ:number?,
+	motion:number,stagger:number,windup:number,recoil:number,yaw:number,shell:boolean?,
+}
+type Scene = {enemies:{[number]:Figure}}
+type Aim = {x:number,y:number,z:number}
+type Point = {X:number,Y:number,Z:number}
+type Sight = {
+	level:Room,enemies:{[number]:Figure},x:number,eye:number,z:number,phase:string,weapon:string,
+	marks:{Aim}?,overprint:boolean?,corona:boolean?,zenith:number?,
+}
 local Trace = {}
 local INF, EPS = math.huge, 1e-7
-local PRECISION_Y = 3.47
-
--- A small suspended gem is separate from the body. The rim is decorative.
--- The client places the visible core at this center, independent of the
--- head's sway. Elite figures need room for wings and orbiting plates.
-Trace.crownRadius = .205
-function Trace.crownHeight(armored:boolean): number
-	return if armored then 5.26 else 4.68
-end
-
-local function gemAt(e,x:number,y:number,z:number,vx:number,vy:number,vz:number): number
-	local dy=y-Trace.crownHeight(e.armor~=nil)
-	local r=Trace.crownRadius
-	if math.min(dy,dy+vy)>r or math.max(dy,dy+vy)<-r then return INF end
-	local dx,dz=x-e.x,z-e.z
-	local gap=dx*dx+dy*dy+dz*dz-r*r
-	if gap<=0 then return 0 end
-	local along=-(dx*vx+dy*vy+dz*vz)
-	if along<=0 then return INF end
-	local disc=along*along-(vx*vx+vy*vy+vz*vz)*gap
-	if disc<0 then return INF end
-	local t=gap/(along+math.sqrt(disc))
-	return if t<=1 then t else INF
+-- A broad band through the red torso. The same rule drives focus,
+-- armor, progression and flight. Nothing outside the body can score.
+local function centered(y:number): boolean
+	return y>=2.08 and y<=3.16
 end
 
 -- Intervals on a finite segment. The nearest solid always wins a tie with a body.
@@ -36,7 +34,7 @@ local function slab(origin: number, delta: number, low: number, high: number): (
 	return math.min(a, b), math.max(a, b)
 end
 
-local function solidAt(level, x: number, y: number, z: number, vx: number, vy: number, vz: number)
+local function solidAt(level:Room, x: number, y: number, z: number, vx: number, vy: number, vz: number)
 	local b = level.bounds
 	local _, endX = slab(x, vx, b.minX, b.maxX)
 	local _, endZ = slab(z, vz, b.minZ, b.maxZ)
@@ -60,7 +58,7 @@ local function solidAt(level, x: number, y: number, z: number, vx: number, vy: n
 end
 
 -- The replay camera uses the same cover as a moving shot.
-function Trace:clearView(a, b)
+function Trace.clearView(self:{level:Room}, a:Point, b:Point):boolean
 	return solidAt(self.level, a.X, a.Y, a.Z, b.X - a.X, b.Y - a.Y, b.Z - a.Z) == INF
 end
 
@@ -86,15 +84,15 @@ local function bodyAt(x: number, y: number, z: number, vx: number, vy: number, v
 	return if enter <= math.min(1, under, last, far) then enter else INF
 end
 
-local function bypass(gun,frame,zenith,y)
-	return gun=="triptych" or (zenith and zenith%2==0)
-		or ((frame==2 or gun=="noon") and y>=PRECISION_Y)
+local function bypass(gun:string?,zenith:number?,y:number):boolean
+	return gun=="triptych" or (zenith~=nil and zenith%2==0)
+		or centered(y)
 end
 
 -- A running figure is wider at the feet than one standing still. The head
 -- follows the lean of the rig. A wide contact envelope is reserved for melee
 -- and thrown objects, where a near graze should still count as a knock.
-local function figureAt(e, x:number, y:number, z:number, vx:number, vy:number, vz:number, crowns:boolean?): (number,boolean)
+local function figureAt(e:Figure, x:number, y:number, z:number, vx:number, vy:number, vz:number): number
 	local lo, hi = math.min(y, y + vy), math.max(y, y + vy)
 	local t = INF
 	if lo <= 1.78 then
@@ -110,79 +108,77 @@ local function figureAt(e, x:number, y:number, z:number, vx:number, vy:number, v
 		local cx, cz = e.x + math.sin(e.yaw) * lean, e.z - math.cos(e.yaw) * lean
 		t = math.min(t, bodyAt(x, y, z, vx, vy, vz, cx, cz, 0.44, 4.09 - 0.12 * hit, 0, 3.2))
 	end
-	if crowns and e.halo then
-		local at=gemAt(e,x,y,z,vx,vy,vz)
-		if at<t then return at,true end
-	end
-	return t,false
+	return t
 end
 
 -- Count only aligned silhouettes in the present pose. Glass is permeable.
 -- This readout never turns the shot or predicts future movement.
-function Trace:alignment(dir)
-	if not self.level.volley or self.phase~="play" or self.marks then return 0,nil end
+function Trace.alignment(self:Sight,dir:Aim):(number,string?,number?)
+	if not self.level.volley or self.phase~="play" or self.marks then return 0,nil,nil end
 	local x, y, z = self.x, self.eye, self.z
 	local vx, vy, vz = dir.x * 100, dir.y * 100, dir.z * 100
 	local limit = solidAt(self.level, x, y, z, vx, vy, vz)
-	local count,near,first,crown=0,limit,nil,false
+	local count,near=0,limit
+	local first:Figure?=nil
 	for _,e in self.enemies do
-		local t,gem=figureAt(e,x,y,z,vx,vy,vz,true)
+		local t=figureAt(e,x,y,z,vx,vy,vz)
 		if t<limit then count+=1 end
-		if t<near then near,first,crown=t,e,gem end
+		if t<near then near,first=t,e end
 	end
-	if not first then return 0,nil end
+	if not first then return 0,nil,nil end
 	local height=y+near*vy
 	local piercing=(self.overprint and self.weapon=="pulse") or (self.corona and self.weapon=="prism")
-	local blocked=not crown and first.halo and not piercing and not bypass(self.weapon,self.item and self.item.frame,self.zenith,height)
+	local blocked=first.shell and not piercing and not bypass(self.weapon,self.zenith,height)
 	-- The outer-ray cue counts unique, exposed silhouettes only.
-	local contact = if crown then "crown" elseif blocked then "halo" elseif height>=PRECISION_Y then "precision" else "body"
+	local contact = if blocked then "shell" elseif centered(height) then "precision" else "body"
 	return if piercing then count else 0, contact, if blocked then nil else first.id
 end
 
-local function firstEnemy(self, x: number, y: number, z: number, vx: number, vy: number, vz: number,
-	maxT: number, radius: number?, owner: number?, fraction: number?, from: number?, crowns: boolean?)
-	local selected, crown = nil, false
+local function firstEnemy(self:Scene, x: number, y: number, z: number, vx: number, vy: number, vz: number,
+	maxT: number, radius: number?, owner: number?, fraction: number?, from: number?):(number,Figure?)
+	local selected:Figure? = nil
 	for _, e in self.enemies do
 		if e.id == owner then continue end
 		-- Sweep in the moving figure's frame. Queries about the current
 		-- pose omit the fraction and treat the figure as stationary.
 		local dx = if fraction and e.lastX then e.x - e.lastX else 0
 		local dz = if fraction and e.lastZ then e.z - e.lastZ else 0
-		local t,gem
+		local t
 		if radius then
-			t,gem=bodyAt(x,y,z,vx,vy,vz,e.x,e.z,radius),false
+			t=bodyAt(x,y,z,vx,vy,vz,e.x,e.z,radius)
 		else
-			t,gem=figureAt(e, x + dx * (1 - (from or 0)), y, z + dz * (1 - (from or 0)),
-				vx - dx * (fraction or 0), vy, vz - dz * (fraction or 0),crowns)
+			t=figureAt(e, x + dx * (1 - (from or 0)), y, z + dz * (1 - (from or 0)),
+				vx - dx * (fraction or 0), vy, vz - dz * (fraction or 0))
 		end
-		if t < maxT then maxT, selected, crown = t,e,gem end
+		if t < maxT then maxT, selected = t,e end
 	end
-	return maxT, selected, crown
+	return maxT, selected
 end
 
 -- The guide and the moving pulse use the same corner tie-break and small
 -- separation from a surface. The guide only knows the current poses.
-local function reflect(dx, dy, dz, nx, ny, nz)
+local function reflect(dx:number, dy:number, dz:number, nx:number, ny:number, nz:number)
 	local dot = 2 * (dx * nx + dy * ny + dz * nz)
 	return dx - dot * nx, dy - dot * ny, dz - dot * nz
 end
 
 local OFFSET = 0.0001
-function Trace:bankPath(dir)
+type BankPath = {x:number,y:number,z:number,ex:number,ey:number,ez:number,target:number?}
+function Trace.bankPath(self:Sight,dir:Aim): BankPath?
 	if self.weapon ~= "bank" or self.phase ~= "play" then return nil end
 	local x, y, z = self.x, self.eye, self.z
 	local vx, vy, vz = dir.x * 100, dir.y * 100, dir.z * 100
 	local t, nx, ny, nz = solidAt(self.level, x, y, z, vx, vy, vz)
-	if t == INF or firstEnemy(self, x, y, z, vx, vy, vz, t, nil,nil,nil,nil,self.level.volley) < t then return nil end
+	if t == INF or firstEnemy(self, x, y, z, vx, vy, vz, t) < t then return nil end
 	x, y, z = x + vx*t + nx*OFFSET, y + vy*t + ny*OFFSET, z + vz*t + nz*OFFSET
 	vx, vy, vz = reflect(vx, vy, vz, nx, ny, nz)
 	local limit = math.min(1, (solidAt(self.level, x, y, z, vx, vy, vz)))
-	local reach, e = firstEnemy(self, x, y, z, vx, vy, vz, limit, nil,nil,nil,nil,self.level.volley)
+	local reach, e = firstEnemy(self, x, y, z, vx, vy, vz, limit)
 	return {x = x, y = y, z = z, ex = x + reach*vx, ey = y + reach*vy, ez = z + reach*vz,
 		target = if e then e.id else nil}
 end
 
 Trace.slab, Trace.solidAt, Trace.bodyAt = slab, solidAt, bodyAt
-Trace.firstEnemy, Trace.bypass, Trace.precisionY = firstEnemy, bypass, PRECISION_Y
+Trace.firstEnemy, Trace.bypass, Trace.centered = firstEnemy, bypass, centered
 Trace.reflect, Trace.offset = reflect, OFFSET
 return Trace

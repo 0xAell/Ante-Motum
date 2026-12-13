@@ -1,3 +1,4 @@
+--!strict
 -- The sight housing follows a turn. The direction used for shots never
 -- passes through this filter. Angular motion is sampled on the hand clock,
 -- while travel is counted only when a foot actually covers ground.
@@ -126,7 +127,7 @@ end
 local tick=1/120
 local rate=79
 local decay=math.exp(-rate*tick)
-local function followGrip(joint,target:number)
+local function followGrip(joint:{before:number,now:number,speed:number},target:number)
 	local gap=joint.now-target
 	joint.before=joint.now
 	if gap==0 and joint.speed==0 then return end
@@ -218,9 +219,11 @@ function Handling.moving(h:{[string]:number}, pose:{[string]:number}): boolean
 end
 
 function Handling.capture(h:State)
-	local pose={}
-	for _,key in fields do pose[key]=h[key] end
-	return pose
+	return {
+		turn=h.turn, tilt=h.tilt, bank=h.bank, side=h.side, brake=h.brake, gait=h.gait,
+		phase=h.phase, slide=h.slide, cruise=h.cruise, lead=h.lead, lift=h.lift,
+		roll=h.roll, brace=h.brace,
+	}
 end
 function Handling.blend(first:{[string]:number},last:{[string]:number},t:number)
 	local pose={}

@@ -2,7 +2,14 @@
 -- towards the lift. Mirroring that space lets a copy pick up a habit late.
 local Gestures={}
 local V=Vector3.new
-local sin,exp,pi=math.sin,math.exp,math.pi
+local sin,exp=math.sin,math.exp
+function Gestures.new()
+	return {
+		outer=Vector3.zero, inner=Vector3.zero, pitch=0, tilt=0, look=0, lean=0,
+		attention=0, shrug=0, brow=0, smile=0, blink=0, mouth=0, height=0, turn=0, depart=0,
+	}
+end
+
 local function ease(t)
 	t=math.clamp(t,0,1)
 	return t*t*(3-2*t)

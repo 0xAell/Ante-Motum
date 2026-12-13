@@ -26,7 +26,7 @@ run:attachVault(vault)
 local function input(dt, x, z, yaw, actions, held, height)
 	assert(not table.find(actions,"jump"),"Night Shift should clear on foot")
 	local a, b = math.sin(yaw), math.cos(yaw)
-	-- Aim high with either frame. Leave the existing body-height
+	-- Center hits with either frame. Leave the existing level
 	-- route untouched when testing primary-only endurance.
 	local pitch = height or 0
 	if (paired or duet) and held then
@@ -35,7 +35,8 @@ local function input(dt, x, z, yaw, actions, held, height)
 		for _, e in sim.enemies do
 			range = math.min(range,math.sqrt((e.x-sim.x)^2+(e.z-sim.z)^2))
 		end
-		pitch = math.atan2(.29,math.max(2,range))
+		-- Exercise both a plain break and a center break on armored runs.
+		pitch = if sim.shotsFired%7==0 then 0 else math.atan2(-.55,math.max(2,range))
 	end
 	local _, events = run:step(dt, dt, x*b + z*a, -x*a + z*b, yaw-run.yaw, run.pitch-pitch, false, actions, false, held)
 	for _, e in events do
@@ -72,7 +73,7 @@ end
 passDesk()
 local doors = {2, 1, 2, 1, 1, 2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 1}
 local total, kills, attempts, pages = 0, 0, 0, 0
-local shots, direct, halos, clashes, armed, enemies = 0, 0, 0, 0, 0, 0
+local shots, direct, shells, clashes, armed, enemies = 0, 0, 0, 0, 0, 0
 local rules, visited = {}, {}
 local shift = run.shift
 while pages < (if paired or duet then 100 else #doors) or (marathon and total < 3660) do
@@ -130,7 +131,7 @@ while pages < (if paired or duet then 100 else #doors) or (marathon and total < 
 		kills += room.kills
 		shots += room.shotsFired
 		direct += room.direct
-		halos += room.halos
+		shells += room.shells
 		clashes += room.clashes
 		for _, wave in run.level.waves do
 			for _, e in wave do
@@ -188,8 +189,9 @@ if duet then
 	print("Origin and Meridian on clears",switches,"switches",combos,"Duets")
 end
 for _, rule in {"relay", "glass", "rush", "swift", "dry", "split"} do assert(rules[rule]) end
-assert(armed > enemies * 0.8 and direct >= kills * 0.8 and halos > 0 and shots > kills and clashes > 0)
-print(string.format("%d shots | %d direct clears | %d halo breaks | %d interceptions | %d/%d ranged figures",
-	shots, direct, halos, clashes, armed, enemies))
+assert(armed > enemies * .8 and direct >= kills * .8 and shells > 0 and shots > kills and clashes > 0,
+	string.format("%d/%d armed, %d/%d direct, %d shells, %d shots, %d clashes",armed,enemies,direct,kills,shells,shots,clashes))
+print(string.format("%d shots | %d direct clears | %d shell breaks | %d interceptions | %d/%d ranged figures",
+	shots, direct, shells, clashes, armed, enemies))
 print(string.format("Night Shift | %d rooms | %d attempts | %d figures | %.2f cleared world seconds | %d points",
 	pages, attempts, kills, total, shift.score))

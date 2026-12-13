@@ -75,7 +75,7 @@ local function crossingPoint(self, a: Shot, b: Shot, da: number, db: number, fra
 		or solidAt(self.level, x, y, z, dx, dy, dz) < INF
 		or playerAt(self, b, bx, by, bz, fraction, from) < INF
 		or (self.surges and caught(self,b,bx,by,bz,from,fraction,preview)<INF)
-		or (not a.overprint and firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, nil, nil, fraction, from, self.level.volley) < INF)
+		or (not a.overprint and firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, nil, nil, fraction, from) < INF)
 		or firstEnemy(self, b.x, b.y, b.z, bx, by, bz, INF, nil, b.enemyId, fraction, from) < INF then return end
 	return x+dx*.5,y+dy*.5,z+dz*.5
 end
@@ -98,9 +98,10 @@ function Crossing:interception(dir)
 			ray={x=self.x,y=self.eye,z=self.z,dx=dir.x,dy=dir.y,dz=dir.z,hostile=false,id=0,
 				overprint=(pulse and self.overprint) or (self.weapon=="prism" and self.corona)}
 		end
-		local t=meeting(ray,b,OUTGOING_SPEED,self.incomingSpeed)
+		local path=assert(ray)
+		local t=meeting(path,b,OUTGOING_SPEED,self.incomingSpeed)
 		if not t or t>soonest or (t==soonest and selected and selected.id<b.id) then continue end
-		if not crossingPoint(self,ray,b,OUTGOING_SPEED*t,self.incomingSpeed*t,0,1,t) then continue end
+		if not crossingPoint(self,path,b,OUTGOING_SPEED*t,self.incomingSpeed*t,0,1,t) then continue end
 		-- A ray already in flight can reach this point ahead of us.
 		local spoken=false
 		for _,other in self.shots do
@@ -128,8 +129,9 @@ function Crossing:contacts(outgoing:number,incoming:number): {Contact}?
 			if not b.hostile then continue end
 			local t = meeting(a, b, outgoing, incoming)
 			if t then
-				contacts = contacts or {}
-				table.insert(contacts, {a = a, b = b, t = t})
+				local pairs: {Contact} = contacts or {}
+				contacts = pairs
+				table.insert(pairs, {a = a, b = b, t = t})
 			end
 		end
 	end

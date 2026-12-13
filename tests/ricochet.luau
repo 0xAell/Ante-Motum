@@ -14,12 +14,12 @@ local function lane()
 end
 
 -- The figure stands behind a partition. A single rebound at (8, -8)
--- must bypass its halo, including on the recorded and scrubbed timeline.
+-- must bypass its shell, including on the recorded and scrubbed timeline.
 local function bank(hz)
 	local map = lane()
 	map.bounds.maxX = 8
 	map.walls = {{x = 0, z = -8, w = 4, h = 5, d = 1}}
-	map.waves = {{{x = 0, z = -16, gun = "pistol", halo = true}}}
+	map.waves = {{{x = 0, z = -16, gun = "pistol", shell = true}}}
 	local sim, tape = Combat.new(map), Replay.new()
 	-- Freeze the target long enough to check a present-pose prediction.
 	S.only(sim.enemies).stagger = 1
@@ -48,7 +48,7 @@ local function bank(hz)
 		record(1/hz)
 		if sim.kills == 1 then break end
 	end
-	assert(sim.banks == 1 and sim.direct == 1 and sim.halos == 0 and sim.ammo == sim.capacity)
+	assert(sim.banks == 1 and sim.direct == 1 and sim.shells == 0 and sim.ammo == sim.capacity)
 	assert(sim.solar == 3)
 	tape:begin()
 	local bounces, breaks = 0, 0
@@ -63,7 +63,7 @@ local function bank(hz)
 	assert(bounces == 1 and breaks == 1)
 end
 for _, hz in {20, 30, 60, 144, 240} do bank(hz) end
-print("Bank guide, halo bypass, refund and replay agree at 20–240 Hz")
+print("Bank guide, shell bypass, refund and replay agree at 20–240 Hz")
 
 -- Reproduce the openings described in the player guide on the authored
 -- layouts, including the pane between the right pillar and the figure.
@@ -76,7 +76,7 @@ do
 	S.run(sim, 0.3, idle)
 	assert(S.only(sim.shots).banked and sim.clock == 0)
 	S.run(sim, 0.2, flow)
-	assert(sim.banks == 1 and sim.kills == 1 and sim.halos == 0)
+	assert(sim.banks == 1 and sim.kills == 1 and sim.shells == 0)
 	assert(S.has(sim:drainEvents(), "glass"))
 	local hall = Combat.new(Night.practice(Levels[3], 3))
 	assert(hall:act("prism"))

@@ -103,9 +103,9 @@ local function menu(self, gui, enqueue)
 	self.right = action(typeArea, enqueue, "right", 353, 332, 51, 51, jade, 26)
 	self.left.Text, self.right.Text = "‹", "›"
 	self.enter = action(typeArea, enqueue, "primary", 0, 401, 404, 65, jade, 19)
-	self.night = action(typeArea, enqueue, "night", 0, 274, 300, 46, brass, 16)
+	self.night = action(typeArea, enqueue, "night", 0, 264, 300, 58, brass, 16)
 	self.night.TextColor3 = ink
-	self.ticket = action(typeArea, enqueue, "watch", 306, 274, 98, 46, jade, 14)
+	self.ticket = action(typeArea, enqueue, "watch", 306, 264, 98, 58, jade, 14)
 	self.ticket.Name = "Ticket"
 	self.watch = action(typeArea, enqueue, "watch", 231, 332, 173, 51, jade, 16)
 	self.highlight = action(typeArea, enqueue, "highlight", 246, 332, 157, 51, mint, 14)
@@ -175,13 +175,13 @@ local function showFilm(self, size, device, run, events)
 		if run.feature.clash then
 			title=string.format("CLASH %02d / %02d",run.feature.index,#tape.takes)
 			detail=if run.feature.clash.piercing then "OVERPRINT" else "INTERCEPT"
-		elseif (run.feature.crowns or 0)>=2 then detail = string.format("CROWN  ×%d",run.feature.crowns)
+		elseif (run.feature.breaches or 0)>=2 then detail = string.format("BREACH  ×%d",run.feature.breaches)
 		elseif run.feature.sunburst then detail = string.format("SUNBURST  ×%d", #run.feature.hits)
 		elseif run.feature.series then detail = string.format("CADENCE  ×%d", #run.feature.hits)
 		elseif run.feature.fan then detail = string.format("%s  ×%d", if run.feature.corona then "CORONA" else "PRISM", #run.feature.hits)
 		elseif #run.feature.hits > 1 then detail = string.format("%d IN LINE", #run.feature.hits)
 		elseif run.feature.duet then detail = "DUET"
-		elseif run.feature.crowns then detail = "CROWN"
+		elseif run.feature.breaches then detail = "BREACH"
 		elseif run.feature.counter then detail = "COUNTER" end
 	end
 	self.filmTitle.Text = if size.X < 485 then title else title .. "   /   " .. detail
@@ -202,7 +202,7 @@ local function showFilm(self, size, device, run, events)
 		table.clear(self.cuts)
 		local previous, stack = -math.huge, 0
 		for _, cut in marks do
-			local color = if cut.duet then mint elseif cut.crown then amber elseif cut.fan then orchid elseif cut.counter or cut.kind == "dodge" or cut.kind=="signal" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
+			local color = if cut.duet then mint elseif cut.breach then amber elseif cut.fan then orchid elseif cut.counter or cut.kind == "dodge" or cut.kind=="signal" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "shell" then amber
 				elseif cut.kind == "clash" or cut.kind == "return" or cut.kind == "fold" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
 			local fraction = (cut.time - start) / length
@@ -354,7 +354,7 @@ local function showNight(self, size, run, device)
 	if not active then return end
 	local sim = run.sim
 	local life = math.clamp(1 - (sim.worldTime - shift.chainTime) / shift.window, 0, 1)
-	local color = if shift.ticket.risk then amber else cyan
+	local chainColor = if shift.ticket.risk then amber else cyan
 	self.score.Position = if touch then at(12, if size.Y<366 then 58 elseif size.X < 480 then 50 elseif small then 92 else 68)
 		elseif self.wide then at(36,70) elseif not run.fullHud and self.minimal then at(14,58)
 		else UDim2.new(0,20,1,-71)
@@ -365,7 +365,7 @@ local function showNight(self, size, run, device)
 		self.pin.Text=string.format("%02d x%d",pass.id,sim.passLeft)
 		self.pin.BackgroundColor3=if sim.passLeft==0 then muted elseif pass.uses==2 then brass else mint
 	end
-	self.chain.TextColor3, self.fuse.BackgroundColor3 = color, color
+	self.chain.TextColor3, self.fuse.BackgroundColor3 = chainColor, chainColor
 	self.chain.Text = if life > 0 then string.format("x%d   %s  +%d", shift.multiplier, shift.last, shift.lastGain)
 		else string.upper(run.level.contract) .. (if shift.ticket.risk then "   /   2X" else "")
 	self.fuse.Size = UDim2.new(life, 0, 0, 3)
@@ -576,6 +576,10 @@ function Hud.new(level, guiParent, enqueue)
 	self.help.TextWrapped = true
 	self.help.TextXAlignment = Enum.TextXAlignment.Center
 	if level.night then nightHud(self, gui, enqueue) end
+	if level.carbon then
+		self.stamp=action(gui,enqueue,"fold",0,0,138,40,office,14)
+		self.stamp.TextColor3=mint
+	end
 	film(self, gui, enqueue)
 	sights(self, gui)
 	menu(self, gui, enqueue)
@@ -635,8 +639,8 @@ local function showMenu(self, size, run, device)
 	local trigger = if gamepad then "RT    " else ""
 	self.style.Visible = title and run.night ~= nil and run.codeInput == nil
 	self.style.Text = (if gamepad then "L3   " elseif device == "touch" then "↔   " else "Z   ")
-		.. (if run.classic then "CLASSIC" else "PULSE")
-	self.style.BackgroundColor3 = if run.classic then muted else mint
+		.. (if run.carbon then "CARBON" else "PULSE")
+	self.style.BackgroundColor3 = if run.carbon then muted else mint
 	self.keypad.Visible = run.codeInput ~= nil
 	if self.keypad.Visible then
 		self.explain.Text = if run.invalid then "Check the ten digits and try again."
@@ -688,17 +692,23 @@ local function showMenu(self, size, run, device)
 	self.night.Visible = title and run.night ~= nil
 	self.ticket.Visible = self.night.Visible
 	self.ticket.Text = if gamepad then "LB CODE" elseif device == "touch" then "CODE" else "V CODE"
-	self.description.Position = at(0, if choosing then 199 elseif self.night.Visible then 215 else 251)
+	self.description.Position = at(0, if choosing then 199 elseif self.night.Visible then 207 else 251)
 	self.back.Text = (if gamepad then "B    " else "") .. "ROOMS"
 	local watchKey = if gamepad then "LB  " elseif device == "touch" then "" else "V  "
 	self.watch.Text = watchKey .. "REPLAY"
 	self.first.TextSize, self.second.TextSize = if title then 88 else 96, if title then 86 else 90
 	local serial = string.format("%02d / %02d", run.index, #run.levels)
 	if title then
-		local best = run.best[run.index]
-		local nightKey = if gamepad then "D-PAD ↑    " elseif device == "touch" then "" else "N    "
+		local recordTime = run.best[run.index]
+		local lobby=run.frontDesk
+		local nightKey = if device=="touch" then "" elseif gamepad then (if lobby then "A    " else "↑    ")
+			else (if lobby then "SPACE    " else "N    ")
+		self.night.BackgroundColor3=if lobby then brass else jade
+		self.night.TextColor3=if lobby then ink else stock
+		self.enter.BackgroundColor3=if lobby then jade else brass
+		self.enter.TextColor3=if lobby then stock else ink
 		self.night.Text = nightKey .. (if run.savedShift then string.format("RESUME   /   FLOOR %02d",
-			run.savedShift.number + (if run.savedShift.done then 1 else 0)) else "NIGHT SHIFT    /    CLOCK IN")
+			run.savedShift.number + (if run.savedShift.done then 1 else 0)) else "CLOCK IN   /   NIGHT SHIFT")
 		self.edition.Text = "OFFICE OF HOURS"
 		if run.savedShift and run.savedShift.code then
 			self.edition.Text = "CODE   " .. (run.savedShift:nextCode() or run.savedShift.code)
@@ -707,11 +717,13 @@ local function showMenu(self, size, run, device)
 		local saved=run.savedShift
 		local chapter=if saved then saved:chapterNumber() + (if saved.options then 1 else 0) else 1
 		local file=Card.file(chapter)
-		self.description.Text = if saved then file.name.."    /    DESK "..file.desk.."\n"..file.notes[1]
+		self.description.Text = if not lobby and run.carbon then "Stamp a shot. Look somewhere else.\nFire once to send both."
+			elseif not lobby then "Practice one department.\nStand still to stop time."
+			elseif saved then file.name.."    /    DESK "..file.desk.."\n"..file.notes[1]
 			else "17:59. Nobody has clocked out.\nMeet Mara at the returns window."
 		self.roomName.Text = string.format("%02d    %s",run.index,string.upper(run.level.title))
-			..(if best then string.format("   %.2fs",best) else "")
-		self.enter.Text = trigger .. (if run.classic then "ENTER ROOM" else "ENTER   /   PULSE")
+			..(if recordTime then string.format("   %.2fs",recordTime) else "")
+		self.enter.Text = (if lobby then "" else trigger) .. (if run.carbon then "PRACTICE   /   CARBON" else "PRACTICE   /   PULSE")
 	elseif run.shift then
 		local shift = run.shift
 		self.edition.Text = "NEXT CODE    " .. (shift:nextCode() or "–")
@@ -726,10 +738,11 @@ local function showMenu(self, size, run, device)
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
 		self.first.Text, self.second.Text = "ROOM", "CLEAR"
-		local report = if (run.sim.duets or 0)>0 then string.format("%d shots   /   %d swaps   /   %d %s",
+		local report = if run.level.carbon then string.format("%d shattered   /   %d pairs   /   %d shots",run.sim.kills,run.sim.copyPairs,run.sim.shotsFired)
+			elseif (run.sim.duets or 0)>0 then string.format("%d shots   /   %d swaps   /   %d %s",
 			run.sim.shotsFired,run.sim.switches,run.sim.duets,if run.sim.duets==1 then "duet" else "duets")
-			elseif (run.sim.crowns or 0)>0 then string.format("%d shots   /   %d streak   /   %d %s",
-			run.sim.shotsFired,run.sim.precision.best,run.sim.crowns,if run.sim.crowns==1 then "crown" else "crowns")
+			elseif (run.sim.breaches or 0)>0 then string.format("%d shots   /   %d streak   /   %d %s",
+			run.sim.shotsFired,run.sim.precision.best,run.sim.breaches,if run.sim.breaches==1 then "breach" else "breaches")
 			elseif (run.sim.triads or 0)>0 then string.format("%d shots   /   %d streak   /   %d %s",
 			run.sim.shotsFired,run.sim.precision.best,run.sim.triads,if run.sim.triads==1 then "triad" else "triads")
 			elseif run.sim.bestFan>=2 then string.format("%d shots   /   %d streak   /   %d rays",
@@ -803,7 +816,10 @@ local function hintText(sim, device, target, counter, strike, waiting, quiet)
 		if waiting and sim.clock == 0 then
 			local hanging = false
 			for _, shot in sim.shots do
-				if shot.overprint or (not shot.hostile and shot.gun=="prism" and sim.level.scene=="eclipse") or shot.gun=="noon" or (not shot.hostile and (sim.signal or (sim.chimes and next(sim.chimes)))) then hanging = true break end
+				if shot.overprint or (not shot.hostile and shot.gun=="prism" and sim.level.scene=="eclipse") or shot.gun=="noon" or (not shot.hostile and sim.signal) then
+					hanging = true
+					break
+				end
 			end
 			if hanging or sim.arrivals or (sim.surges and next(sim.surges)) or (sim.suns and next(sim.suns)) then
 				return if touch then "HOLD FLOW TO ADVANCE" elseif gamepad then "HOLD A TO ADVANCE" else "HOLD SPACE TO ADVANCE"
@@ -829,7 +845,38 @@ local function hintText(sim, device, target, counter, strike, waiting, quiet)
 	return ""
 end
 
+-- Teach what is happening right now. Waiting or looking around never
+-- costs the player a line, and nothing is gated by reading the help.
+local function firstShift(sim,device)
+	local pad,touch=device=="gamepad",device=="touch"
+	local move=if pad then "Left stick" elseif touch then "Left thumb" else "WASD"
+	local flow=if pad then "A" elseif touch then "Flow" else "Space"
+	local fire=if pad then "Hold RT" elseif touch then "Hold Fire" else "Hold click"
+	if sim.arrivals then return "Hold "..flow.." to let time run." end
+	if sim.airborne and sim.clock==0 then return "Hold "..flow.." to land." end
+	if sim.shotsFired==0 and sim.kills==0 then
+		if sim.clock>.15 then return "Stop moving to freeze the room." end
+		return "Time is stopped.\n"..fire.." on the red figure."
+	end
+	if sim.kills==0 then
+		if next(sim.shots) then
+			if sim.clock==0 then return "Hold "..flow.." to move the shots." end
+			return "Stop moving to freeze the shots."
+		end
+		return "Aim at the red figure and fire."
+	end
+	if sim.clock>.18 then return "Stand still to stop the red shots." end
+	if sim.kills==1 then return move.." to dodge. Stop to aim." end
+	return "Look around for the last copy."
+end
+
 local function tutorial(run, device, count)
+	if run.level.carbon and run.sim.phase=="play" then
+		local shoot=if device=="touch" then "Tap Fire" elseif device=="gamepad" then "RT Shoot" else "Click Shoot"
+		local key=if device=="touch" then "Tap Stamp" elseif device=="gamepad" then "D-pad down" else "F"
+		if not run.sim.imprint then return key.." to stamp this direction. Turn to another figure.\n"..shoot.." to fire both shots." end
+		if run.sim.ammo>0 then return shoot.." to fire both shots.\nBreak two figures to get a shot back." end
+	end
 	if run.level.volley then
 		if run.level.scene=="eclipse" then
 			local prism = if device=="touch" then "Prism" elseif device=="gamepad" then "X" else "E"
@@ -853,7 +900,7 @@ local function tutorial(run, device, count)
 			return "Hit gold. Hold "..flow.." to move the light.\nSweep two for Overprint".." and a bonus mark."
 		end
 		if run.level.cantor==1 and run.sim.kills==0 then
-			return "Break the wings. Shoot the gold chimes.\nGet all three for endless Pulse."
+			return "Keep firing at the red figure.\nThree armor breaks give you endless Pulse."
 		end
 		if run.sim.weapon=="noon" then
 			return "Noon precision hits release a sunburst.\nStop to freeze the wave. Move to let it spread."
@@ -861,7 +908,7 @@ local function tutorial(run, device, count)
 		if run.level.scene == "skyline" and run.sim.overprint and run.sim.weapon == "pulse" then
 			if count >= 2 then
 				local flow = if device == "touch" then "Flow" elseif device == "gamepad" then "A" else "Space"
-				return "Tap fire once. Hold " .. flow .. " to let the shot travel.\nOverprint passes through figures and halos."
+				return "Tap fire once. Hold " .. flow .. " to let the shot travel.\nOverprint passes through figures and shells."
 			end
 			local side = if run.level.mirror then "left" else "right"
 			return "Step " .. side .. " and aim at the nearest figure.\nLine up all three for Overprint."
@@ -872,7 +919,7 @@ local function tutorial(run, device, count)
 		if not run.shift then return run.level.prompt .. "\n" .. keys end
 		if run.shift.number == 1 then
 			local fold = if device == "touch" then "Mark" elseif device == "gamepad" then "D-pad down" else "F"
-			return "DESK "..run.level.case.desk.."   /   "..run.level.notice.."\n"..fold.." to Fold. Earn 3 stamps for a rare perk."
+			return "Use "..fold.." to mark this spot.\nPress it again to return."
 		end
 	end
 	if run.shift then
@@ -898,7 +945,7 @@ local function focusRing(self,sim,size,ready,contact)
 	local zoom=sim.zoom or 0
 	self.orbit.Visible = not ready and not sim.marks and contact~="intercept"
 	local bright = if sim.overprint and sim.weapon=="pulse" then mint elseif sim.weapon=="bank" then amber else stock
-	local lock=if contact=="crown" then stock elseif contact=="precision" then amber elseif contact=="halo" or contact=="intercept" then cyan elseif contact then vermilion else nil
+	local lock=if contact=="precision" then vermilion elseif contact=="shell" or contact=="intercept" then cyan elseif contact then vermilion else nil
 	if lock then
 		bright=lock
 		self.reticle.BackgroundColor3=ink
@@ -989,7 +1036,7 @@ function Hud:align(camera,dir,sim,aim,counter,targetId)
 		self.aimX,self.aimY=x,y
 		self.sight.Position=UDim2.new(.5,x,.5,y)
 	end
-	self.alignedRays,self.edgeGems=self.optic:fan(sim,aim,camera,scale,x,y,counter,targetId)
+	self.alignedRays=self.optic:fan(sim,aim,camera,scale,x,y,counter,targetId)
 end
 
 function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events, contact, inspecting)
@@ -1027,6 +1074,12 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	closeCall(self, sim, camera, run, dt or 0, events or {})
 	self.collection:update(sim,camera,device,run,dt or 0,events or {},corner)
 	if self.collection.usesHeader then self.strip.Visible=false end
+	if self.stamp then
+		local label=if touch then "" elseif device=="gamepad" then "↓   " else "F   "
+		self.stamp.Visible=active and sim.phase=="play" and not (run.vault and run.vault.open)
+		self.stamp.Position=UDim2.new(0,12,1,if touch then -166 else -65)
+		self.stamp.Text=label..(if not sim.imprint then "STAMP" elseif sim.copyPairs>0 then "RESTAMP  /  "..sim.copyPairs else "RESTAMP")
+	end
 	if not active then return end
 	local narrow = size.X < 750
 	self.strip.Position = if touch and size.Y<366 then UDim2.new(.5,-150,0,18)
@@ -1054,7 +1107,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.card.Text=if used then self.passName elseif sim.phase=="exit" then run.level.notice
 			else string.format("%s   /   FLOOR %d OF 5",run.level.case.name,run.level.floor)
 		if large then self.strip.Position=UDim2.new(.5,-114,0,24) end
-		local count=run.shift.chapterSeals+(if sim.sealed and not run.shift.done then 1 else 0)
+		local punchCount=run.shift.chapterSeals+(if sim.sealed and not run.shift.done then 1 else 0)
 		local job=run.level.job
 		local exit=sim.phase=="exit"
 		local punches=not sim.arrivals and not exit and not (used and not large)
@@ -1063,12 +1116,12 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.caption.TextColor3=if punches and sim.sealed then mint else stock
 		for i,p in self.punches do
 			p.Visible=punches
-			p.BackgroundColor3=if i<=count then brass else jade
+			p.BackgroundColor3=if i<=punchCount then brass else jade
 		end
 		if exit then
 			self.caption.Text = if sim.gateShot and sim.gateShot.power then "+1 POWER NEXT FLOOR"
 				elseif not large then run.level.notice
-				elseif count>=3 then "RARE PERK UNLOCKED" else string.format("STAMPS   %d / 3",count)
+				elseif punchCount>=3 then "RARE PERK UNLOCKED" else string.format("STAMPS   %d / 3",punchCount)
 		elseif used and not large then
 			self.caption.Text,self.caption.TextColor3=self.passName,brass
 		elseif punches then
@@ -1102,41 +1155,36 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.ready.Text = if fan then "CORONA   READY" elseif showFan then prismKey .. "   /   CORONA"
 			elseif charged then effect .. "   READY" else key .. "   /   " .. effect
 		if self.fanTimer then self.fanTimer=math.max(0,self.fanTimer-dt) end
-		if self.crownTimer then self.crownTimer=math.max(0,self.crownTimer-dt) end
+		if self.breachTimer then self.breachTimer=math.max(0,self.breachTimer-dt) end
 		if self.duetTimer then self.duetTimer=math.max(0,self.duetTimer-dt) end
 		if self.beat then
 			self.beatTime-=dt
 			if self.beatTime<=0 then self.beat=nil end
 		end
 		for _,e in events or {} do
-			if e.kind=="reset" then self.fanTimer,self.crownTimer,self.duetTimer=nil,nil,nil end
+			if e.kind=="reset" then self.fanTimer,self.breachTimer,self.duetTimer=nil,nil,nil end
 			if e.kind=="duet" then self.duetTimer=.695 end
-			if e.crown then self.crownTimer=.59 end
+			if e.breach then self.breachTimer=.59 end
 			if e.kind=="fire" and e.beat then self.beat,self.beatTime=e.beat,1/15 end
 			if e.kind=="reset" or e.kind=="swap" or e.kind=="pattern" then self.beat=nil end
 			if e.kind=="fan" then
 				self.fanTimer,self.rays=.65,#e.points
-				self.allGold=self.rays==3 and e.points[1].crown and e.points[2].crown and e.points[3].crown
 			end
 			if e.kind=="triad" then self.fanTimer,self.rays=.75,nil end
 		end
 		local praise = (self.fanTimer or 0)>0 and count<2
 		local spread = (self.alignedRays or 0)>=2 and not praise
-		local lined = contact=="crown" and not counter and not sim.marks and (sim.draw or 0)==0 and (sim.reload or 0)==0
-		local triple = (praise and self.rays==3 and self.allGold) or (spread and lined and self.edgeGems==2)
-		local crown = triple or not (praise or spread or count>=2 or line>=2) and (lined or (self.crownTimer or 0)>0)
-		local duet = (self.duetTimer or 0)>0 and not (spread or triple or count>=2 or lined)
-		local beacon=duet or crown or praise or spread or count>=2 or line>=2
-		local scored=duet or praise or (not spread and count<2 and not lined and (crown or line>=2))
+		local duet = (self.duetTimer or 0)>0 and not (spread or count>=2)
+		local breach = (self.breachTimer or 0)>0 and not (praise or spread or count>=2 or line>=2)
+		local beacon=duet or breach or praise or spread or count>=2 or line>=2
+		local scored=duet or praise or (not spread and count<2 and (breach or line>=2))
 		self.beacon.Visible=beacon and not (corner and scored)
 		if duet then
 			self.aligned.Text=string.format("DUET ×%d",sim.duets)
 			self.aligned.TextColor3,self.beacon.BackgroundColor3=ink,mint
-		elseif crown then
-			local scored=(self.crownTimer or 0)>0
-			self.aligned.Text=if triple then "3 CROWNS" elseif scored then string.format("CROWN ×%d",sim.crowns) else "CROWN"
-			self.aligned.TextColor3=if scored then ink else amber
-			self.beacon.BackgroundColor3=if scored then amber else ink
+		elseif breach then
+			self.aligned.Text=string.format("BREACH ×%d",sim.breaches)
+			self.aligned.TextColor3,self.beacon.BackgroundColor3=stock,ink
 		elseif beacon then
 			self.aligned.Text = if praise then (if self.rays then string.format("%d RAYS",self.rays) else "TRIAD")
 				elseif spread then string.format("%d IN FAN",self.alignedRays)
@@ -1199,7 +1247,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		for _,e in events or {} do
 			if (e.kind=="armor" or e.kind=="kill") and not e.hostile and not e.crossfire then
 				self.precise = e.critical == true
-			elseif e.kind=="reset" or e.kind=="clash" or e.kind=="halo" then
+			elseif e.kind=="reset" or e.kind=="clash" or e.kind=="shell" then
 				self.precise = false
 			end
 		end
@@ -1257,8 +1305,8 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 	if aimDirection then
 		self.danger.Visible = true
-		local radius = math.clamp(math.min(size.X, size.Y) * 0.20, 51, 118)
-		self.danger.Position = UDim2.new(0.5, aimDirection.X * radius, 0.5, aimDirection.Y * radius)
+		local alertRadius = math.clamp(math.min(size.X, size.Y) * 0.20, 51, 118)
+		self.danger.Position = UDim2.new(0.5, aimDirection.X * alertRadius, 0.5, aimDirection.Y * alertRadius)
 		self.danger.Rotation = math.deg(math.atan2(aimDirection.X, -aimDirection.Y))
 	end
 	for _,e in events or {} do
@@ -1287,6 +1335,27 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.hint.Position = at(-89, hintY)
 	self.hintText.Text = hint
 	self.hintText.TextColor3=if power then mint elseif self.gate==2 then amber elseif self.gate then cyan else stock
+	if run.guided and not (run.vault and run.vault.open) and not inspecting and not run.waiting and sim.phase=="play" and wind==0 and not sim.marks then
+		self.strip.Visible,self.score.Visible,self.fold.Visible=false,false,sim.shotsFired>0
+		self.hint.Visible,self.beacon.Visible,self.prime.Visible=false,false,false
+		self.collection.offer.Visible=false
+		self.collection.open.Visible=false
+		self.inspect.Visible=false
+		if sim.shotsFired==0 then self.ammo.Visible,self.minimal.base.Visible=false,false end
+		local narrowPhone=touch and size.Y<480
+		local w=math.min(size.X-24,398)
+		local h=if narrowPhone then 43 else 54
+		self.lesson.Position=UDim2.new(.5,0,0,(if touch then 52 else 24)+h)
+		self.lesson.Size=at(w,h)
+		self.lesson.Visible=true
+		self.lesson.BackgroundTransparency=.06
+		self.help.Position=at(8,0)
+		self.help.Size=at(w-16,h)
+		self.help.TextSize=if w<340 or narrowPhone then 12 else 14
+		self.help.TextTransparency=0
+		self.help.Text=firstShift(sim,device)
+		return
+	end
 	local stacked = touch and size.X < 605 and size.Y >= 600
 	local offset = if touch and not stacked then -45 else 0
 	local width = math.min(500, size.X - (if touch and not stacked then 350 else 32))
@@ -1313,7 +1382,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 end
 
-function Hud:meter(meter)
+function Hud:meter(meter,detailed)
 	if not meter.visible and not self.counter then return end
 	if not self.counter then
 		local p=label(self.gui,"Performance",0,0,370,26,14,mono,mint)
@@ -1323,7 +1392,10 @@ function Hud:meter(meter)
 		self.counter=p
 	end
 	self.counter.Visible=meter.visible
-	if meter.visible then self.counter.Text=meter.summary or "MEASURING FRAME TIMES" end
+	if meter.visible then
+		self.counter.TextScaled=true
+		self.counter.Text=(if detailed then "MESH   " else "PARTS   ")..(meter.summary or "MEASURING FRAME TIMES")
+	end
 end
 
 function Hud:destroy()

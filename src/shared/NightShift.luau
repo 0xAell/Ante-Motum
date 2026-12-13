@@ -44,7 +44,7 @@ local contracts = {
 	rush = {name = "Tempo", hint = "Red volleys arrive more often. Shoot them out."},
 	glass = {name = "Glass", hint = "Extra panes divide the floor. Break through."},
 	split = {name = "Prisms", hint = "Every ranged attack splits into three."},
-	dry = {name = "Halo", hint = "Break every halo or bypass it with a bank shot."},
+	dry = {name = "Shell", hint = "Break the red shell in two hits or one through the center."},
 	swift = {name = "Overlap", hint = "The next wave arrives before the last figure falls."},
 }
 
@@ -171,7 +171,7 @@ local function gates(self, levels, level, roll)
 	for side, rules in {{"relay", "rush", "glass"}, {"dry", "split", "swift"}} do
 		local index = table.remove(pool, roll(#pool))
 		local rule = rules[roll(#rules)]
-		if rule == self.ticket.rule then rule = rules[table.find(rules, rule) % #rules + 1] end
+		if rule == self.ticket.rule then rule = rules[assert(table.find(rules, rule)) % #rules + 1] end
 		local x = (if side == 1 then -1 else 1) * math.min(8, level.bounds.maxX - 5)
 		local destination = room(levels, index)
 		pair[side] = {
@@ -184,7 +184,7 @@ local function gates(self, levels, level, roll)
 end
 
 -- Keep each opening readable. One in three waves has a single runner.
--- Later slots fire on staggered beats. A bright halo takes one extra hit.
+-- Later slots fire on staggered beats. A red shell takes one extra hit.
 local function volley(wave, phase, rule, number)
 	for j, e in wave do
 		local runner = j == #wave and #wave >= 3 and (phase + number) % 3 == 0 and rule ~= "split"
@@ -195,14 +195,14 @@ local function volley(wave, phase, rule, number)
 		else
 			e.gun = "pistol"
 		end
-		e.halo = rule == "dry" or (not runner and (j + phase + number) % 3 == 0)
+		e.shell = rule == "dry" or (not runner and (j + phase + number) % 3 == 0)
 		e.ammo = nil
 	end
 	return wave
 end
 
 local prompts = {
-	"Hit twice or break the gem in the halo.",
+	"Shoot the red figures. A center hit breaks the shell in one.",
 	"Shoot a red shot to refill your energy.",
 	"Dodge at the gold brackets to arm a countershot.",
 	"Rebound Bank around the cabinets.",
@@ -213,21 +213,21 @@ local prompts = {
 
 -- The front trio spans an open Prism. The rear trio fits a focused
 -- Meridian from the same spot or a wide fan from the nearer desk.
--- Only change the copied Pulse waves. Classic keeps both side lanes.
+-- Only change the copied Pulse waves. Carbon keeps both side lanes.
 local function totality(waves, dry)
 	local front, rear = waves[1], waves[2]
 	for i,side in {-1,1} do
 		local outer = front[i+1]
-		outer.x, outer.z, outer.halo = side*1.9, 4, dry
+		outer.x, outer.z, outer.shell = side*1.9, 4, dry
 		if outer.gun=="fists" then outer.gun="pistol" end
 	end
-	front[1].halo = true
+	front[1].shell = true
 	local guards = {rear[#rear-1], rear[#rear]}
 	-- Keep the two edge entrances in either second-wave layout.
-	local trio = {{x=0, z=-5.5, gun="prism", halo=true}}
+	local trio = {{x=0, z=-5.5, gun="prism", shell=true}}
 	for i,side in {-1,1} do
 		local gun = if rear[i].gun=="prism" then "prism" else "pistol"
-		table.insert(trio, {x=side*1.54,z=-9.4,gun=gun,halo=true})
+		table.insert(trio, {x=side*1.54,z=-9.4,gun=gun,shell=true})
 	end
 	for _,guard in guards do table.insert(trio,guard) end
 	waves[2] = trio
@@ -238,7 +238,7 @@ function Shift.practice(source, index)
 	level.volley, level.prompt = true, prompts[index]
 	if source.scene=="press" then
 		level.cantor = 1
-		level.prompt = "Break the wings. Shoot all three gold chimes for better gear."
+		level.prompt = "Hit the red figure. Each pair of wings lost sounds a note."
 	end
 	level.waves, level.drops = {}, {}
 	for i, wave in source.waves do
@@ -300,6 +300,9 @@ function Shift:build(levels)
 	level.drops = {}
 	level.volley, level.tempo = true, ticket.rule == "rush"
 	level.waves = waves(source, sign, roll, ticket, self.number)
+	if self.number==1 and ticket.rule~="dry" then
+		for _,entry in level.waves[1] do entry.shell=false end
+	end
 	if source.scene=="eclipse" then totality(level.waves,ticket.rule=="dry") end
 	level.gates = gates(self, levels, level, roll)
 	level.night, level.risk, level.overlap = self.number, ticket.risk, ticket.rule == "swift"
@@ -338,7 +341,7 @@ function Shift:build(levels)
 	return level
 end
 
-local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65, CROWN = 325, DUET = 250,
+local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, SHELL = 65, BREACH = 325, DUET = 250,
 	FAN = 180, TRIAD = 225, CORONA = 360, CHIME = 125, CHORUS = 400, CANTOR = 350, SWEEP = 225, SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
 	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, STAMP = 300, OVERPRINT = 200, COUNTER = 275 }
 function Shift:resetRoom()
@@ -352,7 +355,7 @@ local function kind(e)
 		if e.crossfire then return "CROSS" end
 		if e.cantor then return "CANTOR" end
 		if e.curator then return "SHATTER" end
-		if e.crown then return "CROWN" end
+		if e.breach then return "BREACH" end
 		if e.counter then return "COUNTER" end
 		if e.line then return "OVERPRINT" end
 		if e.banked then return "BANK" end
@@ -363,12 +366,12 @@ local function kind(e)
 		if e.critical then return "PRECISION" end
 		if e.gun == "prism" then return "PRISM" end
 		return if e.gun then "PULSE" else "BREAK"
-	elseif e.kind=="armor" and e.crown then return "CROWN"
+	elseif e.kind=="armor" and e.breach then return "BREACH"
 	elseif e.kind=="triad" then return "TRIAD"
 	elseif e.kind=="duet" then return "DUET"
 	elseif e.kind=="fan" then return if #e.points==3 then "CORONA" else "FAN"
 	elseif e.kind == "chime" then return if e.count==3 then "CHORUS" else "CHIME"
-	elseif e.kind == "halo" and not e.hostile then return "HALO"
+	elseif e.kind == "shell" and not e.hostile then return "SHELL"
 	elseif e.kind == "streak" then return "STREAK"
 	elseif e.kind == "clash" then return "CLASH"
 	elseif e.kind == "seal" then return "STAMP"

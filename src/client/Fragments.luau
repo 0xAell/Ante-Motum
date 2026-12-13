@@ -4,7 +4,7 @@ local Glass = require(script.Parent:WaitForChild("Glass"))
 
 local Fragments = {}
 Fragments.__index = Fragments
-local V, C = Vector3.new, CFrame.new
+local V = Vector3.new
 local down = V(0, -Flight.gravity, 0)
 local cap = 320
 
@@ -134,7 +134,10 @@ local function acquire(self, cf, size, color, opacity, joining)
 		release(self, oldest)
 	end
 	local part = table.remove(self.spare)
-	if not part then part = wedge() self.count += 1 end
+	if not part then
+		part = wedge()
+		self.count += 1
+	end
 	part.CFrame, part.Size = cf, size
 	part.Color, part.Transparency = color, opacity
 	part.Parent = self.folder
@@ -337,7 +340,10 @@ function Fragments:render(time, silent, eye)
 		local f = self.active[i]
 		local age = math.max(0, time - f.born)
 		if f.cut then
-			if time < f.cut then release(self, i) continue end
+			if time < f.cut then
+				release(self, i)
+				continue
+			end
 			if age >= f.life then
 				if f.node and f.node.surface then f.node.surface.Parent = nil end
 				visible(f, false)

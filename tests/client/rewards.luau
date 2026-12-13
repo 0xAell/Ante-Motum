@@ -1,4 +1,4 @@
--- A full Pulse clear from the default loadout. Keep the second Crown,
+-- A full Pulse clear from the default loadout. Keep the second Breach,
 -- its Best Shot and the actual reward receipt in one input-only test.
 return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,moveMouse)
 	local function aim(x,z,steps,height)
@@ -30,7 +30,7 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	end
 
 	switch(device.Keyboard) press(key.Space) tick(15)
-	aim(0,9.8,18,4.68)
+	aim(0,9.8,18,2.65)
 	focus(true) tick(16)
 	click() tick(1)
 	tick(5)
@@ -58,11 +58,11 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	click() tick(9) flow(14)
 	focus(false) aim(4.8,-13.1,23,3.72) tick(4)
 	click() tick(10) flow(14)
-	aim(11.8,12.2,24,4.68)
+	aim(11.8,12.2,24,2.65)
 	focus(true) tick(19)
 	click() tick(11) flow(12)
 	focus(false) tick(15)
-	assert(session.sim.kills==9 and session.sim.crowns==2)
+	assert(session.sim.kills==9 and session.sim.breaches==2)
 	assert(session.sim.phase=="exit" and hud("Minimal").Visible and not hud("Equipment").Visible)
 	assert(not hud("Reserve").Visible and hud("Drop preview").Visible and not hud("Register").Visible)
 	aim(3.4,-7,24,3.18)
@@ -73,14 +73,14 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	assert(session.mode=="replay" and session.sim.paid)
 	switch(device.Keyboard)
 	press(key.E) tick()
-	assert(session.feature and session.feature.crowns==1)
+	assert(session.feature and session.feature.breaches==1)
 	tick(235)
 	assert(session.mode=="results")
 	local v=session.vault
 	local before=v:pack()
 	local saved=camera.ViewportSize
-	assert(#v.recent==2 and v.prize==2 and v.recent[2].crowns==2 and v.recent[2].gain>=2 and v.recent[1].id~=v.recent[2].id)
-	assert(hud("drop2").Source.Text=="CROWN  ×2")
+	assert(#v.recent==2 and v.prize==2 and v.recent[2].breaches==2 and v.recent[2].gain>=2 and v.recent[1].id~=v.recent[2].id)
+	assert(hud("drop2").Source.Text=="BREACH  ×2")
 	for _,size in {V2.new(390,844),V2.new(830,480),V2.new(568,320),V2.new(1024,768),V2.new(2048,1080),saved} do
 		camera.ViewportSize=size
 		tick(2)

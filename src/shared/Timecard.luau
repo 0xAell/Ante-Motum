@@ -1,7 +1,8 @@
+--!strict
 -- The roster is keyed only by chapter. A shared code can reopen a
 -- case, but never implies the holder earned stamps, marks or a score.
 local Card={length=5}
-local roster={
+local people={
 	{name="MARA VALE",desk="014",prop="coat",home="Mara calls from the last bus.",notes={
 		"A COAT ON THE CHAIR","TWO PUNCHES AT 17:59","LAST BUS AT 18:02","THE DRIVER IS WAITING"}},
 	{name="IVO CHEN",desk="028",prop="rail",home="Ivo meets his sister at the station.",notes={
@@ -26,10 +27,10 @@ local passes={
 		description="A precision finish primes your next Pulse to pierce a line of figures."},
 	{title="RETURN TICKET",action="Bank finish",grant="Corona",effect="corona",
 		description="Finish a figure with a rebound to charge all three rays of your next Prism."},
-	{title="BIRTHDAY WISH",action="Crown",grant="Sunburst",effect="sun",
-		description="Break the diamond above a mask with either primary to release a Sunburst."},
-	{title="SPARE KEY",action="Halo break",grant="+1 Fold",effect="fold",
-		description="Crack the outer ring of a halo to earn another return to your mark."},
+	{title="BIRTHDAY WISH",action="Breach",grant="Sunburst",effect="sun",
+		description="Split an intact red shell with one center hit to release a Sunburst."},
+	{title="SPARE KEY",action="Shell break",grant="+1 Fold",effect="fold",
+		description="Crack a red shell to earn another return to your mark."},
 	{title="SECOND CUP",action="Interception",grant="Full Power",effect="power",
 		description="Shoot down an incoming round to fill the remaining Power segments."},
 	{title="DOUBLE FEATURE",action="Duet",grant="Sunburst",effect="sun",
@@ -39,11 +40,11 @@ local passes={
 	{title="TWO SIGNATURES",action="Two in one fan",grant="Overprint",effect="prime",
 		description="Finish two figures with one Prism fan to prime your next Pulse to pierce."},
 }
-Card.size=#roster
+Card.size=#people
 Card.full=bit32.lshift(1,Card.length)-1
-for id,file in roster do
-	file.id=id
-	file.pass=passes[id]
+local roster={}
+for id,person in people do
+	roster[id]={id=id,pass=passes[id],name=person.name,desk=person.desk,prop=person.prop,home=person.home,notes=person.notes}
 end
 
 function Card.punch(mask:number,floor:number):number
@@ -54,19 +55,20 @@ function Card.has(mask:number,floor:number):boolean
 	return bit32.btest(mask,bit32.lshift(1,floor-1))
 end
 
-function Card.matches(id:number,e):boolean
+type Event = {kind:string, hostile:boolean?, crossfire:boolean?, critical:boolean?, banked:boolean?, breach:boolean?, gun:string?, duet:boolean?, points:{unknown}?}
+function Card.matches(id:number,e:Event):boolean
 	if e.hostile or e.crossfire then return false end
 	if id==1 then return e.kind=="kill" and e.critical==true end
 	if id==2 then return e.kind=="kill" and e.banked==true end
 	if id==3 then
-		return (e.kind=="kill" or e.kind=="armor") and e.crown==true
+		return (e.kind=="kill" or e.kind=="armor") and e.breach==true
 			and (e.gun=="pulse" or e.gun=="prism" or e.gun=="bank")
 	end
-	if id==4 then return e.kind=="halo" end
+	if id==4 then return e.kind=="shell" end
 	if id==5 then return e.kind=="clash" end
 	if id==6 then return e.kind=="kill" and e.duet==true end
 	if id==7 then return e.kind=="dodge" end
-	return id==8 and e.kind=="fan" and #e.points>=2
+	return id==8 and e.kind=="fan" and e.points~=nil and #e.points>=2
 end
 
 function Card.file(chapter:number)
@@ -82,10 +84,10 @@ local tasks={
 	{label="INTERCEPTION",target=1,stat="clashes"},
 	{label="BANK FINISH",target=1,stat="banks"},
 	{label="TWO IN ONE FAN",target=2,stat="bestFan"},
-	{label="GOLD CHIMES",target=2,stat="chord"},
+	{label="ARMOR BREAKS",target=2,stat="chord"},
 	{label="DUET",target=1,stat="duets"},
 }
-function Card.job(number:number,ticket)
+function Card.job(number:number,ticket:{seed:number,index:number,risk:boolean?})
 	local floor=(number-1)%Card.length+1
 	if floor==3 then return tasks[7] end
 	if number==1 then return tasks[1] end
@@ -96,12 +98,22 @@ function Card.job(number:number,ticket)
 	return tasks[({5,6,8})[k+1]]
 end
 
-function Card.count(job,sim):number
-	local value=if job.stat=="streak" then (if sim.precision then sim.precision.best else 0) else sim[job.stat] or 0
-	return math.min(job.target,value)
+type Job={label:string,target:number,stat:string}
+type Tallies={
+	precision:{best:number}?, criticals:number?, noonFinishes:number?, clashes:number?,
+	banks:number?, bestFan:number?, chord:number?, duets:number?,
+}
+function Card.count(job:Job,sim:Tallies):number
+	local key=job.stat
+	local value=if key=="streak" then (if sim.precision then sim.precision.best else 0)
+		elseif key=="criticals" then sim.criticals elseif key=="noonFinishes" then sim.noonFinishes
+		elseif key=="clashes" then sim.clashes elseif key=="banks" then sim.banks
+		elseif key=="bestFan" then sim.bestFan elseif key=="chord" then sim.chord else sim.duets
+	return math.min(job.target,value or 0)
 end
 
-function Card.stamp(sim,emit)
+type StampState=Tallies & {level:{job:Job?,seal:{x:number,y:number,z:number}},sealed:boolean?,folds:number}
+function Card.stamp(sim:StampState,emit:(StampState,string,number,number,number,{stamped:boolean})->())
 	local job=sim.level.job
 	if not job or sim.sealed or Card.count(job,sim)<job.target then return end
 	local seat=sim.level.seal

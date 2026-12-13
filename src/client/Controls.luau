@@ -249,7 +249,7 @@ end
 function Controls:configure(volley,visiting)
 	volley = volley and not visiting
 	if self.volley==volley and self.visiting==visiting then return end
-	self.volley,self.visiting=volley,visiting
+	self.volley,self.visiting,self.guided=volley,visiting,nil
 	for _,name in {"grab","throw","flow","duck","jump"} do self.layout[name].Visible=not visiting end
 	self.layout.aim.Visible = volley == true
 	self.layout.primary.Text = if visiting then "USE" elseif volley then "FIRE" else "ATTACK"
@@ -264,6 +264,14 @@ function Controls:deskBell(label)
 	local button=self.layout.throw
 	button.Visible=label~=nil
 	if label then button.Text=label end
+end
+
+-- Keep movement, look, aim, fire and retry on the very first take.
+-- Bring the other actions back as soon as the first shot goes out.
+function Controls:guidance(first)
+	if first==self.guided then return end
+	self.guided=first
+	for _,name in {"grab","throw","flow","duck","jump"} do self.layout[name].Visible=not first end
 end
 
 function Controls:sample(dt, active, volley, visiting)

@@ -279,7 +279,10 @@ local function express(room,level,part)
 			if sim.surges then
 				for _,lane in sim.surges do
 					count+=1
-					if not groups[count] or groups[count].lane~=lane then same=false break end
+					if not groups[count] or groups[count].lane~=lane then
+						same=false
+						break
+					end
 				end
 			end
 			if same and count==used then return end

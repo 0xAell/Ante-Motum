@@ -15,8 +15,8 @@ local V = Vector3.new
 local C = CFrame.new
 local A = CFrame.Angles
 local rgb = Color3.fromRGB
-local paper, chalk, plaster = rgb(245, 245, 240), rgb(223, 224, 220), rgb(197, 200, 197)
-local concrete, ash, ink = rgb(167, 172, 170), rgb(110, 115, 114), rgb(31, 33, 34)
+local paper, plaster = rgb(245, 245, 240), rgb(197, 200, 197)
+local concrete, ink = rgb(167, 172, 170), rgb(31, 33, 34)
 local steel = rgb(69, 73, 74)
 local red, ruby = rgb(229, 25, 33), rgb(190, 12, 26)
 
@@ -202,7 +202,10 @@ local function beacon(room, exit, offer)
 	beam.CastShadow, core.CastShadow = false,false
 	local visible = true
 	return function(open,t,time)
-		if open == nil then reward:Destroy() return end
+		if open == nil then
+			reward:Destroy()
+			return
+		end
 		if visible ~= open then
 			visible = open
 			reward.Parent = if open then room else nil
@@ -436,7 +439,10 @@ function Room.build(level, parent)
 			end
 		end
 		for id, pane in panes do
-			if not sim.panes[id] then pane:Destroy() panes[id] = nil end
+			if not sim.panes[id] then
+				pane:Destroy()
+				panes[id] = nil
+			end
 		end
 		for id, pane in sim.panes do
 			if not panes[id] then panes[id] = paneModel(room, pane) end

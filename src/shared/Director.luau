@@ -50,7 +50,11 @@ end
 
 local function loadRoom(self, index, mode, level)
 	self.index = index
-	self.level = level or (if self.classic then self.levels[index] else self.practice[index])
+	self.level = level or (if self.carbon then self.levels[index] else self.practice[index])
+	if not level and self.carbon and self.night then
+		self.level = table.clone(self.level)
+		self.level.carbon = true
+	end
 	outfit(self)
 	self.sim = self.combat.new(self.level)
 	self.tape = self.replay.new()
@@ -132,7 +136,7 @@ end
 function Director.new(levels, combat, replay, night, seed)
 	local self = setmetatable({
 		levels = levels, combat = combat, replay = replay, best = {}, attempts = 0,
-		night = night, seed = seed or 1, classic = not night, practice = {}, otherBest = {},
+		night = night, seed = seed or 1, carbon = not night, practice = {}, otherBest = {},
 	}, Director)
 	if night then
 		for i, level in levels do self.practice[i] = night.practice(level, i) end
@@ -264,7 +268,7 @@ local function navigate(self, action)
 				end
 			end
 		elseif action == "style" and self.night then
-			self.classic = not self.classic
+			self.carbon = not self.carbon
 			self.best, self.otherBest = self.otherBest, self.best
 			loadRoom(self, self.index, "title")
 		elseif action == "watch" and self.night then
@@ -362,7 +366,7 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 		elseif action == "compose" then
 			if sim:act("compose") then self.pending, held = false, false end
 		elseif action == "fold" then
-			sim:act("fold")
+			sim:act("fold",dir)
 		elseif action == "jump" then
 			sim:act("jump")
 		elseif action == "primary" then
@@ -460,7 +464,7 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low,
 	end
 	if self.mode == "turn" and self.age >= 0.24 then
 		nextPage(self)
-		if self.mode=="concourse" then return self.sim,{} end
+		if self.shift.concourse then return self.sim,{} end
 		local events = self.sim:drainEvents()
 		record(self, 0, events)
 		return self.sim, events

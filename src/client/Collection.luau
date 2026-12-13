@@ -206,10 +206,10 @@ local function reveal(self,v,run,size,device)
 			p.tab.Visible=drop~=nil
 			if drop then
 				local focus=i==v.prize
-				local count=drop.crowns or 0
+				local count=drop.breaches or 0
 				local duets=drop.duets or 0
-				p.source.Text=if i==1 then "GATE" elseif duets>0 then "DUET  ×"..duets..(if count>0 then "    CROWN  ×"..count else "")
-					elseif count>0 then "CROWN  ×"..count else "BONUS"
+				p.source.Text=if i==1 then "GATE" elseif duets>0 then "DUET  ×"..duets..(if count>0 then "    BREACH  ×"..count else "")
+					elseif count>0 then "BREACH  ×"..count else "BONUS"
 				p.name.Text=drop.name.."   /   +"..drop.gain
 				p.source.TextColor3=if focus then (if duets>0 then mint elseif count>0 then gold else colors[drop.grade]) else steel
 				p.name.TextColor3=if focus then paper else slate
@@ -422,7 +422,7 @@ function Collection.new(gui, send, page)
 	return self
 end
 
--- A crossing ray can break a halo and a second figure on a single frame.
+-- A crossing ray can break a shell and a second figure on a single frame.
 -- Keep numbers outside the reticle. Earlier labels take their lane first
 -- so the next hit will not make the first one jump across the screen.
 local function fitNumber(n, placed, size, x, y, t, scale)
@@ -461,15 +461,15 @@ local function feedback(self, camera, dt, events, visible, detailed)
 		if event.kind == "reset" then
 			for _,n in self.numbers do n.age = 1 end
 			self.index = 0
-		elseif visible and not event.hostile and not event.crossfire and (signal or event.kind=="halo"
+		elseif visible and not event.hostile and not event.crossfire and (signal or event.kind=="shell"
 			or (event.damage and (event.kind=="kill" or event.kind=="armor"))) then
 			self.index = self.index % #self.numbers + 1
 			local n = self.numbers[self.index]
-			local blocked = event.kind == "halo" or signal
+			local blocked = event.kind == "shell" or signal
 			n.p = Vector3.new(event.x,event.y,event.z)
 			n.age,n.critical,n.blocked,n.lane = 0,event.critical,blocked,0
 			n.side = if self.index%2==1 then 1 else -1
-			n.label.Text = if signal then string.upper(event.kind) elseif blocked then "HALO" else tostring(event.damage)
+			n.label.Text = if signal then string.upper(event.kind) elseif blocked then "SHELL" else tostring(event.damage)
 			n.label.TextColor3 = if signal then gold elseif blocked then sky elseif event.critical then gold else paper
 		end
 	end
@@ -688,21 +688,24 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 	local curator
 	if live then
 		for _,enemy in sim.enemies do
-			if enemy.armor then curator = enemy break end
+			if enemy.armor then
+				curator = enemy
+				break
+			end
 		end
 	end
 	if self.wingMeter then self.wingMeter.Visible=false end
 	if self.chordAge then self.chordAge+=dt end
-	if self.crownAge then self.crownAge+=dt end
+	if self.breachAge then self.breachAge+=dt end
 	for _,e in events do
-		if e.kind=="reset" then self.chordAge,self.crownAge=nil,nil end
-		if (e.crown or e.kind=="duet") and live then self.crownAge=0 end
+		if e.kind=="reset" then self.chordAge,self.breachAge=nil,nil end
+		if (e.breach or e.kind=="duet") and live then self.breachAge=0 end
 		if e.kind=="chime" then self.chordAge=0 end
 	end
 	local singer=curator and curator.cantor
 	local mounted=singer and not thin and not compact and meter(self,curator,camera,sim,dt,top)
 	local complete=sim.chord==3
-	local chord=live and sim.chimes and (next(sim.chimes)~=nil or (complete and self.chordAge and self.chordAge<1.8))
+	local chord=live and ((singer and sim.chord>0) or (complete and self.chordAge and self.chordAge<1.8))
 	local bar=curator and not mounted
 	self.boss.Visible=bar==true or chord==true
 	if self.boss.Visible then
@@ -710,21 +713,21 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 		self.boss.Position = if compact then at(math.min(size.X*.5,size.X-328),16) else UDim2.new(.5,0,0,top)
 		if bar then
 			local title=if singer then "CANTOR" elseif curator.enraged then "CURATOR   /   BREACH" else "CURATOR"
-			self.chief.Text = title.."   "..curator.armor..(if chord then "  /  "..sim.chord.."/3 CHIMES" else "")
+			self.chief.Text = title.."   "..curator.armor..(if chord then "  /  "..sim.chord.."/3" else "")
 			self.life.Size = UDim2.fromScale(curator.armor/600,4/30)
 			self.life.BackgroundColor3 = if curator.enraged then coral else gold
 		else
-			local reward=if sim.chord==1 then "NOON" else "OVERPRINT"
+			local chimeReward=if sim.chord==1 then "NOON" else "OVERPRINT"
 			local label=if complete then "CHORUS   /   ENDLESS PULSE"
-				elseif self.chordAge and self.chordAge<.82 then reward else "SHOOT GOLD CHIMES"
+				elseif self.chordAge and self.chordAge<.82 then chimeReward else "ARMOR BREAKS"
 			self.chief.Text=if complete then label else label.."    "..sim.chord.." / 3"
 			self.life.Size=UDim2.new(sim.chord/3,0,0,4)
 			self.life.BackgroundColor3=if complete then mint else gold
 		end
 	end
 	local offers = run.level.offers
-	local notice = self.crownAge and self.crownAge<1.42 and not thin and size.Y>=500
-	local lead=not notice and sim.partner and sim.leadFrame and sim.switches<=sim.leadPass+1 and sim.weapon~="noon"
+	local notice = self.breachAge and self.breachAge<1.42 and not thin and size.Y>=500
+	local lead=sim.partner and sim.leadFrame and (not notice or sim.leadFrame~=sim.item.frame) and sim.switches<=sim.leadPass+1 and sim.weapon~="noon"
 		and sim.worldTime<sim.leadUntil and sim.phase=="play" and not sim.marks
 		and not thin and size.Y>=500 and not sim.arrivals
 	self.offer.Visible = live and not sim.gateShot and not (compact and size.X<640) and not curator and not chord
@@ -736,19 +739,19 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 		self.offer.Position=UDim2.new(.5,0,0,top)
 		self.offer.TextColor3=mint
 		self.offer.Text=if sim.leadFrame==sim.item.frame then key.."   /   DUET"
-			else "DUET   /   LAND A PRECISION HIT"
+			else "DUET   /   HIT THE CENTER"
 	elseif self.offer.Visible then
 		local item = offers.doors[1]
 		local bonus = v.bonus(sim)
 		self.offer.Position = UDim2.new(.5,0,0,top)
-		local reward = "+"..v.bonusGrade(sim).." BONUS"
-		self.offer.Text = if (sim.duets or 0)>0 then "DUET   /   "..reward elseif (sim.crowns or 0)>0 then reward.."   /   ON CLEAR"
-			elseif sim.bestFan==3 then "THREE RAYS   /   "..reward
-			elseif complete then "CHORUS   /   "..reward
+		local bonusText = "+"..v.bonusGrade(sim).." BONUS"
+		self.offer.Text = if (sim.duets or 0)>0 then "DUET   /   "..bonusText elseif (sim.breaches or 0)>0 then bonusText.."   /   ON CLEAR"
+			elseif sim.bestFan==3 then "THREE RAYS   /   "..bonusText
+			elseif complete then "CHORUS   /   "..bonusText
 			elseif run.shift then (if bonus then "BONUS   /   SECURED" else "")
 			else item.name.."  +"..item.grade..(if bonus then "   /   BONUS" else "  MARKS")
 		if self.offer.Text=="" then self.offer.Visible=false end
-		self.offer.TextColor3 = if (sim.duets or 0)>0 or (sim.crowns or 0)>0 then colors[v.bonusGrade(sim)]
+		self.offer.TextColor3 = if (sim.duets or 0)>0 or (sim.breaches or 0)>0 then colors[v.bonusGrade(sim)]
 			elseif bonus then mint elseif run.shift then paper else colors[item.grade]
 	end
 	local show = not reward and v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")
@@ -772,9 +775,9 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 			end
 			local tint = colors[item.grade]
 			p.title.Text = item.name.."    +"..item.gain
-			local source = if (item.duets or 0)>0 then "DUET ×"..item.duets elseif (item.crowns or 0)>0 then "CROWN ×"..item.crowns else item.note
+			local source = if (item.duets or 0)>0 then "DUET ×"..item.duets elseif (item.breaches or 0)>0 then "BREACH ×"..item.breaches else item.note
 			p.note.Text = source.."    /    "..v.grades[item.grade].."   "..item.marks.." MK"
-			p.rail.BackgroundColor3,p.outer.BackgroundColor3,p.note.TextColor3 = tint,if (item.crowns or 0)>0 then gold else tint,tint
+			p.rail.BackgroundColor3,p.outer.BackgroundColor3,p.note.TextColor3 = tint,if (item.breaches or 0)>0 then gold else tint,tint
 		end
 	end
 	feedback(self,camera,dt,events,live,not quiet)

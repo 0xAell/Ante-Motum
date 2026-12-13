@@ -42,10 +42,6 @@ do
 	s.shots[1]={hostile=true}
 	assert(not s:sendGate(dir))
 	s.shots={}
-	local note={x=0,y=(s.eye+Gate.height)/2,z=-16,ox=0,oy=4,oz=-16,birth=-1}
-	s.chimes[1]=note
-	assert(not s:sendGate(dir),"a chime in front of a gate must still be playable")
-	s.chimes={}
 	s.level.volley=false
 	assert(not s:sendGate(dir))
 	s.level.volley=true
@@ -173,4 +169,4 @@ for floor=1,5 do
 	assert(run.sim.charge==earned and run.shift.clears==number+1)
 end
 assert(run.shift.number==6 and run.sim.charge==0)
-print("Gate |",cases,"timed exits, fresh press, cover, chimes, glass, rewards, resume, final replay and next chapter verified")
+print("Gate |",cases,"timed exits, fresh press, cover, glass, rewards, resume, final replay and next chapter verified")

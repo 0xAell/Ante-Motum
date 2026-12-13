@@ -101,10 +101,9 @@ function Sentinel.clear()
 	Sentinel.ready, Sentinel.decorated, cache, details = false, false, nil, nil
 end
 
-function Sentinel.attach(groups, bind, mask)
+function Sentinel.attach(groups, bind)
 	for name, record in cache do
-		local template = if name == "Head" and mask and details then details[mask] else record
-		bind(groups[name], template.part:Clone(), template.offset)
+		bind(groups[name], record.part:Clone(), record.offset)
 	end
 end
 

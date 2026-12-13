@@ -31,7 +31,7 @@ local function route(index, hz, id)
 			assert(run.sim.shotsFired >= run.sim.direct and run.best[index])
 			input(0,0,0,0,{"menu"})
 			input(0,0,0,0,{"style"})
-			assert(run.classic and not run.best[index] and run.sim.weapon == "fists")
+			assert(run.carbon and not run.best[index] and run.sim.weapon == "fists")
 			input(0,0,0,0,{"style"})
 			assert(run.best[index])
 			return
@@ -44,4 +44,4 @@ for _, hz in {30, 60, 144} do
 		for i=1,#Levels do route(i,hz,id) end
 	end
 end
-print("All seven Pulse rooms cleared independently with Origin and Meridian at 30, 60 and 144 Hz. Classic records stay separate")
+print("All seven Pulse rooms cleared independently with Origin and Meridian at 30, 60 and 144 Hz. Carbon records stay separate")

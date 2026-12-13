@@ -75,12 +75,12 @@ return function(workspace, scripts, loadModule)
 		camera.ViewportSize=size
 		local batch={{kind="reset"}}
 		for i=1,8 do
-			table.insert(batch,{kind=if i == 3 then "halo" else "kill",
+			table.insert(batch,{kind=if i == 3 then "shell" else "kill",
 				x=0,y=0,z=-10,critical=i%2==1,damage=300})
 		end
 		run.fullHud=false
 		ui:update(sim,camera,"keyboard",run,1/60,batch)
-		assert(#ui.placed==1 and ui.placed[1].label.Text=="HALO")
+		assert(#ui.placed==1 and ui.placed[1].label.Text=="SHELL")
 		run.fullHud=true
 		for _=1,24 do
 			ui:update(sim,camera,"keyboard",run,1/60,batch)

@@ -13,7 +13,7 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 		tick()
 	end
 	if session.mode~="title" then send(key.M) end
-	if session.classic then send(key.Z) end
+	if session.carbon then send(key.Z) end
 	if session.vault.selected~=0 then tap("vault") tap("slot:0") tap("equip") end
 	send(key.V)
 	for digit in ("0001522509"):gmatch(".") do tap(digit) end

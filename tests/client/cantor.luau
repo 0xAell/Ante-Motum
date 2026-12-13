@@ -1,6 +1,6 @@
--- Rewind a moving chime and swap the same fins across all six sights.
+-- Rewind red wing loss and swap the same fins across both sights.
 local roblox=require("@lune/roblox")
-local C,V=roblox.CFrame,roblox.Vector3
+local C=roblox.CFrame
 
 return function(workspace,scripts,loadModule)
 	local cantor=loadModule(scripts.Cantor)
@@ -10,7 +10,7 @@ return function(workspace,scripts,loadModule)
 	local art=cantor.new(holder)
 	local figure={cantor=true,armor=600,windup=.3}
 	local actors={{rig={joints={Chest={frame=C.new(0,3,0)}}}}}
-	local sim={enemies={figure},chimes={}}
+	local sim={enemies={figure}}
 	art:update(sim,actors,0,false)
 	local wing=art.wings[1][1]
 	local count=#holder:GetDescendants()
@@ -19,21 +19,19 @@ return function(workspace,scripts,loadModule)
 	art:update(sim,actors,.09,true)
 	assert(wing.light.CFrame~=rest and #holder:GetDescendants()<count)
 	figure.armor=400
-	local note={x=-2.6,y=5.14,z=0,ox=-1,oy=4,oz=0,tier=1,yaw=.15,birth=.03}
-	sim.chimes[1]=note
 	art:update(sim,actors,.13,false)
-	local heart=art.notes[1].root.Heart
-	local flight=heart.CFrame
-	assert(heart.Position.Y>4 and not wing.root.Parent)
+	assert(not wing.root.Parent and #holder:GetChildren()==4)
+	assert(not holder:FindFirstChild("Hanging chime"))
+	local live=art.wings[2][1]
+	local frozen=live.light.CFrame
+	art:update(sim,actors,.13,false)
+	assert(live.light.CFrame==frozen)
+	figure.armor=200
 	art:update(sim,actors,.8,false)
-	assert((heart.Position-V.new(-2.6,5.14,0)).Magnitude<.0001)
-	sim.chimes[1]=nil
-	art:update(sim,actors,.83,false)
-	assert(not art.notes[1].root.Parent)
-	sim.chimes[1]=note
+	assert(not live.root.Parent and #holder:GetChildren()==2)
+	figure.armor=400
 	art:update(sim,actors,.13,false)
-	assert(heart.CFrame==flight)
-	sim.chimes[1]=nil
+	assert(live.light.CFrame==frozen)
 	figure.armor=600
 	art:update(sim,actors,0,false)
 	assert(wing.light.CFrame==rest and #holder:GetDescendants()==count)
@@ -52,7 +50,7 @@ return function(workspace,scripts,loadModule)
 		art:attune(nil,nil,0,0,0,0)
 		assert(not art.trim[3][1].root.Parent)
 		art:attune(C.identity,style,3,1,0,0)
-		assert(locked==notch.CFrame and #art.models==13)
+		assert(locked==notch.CFrame and #art.models==12)
 	end
 	art:update(sim,actors,0,true)
 	art:attune(C.identity,shell.style(0),3,0,.3,1)

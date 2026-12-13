@@ -89,25 +89,11 @@ function Sparks:launch(event, origin, direction, tint)
 	end
 end
 
-local reactions = {signal=true, catch=true, chime=true, kill=true, armor=true, halo=true, bank=true, clash=true, impact=true}
+local reactions = {signal=true, catch=true, chime=true, kill=true, armor=true, shell=true, bank=true, clash=true, impact=true}
 function Sparks:contact(event, time)
 	local kind = event.kind
 	if not reactions[kind] or event.melee or time-event.time>.29 then return end
 	if kind=="impact" and (event.surface~="room" or event.hostile) then return end
-	if event.crown then
-		-- A descending fan connects the burst in the air to the mask.
-		-- Keep the core short enough to clear the next sight picture.
-		local ring=event.haloPose
-		local start=V(ring.x,ring.y,ring.z)
-		local across=V(math.cos(ring.yaw),0,math.sin(ring.yaw))
-		local strength=ring.y-3.69
-		local count=if self.budget==reduced then 1 else 2
-		for i=-count,count do
-			local v=across*(i*4.2)-Vector3.yAxis*((34-math.abs(i)*3)*strength)
-			add(self,start,v,event.time-.029,.055,if i==0 then .051 else .027,
-				if i==0 then .031 else .019,if i==0 then cream elseif math.abs(i)==1 then yellow else copper,false)
-		end
-	end
 	local wall = kind=="impact" or kind=="bank"
 	local normal = if wall then V(event.nx,event.ny,event.nz) else -V(event.dx,event.dy,event.dz)
 	if normal.Magnitude<.5 then return end
@@ -115,7 +101,7 @@ function Sparks:contact(event, time)
 	local x,y = basis(normal)
 	local center = V(event.x,event.y,event.z)+normal*(if wall then .038 else .046)
 	local flash = kind=="signal" or event.critical or event.counter or event.curator or event.broken
-	local tint = if kind=="catch" then mint elseif kind=="signal" or event.counter or event.critical or kind=="bank" or kind=="halo" or kind=="chime" or event.cantor then yellow
+	local tint = if kind=="catch" then mint elseif kind=="signal" or event.counter or kind=="bank" or kind=="chime" then yellow
 		elseif event.line then mint elseif kind=="clash" or event.returned then ice
 		elseif wall then copper else red
 	local rng = Random.new(1171+(event.id or 0)*89+math.floor(event.time*120))
@@ -126,7 +112,7 @@ function Sparks:contact(event, time)
 		local a = phase + (i+rng:NextNumber(-.32,.32))*2*math.pi/n
 		local radial = x*math.cos(a)+y*math.sin(a)
 		-- Glancing contacts stay close to the struck face. A body or
-		-- halo sends some of the spray through its far side.
+		-- shell sends some of the spray through its far side.
 		local depth = if wall then rng:NextNumber(.12,.56) else rng:NextNumber(-.68,.83)
 		local velocity = (radial+normal*depth)*rng:NextNumber(7,if flash then 23 else 16)
 		local width = rng:NextNumber(.017,.039)
@@ -167,7 +153,10 @@ function Sparks:render(time)
 		local clock = if slot.launch then self.now else time
 		if clock==slot.drawn then continue end
 		local t = math.max(.002,clock-slot.born)
-		if slot.cut and clock<slot.cut then release(self,i) continue end
+		if slot.cut and clock<slot.cut then
+			release(self,i)
+			continue
+		end
 		if t>=slot.life then
 			if slot.cut then slot.part.Transparency=1 else release(self,i) end
 			continue
@@ -178,7 +167,10 @@ function Sparks:render(time)
 		local tail=point(slot,math.max(0,t-slot.shutter*(1-.82*u)))
 		local path=head-tail
 		local length=path.Magnitude
-		if length<.001 then release(self,i) continue end
+		if length<.001 then
+			release(self,i)
+			continue
+		end
 		local mid=(head+tail)*.5
 		local up=if math.abs(path.Y)>.995*length then Vector3.zAxis else Vector3.yAxis
 		local w=slot.width*(1-.58*u)
