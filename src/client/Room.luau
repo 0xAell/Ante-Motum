@@ -611,7 +611,7 @@ local function beacon(room, exit, offer)
 	local palette = {rgb(74,207,255), rgb(183,107,255), rgb(255,175,39)}
 	local tint = palette[offer.grade]
 	local reward = model(room, "Cache")
-	local beam = part(reward,"Column",V(.048,5.42,.048),C(),tint,"Part",Enum.Material.Neon)
+	local beam = part(reward,"Column",V(.048,3.36,.048),C(),tint,"Part",Enum.Material.Neon)
 	beam.Transparency = .28
 	local core = part(reward,"Heart",V(.47,.47,.47),C(),paper,"Part",Enum.Material.Neon)
 	local facets = {}
@@ -633,7 +633,7 @@ local function beacon(room, exit, offer)
 		local height = .42 + 1.7*t*(2-t) + .144 * math.sin(time*4)
 		local base = C(exit.x,.02,exit.z)
 		local center = base * C(0,height,0) * A(0,time*2.2,0)
-		beam.CFrame = base * C(0,2.73,0)
+		beam.CFrame = base * C(0,1.70,0)
 		core.CFrame = center * A(.785,0,.785)
 		for i,facet in facets do
 			local up = if i%2 == 1 then 1 else -1

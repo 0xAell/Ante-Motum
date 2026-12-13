@@ -6,7 +6,7 @@ A single-player Roblox shooter set in a printworks. Moving runs the clock. Stop 
 
 **Try a Duet.** In Counterproof, aim just above the first mask at the diamond inside its halo. Use Origin to break it, switch to Meridian and hit the second mask on the left. Stand still while you line up the second hit. Hold **Space** to move the shots through the air. Watch the mint strip under the spare gun.
 
-**Keep going.** Choose **N** on the title screen for Night Shift. Clear the room, pick a gate and walk through. Both guns improve as you play. Open **G** if you want to change which comes up first.
+**Keep going.** Choose **N** on the title screen for Night Shift. Clear the room, then shoot a gate’s diamond or walk through. Both guns improve as you play. Open **G** if you want to change which comes up first.
 
 **Choose your HUD.** Pulse and Night Shift start on Minimal. On keyboard and gamepad, the lower-left counter shows remaining cells, recharge progress, Noon's reserve and Power. The red line along the bottom follows the speed of time. Aim to tuck the reserve away. Hit results appear above the counter so you can see the next target. Touch keeps the action buttons on screen.
 
@@ -152,7 +152,7 @@ Each gun remembers its cells, recharge and pattern. Both recharge even while tim
 
 ### Automatic upgrades
 
-A clear gives the gun shown at the exit **1–3 marks**. In Night Shift the two gates advance different guns. Amber offers at least two marks. Chapter finales give three. Cross the threshold to bank the reward.
+A clear gives the gun shown at the exit **1–3 marks**. In Night Shift the two gates advance different guns. Amber offers at least two marks. Chapter finales give three. Taking the exit by either method banks the reward.
 
 The other gun can earn a bonus on the same clear. Break a Crown, score two precision hits, collect a seal or land a Duet. Rebound, countershot and Sunburst finishes, Triad, a two-ray finish, a two-figure sweep and Chorus also qualify. The first Duet, a three-ray finish, Chorus and every two Crowns each add one to the bonus, up to three marks total.
 
@@ -164,7 +164,17 @@ Both guns start at **Rare**. At **12 marks** a gun becomes **Epic** and gains on
 
 Press **N** on the title screen for an endless run. Your first room is **Loom**. Press **F** to mark the floor, fire through the glass, jump toward the gold seal and press **F** again to return. Only you move back. Everything you set in motion stays in play. A figure standing on the mark blocks the return. Pressing F near the mark cancels it for free.
 
-Each chapter takes you through five different rooms drawn from eight spaces. Whiteout can appear after the opening gates. The layout, roles, cover heights and wave order depend on your route. Clear the floor, then walk into one of the two doors. The sign tells you the destination and rule. A swift marks the blue door. The amber scarab doubles points in the next room. Your selected pattern carries through a chapter and each room starts with full energy.
+Each chapter takes you through five different rooms drawn from eight spaces. Whiteout can appear after the opening gates. The layout, roles, cover heights and wave order depend on your route. Clear the floor, then take one of the two doors. The sign tells you the destination and rule. A swift marks the blue door. The amber scarab doubles points in the next room. Your selected pattern carries through a chapter and each room starts with full energy.
+
+### Gate shots
+
+When the last red shot is gone, a diamond appears over each exit. Release Fire, aim at the diamond and press Fire again. Holding Fire through a clear leaves both choices open. The light travels through glass. Solid cover blocks it, and a gold chime in front of the gate takes the shot first. You can still walk through.
+
+On the first four floors of each chapter, aim at the small center until the prompt turns mint. Hit it to start the next room with **one Power segment**. The outer diamond takes the same route without the extra segment. The charge survives a retry of that room and resets at the next chapter.
+
+Single Pulse rooms also accept gate shots. A gate supplies its own light, so opening one uses no cells and leaves your precision count and stored pattern bonuses alone.
+
+### Route rules
 
 | Blue door | Amber door · double points |
 | --- | --- |
@@ -174,7 +184,7 @@ Each chapter takes you through five different rooms drawn from eight spaces. Whi
 
 The Cantor arrives in wave two of the third room in each chapter. Taking the amber door into room two or four adds another encounter there. Each Cantor is worth 350 points. The first two chimes pay 125 each, and completing Chorus pays 400 before multipliers.
 
-Chain kills within 1.65 seconds on the room clock to build a multiplier up to **×5**. A Crown on a regular figure or an armor hit starts at **325 points** before the multiplier. Finishing a Cantor or Curator keeps its own award. Breaking halos, intercepting red shots and collecting seals will also keep it alive. You can stop and look around without losing the chain. Points and seals count once you cross the threshold. A retry restores the same opening and keeps your previous rooms banked.
+Chain kills within 1.65 seconds on the room clock to build a multiplier up to **×5**. A Crown on a regular figure or an armor hit starts at **325 points** before the multiplier. Finishing a Cantor or Curator keeps its own award. Breaking halos, intercepting red shots and collecting seals will also keep it alive. You can stop and look around without losing the chain. Points and seals count once you take a gate. A retry restores the same opening and keeps your previous rooms banked.
 
 Collect the spinning gold hourglass before the last figure breaks for an extra Fold. It counts as one seal. **Three seals in five rooms** unlock a third perk choice. Every fifth room has four waves and a skippable replay. The Curator guards the final wave with six orbiting facets and 600 armor. The crown stops an Overprint for 300 damage. At half armor it breaks, the remaining facets drop to the shoulders and the Curator switches to five-ray fans. A second Overprint can carry through. Pick a perk for the next chapter with the arrows. Available perks include two Folds per room, a 2.8-second chain window, four additional energy cells and one cell back per shooting kill.
 
@@ -359,6 +369,7 @@ The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with 
 - `tests/interception.luau` compares the sight with 225 simulated contacts and checks glass, cover, moving fronts and competing shots. `tests/client/interception.luau` tracks the first hand movement, projected flash edges and sight clearance on all three grips. It also checks frozen fragments, both ring budgets, portrait and landscape camera paths and the last frame before impact.
 - `tests/retake.luau` covers resuming under the same shot, single use, Night Shift scoring, shared fan rewards and branching a full replay. `tests/client/retake.luau` checks the wrist motion across the transition, glass and cell restoration, the threat marker, touch and gamepad.
 - `tests/glass.luau` checks running and sliding through a pane, solid cover, firing on contact and replay. `tests/client/glass.luau` checks both pane orientations, corner impacts, delayed sound, silent seeks, floor contact and recycling under both limits.
+- `tests/gates.luau` covers fresh presses, cover, glass, chimes, rewards, retries, chapter boundaries and replay. `tests/client/gates.luau` drives both a Night Shift and a Pulse exit with touch and gamepad.
 - `tests/optics.luau` checks interrupted focus at 5–240 Hz, including repeated changes of direction and replay. `tests/client/hands.luau` measures the wrist velocity on either side of a direction change for all three grips.
 - `tests/handling.luau` compares visible poses at 20–240 Hz. `tests/client/hands.luau` checks grip contact, cuff alignment, firing and switching mid-run, and the handoff during a portrait inspection. It also follows both wrists through an impact, Retake and duck on all three guns at 30, 60, 120 and 240 Hz.
 - `tests/client/inspection.luau` checks all three input schemes, portrait and landscape framing, interruptions and the stopped replay clock.
@@ -366,7 +377,7 @@ The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with 
 - `tests/vault.luau` checks the two marks totals, upgrade boundaries, one payout per clear and older progress. A fresh record uses 13 characters. Migrated saves keep the original 29, 35 or 38 characters as a suffix. Origin inherits the earlier automatic and burst totals. Meridian inherits the precision and Eclipse totals. Each path retains at least its highest previous grade.
 - `tests/support/Frames.luau` preserves earlier combinations as stress cases. This fixture is excluded from the place. Only Origin and Meridian can be awarded marks, equipped or loaded as primaries.
 
-Run `luau tests/shift.luau -a duet` for 100 rooms with the starting pair. It switches between Origin and Meridian after precision finishes.
+Run `luau tests/shift.luau -a duet` for 100 rooms with the starting pair. It switches between Origin and Meridian after precision finishes. Run `luau tests/shift.luau -a gates` for the same route with gate shots. Both report the time spent between the last finish and the exit on cleared rooms.
 
 For the Noon loadout test, run `luau tests/shift.luau -a paired`. It starts each room with Noon, switches back to it at full charge and checks the reserve, gates, rewards and chapter transitions over 100 clears.
 
@@ -382,7 +393,7 @@ For a repeatable check, use the same window size and quality setting. Stand stil
 
 ## Source
 
-- `src/shared/Levels.luau` defines the seven individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Trace.luau` shares the same geometry between the sight, flying shots and replay camera. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
+- `src/shared/Levels.luau` defines the seven individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Navigation.luau` routes the figures around cover. `Gate.luau` defines both the visible target and the test for a successful gate shot. `Trace.luau` shares the same geometry between the sight, flying shots and replay camera. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
 - `src/shared/Retake.luau` holds up to 16 recent simulation snapshots at a maximum of 30 per room second. `src/client/Loss.luau` draws the choices, rewind progress and threat marker. `Discharge.luau` restores hand springs and the positions of spent cells.
 - `src/shared/Vault.luau` defines the two primary guns, gate rewards and versioned progress record. `Profile.luau` and `Session.server.luau` handle account storage. `Meter.luau` monitors display intervals locally.
 - `src/client/` builds rooms and effects from Roblox primitives. `Art.luau` poses the figures and `Sentinel.luau` prepares their shared meshes. The client runs its own encounter and shapes spatial audio and a movement-driven score from engine sounds.

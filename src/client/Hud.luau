@@ -3,6 +3,7 @@ local Zenith = require(script.Parent:WaitForChild("Zenith"))
 local Optic = require(script.Parent:WaitForChild("Optic"))
 local Minimal = require(script.Parent:WaitForChild("Minimal"))
 local Loss = require(script.Parent:WaitForChild("Loss"))
+local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Gate"))
 local Hud = {}
 Hud.__index = Hud
 
@@ -316,11 +317,11 @@ local function nightHud(self, gui, enqueue)
 		local name = label(route, "Place", 0, 5, 210, 23, 16, bold, stock)
 		local rule = label(route, "Rule", 0, 29, 210, 24, 14, mono, color)
 		name.TextXAlignment, rule.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
-		box(route, "Route", color, at(0, 0), UDim2.new(1, 0, 0, 3))
+		local rail=box(route, "Route", color, at(0, 0), UDim2.new(1, 0, 0, 3))
 		local item = label(route, "Reward", 0, 52, 210, 22, 14, bold, stock)
 		local rarity = label(route, "Quality", 0, 73, 210, 21, 13, mono, stock)
 		item.TextXAlignment, rarity.TextXAlignment = Enum.TextXAlignment.Center, Enum.TextXAlignment.Center
-		self.routes[i] = {frame = route, title = name, rule = rule, item = item, rarity = rarity}
+		self.routes[i] = {frame = route, title = name, rule = rule, item = item, rarity = rarity, rail=rail}
 	end
 	self.turn = box(gui, "Page turn", ink, at(0, 0), fill)
 	self.turnTitle = label(self.turn, "Next", 0, 0, 400, 80, 24, display, stock)
@@ -368,6 +369,14 @@ local function showNight(self, size, run, device)
 	local offset = if landscape and size.X >= 640 then -45 else 0
 	for i, gate in run.level.gates do
 		local panel = self.routes[i]
+		local selected=if sim.gateShot then sim.gateShot.door else self.gate
+		local locked=selected==i
+		local power=locked and (if sim.gateShot then sim.gateShot.power else self.gateCenter and sim.level.gatePower)
+		local color=if power then mint elseif i==2 then amber else cyan
+		panel.rail.BackgroundColor3=color
+		panel.rail.Size=UDim2.new(1,0,0,if locked then 6 else 3)
+		panel.title.TextColor3=if locked then color else stock
+		panel.frame.BackgroundTransparency=if selected and not locked then .36 else .06
 		panel.frame.Position = UDim2.new(0.5, offset + (if i == 1 then -5 else 5),
 			1, if touch and not landscape then -268 elseif landscape and size.X < 640 then -165 else -20)
 		local loot = run.level.offers and run.level.offers.doors[i]
@@ -384,7 +393,7 @@ local function showNight(self, size, run, device)
 		panel.title.Size, panel.rule.Size = at(width, 23), at(width, 24)
 		panel.title.TextSize = if width < 192 then 13 else 16
 		local name = string.upper(gate.title)
-		panel.title.Text = if i == 1 then "‹   " .. name else name .. "   ›"
+		panel.title.Text = if locked then "›   "..name.."   ‹" elseif i == 1 then "‹   " .. name else name .. "   ›"
 		panel.rule.Text = string.upper(gate.label) .. (if gate.risk then "   2X" else "")
 	end
 	if size.X < 880 then self.score.Visible, self.fold.Visible, self.ammo.Visible = false, false, false end
@@ -734,7 +743,16 @@ local function hintText(sim, device, target, counter, strike, waiting, quiet)
 	if sim.airborne and sim.clock == 0 and waiting then
 		return if touch then "HOLD FLOW TO LAND" elseif gamepad then "HOLD A TO LAND" else "HOLD SPACE TO LAND"
 	end
-	if sim.phase == "exit" then return if sim.level.gates and sim.level.offers then "" elseif sim.level.gates then "WALK INTO A DOOR" else "REACH THE EXIT" end
+	if sim.phase == "exit" then
+		if sim.gateShot then return "" end
+		if sim.level.volley then
+			if not Gate.safe(sim) then return if waiting then "RED SHOT IN FLIGHT" else "" end
+			if sim.draw>0 or sim.recovery>1e-7 then return "" end
+			if not Gate.ready(sim) then return "RECHARGING" end
+			return "SHOOT THE DIAMOND"
+		end
+		return "REACH THE EXIT"
+	end
 	if sim.level.volley then
 		if waiting and sim.clock == 0 then
 			local hanging = false
@@ -951,7 +969,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.inspect.Visible=touch and active and not sim.marks and wind==0
 		if active then self.minimal:step(sim,dt or 0,events or {},inspecting) end
 	end
-	self.sight.Visible = active and wind==0 and not inspecting
+	self.sight.Visible = active and wind==0 and not inspecting and not sim.gateShot
 	self.strip.Visible = active and not run.waiting and (not corner or (run.shift~=nil and sim.phase=="exit"))
 	self.ammo.Visible = active and not corner and sim.weapon ~= "fists"
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
@@ -973,7 +991,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.caption.Text = string.format("%02d   %s   %d/%d", run.shift.number, string.upper(self.level.title), sim.wave, #self.level.waves)
 		if sim.phase == "exit" then
 			local seals = run.shift.chapterSeals + (if sim.sealed then 1 else 0)
-			self.caption.Text = if seals >= 3 then "3 PERK CHOICES UNLOCKED" else string.format("SEALS   %d / 3", seals)
+			self.caption.Text = if sim.gateShot and sim.gateShot.power then "+1 POWER NEXT ROOM" elseif seals >= 3 then "3 PERK CHOICES UNLOCKED" else string.format("SEALS   %d / 3", seals)
 		end
 	end
 	self.clock.Size = UDim2.new(if sim.marks or wind>0 then 0 else sim.clock, 0, 0, 2)
@@ -1135,9 +1153,21 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		tick.Position = at(math.cos(a) * distance, math.sin(a) * distance)
 	end
 	local aimDirection = if run.waiting then nil else incoming(sim, camera, camera.CFrame.Position)
-	if sim.phase == "exit" and not aimDirection then
+	if sim.phase == "exit" and not aimDirection and not self.gate and not sim.gateShot then
 		local exit = self.level.exit
-		if self.level.gates then exit = self.level.gates[if sim.x < 0 then 1 else 2] end
+		if self.level.gates then
+			local first,second=self.level.gates[1],self.level.gates[2]
+			exit=self.level.gates[if sim.x<0 then 1 else 2]
+			if Gate.safe(sim) then
+				-- A single arrow can otherwise keep pointing straight
+				-- into a wall, even with a clear view of the other route.
+				local function clear(door)
+					return sim:clearView(camera.CFrame.Position,Vector3.new(door.x,Gate.height,door.z))
+				end
+				local other=if exit==first then second else first
+				if not clear(exit) and clear(other) then exit=other end
+			end
+		end
 		local delta = camera.CFrame:PointToObjectSpace(Vector3.new(exit.x, 3.35, exit.z))
 		local axis = Vector2.new(delta.X, math.max(0, delta.Z))
 		if axis.Magnitude > 0.1 and (delta.Z >= 0 or math.abs(delta.X) > -delta.Z * 0.58) then aimDirection = axis.Unit end
@@ -1153,11 +1183,18 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		if e.kind=="solar" or e.kind=="reset" then self.emptySun=nil end
 	end
 	if self.emptySun then self.emptySun=math.max(0,self.emptySun-dt) end
-	local hint = if opening and sim.clock == 0 and not sim.airborne then "DODGE FOR COUNTER"
+	local power=self.gateCenter and self.level.gatePower
+	local hint = if self.gate then (if power then "FIRE   /   +1 POWER" elseif run.shift then "FIRE TO ENTER" else "FIRE TO EXIT")
+		elseif opening and sim.clock == 0 and not sim.airborne then "DODGE FOR COUNTER"
 		elseif contact=="intercept" and sim.clock==0 and not run.waiting then "FIRE TO INTERCEPT"
 		elseif self.emptySun and self.emptySun>0 and not sim.zenith and sim.solar==0 then "PRECISION FOR NOON"
 		else hintText(sim, device, target, counter, strike, not quiet or self.minimal.rest>=.72, quiet)
-	self.hint.Visible = hint ~= "" and not sim.marks
+	-- At small landscape sizes the door cards and the touch buttons
+	-- already fill the space below the sight. Use the existing header.
+	local inHeader=run.shift and sim.phase=="exit" and self.strip.Visible and size.Y<500
+		and hint~="" and not sim.marks and not sim.gateShot
+	if inHeader then self.caption.Text=hint end
+	self.hint.Visible = hint ~= "" and not sim.marks and not inHeader
 	local lift = if counter then 0.145 else 0.235
 	local above = -math.max(53, math.floor(size.Y * lift))
 	local hintY = if counter or (size.Y < 410 and size.X < 750) then 58 else above
@@ -1166,6 +1203,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 	self.hint.Position = at(-89, hintY)
 	self.hintText.Text = hint
+	self.hintText.TextColor3=if power then mint elseif self.gate==2 then amber elseif self.gate then cyan else stock
 	local stacked = touch and size.X < 605 and size.Y >= 600
 	local offset = if touch and not stacked then -45 else 0
 	local width = math.min(500, size.X - (if touch and not stacked then 350 else 32))

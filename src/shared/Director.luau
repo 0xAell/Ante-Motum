@@ -331,6 +331,10 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 		elseif action == "jump" then
 			sim:act("jump")
 		elseif action == "primary" then
+			if sim.phase=="exit" and sim:sendGate(dir) then
+				self.pending,held=false,false
+				break
+			end
 			if sim.marks then held = false end
 			self.pending = not sim:act(action, dir) and sim.recovery <= 0.105
 				and (not self.level.volley or sim:closing() or (sim.chord==3 and sim.weapon=="pulse")

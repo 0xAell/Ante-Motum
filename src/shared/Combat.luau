@@ -6,9 +6,13 @@ local firstEnemy, bypass, PRECISION_Y = Trace.firstEnemy, Trace.bypass, Trace.pr
 local reflect, OFFSET = Trace.reflect, Trace.offset
 local Handling = if script then require(script.Parent:WaitForChild("Handling")) else require("./Handling")
 local Holster = if script then require(script.Parent:WaitForChild("Holster")) else require("./Holster")
+local Gate = if script then require(script.Parent:WaitForChild("Gate")) else require("./Gate")
 local Crossing = if script then require(script.Parent:WaitForChild("Crossing")) else require("./Crossing")
 local playerAt, crossing, caught = Crossing.playerAt, Crossing.sweep, Crossing.caught
+local Navigation = if script then require(script.Parent:WaitForChild("Navigation")) else require("./Navigation")
+local clearPath, makeGraph = Navigation.clearPath, Navigation.makeGraph
 local Combat = {}
+Combat.waypoint = Navigation.waypoint
 Combat.interception = Crossing.interception
 Combat.clearView, Combat.bankPath = Trace.clearView, Trace.bankPath
 Combat.alignment = Trace.alignment
@@ -155,93 +159,6 @@ local function move(self, actor, dx, dz)
 	end
 	local nextX = axisStep(self, actor, x, z, dx, true, feet)
 	return nextX, axisStep(self, actor, z, nextX, dz, false, feet)
-end
-
--- Navigation uses the same cover as collision. Corners form a small static graph.
-local function clearPath(level, x: number, z: number, tx: number, tz: number): boolean
-	local dx, dz = tx - x, tz - z
-	local lengthSquared = dx * dx + dz * dz
-	-- Touching a surface is valid. The swept body is a rounded rectangle
-	-- around the block, so a player against a face or corner is still reachable.
-	local r = BODY - 1e-5
-	for _, w in level.walls do
-		local hw, hd = w.w / 2, w.d / 2
-		local lowX, highX, lowZ, highZ = w.x - hw, w.x + hw, w.z - hd, w.z + hd
-		local a, b = slab(x, dx, lowX - r, highX + r)
-		local c, d = slab(z, dz, lowZ - r, highZ + r)
-		local enter, leave = math.max(0, a, c), math.min(1, b, d)
-		if enter > leave then continue end
-		local startX, startZ = x + dx * enter, z + dz * enter
-		local endX, endZ = x + dx * leave, z + dz * leave
-		-- A clear segment inside the expanded box can pass through only one corner.
-		local cx = if startX < lowX then lowX else highX
-		local cz = if startZ < lowZ then lowZ else highZ
-		if math.abs(startX - w.x) <= hw or math.abs(startZ - w.z) <= hd then return false end
-		if (startX - cx) * (endX - cx) <= 0 or (startZ - cz) * (endZ - cz) <= 0 then return false end
-		local t = if lengthSquared == 0 then 0 else math.clamp(((cx - x) * dx + (cz - z) * dz) / lengthSquared, enter, leave)
-		if (x + t * dx - cx)^2 + (z + t * dz - cz)^2 < r * r then return false end
-	end
-	return true
-end
-
-local function makeGraph(level)
-	local nodes = {}
-	local b = level.bounds
-	for _, w in level.walls do
-		for sx = -1, 1, 2 do
-			for sz = -1, 1, 2 do
-				local x = w.x + sx * (w.w / 2 + BODY + 0.16)
-				local z = w.z + sz * (w.d / 2 + BODY + 0.16)
-				if x > b.minX + BODY and x < b.maxX - BODY and z > b.minZ + BODY and z < b.maxZ - BODY
-					and clearPath(level, x, z, x, z) then
-					table.insert(nodes, {x = x, z = z, links = {}})
-				end
-			end
-		end
-	end
-	for i, a in nodes do
-		for j = i + 1, #nodes do
-			local dest = nodes[j]
-			if clearPath(level, a.x, a.z, dest.x, dest.z) then
-				local cost = length(dest.x - a.x, dest.z - a.z)
-				a.links[j], dest.links[i] = cost, cost
-			end
-		end
-	end
-	return nodes
-end
-
--- Return the next visible corner on the shortest available route.
-type Point = { x: number, z: number }
-function Combat:waypoint(e: Point, target: Point): (number, number)
-	if clearPath(self.level, e.x, e.z, target.x, target.z) then return target.x, target.z end
-	local costs, first, visited = {}, {}, {}
-	for i, n in self.nodes do
-		if clearPath(self.level, e.x, e.z, n.x, n.z) then
-			costs[i], first[i] = length(n.x - e.x, n.z - e.z), i
-		end
-	end
-	local best, result = INF, nil
-	while true do
-		local nearest, distance = nil, best
-		for i, cost in costs do
-			if not visited[i] and cost < distance then nearest, distance = i, cost end
-		end
-		if not nearest then break end
-		visited[nearest] = true
-		local n = self.nodes[nearest]
-		local full = distance + length(n.x - target.x, n.z - target.z)
-		if full < best and clearPath(self.level, n.x, n.z, target.x, target.z) then
-			best, result = full, self.nodes[first[nearest]]
-		end
-		for i, step in n.links do
-			if not visited[i] and distance + step < (costs[i] or INF) then
-				costs[i], first[i] = distance + step, first[nearest]
-			end
-		end
-	end
-	if result then return result.x, result.z end
-	return e.x, e.z
 end
 
 local function event(self, kind: string, x: number, y: number, z: number, details): ()
@@ -392,8 +309,9 @@ function Combat:reset()
 	self.loss, self.fatal, self.exitTime = nil, nil, nil
 	self.weapon, self.ammo, self.recovery = "fists", 0, 0
 	local gear = self.level.gear
+	self.gateShot=nil
 	self.focusCurve,self.focusRate,self.handFocus=nil,nil,nil
-	self.charge, self.triptychs, self.marks = 0, 0, nil
+	self.charge, self.triptychs, self.marks = if gear and gear.power then 1 else 0, 0, nil
 	self.solar, self.draw, self.stowed, self.sunKills = 2, 0, nil, 0
 	self.exchange,self.partner,self.handDraw=nil,nil,nil
 	self.recall=nil
@@ -1567,7 +1485,7 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 		local ready=self.draw==0 and self.zoom==0 and (if self.weapon=="noon" then (self.zenith or self.solar)>0 else self.ammo>0 or self.chord==3)
 		Handling.move(self.handling,self.vx,self.vz,self.speed,self.slide,self.airborne,self.feet,ready)
 	end
-	self.clock = rate(self, dt, flow)
+	self.clock = rate(self, dt, flow or self.gateShot~=nil)
 	if self.sustained then self.clock = math.max(self.clock, 0.72) end
 	if self.speed > 0 then crossPane(self,x,z) end
 	self.x, self.z = x, z
@@ -1600,15 +1518,17 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 		if self.phase == "dead" then return end
 		stepDrops(self, worldDt)
 	end
+	if self.gateShot then
+		Gate.step(self,cutGlass,event)
+		return
+	end
 	if self.phase == "exit" and not self.airborne then
 		-- A player can cross one threshold sideways to reach the other.
 		-- Take a route only on a deliberate step into the far wall.
 		if self.level.gates and (self.worldTime == self.exitTime or iz > -0.35) then return end
 		for i, exit in self.level.gates or {self.level.exit} do
 			if length(self.x - exit.x, self.z - exit.z) > 2.2 then continue end
-			self.phase, self.clock, self.speed, self.exitChoice = "won", 0, 0, i
-			self.burst=nil
-			event(self, "won", self.x, self.eye, self.z, {door = i})
+			Gate.finish(self,i,event)
 			break
 		end
 	end
@@ -1901,12 +1821,25 @@ local function compose(self, dir: Aim): boolean
 	return true
 end
 
+-- Only the director's button-down path may send a gate shot.
+-- A burst, a queued tap or a held trigger must never pick a door.
+function Combat:sendGate(dir: Aim): boolean
+	local shot=Gate.launch(self,dir)
+	if not shot then return false end
+	shot.id=nextId(self)
+	self.sustained=false
+	if self.handling then Handling.fire(self.handling) end
+	event(self,"dispatch",self.x,self.eye,self.z,shot)
+	self.gateShot=shot
+	return true
+end
+
 function Combat:act(kind: string, dir: Aim?): boolean
 	if kind == "retry" then
 		self:reset()
 		return true
 	end
-	if self.phase == "won" or self.phase == "dead" then return false end
+	if self.phase == "won" or self.phase == "dead" or self.gateShot then return false end
 	if self.level.volley then
 		if self.winding>0 then return false end
 		if kind == "compose" then

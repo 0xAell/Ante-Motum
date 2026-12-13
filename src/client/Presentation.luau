@@ -13,6 +13,8 @@ local Audio = require(script.Parent:WaitForChild("Audio"))
 local Fragments = require(script.Parent:WaitForChild("Fragments"))
 local Glass = require(script.Parent:WaitForChild("Glass"))
 local Interception = require(script.Parent:WaitForChild("Interception"))
+local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Gate"))
+local GateLight = require(script.Parent:WaitForChild("GateLight"))
 local Flash = require(script.Parent:WaitForChild("Flash"))
 local Sparks = require(script.Parent:WaitForChild("Sparks"))
 local BreakPose = require(script.Parent:WaitForChild("BreakPose"))
@@ -199,6 +201,7 @@ function Presentation.new(level, guiParent, enqueue)
 		roundPool = {[true] = {}, [false] = {}}, threadPool = {},
 	}, Presentation)
 	if level.volley then
+		self.gateLight = GateLight.new(folder,level)
 		self.discharge = Discharge.new(folder)
 		self.foreground = Foreground.new(level,guiParent,folder)
 	end
@@ -672,6 +675,15 @@ local function fire(self, event, mount)
 		else self.muzzleLocal or Vector3.new(0.40, -0.29, -1.50)
 	local actor = self.actors[event.enemyId]
 	local muzzle = mount or (if actor then actor.rig:muzzle() else aligned:PointToWorldSpace(offset))
+	if event.kind=="dispatch" then
+		local light=if event.power then mint elseif event.door==2 then amber else ice
+		self.gateLight.start,self.gateLight.release=muzzle,event
+		self.audio:release(muzzle,event)
+		self.audio:note("ring",muzzle,1.62,.29,event.duration,1.06)
+		if mount then Flash.emit(self,event,mount,light,obtainFlare) end
+		self.sparks:launch(event,muzzle+direction*.09,direction,light)
+		return
+	end
 	-- A collision within one recorded tick can interpolate a new
 	-- shot into existence just before its release event arrives.
 	local prior=self.shots[event.id]
@@ -763,7 +775,14 @@ local function process(self, event, time)
 		self.audio:crown(position)
 		self.stop=math.max(self.stop,.047)
 	end
-	if kind == "fire" then
+	if kind=="unlock" then
+		local light=if event.power then mint elseif event.door==2 then amber else ice
+		burst(self,position,Vector3.zAxis,light,1.15,.12,ivory)
+		if event.power and self.discharge then self.discharge:collectCell() end
+		self.audio:note("bloom",position,1.37,.67,.31,-.32)
+		self.audio:note("air",position,.91,.65,.21,1.67)
+		if event.power then self.audio:note("ring",position,2.18,.64,.19,.65,.041) end
+	elseif kind == "fire" or kind=="dispatch" then
 		if self.discharge and not event.hostile and event.gun~="triptych" then
 			-- Recoil is needed to pose the arms. Wait for that pose to
 			-- position the light, sound and the start of every ray.
@@ -1513,6 +1532,13 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local counter = playing and sim:returnTarget(aim)
 	local strike = playing and sim.weapon == "fists" and sim.recovery == 0 and sim:strikeTarget(aim)
 	local count,contact=0,nil
+	if self.gateLight then
+		local door,center
+		if playing and sim.phase=="exit" then door,center=Gate.aim(sim,aim) end
+		self.hud.gate,self.hud.gateCenter=door,center
+		local palm=if sim.gateShot and not run.feature then self.hands:muzzle() else eye
+		self.gateLight:render(sim,renderTime,palm,door,center,self.lean)
+	end
 	if self.discharge and playing then
 		local targetId
 		count,contact,targetId=sim:alignment(aim)
@@ -1542,6 +1568,7 @@ function Presentation:destroy()
 	end
 	self.sparks:destroy()
 	self.interception:destroy()
+	if self.gateLight then self.gateLight:destroy() end
 	self.sunburst:destroy()
 	if self.cantor then self.cantor:destroy() end
 	if self.rack then for _,rig in self.rack do rig:destroy() end end

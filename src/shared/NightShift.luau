@@ -293,6 +293,7 @@ function Shift:build(levels)
 	if floor==3 or (ticket.risk and (floor==2 or floor==4)) then level.cantor=2 end
 	level.contract, level.prompt = contracts[ticket.rule].name, contracts[ticket.rule].hint
 	level.gear, level.plate = self.gear, self.plate
+	level.gatePower=floor<Shift.chapter
 	if ticket.rule == "glass" then
 		for _, side in {-1, 1} do
 			table.insert(level.panes, {x = side * 4.2, z = level.bounds.minZ + 4.7, w = 8.4, d = 0.08, h = 4.6})
@@ -393,7 +394,8 @@ function Shift:bank(sim)
 			table.insert(self.options, table.remove(pool, roll(#pool)))
 		end
 	end
-	self.gear = if sim.weapon then {gun = sim.stowed or sim.weapon} else nil
+	self.gear = if sim.weapon then {gun = sim.stowed or sim.weapon,
+		power = sim.gateShot and sim.gateShot.power or nil} else nil
 end
 
 function Shift:advance()

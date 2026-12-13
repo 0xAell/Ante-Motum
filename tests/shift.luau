@@ -2,6 +2,8 @@
 -- luau tests/shift.luau -a endurance
 -- luau tests/shift.luau -a paired
 -- luau tests/shift.luau -a duet
+-- luau tests/shift.luau -a gates   (same route and loadout, shoot visible gates)
+local Gate = require("../src/shared/Gate")
 local Combat = require("../src/shared/Combat")
 local Levels = require("../src/shared/Levels")
 local Night = require("../src/shared/NightShift")
@@ -12,18 +14,20 @@ local Vault = require("../src/shared/Vault")
 
 local marathon = ... == "endurance"
 local paired = ... == "paired"
-local duet = ... == "duet"
+local gates = ... == "gates"
+local duet = ... == "duet" or gates
+local exits, sends, bonuses = 0,0,0
 local switches, combos = 0,0
 local heavy,bursts,refills = 0,0,0
 local hz = 60
 local run = Director.new(Levels, Combat, Replay, Night, 845)
 local vault = Vault.new(845)
 run:attachVault(vault)
-local function input(dt, x, z, yaw, actions, held)
+local function input(dt, x, z, yaw, actions, held, height)
 	local a, b = math.sin(yaw), math.cos(yaw)
 	-- Aim high with either frame. Leave the existing body-height
 	-- route untouched when testing primary-only endurance.
-	local pitch = 0
+	local pitch = height or 0
 	if (paired or duet) and held then
 		local range = math.huge
 		local sim = run.sim
@@ -38,6 +42,21 @@ local function input(dt, x, z, yaw, actions, held)
 		if e.kind=="solar" then refills+=1 end
 		assert(e.kind ~= "throw" and e.kind ~= "punch" and e.kind ~= "grab")
 	end
+end
+local function tryDoor(door)
+	local s=run.sim
+	if s.gateShot then
+		input(1/hz,0,0,run.yaw,{},false,run.pitch)
+		return true
+	end
+	if s.phase~="exit" then return false end
+	local g=s.level.gates[door]
+	local x,y,z=g.x-s.x,Gate.height-s.eye,g.z-s.z
+	local r=math.sqrt(x*x+y*y+z*z)
+	if r==0 or Gate.aim(s,{x=x/r,y=y/r,z=z/r})~=door then return false end
+	input(1/hz,0,0,math.atan2(x,-z),{"primary"},false,math.atan2(y,math.sqrt(x*x+z*z)))
+	assert(s.gateShot and s.gateShot.door==door)
+	return true
 end
 local function tap(k)
 	input(0, 0, 0, 0, {k})
@@ -73,7 +92,7 @@ while pages < (if paired or duet then 100 else #doors) or (marathon and total < 
 			if paired and run.sim.phase=="play" and run.sim.solar==3 and run.sim.weapon~="noon" and run.sim.draw==0 then
 				tap("noon")
 			end
-			input(1/hz, pilot(run, frame, hz, curve, door))
+			if not gates or not tryDoor(door) then input(1/hz, pilot(run, frame, hz, curve, door)) end
 			if paired then assert(run.sim.solar>=0 and run.sim.solar<=3) end
 			if run.mode ~= "play" then break end
 		end
@@ -84,6 +103,11 @@ while pages < (if paired or duet then 100 else #doors) or (marathon and total < 
 			page, door, run.sim.exitChoice, run.sim.x, run.sim.z, run.sim.worldTime - run.sim.exitTime))
 		assert(shift.score == bank + shift.points and shift.score > bank)
 		local room, nextIndex = run.sim, run.level.gates[door].index
+		exits+=room.worldTime-room.exitTime
+		if room.gateShot then
+			sends+=1
+			if room.gateShot.power then bonuses+=1 end
+		end
 		if duet then
 			assert(room.partner and room.duets<=room.switches)
 			switches+=room.switches
@@ -133,6 +157,7 @@ while pages < (if paired or duet then 100 else #doors) or (marathon and total < 
 			input(0.25, 0, 0, 0, {})
 		end
 		assert(run.index == nextIndex and run.mode == "play" and run.sim ~= room and vault.clears == page)
+		assert(run.sim.charge==(if room.gateShot and room.gateShot.power then 1 else 0))
 		assert(run.level.risk == (door == 2) and shift.score == score and shift.clears == page)
 		break
 	end
@@ -148,6 +173,9 @@ end
 if duet then
 	assert(vault.marks[0]>=Vault.solar and vault.marks[2]>=Vault.solar)
 	assert(combos>0 and switches>pages)
+	if gates then assert(sends>=75 and bonuses>=55) end
+	print(string.format("%d gate shots | %d opening Power | %.2f seconds after clear (%.1f%%)",
+		sends,bonuses,exits,100*exits/total))
 	print("Origin and Meridian on clears",switches,"switches",combos,"Duets")
 end
 for _, rule in {"relay", "glass", "rush", "swift", "dry", "split"} do assert(rules[rule]) end

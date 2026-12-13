@@ -42,6 +42,7 @@ end
 type Curve = {a:number,b:number,c:number,d:number,time:number,span:number}
 type SightInput = {
 	focusRate:number?,focusCurve:Curve?,handFocus:number?,
+	gateShot:{time:number,duration:number}?, worldTime:number?,
 	weapon:string, aiming:boolean, item:{frame:number}?, zoom:number, winding:number,
 	ammo:number, refill:number, refillLength:number, marks:{unknown}?, chord:number,
 }
@@ -98,6 +99,10 @@ function Lens.sample(self: SightInput, dt: number, past: number): number
 	local lens=optics[if noon then 5 elseif self.item then self.item.frame else 0]
 	local rise,fall=lens.up*STEP,lens.down*STEP
 	local lift=self.aiming and self.winding<=.125
+	-- Keep the chosen diamond in the sight through contact. As the
+	-- mark travels back, open the view at this grip's normal speed.
+	local gate=self.gateShot
+	if gate and self.worldTime and self.worldTime>=gate.time+gate.duration then lift=false end
 	-- The camera opens with the empty frame and meets it on its way
 	-- back. A refund can interrupt the turn without snapping the zoom.
 	if not noon and self.ammo==0 and self.refill>0 and not self.marks

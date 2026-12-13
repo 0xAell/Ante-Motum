@@ -1991,6 +1991,9 @@ do
 	print("Gate marks, portrait loadout, focus on all devices, aim release, charged fire and pause input verified")
 end
 
+require("./gates")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,gui,signalFor,
+	loadModule(scripts.Presentation),function(delta) mouse=delta end,pilot,keyboardFrame)
+
 local loadedShells = 0
 local shells = loadModule(scripts.EmitterShell)
 for id = 0, 6 do

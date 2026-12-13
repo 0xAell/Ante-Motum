@@ -718,7 +718,7 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 	local lead=not notice and sim.partner and sim.leadFrame and sim.switches<=sim.leadPass+1 and sim.weapon~="noon"
 		and sim.worldTime<sim.leadUntil and sim.phase=="play" and not sim.marks
 		and not thin and size.Y>=500 and not sim.arrivals
-	self.offer.Visible = live and not (compact and size.X<640) and not curator and not chord
+	self.offer.Visible = live and not sim.gateShot and not (compact and size.X<640) and not curator and not chord
 		and not (corner and run.shift and thin)
 		and (not quiet or sim.phase=="exit" or (touch and lead==true))
 		and (lead==true or (offers~=nil and (sim.phase=="exit" or notice==true)))
@@ -736,8 +736,9 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 		self.offer.Text = if (sim.duets or 0)>0 then "DUET   /   "..reward elseif (sim.crowns or 0)>0 then reward.."   /   ON CLEAR"
 			elseif sim.bestFan==3 then "THREE RAYS   /   "..reward
 			elseif complete then "CHORUS   /   "..reward
-			elseif run.shift then (if bonus then "BONUS   /   SECURED" else "PICK A GATE")
+			elseif run.shift then (if bonus then "BONUS   /   SECURED" else "")
 			else item.name.."  +"..item.grade..(if bonus then "   /   BONUS" else "  MARKS")
+		if self.offer.Text=="" then self.offer.Visible=false end
 		self.offer.TextColor3 = if (sim.duets or 0)>0 or (sim.crowns or 0)>0 then colors[v.bonusGrade(sim)]
 			elseif bonus then mint elseif run.shift then paper else colors[item.grade]
 	end
