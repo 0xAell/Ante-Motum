@@ -218,7 +218,10 @@ local function project(self,sim,camera,device,active,replay)
 		local narrow = size.X<605 and size.Y>=600
 		self.ability.Position = if touch and size.Y<366 then UDim2.new(0,178,1,-172)
 			elseif touch then UDim2.new(1,if narrow then -82 else -15,1,if narrow then -264 else -235)
+			elseif self.wide then UDim2.new(0,278,1,if sim.overprint then -127 else -102)
 			else UDim2.new(1,-21,1,if sim.overprint then -106 else -81)
+		self.ability.Size=at(166,if self.wide then 28 else 38)
+		for i,tick in self.bars do tick.Position=at((i-1)*42,if self.wide then 25 else 35) end
 		for i,tick in self.bars do tick.BackgroundColor3 = if sim.charge>=i then (if on then paper else gold) else line end
 	end
 	self.composition.Visible = (active or replay) and marking ~= nil
@@ -442,7 +445,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 		local bonus = v.bonus(sim)
 		self.offer.Position = UDim2.new(.5,0,0,top)
 		self.offer.Text = if run.shift then (if bonus then "SECOND DROP   /   SECURED" else "WALK THROUGH A GATE FOR GEAR")
-			else item.name.."   /   "..item.trait.."    "..(if bonus then "+ BONUS" else v.grades[item.grade])
+			else "DROP  /  "..item.name.."  "..item.trait.."  "..(if bonus then "+ BONUS" else v.grades[item.grade])
 		self.offer.TextColor3 = if bonus then mint elseif run.shift then paper else colors[item.grade]
 	end
 	local show = v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")

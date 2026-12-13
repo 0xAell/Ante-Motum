@@ -38,7 +38,7 @@ end
 
 function Viewmodel.new(id,bone,add,bind,place)
 	local s=Shell.style(id)
-	local body,rotor=bone(),bone()
+	local body,rotor,plate=bone(),bone(),bone()
 	Shell.attach(id,body,add,bind)
 	local lights,leaves,wings,glass,glyph={},{},{},{},{}
 	local function lamp(group,name,size,cf)
@@ -46,6 +46,15 @@ function Viewmodel.new(id,bone,add,bind,place)
 		p.Material=Enum.Material.Neon
 		table.insert(lights,p)
 		return p
+	end
+	-- The open circle on the near face resolves to the HUD's center point
+	-- on approach. Keep the two far-face scales visible through the travel.
+	local scaleColor=if id==0 then rgb(255,153,233) else s.glow
+	for j=1,10 do
+		local f=A(0,0,j*math.pi*.2)*C(0,.024,.039)
+		local p=add(body,"Insignia",V(.016,.0025,.002),f,scaleColor)
+		p.Material=Enum.Material.Neon
+		table.insert(glyph,p)
 	end
 	local show=digits(body,add)
 	local tip=lamp(body,"Pulse core",V(.04,.158,.158),C(0,-.315,-1.125*s.length)*A(0,math.pi/2,0))
@@ -65,10 +74,16 @@ function Viewmodel.new(id,bone,add,bind,place)
 	for _,side in {-1,1} do
 		local lead=lamp(body,"Sightline",V(.013,.003,.005),C(side*(s.width-.029),0,.054))
 		lead.Transparency=.09
-		local hash=add(body,"Etching",V(.004,.004,.003),C(side*.067,-.048,.038),ivory)
+		local hash=add(body,"Etching",V(.004,.004,.003),C(side*.055,-.042,.038),ivory)
 		hash.Material=Enum.Material.Neon
-		local p=lamp(body,"Insignia",V(.018,.035,.003),C(.024*side,.002,.029)*A(0,0,-side*.46))
-		table.insert(glyph,p)
+		for j=1,3 do
+			local h=-.016-.009*j
+			local length=s.width-.068-(j-1)*.007
+			local stripe=add(body,"Scale",V(length,.002,.001),
+				C((.034+.5*length)*side,h,.038),scaleColor)
+			stripe.Material=Enum.Material.Neon
+			stripe.Transparency=.28
+		end
 		local wing,leaf=bone(),bone()
 		wings[side],leaves[side]=wing,leaf
 		add(leaf,"Enamel",V(.052,.099,.539),C(),s.paint,"WedgePart")
@@ -80,9 +95,16 @@ function Viewmodel.new(id,bone,add,bind,place)
 		add(wing,"Foil",V(.039,.13,.457),C(),ivory,"WedgePart")
 		lamp(wing,"Overprint",V(.043,.017,.432),C(0,-.06,0))
 		lamp(body,"Channel",V(.011,.012,.336),C(side*.613*s.body,-.281,.053))
-		lamp(body,"Index",V(.015,.006,.145),C(side*s.body*.26,-.178,.524))
+		lamp(plate,"Index",V(.009,.008,.171),C(side*.033,.016,-.015))
+		lamp(body,"Thread",V(.007,.027,.119),C(side*s.body*.561,-.359,.417))
 	end
-	table.insert(glyph,lamp(body,"Insignia",V(.01,.023,.002),C(0,-.011,.031)))
+	add(body,"Track",V(.097,.048,.542),C(0,-.199,.633),black)
+	add(plate,"Pulse plate",V(.089,.035,.312),C(),slate)
+	add(plate,"Spine",V(.047,.009,.225),C(0,.016,-.028),black)
+	for j=1,3 do
+		add(plate,"Vent",V(.039,.009,.012),C(0,.02,.033*j-.101)*A(0,-.22,0),s.trim)
+	end
+	local line=lamp(plate,"Counter light",V(.042,.007,.012),C(0,.018,.113))
 	local center=C(-s.body*.54,-.309,.23)*A(0,-math.pi*.5,0)
 	local disk=add(rotor,"Flux dial",V(.039,.158,.158),A(0,math.pi*.5,0),s.trim)
 	disk.Shape=Enum.PartType.Cylinder
@@ -101,7 +123,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 			elseif bank then gold elseif fan then rgb(198,157,255) else s.glow
 		if self.tint~=color or self.amount~=ammo then
 			for _,strip in lights do strip.Color=color end
-			show(ammo,color)
+			show(ammo,if ammo>0 and ammo<=2 then gold else color)
 			self.tint,self.amount=color,ammo
 		end
 		-- The empty cell briefly leaves its seat, spins and locks back in.
@@ -116,22 +138,27 @@ function Viewmodel.new(id,bone,add,bind,place)
 		if self.glass~=tint then
 			self.glass=tint
 			for i,p in glass do
-				p.Transparency=.62+.235*tint-.087*(math.abs(i-5)/4)^2
+				p.Transparency=.49+.368*tint-.106*(math.abs(i-5)/4)^2
 			end
 			for _,p in glyph do p.Transparency=ease(tint,.02,.48) end
 		end
-		local shift=V(.565*width,-.043-.115*(1-width),-1.595)
+		local shift=V(s.carry.X*width,s.carry.Y-.136*(1-width),s.carry.Z)
 		local eye=s.eye+.26*(1-width)
 		-- Cross the screen before the last part of the push toward the eye.
 		-- This compensates for the changing projection as the FOV narrows.
-		local offset = V(shift.X*hip^2.17,shift.Y*hip,shift.Z+(-eye-shift.Z)*zoom^1.24)
-			+ V(-.012*settle*width, -.019*settle-.054*change, -.019*settle)
-			+ V(roll*(.029*hip+.004), kick*(.076*hip+.010), kick*(.099*hip+.016))
+		local offset = V(shift.X*hip^1.80,shift.Y*hip,shift.Z+(-eye-shift.Z)*zoom^1.64)
+			+ V(-.008*settle*width, -.035*settle-.061*change, -.019*settle)
+			+ V(roll*(.029*hip+.004), kick*(.063*hip+.024), kick*(.104*hip+.032))
 			+ V(.231*width*lift,-.049*lift-.019*latch,-.13*lift)
-		local pitch=.019*hip+kick*(.126*hip+.014)+.137*lift-.028*latch
-		local aim = camera*C(offset)*A(pitch,.073*hip+.094*lift+.034*roll*hip,
-			-.043*hip-.082*settle-.56*lift-.105*change+roll*(.072*hip+.014))
+		local pitch=.06*hip+kick*(.112*hip+.026)+.137*lift-.028*latch
+		local aim = camera*C(offset)*A(pitch,.105*hip+.094*lift+.034*roll*hip,
+			s.cant*hip-.121*settle-.56*lift-.105*change+roll*(.072*hip+.014))
 		place(body,aim)
+		-- A shorter return on the insert makes the pulse read separately
+		-- from the motion of the wrist. It stays on the real-time clock.
+		local travel=math.clamp(kick*1.84,0,1)
+		line.Transparency=.61*(1-travel)
+		place(plate,aim*C(0,-.184+.014*travel,.52+.119*travel+.147*draw))
 		local spin = ease(progress,.14,.84)*2*math.pi
 		place(rotor,aim*center*C(0,0,.196*draw+.017*kick)*A(0,0,spin+.5*kick))
 		for side,leaf in leaves do
@@ -142,7 +169,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		end
 		-- A support palm follows the front guard. During recharge it crosses
 		-- to the moving dial and follows the last few degrees of the latch.
-		local rest=C(-.079,-.442,-.562*s.length)*A(.29,.16,-.55)
+		local rest=C(-.112,-.433,-.551*s.length)*A(.21,.02,-.32)
 		local catch=C(-s.body*.59-.111-.19*draw,-.375,.18)*A(.14,-.72,-.33+.28*draw)
 		local reach = ease(progress,.02,.4)*(1-ease(progress,.72,.99))
 		local left=aim*rest:Lerp(catch,reach)

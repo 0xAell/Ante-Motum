@@ -3,6 +3,8 @@ local Audio = {}
 Audio.__index = Audio
 
 local carriers = {
+	click = { file = "action_footsteps_plastic.mp3", attack = 1.228, voices = 3, gain = 3.8, bands = {-9, 4, 6} },
+	cloth = { file = "action_get_up.mp3", attack = .106, voices = 1, gain = 3.3, bands = {-8, 0, 1} },
 	knock = { file = "action_jump_land.mp3", attack = 0.037, voices = 4, gain = 2.6, bands = {5, 2, -5} },
 	crack = { file = "impact_explosion_03.mp3", attack = 0.043, voices = 3, gain = 0.72, bands = {0, -1, -3} },
 	glass = { file = "volume_slider.ogg", attack = 0, voices = 5, gain = 0.95, bands = {-12, -2, 3} },
@@ -95,7 +97,12 @@ local registers = {
 	{1.38, .86, 2.07, .17},
 }
 
-function Audio:release(position, frame, bank, focused, id)
+function Audio:focus(position, enter)
+	-- A short rustle changes register as the hands lift or lower.
+	self:note("cloth",position,if enter then 1.19 else .89,.14,.155,-.24)
+end
+
+function Audio:release(position, frame, bank, focused, id, cells)
 	local r = registers[frame or 0]
 	-- Vary the texture slightly without advancing the simulation RNG. A
 	-- replay of the same shot always gets the same tuning and return tick.
@@ -103,7 +110,12 @@ function Audio:release(position, frame, bank, focused, id)
 	local tail = if bank then 1.78 else r[3]
 	self:note("crack", position, (if bank then 1.43 else r[1])*pitch, .51, r[4], -.28)
 	self:note("knock", position, r[2]*pitch, if focused then .37 else .3, r[4] * .94, -.32)
-	self:note("ring", position, tail*pitch, .123, r[4] * 1.2, -.28, .012)
+	self:note("ring", position, tail*pitch, .091, r[4] * 1.2, -.28, .012)
+	local low=cells and cells<=2
+	self:note("click",position,(if low then 2.7 else 1.52)*pitch,if low then .36 else .225,.073,-.29,r[4]*.31)
+	if low and cells>0 then
+		self:note("click",position,if cells==1 then 3.14 else 2.62,.29,.059,-.53,r[4]*.64)
+	end
 	self:note("glass", position, 1.8+r[2], if focused then .115 else .085, .054, -.72, r[4]*.49)
 	self:note("air", position, 2.57, if frame == 1 then .064 else .098, r[4] * 1.46, -1.24, .029)
 	if frame == 2 or frame == 4 then
@@ -139,6 +151,14 @@ function Audio:fracture(position, pane)
 	self:note("ring", position - Vector3.new(0.83, 0.3, 0), 2.55, 0.24 * scale, 0.16, -0.12, 0.082)
 	self:note("ring", position + Vector3.new(1.1, -0.6, 0), 3.12, 0.16 * scale, 0.15, 0.20, 0.148)
 	if pane then self:note("ring", position, 1.92, 0.13, 0.19, -0.22, 0.24) end
+end
+
+-- The second crack belongs to the room clock. Hold it through an
+-- arbitrarily long freeze and only play it as the shell separates.
+function Audio:separate(position)
+	self:note("knock", position, 1.45, .15, .106, -.38)
+	self:note("grit", position, 2.29, .38, .17, -.59)
+	self:note("ring", position, 3.22, .23, .14, -.46, .017)
 end
 
 -- One spatial accent for the loudest landing in a short cluster.

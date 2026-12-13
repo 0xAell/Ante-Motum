@@ -20,12 +20,60 @@ function Fragments.new(level, folder, audio)
 	return setmetatable({
 		level = level, folder = folder, audio = audio, lastSound = -1,
 		active = {}, spare = {}, moving = {}, frames = {}, count = 0, limit = cap,
+		skins = {}, surfaces = 0,
 	}, Fragments)
+end
+
+-- During the first fraction of a break a section can still be intact.
+-- Reuse the actual surface until its planes part. On low memory the same
+-- planes trace the pose directly. At most two figures' worth of extra
+-- surfaces are visible, and no new mesh data is allocated.
+local function retain(self, f, node)
+	if not node.refs then
+		node.refs = 0
+		local source = node.source
+		if source and self.surfaces < 32 and self.limit == cap then
+			local key = source.Name
+			local pool = self.skins[key]
+			if not pool then
+				pool = {}
+				self.skins[key] = pool
+			end
+			local skin = table.remove(pool) or source:Clone()
+			skin.Name = "Held " .. key
+			skin.CFrame = node.origin * node.pivot
+			skin.Parent = self.folder
+			node.surface, node.pool = skin, pool
+			self.surfaces += 1
+		end
+		node.source = nil
+	end
+	node.refs += 1
+	f.node, f.relative = node, node.origin:ToObjectSpace(f.origin)
+	f.start = node.delay
+	-- Relative age controls both the mesh handoff and the analytic flight.
+	if node.surface then f.part.Transparency = 1 end
+end
+
+local function detach(self, f)
+	local node = f.node
+	if not node then return end
+	f.node, f.relative = nil, nil
+	node.refs -= 1
+	if node.refs == 0 and node.surface then
+		local skin = node.surface
+		self.surfaces -= 1
+		node.surface = nil
+		skin.Parent = nil
+		if #node.pool < 2 then table.insert(node.pool, skin) else skin:Destroy() end
+	end
 end
 
 local function release(self, i)
 	local last = #self.active
 	local f = self.active[i]
+	detach(self, f)
+	if f.seam then f.part.Material = Enum.Material.SmoothPlastic end
 	self.active[i] = self.active[last]
 	self.active[last] = nil
 	f.part.Parent = nil
@@ -46,6 +94,9 @@ end
 function Fragments:destroy()
 	self:reset()
 	for _, part in self.spare do part:Destroy() end
+	for _, pool in self.skins do
+		for _, part in pool do part:Destroy() end
+	end
 end
 
 -- Spread the cost of the first break over the opening frames.
@@ -90,7 +141,7 @@ local function arc(self, f)
 	f.contact, f.normal = dt, V(x, y, z)
 end
 
-function Fragments:add(cf, size, color, velocity, spin, life, opacity, fixed)
+function Fragments:add(cf, size, color, velocity, spin, life, opacity, fixed, node)
 	local speed = spin.Magnitude
 	local f = {
 		part = acquire(self, cf, size, color, opacity or 0),
@@ -100,7 +151,8 @@ function Fragments:add(cf, size, color, velocity, spin, life, opacity, fixed)
 		life = life, start = 0, bounces = 0, fixed = fixed,
 		priority = priority(self.born, size, opacity or 0, fixed),
 	}
-	if not fixed then arc(self, f) end
+	if node then retain(self, f, node)
+	elseif not fixed then arc(self, f) end
 	table.insert(self.active, f)
 	return f
 end
@@ -110,7 +162,17 @@ end
 function Fragments:join(f, cf, size, color)
 	f.mate = acquire(self, cf, size, color, f.opacity, f)
 	f.priority = math.max(f.priority, priority(f.born, size, f.opacity, f.fixed))
+	if f.node and f.node.surface then f.mate.Transparency = 1 end
 	f.offset = f.origin:ToObjectSpace(cf)
+end
+
+function Fragments:seam(node, offset, size, lead, color)
+	-- Reuse the wedge pool and the already solved frame. A seam has no
+	-- flight of its own and must stay visible even over an intact skin.
+	local guide = {pose=node.pose, origin=node.origin, name=node.name, delay=node.delay}
+	local f = self:add(node.origin*offset, size, color, Vector3.zero, Vector3.zero, node.delay, 0, false, guide)
+	f.seam = math.min(lead, node.delay)
+	f.part.Material = Enum.Material.Neon
 end
 
 local function sample(f, t)
@@ -150,10 +212,39 @@ local function stage(self, part, cf)
 	table.insert(self.frames, cf)
 end
 
+local function held(self, f, age, time)
+	local node = f.node
+	if age < node.delay then
+		if f.seam then
+			f.part.Transparency = math.clamp((node.delay-age)/f.seam*2.8-1.86,.06,1)
+		end
+		if node.surface then
+			if node.drawn ~= time then
+				local cf = node.pose:sample(age)[node.name]
+				stage(self, node.surface, cf * node.pivot)
+				node.drawn = time
+			end
+		else
+			local cf = node.pose:sample(age)[node.name] * f.relative
+			stage(self, f.part, cf)
+			if f.mate then stage(self, f.mate, cf * f.offset) end
+		end
+		return true
+	end
+	local origin, speed = node.pose:launch(node, f.relative)
+	if node.name == "Chest" and not self.split then self.split = origin.Position end
+	f.origin, f.velocity = origin, f.velocity + speed * .77
+	f.part.Transparency = f.opacity
+	if f.mate then f.mate.Transparency = f.opacity end
+	detach(self, f)
+	arc(self, f)
+	return false
+end
+
 function Fragments:render(time, silent)
 	table.clear(self.moving)
 	table.clear(self.frames)
-	self.loudest = 0
+	self.loudest, self.split = 0, nil
 	for i = #self.active, 1, -1 do
 		local f = self.active[i]
 		local age = math.max(0, time - f.born)
@@ -161,9 +252,10 @@ function Fragments:render(time, silent)
 			release(self, i)
 			continue
 		end
+		if f.node and held(self, f, age, time) then continue end
 		-- Both halves of a hot edge cool together, even after a replay seek.
 		if f.hot then
-			local t = math.clamp((age - 0.03) / 0.135, 0, 1)
+			local t = math.clamp((age - (f.glowAt or 0) - 0.03) / 0.135, 0, 1)
 			f.part.Color = f.hot:Lerp(f.tint, t)
 			if f.mate then f.mate.Color = f.part.Color end
 			if t == 1 then f.hot = nil end
@@ -193,6 +285,7 @@ function Fragments:render(time, silent)
 	if #self.moving > 0 then
 		workspace:BulkMoveTo(self.moving, self.frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
+	if self.split and not silent then self.audio:separate(self.split) end
 	if not silent and self.loudest > 0 and time - self.lastSound > 0.095 then
 		self.lastSound = time
 		self.audio:land(self.point, self.loudest)

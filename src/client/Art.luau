@@ -271,7 +271,12 @@ function Art.enemy(parent, kind)
 	end
 	local mask = if kind == "prism" then "PrismMask" elseif kind == "fists" then "JackalMask" else nil
 	if Sentinel.ready then
-		Sentinel.attach(groups, bind, mask)
+		Sentinel.attach(groups, function(group, item, offset)
+			-- Keep the exact colored surface and its true pivot for the
+			-- moment between a contact and the release of this section.
+			group.skin, group.pivot = item, offset
+			bind(group, item, offset)
+		end, mask)
 	else
 		surface(add, head)
 		surface(add, chest)
@@ -350,6 +355,7 @@ function Art.enemy(parent, kind)
 			end
 		end
 	end
+	for name, group in groups do group.name = name end
 	local actor = { model = root, joints = groups }
 	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle, shield, displayTime, bearing, armor, worldTime)
 		shuffle = shuffle or 0
@@ -462,20 +468,20 @@ function Art.enemy(parent, kind)
 				local a, b = face[1], face[2]
 				local thickness = if group == head then 0.055 else 0.082
 				emit(group.frame * a.cf, V(thickness, a.size.Y, a.size.Z), face.color,
-					b and group.frame * b.cf, b and V(thickness, b.size.Y, b.size.Z))
+					b and group.frame * b.cf, b and V(thickness, b.size.Y, b.size.Z), group.name)
 			end
 		end
 		if mask then
 			crest(kind == "prism", function(frame, size, color)
-				emit(head.frame * frame, size, color)
+				emit(head.frame * frame, size, color, nil, nil, "Head")
 			end)
 		end
 		-- Complementary diagonal cuts fill the volume of each limb.
 		local function split(group, width, height, depth, offset)
 			local cf = group.frame * (offset or C()) * A(0, math.pi / 2, 0)
 			local size = V(depth, height, width)
-			emit(cf, size, red)
-			emit(cf * A(math.pi, 0, 0), size, ruby)
+			emit(cf, size, red, nil, nil, group.name)
+			emit(cf * A(math.pi, 0, 0), size, ruby, nil, nil, group.name)
 		end
 		split(neck, 0.25, 0.28, 0.26)
 		split(pelvis, 0.63, 0.59, 0.41, C(0, 0.08, 0))
@@ -508,21 +514,36 @@ function Art.hands(parent, frame)
 	local glove = rgb(48, 55, 64)
 	for _, side in ipairs({ -1, 1 }) do
 		local forearm, palm = bone(), bone()
-		local length = if emitter then 1.82 else 1.05
-		limb(add, forearm, "Sleeve", length, .33, .192, .235, if emitter then glove else plaster, if emitter then ink else concrete)
 		if emitter then
+			local armor=Shell.style(frame)
+			local liner=add(forearm,"Sleeve",V(1.79,.218,.218),A(0,0,math.pi/2),black)
+			liner.Shape=Enum.PartType.Cylinder
+			local sleeve=add(forearm,"Sleeve",V(.96,.353,.353),C(0,.43,0)*A(0,0,math.pi/2),glove)
+			sleeve.Shape=Enum.PartType.Cylinder
 			for j=1,3 do
-				local w=.229+.025*j
+				local w=.221+.033*j
 				local f=C(0,-.845+j*.145,0)*A(-.12,0,0)
-				local guard=add(forearm,"Porcelain",V(.137,w,w*1.09),f*A(0,0,math.pi/2),if j==2 then steel else plaster)
+				local guard=add(forearm,"Porcelain",V(.137,w,w*1.09),f*A(0,0,math.pi/2),if j==2 then steel elseif j==1 then armor.paint else ink)
 				guard.Shape=Enum.PartType.Cylinder
-				local seam=add(forearm,"Ring",V(.021,w+.009,w*1.09+.009),f*C(0,-.062,0)*A(0,0,math.pi/2),if j==2 then Shell.style(frame).trim else black)
+				local seam=add(forearm,"Ring",V(.021,w+.009,w*1.09+.009),f*C(0,-.062,0)*A(0,0,math.pi/2),if j==2 then armor.trim else black)
 				seam.Shape=Enum.PartType.Cylinder
 				table.insert(bands,{seam,seam.Color})
 			end
+			for j=1,3 do
+				local w=.31+j*.021
+				local f=C(0,-.235+.15*(j-1),0)*A(-.16,0,math.pi/2)
+				local plate=add(forearm,"Gauntlet",V(.159,w,w),f,if j==1 then armor.paint elseif j==2 then black else glove)
+				plate.Shape=Enum.PartType.Cylinder
+			end
+			local rib=C(.011, -.228, -.171)*A(-.095,0,0)
+			add(forearm,"Inset",V(.112,.468,.036),rib,ink)
+			add(forearm,"Inlay",V(.065,.366,.007),rib*C(0,0,-.019),armor.paint)
+			add(forearm,"Seam",V(.018,.223,.009),rib*C(-.012,-.031,-.021),armor.trim)
+		else
+			limb(add,forearm,"Sleeve",1.05,.33,.192,.235,plaster,concrete)
 		end
 		add(palm, "Cuff", V(0.213, 0.181, 0.147), C(0, -0.015, 0.17) * A(0.15, 0, 0), ink)
-		add(palm, "Ribbon", V(0.215, 0.187, 0.023), C(0, -0.021, 0.21) * A(0.15, 0, 0), red)
+		add(palm, "Ribbon", V(0.215, 0.187, 0.023), C(0, -0.021, 0.21) * A(0.15, 0, 0), if emitter then Shell.style(frame).trim else red)
 		add(palm, "Palm", V(0.24, 0.194, 0.267), C(), glove)
 		add(palm, "Plate", V(0.198, 0.039, 0.222), C(0.008 * side, 0.093, -0.007) * A(-0.08, 0, 0), steel, "WedgePart")
 		for i = 1, 3 do
@@ -539,7 +560,7 @@ function Art.hands(parent, frame)
 	end
 	local rig = {model=root,frame=frame,template=emitter and emitter.shell}
 	function rig:pose(cameraCFrame,equipped,kick,punch,grab,time,offHand,width,lift,ammo,primed,focus,reload,roll)
-		kick = math.clamp(kick or 0, 0, 1)
+		kick = math.clamp(kick or 0, if emitter then -.13 else 0, 1)
 		punch = math.clamp(punch or 0, 0, 1)
 		grab = math.clamp(grab or 0, 0, 1)
 		local t = time or 0
@@ -587,7 +608,7 @@ function Art.hands(parent, frame)
 				hand=camera*C(wrist)*A((if armed then -.10 else .32)+(if side==1 then pitch else 0),
 					side*(if armed then .14 else .38),side*(if armed then -.12 else -.68))
 			end
-			local elbow = if emitter and side<0 then V(-.395*width,-1.14,-.57)
+			local elbow = if emitter and side<0 then V((.371-.55*focus)*width,-1.15,-.57)
 				else V(side*.67*width,-1.01+(if side==1 then kick*.05 else 0),-.15)
 			local arm = arms[side]
 			-- Forearms meet the cuff even at the end of a full extension.

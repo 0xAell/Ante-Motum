@@ -336,6 +336,13 @@ end
 
 local function cover(room, wall)
 	local x, z, w, d, h = wall.x, wall.z, wall.w, wall.d, wall.h
+	-- The floor sits at -.01. Layer the two contact bands below its
+	-- expansion joints, without painting over the edge of the cover.
+	for i, margin in {.56,.19} do
+		local band = part(room, "Contact band", V(w+margin,.002,d+margin), C(x,-.011+i*.003,z), steel)
+		band.CastShadow = false
+		band.Transparency = if i==1 then .91 else .835
+	end
 	part(room, "Recessed foot", V(w - 0.20, 0.22, d - 0.20), C(x, 0.11, z), steel)
 	if wall.finish == "case" then
 		local rise = h - 0.22
@@ -686,6 +693,73 @@ local function interior(room, b, width, depth, cx, cz, roof, scene)
 	end
 end
 
+-- Anchor figures in diffuse daylight. A lifted foot loses the darkest
+-- center first. Keep the last footprint until the legs start to part.
+local function shadows(room)
+	local active, spare = {}, {}
+	local rotation = A(0,0,math.pi/2)
+	local sizes, density = {.36,.52,.74,1.08,1.46}, {.167,.097,.059,.037,.022}
+	local function sole(root)
+		local layers = {}
+		for i, size in sizes do
+			local item = part(root, "Contact", V(.002,size,size), C(), rgb(43,63,78))
+			item.CastShadow, item.Shape = false, Enum.PartType.Cylinder
+			layers[i] = item
+		end
+		return layers
+	end
+	local function create()
+		local root = model(room, "Foot shadows")
+		return {model=root, left=sole(root), right=sole(root)}
+	end
+	local function fade(layers, factor)
+		local lift = math.max(0, layers.point.Y-.132)
+		for i, alpha in density do
+			layers[i].Transparency = 1 - alpha*factor/(1+lift*14/i)
+		end
+	end
+	local function place(layers, foot, x)
+		local p = foot * V(0,0,-.14)
+		if layers.point == p then return end
+		layers.point = p
+		for i=1,#sizes do
+			-- Move the broadest part of the shadow in toward the hips.
+			local offset = (x-p.X)*(i-1)*.09
+			layers[i].CFrame = C(p.X+offset,.011-i*.0017,p.Z+.021*i) * rotation
+		end
+		fade(layers, 1)
+	end
+	local function pose(id, left, right, start)
+		local shade = active[id]
+		if not shade then
+			shade = table.remove(spare) or create()
+			shade.model.Parent = room
+			active[id] = shade
+		end
+		local x = (left.Position.X+right.Position.X)*.5
+		place(shade.left, left, x)
+		place(shade.right, right, x)
+		shade.start = start
+	end
+	local function sync(time)
+		for id, shade in active do
+			if not time or (shade.start and time >= shade.start+.21) then
+				active[id] = nil
+				shade.model.Parent = nil
+				shade.left.point, shade.right.point = nil, nil
+				table.insert(spare, shade)
+			elseif shade.start and time >= shade.start then
+				local rate = 1 - (time-shade.start)/.21
+				fade(shade.left, rate)
+				fade(shade.right, rate)
+			end
+		end
+	end
+	return pose, sync, function()
+		for _, shade in spare do shade.model:Destroy() end
+	end
+end
+
 function Room.build(level, parent)
 	local room = model(parent, level.title)
 	local b = level.bounds
@@ -696,11 +770,18 @@ function Room.build(level, parent)
 	local motions = {}
 	local old = { Ambient = Lighting.Ambient, OutdoorAmbient = Lighting.OutdoorAmbient,
 		ClockTime = Lighting.ClockTime, Brightness = Lighting.Brightness,
-		ExposureCompensation = Lighting.ExposureCompensation }
-	Lighting.Ambient = if scene == "eclipse" then rgb(134, 139, 153) else rgb(163, 168, 175)
-	Lighting.OutdoorAmbient = rgb(187, 190, 199)
+		ExposureCompensation = Lighting.ExposureCompensation,
+		FogColor = Lighting.FogColor, FogStart = Lighting.FogStart, FogEnd = Lighting.FogEnd }
+	-- Keep nearby red glass saturated. Distant structural lines recede
+	-- into daylight, with extra range in the open city and dark orrery.
+	local dark, city = scene == "eclipse", scene == "skyline"
+	Lighting.FogColor = if dark then rgb(207,218,232) else rgb(222,244,249)
+	Lighting.FogStart = if dark or city then 13 else 5
+	Lighting.FogEnd = if dark then 127 elseif city then 149 else 91
+	Lighting.Ambient = if dark then rgb(134,139,153) else rgb(180,186,191)
+	Lighting.OutdoorAmbient = rgb(203,211,218)
 	Lighting.ClockTime = if scene == "lightwell" then 14.3 else 12.6
-	Lighting.Brightness = 1.75
+	Lighting.Brightness = if dark then 1.75 else 2.0
 	Lighting.ExposureCompensation = if scene == "eclipse" then 0.02 else 0.18
 	local bloom = Instance.new("BloomEffect")
 	bloom.Name = "Skylight"
@@ -708,12 +789,12 @@ function Room.build(level, parent)
 	bloom.Parent = Lighting
 	local grade = Instance.new("ColorCorrectionEffect")
 	grade.Name = "Print stock"
-	grade.Contrast = 0.075
+	grade.Contrast = if dark then .075 else .055
 	grade.Saturation = 0.06
 	grade.TintColor = if scene == "press" then rgb(255, 247, 232) else rgb(248, 251, 255)
 	grade.Parent = Lighting
 
-	part(room, "Ground", V(width + 2, 0.4, depth + 2), C(cx, -0.21, cz), chalk)
+	part(room, "Ground", V(width + 2, 0.4, depth + 2), C(cx, -0.21, cz), if dark then chalk else rgb(235,238,236))
 	for x = b.minX + 4, b.maxX - 1, 8 do
 		part(room, "Stone joint", V(0.035, 0.015, depth), C(x, -0.007, cz), concrete)
 	end
@@ -744,12 +825,14 @@ function Room.build(level, parent)
 		table.insert(gates, gate(room, b, exit, level.title, level.offers and level.offers.doors[i]))
 	end
 	local syncTokens = level.seal and tokens(room, level.seal)
-	local env = { model = room }
+	local poseShadow, syncShadows, clearShadows = shadows(room)
+	local env = { model = room, shadow = poseShadow, resetShadows = syncShadows }
 	local panes, marks = {}, {}
 	function env:signs(visible)
 		for _, door in gates do door.signs(visible) end
 	end
 	function env:sync(sim)
+		syncShadows(sim.renderTime or sim.worldTime)
 		if fly then fly(sim.renderTime or sim.worldTime) end
 		-- Derive the opening from the same clock as the figures and glass.
 		-- Seeking a recording, pausing and retrying restore the exact door pose.
@@ -781,6 +864,7 @@ function Room.build(level, parent)
 		end
 	end
 	function env:destroy()
+		clearShadows()
 		for _, door in gates do if door.destroy then door.destroy() end end
 		room:Destroy()
 		bloom:Destroy()

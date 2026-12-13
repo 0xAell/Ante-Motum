@@ -302,7 +302,7 @@ local function showNight(self, size, run, device)
 	local life = math.clamp(1 - (sim.worldTime - shift.chainTime) / shift.window, 0, 1)
 	local color = if shift.ticket.risk then amber else cyan
 	self.score.Position = if touch then at(12, if size.Y<366 then 58 elseif size.X < 480 then 50 elseif small then 92 else 68)
-		else UDim2.new(0, 20, 1, -71)
+		elseif self.wide then at(36,70) else UDim2.new(0, 20, 1, -71)
 	self.total.Text = string.format("%07d  PTS", shift.score + shift.points)
 	self.chain.TextColor3, self.fuse.BackgroundColor3 = color, color
 	self.chain.Text = if life > 0 then string.format("x%d   %s  +%d", shift.multiplier, shift.last, shift.lastGain)
@@ -313,7 +313,7 @@ local function showNight(self, size, run, device)
 	self.fold.Text = key .. (fold or "") .. (if fold == "MARK" then "  " .. sim.folds else "")
 	self.fold.TextColor3 = if fold == "BLOCKED" then amber elseif fold == "LAND" then muted else cyan
 	self.fold.Position = if touch then UDim2.new(0,12,1,-166)
-		else UDim2.new(0, 20, 1, -116)
+		elseif self.wide then at(36,126) else UDim2.new(0, 20, 1, -116)
 	if sim.phase ~= "exit" then return end
 	local landscape = touch and size.Y < 600
 	local width = math.min(210, (size.X - (if landscape and size.X >= 640 then 360 else 32)) / 2)
@@ -340,6 +340,60 @@ local function showNight(self, size, run, device)
 		panel.rule.Text = string.upper(gate.label) .. (if gate.risk then "   2X" else "")
 	end
 	if size.X < 880 then self.score.Visible, self.fold.Visible, self.ammo.Visible = false, false, false end
+end
+
+-- A larger instrument for wide screens. Each edge of the diamond is a
+-- streak light. The center spells out the active pattern without text.
+local function instrument(self)
+	local face = box(self.ammo,"Pattern",ink,at(-45,27),at(0,0),1)
+	self.instrument=face
+	mark(face,"Rim",ink,0,0,54,54,45)
+	self.tile=mark(face,"Tile",cyan,0,0,42,42,45)
+	self.patterns={}
+	for _,name in {"pulse","prism","bank"} do
+		local glyph=box(face,name,ink,at(0,0),at(0,0),1)
+		self.patterns[name]=glyph
+		if name=="bank" then
+			mark(glyph,"In",ink,-5,0,4,19,-37)
+			mark(glyph,"Out",ink,5,0,4,19,37)
+			mark(glyph,"Plane",ink,0,10,20,2)
+		elseif name=="prism" then
+			for j=-1,1 do mark(glyph,"Ray",ink,j*7,0,3,if j==0 then 27 else 22,j*21) end
+		else
+			mark(glyph,"Core",ink,0,-3,7,20,0)
+			mark(glyph,"Tip",ink,0,-12,5,5,45)
+			mark(glyph,"Tail",ink,0,11,7,3,0)
+			for _,s in {-1,1} do mark(glyph,"Wake",ink,8*s,3,2,10) end
+		end
+	end
+	self.trait=label(self.ammo,"Trait",11,21,93,18,12,mono,muted)
+	self.remaining=label(self.ammo,"Remaining",86,0,45,39,28,display,stock)
+	self.remaining.TextXAlignment=Enum.TextXAlignment.Right
+	self.limit=label(self.ammo,"Capacity",132,6,29,32,13,mono,muted)
+end
+
+local function arrange(self,wide)
+	if self.wide==wide then return end
+	self.wide=wide
+	if not self.instrument and wide then instrument(self) end
+	self.count.Visible=not wide
+	if self.instrument then
+		self.instrument.Visible,self.remaining.Visible,self.limit.Visible,self.trait.Visible=wide,wide,wide,wide
+	end
+	self.ammo.Size=if wide then at(166,62) else at(166,54)
+	self.ammo.BackgroundTransparency=if wide then .19 else .12
+	self.charge.Position=at(0,if wide then 59 else 51)
+	self.weapon.Size=if wide then at(90,25) else at(74,28)
+	self.weapon.Font=if wide then bold else mono
+	self.weapon.TextSize=if wide then 15 else 14
+	for i,bar in self.streak do
+		local t=math.rad(-135+(i-1)*90)
+		bar.Parent=if wide then self.instrument else self.ammo
+		bar.Position=if wide then at(25*math.cos(t),25*math.sin(t)) else at(78+i*5,14)
+		bar.Size=if wide then at(3,45) else at(3,9)
+		bar.Rotation=if wide then math.deg(t) else 0
+	end
+	self.capacity=nil
 end
 
 function Hud.new(level, guiParent, enqueue)
@@ -374,9 +428,10 @@ function Hud.new(level, guiParent, enqueue)
 		self.ready = label(self.prime, "Ready", 0, 0, 166, 23, 13, mono, ink)
 		self.ready.TextXAlignment = Enum.TextXAlignment.Center
 		self.charge = box(self.ammo, "Charge time", cyan, at(0, 51), at(0, 3))
-		local cells = 17
+		-- Two rows fit the largest Spindle roll plus four Night Shift cells.
+		local cells = 34
 		for i = 1, cells do
-			local span = 144 / cells
+			local span = 144 / 17
 			self.pips[i] = mark(self.ammo, "Cell", cyan, 11 + (i - 0.5) * span, 36, span - 4, 12, 12)
 		end
 	else
@@ -693,6 +748,10 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.strip.Visible = active
 	self.ammo.Visible = active and sim.weapon ~= "fists"
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
+	if self.count then
+		arrange(self,not touch and size.X>=1080 and size.Y>=560)
+		self.collection.wide=self.wide
+	end
 	if self.score then showNight(self, size, run, device) end
 	self.collection:update(sim,camera,device,run,dt or 0,events or {})
 	if self.collection.usesHeader then self.strip.Visible=false end
@@ -710,7 +769,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		end
 	end
 	self.clock.Size = UDim2.new(if sim.marks then 0 else sim.clock, 0, 0, 2)
-	self.ammo.Position = UDim2.new(1, if touch then -82 else -21, 1, if touch then -177 else -21)
+	self.ammo.Position = if self.wide then UDim2.new(0,278,1,-35) else UDim2.new(1, if touch then -82 else -21, 1, if touch then -177 else -21)
 	self.weapon.Text = string.upper(sim.weapon)
 	if self.count then
 		local charged = sim.overprint and sim.weapon == "pulse"
@@ -731,22 +790,40 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		for i, bar in self.streak do
 			bar.BackgroundColor3 = if i <= streak then amber else Color3.fromRGB(73, 82, 88)
 		end
+		if self.wide then
+			self.tile.BackgroundColor3=if p.flash>0 then amber else color
+			for name,icon in self.patterns do icon.Visible=name==sim.weapon end
+			self.remaining.Text=string.format("%02d",sim.ammo)
+			self.remaining.TextColor3=if sim.ammo<=2 then amber else stock
+			self.limit.Text=string.format("/%02d",sim.capacity)
+			self.trait.Text=if p.flash>0 then "REFILL" elseif sim.item then
+				(if sim.weapon=="pulse" and sim.item.frame~=0 then sim.item.trait else sim.item.name) else "ORIGIN"
+			self.trait.TextColor3=if p.flash>0 then amber else color
+		end
 		self.count.Text = if p.flash > 0 then "REFILL" else string.format("%02d/%02d", sim.ammo, sim.capacity)
-		self.charge.BackgroundColor3, self.count.TextColor3 = color, color
+		self.charge.BackgroundColor3 = color
+		self.count.TextColor3 = if sim.ammo<=2 then amber else color
 		self.charge.Size = UDim2.new(if sim.refill > 0 then 1 - sim.refill / sim.refillLength else 0, 0, 0, 3)
 		if self.capacity ~= sim.capacity then
 			self.capacity = sim.capacity
-			local span = 144 / sim.capacity
-			for i, pip in self.pips do
-				pip.Visible = i <= sim.capacity
-				pip.Position, pip.Size = at(11+(i-.5)*span,36),at(span-4,12)
+			local split = sim.capacity>17
+			local columns = if split then math.ceil(sim.capacity/2) else sim.capacity
+			local span = 144/columns
+			for i,pip in self.pips do
+				pip.Visible = i<=sim.capacity
+				local y=if not split then 36 elseif i<=columns then 40 else 32
+				pip.Position = at(11+((i-1)%columns+.5)*span,y+(if self.wide then 10 else 0))
+				pip.Size = at(span-3,if split then 6 else 12)
 			end
 		end
 		if sim.item and sim.item.frame ~= 0 and sim.weapon == "pulse" then
 			self.weapon.Text = sim.item.name
 		end
-		for i, pip in self.pips do
-			pip.BackgroundColor3 = if i <= sim.ammo then color else Color3.fromRGB(71, 78, 84)
+		if self.litCells~=sim.ammo or self.litColor~=color then
+			self.litCells,self.litColor=sim.ammo,color
+			for i,pip in self.pips do
+				pip.BackgroundColor3 = if i<=sim.ammo then color else Color3.fromRGB(71,78,84)
+			end
 		end
 	else
 		for i, pip in self.pips do

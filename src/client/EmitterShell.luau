@@ -6,16 +6,23 @@ local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local soot, carbon, iron = rgb(15,20,28), rgb(33,43,55), rgb(67,78,87)
 local nickel, brass, pearl = rgb(144,159,166),rgb(217,157,68),rgb(229,226,201)
 local profiles = {
-	[0]={name="Origin", paint=rgb(39,107,138), trim=rgb(230,161,69), glow=rgb(76,224,255),
-		glass=rgb(123,47,78), width=.154, height=.112, curve=.63, flare=.14, body=.245, length=1, eye=.79},
-	{name="Spindle", paint=rgb(47,97,90), trim=rgb(220,236,215), glow=rgb(84,249,190),
-		glass=rgb(49,103,126), width=.153, height=.104, curve=.41, flare=0, body=.218, length=.83, eye=.83},
-	{name="Meridian", paint=rgb(187,128,52), trim=rgb(243,209,132), glow=rgb(255,199,89),
-		glass=rgb(104,36,66), width=.147, height=.133, curve=.93, flare=.025, body=.236, length=1.22, eye=.745},
-	{name="Vesper", paint=rgb(117,88,153), trim=rgb(221,211,239), glow=rgb(207,154,255),
-		glass=rgb(66,70,150), width=.17, height=.098, curve=.59, flare=-.18, body=.305, length=.91, eye=.82},
-	{name="Eclipse", paint=rgb(170,63,39), trim=rgb(233,174,95), glow=rgb(255,121,68),
-		glass=rgb(160,69,34), width=.15, height=.124, curve=.73, flare=.27, body=.283, length=1.11, eye=.79},
+	-- Shape, tint and framing are authored together. The apparent size of
+	-- the window depends on both its dimensions and distance to the eye.
+	[0]={name="Origin", paint=rgb(46,64,74), trim=rgb(186,56,67), glow=rgb(112,255,198),
+		glass=rgb(110,41,99), width=.106, height=.108, curve=.48, flare=.015, body=.304, length=1.08,
+		eye=1.008, carry=V(.741,.068,-1.69), cant=.083},
+	{name="Spindle", paint=rgb(35,112,103), trim=rgb(208,240,216), glow=rgb(84,249,190),
+		glass=rgb(45,107,134), width=.129, height=.094, curve=.42, flare=0, body=.218, length=.80,
+		eye=.942, carry=V(.601,.014,-1.51), cant=.121},
+	{name="Meridian", paint=rgb(181,116,52), trim=rgb(249,204,123), glow=rgb(255,199,89),
+		glass=rgb(110,48,67), width=.142, height=.142, curve=1, flare=0, body=.257, length=1.26,
+		eye=.838, carry=V(.718,.008,-1.79), cant=.038},
+	{name="Vesper", paint=rgb(103,72,156), trim=rgb(218,207,255), glow=rgb(207,154,255),
+		glass=rgb(66,70,150), width=.157, height=.096, curve=.57, flare=-.23, body=.307, length=.89,
+		eye=.963, carry=V(.657,.052,-1.55), cant=.106},
+	{name="Eclipse", paint=rgb(161,52,33), trim=rgb(241,135,65), glow=rgb(255,110,49),
+		glass=rgb(160,69,34), width=.139, height=.126, curve=.73, flare=.28, body=.307, length=1.13,
+		eye=.932, carry=V(.725,.019,-1.78), cant=.056},
 }
 
 function Shell.style(id)
@@ -129,21 +136,123 @@ local function sculpt(mesh, id, owner)
 	join(row,first,carbon)
 
 	local w,len = s.body,s.length
-	-- Layered enamel, a recessed index panel and a toothed spine.
-	slab(C(0,-.325,.03),w,.164,1.16,soot,.047,.014)
-	slab(C(0,-.295,.761),w*.93,.21,.94,s.paint,.046,.013)
-	slab(C(0,-.257,.761),w*.71,.131,.694,carbon,.029,.011)
-	slab(C(0,-.196,.776),w*.39,.033,.615,s.paint,.013,.005)
-	slab(C(0,-.175,.85),.037,.015,.36,iron)
-	slab(C(0,-.181,.60),.057,.014,.127,soot)
-	slab(C(0,-.319,1.19),w*1.05,.216,.174,carbon,.044,.012)
-	slab(C(0,-.244,1.04),w*.68,.095,.25,s.paint,.02,.009)
-	-- A closed, stepped back extends below the viewport even when the
-	-- camera clips the long enamel panels during the last part of focus.
-	slab(C(0,-.295,.16),w*.94,.127,.11,carbon,.013)
-	slab(C(0,-.268,.259),.153,.061,.288,iron,.009)
-	for j=1,7 do
-		slab(C(0,-.232,.198+j*.029),.169,.023,.018,carbon,.004,.001)
+	-- Flat, faceted ribbons along the upper edges catch grazing light
+	-- even in rooms that have very little directional contrast.
+	local function rail(cf,sections)
+		local prev
+		for i,p in sections do
+			local z,x,y,tint,offset=p[1],p[2]*.5,p[3]*.5,p[4],p[5] or 0
+			local q=math.min(x,y)*.42
+			local row={}
+			for _,xy in {{x,y-q},{x-q,y},{-x+q,y},{-x,y-q},{-x,-y+q},{-x+q,-y},{x-q,-y},{x,-y+q}} do
+				table.insert(row,vertex(cf*V(xy[1],offset+xy[2],z)))
+			end
+			if i==1 then
+				cap(row,true,tint)
+			else
+				for j=1,8 do
+					local k=j%8+1
+					local shade=if j==1 or j==3 then tint:Lerp(nickel,.28)
+						elseif j==2 then tint elseif j>=5 and j<=7 then tint:Lerp(soot,.5)
+						else tint:Lerp(soot,.25)
+					tri(prev[j],prev[k],row[k],shade)
+					tri(row[k],row[j],prev[j],shade)
+				end
+			end
+			prev=row
+		end
+		cap(prev,false,sections[#sections][4])
+	end
+	slab(C(0,-.33,.043),w,.172,1.16,soot,.047,.014)
+	rail(C(0,-.321,.01),{
+		{.22,w*.86,.147,soot},{.32,w*.95,.193,carbon},{.73,w*.92,.226,s.paint},
+		{1.12,w*.91,.195,carbon},{1.24,w,.21,soot}
+	})
+	-- The stepped foot is visible under the counter in focus. Leave a
+	-- channel down the spine for the moving, illuminated charge plate.
+	slab(C(0,-.277,.18),w*.94,.115,.154,carbon,.021)
+	slab(C(0,-.248,.191),.253,.073,.123,if id==0 then s.trim else s.paint,.016)
+	slab(C(0,-.258,.256),.231,.022,.012,if id==0 then rgb(104,34,43) else soot,.004,.002)
+	slab(C(0,-.21,.196),.156,.008,.084,iron,.002,0)
+	for j=1,4 do
+		slab(C(0,-.223,.237+j*.029),.169,.023,.018,carbon,.004,.001)
+	end
+	local bright=if id==0 then rgb(242,106,113) else s.trim
+	for _,side in {-1,1} do
+		local x=side*w*.5
+		local dock=C(x*.67,-.20,.034)*A(0,side*.24,0)
+		slab(dock,.042,.061,.113,iron,.014)
+		for j=1,3 do
+			slab(dock*C(0,.026,-.046+.026*j),.033,.016,.012,soot,.001,0)
+		end
+		-- Deep setbacks and separate surface panels give each silhouette
+		-- a different outline in profile, on the shoulder and during a turn.
+		if id==0 then
+			rail(C(x*.68,-.252,0),{
+				{.262,.077,.083,soot},{.351,.122,.136,s.paint},{.385,.124,.143,iron},
+				{.41,.12,.14,soot},{.504,.138,.176,s.paint},{1.17,.149,.151,s.paint},{1.2,.144,.145,carbon},
+			})
+			local cheek=C(x*1.139,-.248,.806)
+			slab(cheek,.022,.124,.64,iron,.01,.005)
+			slab(cheek*C(side*.006,0,0),.019,.115,.632,carbon,.008,.004)
+			slab(C(x*.72,-.165,.811),.035,.013,.654,soot,.004,.002)
+			slab(C(x*.72,-.158,.808),.008,.003,.643,nickel,.001,0)
+			slab(C(x*.864,-.364,.641),.055,.055,.653,soot,.014)
+			slab(C(x*.95,-.359,.54),.041,.04,.431,rgb(50,131,113),.009)
+			for j=1,3 do
+				slab(C(x*1.102,-.36,.52+.062*j)*A(.26,0,0),.008,.046,.013,carbon,.002,0)
+			end
+			slab(C(side*.09,-.244,.254),.025,.045,.007,bright,.006,0)
+			slab(C(side*.097,-.236,.263),.009,.028,.004,s.trim,.002,0)
+		elseif id==1 then
+			rail(C(x*.78,-.271,0),{
+				{.264,.056,.096,carbon},{.43,.113,.181,iron},{.54,.119,.201,soot},
+				{.68,.085,.142,s.paint},{.97,.122,.196,s.paint},{1.02,.109,.18,s.trim},
+			})
+			for i=1,6 do
+				local fin=C(x*1.014,-.273,.435+(i-1)*.074)*A(-.44,0,-side*.15)
+				slab(fin,.071,.212,.043,if i==1 then s.trim else s.paint,.02,.006)
+				slab(fin*C(side*.004,.085,0),.061,.043,.047,if i==1 then iron else carbon,.011,.003)
+			end
+			slab(C(x*.97,-.266,.061),.054,.085,.367,s.trim,.015)
+			slab(C(x,-.275,.053),.051,.068,.372,s.paint,.01)
+		elseif id==2 then
+			rail(C(x*.69,-.273,0),{
+				{.26,.072,.134,soot},{.34,.113,.178,brass},{.39,.117,.177,carbon},
+				{.695,.088,.135,iron},{.736,.121,.17,brass},{.769,.124,.185,s.trim},
+				{1.188,.123,.174,pearl},{1.21,.094,.157,brass},
+			})
+			for i=1,4 do
+				local f=C(x*.905,-.278,.361+i*.082)*A(0,0,-side*.19)
+				slab(f,.055,.191,.024,if i%2==0 then s.trim else s.paint,.018,.004)
+				slab(f*C(0,.102,0),.018,.024,.019,soot,.008,0)
+			end
+			slab(C(x*1.093,-.244,.616),.015,.023,.602,s.trim,.006,.001)
+			slab(C(x*.81,-.209,.071),.045,.078,.183,pearl,.017)
+		elseif id==3 then
+			local wing=C(x*.964,-.235,0)*A(0,side*.184,-side*.6)
+			rail(wing,{
+				{.217,.06,.065,soot},{.299,.12,.111,s.trim},{.386,.133,.158,s.paint},
+				{.702,.119,.217,s.paint,.013},{.857,.076,.162,carbon,.012},{.968,.032,.046,s.trim,-.004},
+			})
+			slab(wing*C(0,.096,.606)*A(-.138,0,0),.034,.033,.437,s.trim,.013)
+			slab(wing*C(0,-.084,.62),.064,.044,.479,carbon,.018)
+			rail(C(x*.56,-.248,0),{
+				{.21,.068,.083,carbon},{.46,.111,.157,s.paint},{.692,.095,.142,s.trim},
+				{1.166,.076,.119,carbon}
+			})
+		else
+			rail(C(x*.693,-.248,0),{
+				{.238,.08,.083,soot},{.314,.126,.163,s.paint},{.363,.117,.145,iron},
+				{.86,.109,.161,carbon},{1.121,.173,.178,soot}
+			})
+			for j=0,3 do
+				local f=C(x*1.059,-.285,.402+j*.142)*A(.37,0,side*.415)
+				slab(f,.11,.232,.117,if j==0 then iron else s.paint,.028,.008)
+				slab(f*C(0,.03,.056),.101,.161,.021,soot,.021,.002)
+				slab(f*C(0,.091,.068),.066,.014,.007,s.trim,.004,0)
+			end
+		end
 	end
 	slab(C(0,-.175,0),.171,.141,.18,soot,.023,.009)
 	slab(C(0,-.115,-.007),.232,.056,.149,s.paint,.013)
@@ -181,60 +290,23 @@ local function sculpt(mesh, id, owner)
 			slab(C(x*1.22,-.348,-.023-.04*k)*A(-.4,0,0),.016,.075,.019,carbon,.006,.002)
 		end
 		for _,z in {-.224,.233} do rivet(C(x*1.33,-.273,z)*out,.024) end
-		for _,z in {.53,.95} do
-			slab(C(x*.79,-.241,z),.071,.093,.378,iron,.022,.007)
-			slab(C(x*.81,-.234,z),.061,.081,.352,s.paint,.025,.005)
-			slab(C(x*.84,-.247,z+ .008)*A(0,0,-side*.59),.049,.119,.027,s.trim,.01)
-			rivet(C(x*.78,-.19,z-.064)*A(-math.pi*.5,0,0),.022)
-		end
 		for j=0,3 do
 			slab(C(.111*side,-.316,(-.793-j*.042)*len)*A(-.24,0,0),.019,.069,.02,iron,.006,.001)
 		end
 		slab(C(.097*side,-.211,-.338),.031,.09,.261,carbon,.012)
-		-- Embedded light conduits curve around the two long enamel panels.
-		for k=1,10 do
-			local z=.295+(k-.5)*.078
-			local a,b=(k-1)*math.pi/10,k*math.pi/10
-			local y1,y2=-.316-.062*math.sin(a),-.316-.062*math.sin(b)
-			local v=math.sqrt(.078^2+(y2-y1)^2)
-			local path=C(x*1.103,(y1+y2)*.5,z)*A(-math.atan2(y2-y1,.078),0,0)
-			slab(path,.038,.045,v+.009,soot,.012,0)
-			slab(path*C(side*.014,0,0),.029,.028,v+.005,s.trim,.009,0)
-			slab(path*C(side*.027,.005,0),.006,.007,v+.005,pearl,.001,0)
-		end
-		for j=1,5 do
-			local f=C(x*.81,-.183,.721+.024*j)*A(.11,0,.31*side)
-			slab(f,.042,.014,.011,iron,.004,.001)
-		end
-		for j=1,3 do
-			local f=C(side*.035,-.168,.812+j*.036)*A(0,-side*.45,0)
-			slab(f,.046,.007,.012,s.trim,.002,.001)
-		end
-		-- Shape and material break up the outline even with every lamp dark.
-		if id==1 then
-			for i=0,3 do
-				slab(C(x*1.18,-.292,.473+i*.079)*A(-.28,0,0),.063,.157,.046,s.paint,.02,.005)
-			end
-		elseif id==2 then
-			slab(C(x*1.11,-.259,.588)*A(0,0,-side*.34),.08,.165,.644,s.paint,.022,.008)
-			slab(C(x*1.28,-.202,.582),.02,.021,.59,s.trim,.005)
-		elseif id==3 then
-			slab(C(x*1.15,-.27,.565)*A(0,side*.14,-side*.41),.127,.178,.56,s.paint,.037,.012)
-			slab(C(x*1.25,-.182,.557)*A(0,side*.14,-side*.41),.046,.05,.478,s.trim,.018)
-		elseif id==4 then
-			for j=0,2 do
-				slab(C(x*1.14,-.283,.41+j*.165)*A(.23,0,side*.39),.087,.217,.131,s.paint,.024,.009)
-			end
-		end
 	end
-	-- A dial and tiny etched ticks live on the off-center shoulder.
-	local dial=C(w*.45,-.167,.46)*A(-math.pi/2,0,0)
-	slab(dial,.093,.093,.061,carbon,0,.004,20)
-	slab(dial*C(0,0,.031),.081,.081,.011,nickel,0,.002,20)
-	slab(dial*C(0,0,.04),.051,.051,.012,soot,0,0,16)
-	for j=0,9 do
-		local d=dial*A(0,0,j*math.pi/5)*C(.035,0,.038)
-		slab(d,.009,.004,.004,if j==0 then brass else iron,.0006,0)
+	-- A clock face sits on the long brass frame. The other receivers
+	-- have a clear ledge, so the index stays visible in motion.
+	if id==2 then
+		local dial=C(w*.39,-.163,.46)*A(-math.pi/2,0,0)
+		slab(dial,.103,.103,.061,carbon,0,.004,20)
+		slab(dial*C(0,0,.031),.092,.092,.011,s.trim,0,.002,20)
+		slab(dial*C(0,0,.04),.069,.069,.012,soot,0,0,16)
+		for j=0,11 do
+			local d=dial*A(0,0,j*math.pi/6)*C(.032,0,.047)
+			slab(d,.009,.004,.004,if j%3==0 then nickel else brass,.0006,0)
+		end
+		slab(dial*C(.01,0,.048)*A(0,0,.41),.042,.007,.005,s.trim,.002,0)
 	end
 
 	local center=(low+high)*.5
@@ -333,6 +405,7 @@ function Shell.attach(id, group, add, bind)
 	pad("Display backing",C(0,-.163,.104),.14,.097,.033,soot)
 	pad("Keel",C(0,-.326,.232),w,.178,1.561,soot)
 	pad("Mantle",C(0,-.293,.804),w,.194,.909,s.paint)
+	pad("Badge",C(0,-.248,.191),.235,.06,.115,if id==0 then s.trim else s.paint)
 	pad("Arch",C(0,-.218,.793),w*.65,.08,.719,carbon)
 	pad("Inlay",C(0,-.179,.769),w*.38,.025,.635,s.paint)
 	pad("Bridge",C(0,-.295,.16),w*.94,.127,.11,carbon)
@@ -343,7 +416,23 @@ function Shell.attach(id, group, add, bind)
 		pad("Relief",C(x,-.298,.021),.061,.174,.688,s.paint)
 		pad("Rim",C(x*1.19,-.257,.04),.035,.028,.556,s.trim)
 		pad("Flange",C(x*.83,-.23,.751)*A(0,0,-side*.56),.078,.088,.768,iron)
-		pad("Edge",C(x*.76,-.186,.767),.039,.015,.64,s.trim)
+		pad("Edge",C(x*.76,-.186,.767),.039,.015,.64,if id==0 then iron else s.trim)
+		if id==0 then
+			pad("Panel",C(x,-.246,.8),.063,.134,.658,carbon)
+			pad("Inset",C(x*1.088,-.242,.795),.041,.105,.637,iron)
+		elseif id==1 or id==4 then
+			for i=0,3 do
+				local f=C(x*1.15,-.273,.439+i*.114)*A(if id==1 then -.38 else .37,0,side*.25)
+				pad("Fin",f,if id==1 then .065 else .115,.205,if id==1 then .046 else .088,s.paint)
+			end
+		elseif id==2 then
+			pad("Ivory",C(x,-.261,.964),.106,.192,.43,pearl)
+			pad("Relief",C(x,-.245,.734),.121,.182,.036,s.trim)
+		else
+			local f=C(x*1.57,-.228,.636)*A(0,side*.18,-side*.54)
+			pad("Wing",f,.111,.204,.576,s.paint)
+			pad("Ridge",f*C(0,.096,0),.032,.036,.483,s.trim)
+		end
 	end
 	ring(-.747,.224,.737,carbon)
 	ring(-1.065,.238,.119,s.paint)

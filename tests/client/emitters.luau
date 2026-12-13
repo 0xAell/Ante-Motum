@@ -3,9 +3,76 @@
 local roblox = require("@lune/roblox")
 local V, C = roblox.Vector3, roblox.CFrame
 
+-- The first frame carries an impulse. Recovery, case flight and the next
+-- impulse must agree even when the render loop subdivides time differently.
+local function response(workspace,scripts,loadModule,shell)
+	local effects=loadModule(scripts.Discharge)
+	local parent=roblox.Instance.new("Folder")
+	parent.Parent=workspace
+	local model=effects.new(parent)
+	local count=#parent:GetDescendants()
+	local function compare(a,b)
+		assert(math.abs(a-b)<.000001)
+	end
+	local function sequence(id,hz)
+		model:reset()
+		local samples={}
+		local elapsed=0
+		local function step(t)
+			while elapsed+1/hz<t do
+				elapsed+=1/hz
+				model:advance(1/hz)
+				model:render(C.identity,C.new(0,0,-1),true)
+			end
+			model:advance(t-elapsed)
+			model:render(C.identity,C.new(0,0,-1),true)
+			elapsed=t
+		end
+		for i=1,27 do
+			local at=(i-1)/15
+			step(at)
+			model:launch({frame=id,id=i,gun="pulse"},shell.style(id))
+			assert(model.offset>0)
+			step(at)
+			step(at+.048)
+			local slot=model.slots[model.index]
+			local cf=slot.core.CFrame
+			assert(cf.X>.35 and slot.core.Transparency==0)
+			model:advance(0)
+			model:render(C.identity,C.new(0,0,-1),true)
+			assert(slot.core.CFrame==cf)
+			table.insert(samples,{model.offset,model.roll,cf.X,cf.Y,cf.LookVector.Z})
+		end
+		step(3.2)
+		assert(model.offset==0 and model.roll==0)
+		for _,slot in model.slots do assert(slot.core.Transparency==1) end
+		return samples
+	end
+	for id=0,4 do
+		local expected=sequence(id,240)
+		for _,hz in {20,30,60,144} do
+			local result=sequence(id,hz)
+			for i,row in expected do
+				for j,value in row do compare(value,result[i][j]) end
+			end
+		end
+	end
+	model:launch({frame=0,id=19,gun="prism"},shell.style(0))
+	model:render(C.identity,C.new(0,0,-1),true)
+	model:reset()
+	assert(model.velocity==0 and model.spin==0)
+	assert(#parent:GetDescendants()==count)
+	for _,slot in model.slots do
+		for _,part in slot.parts do assert(part.Transparency==1 and not part.CanQuery) end
+	end
+	parent:Destroy()
+	print("Five pulse responses, 27-shot overlaps, frozen cells, pause and reset agree at 20–240 Hz")
+end
+
 return function(workspace, scripts, loadModule, geometry)
 	local art = loadModule(scripts.Art)
 	local shell = loadModule(scripts.EmitterShell)
+	response(workspace,scripts,loadModule,shell)
 	local function exercise(id)
 		local rig = art.hands(workspace, id)
 		local model = rig.model
@@ -28,7 +95,11 @@ return function(workspace, scripts, loadModule, geometry)
 			return sum / n
 		end
 		local hip = pose(0, 8)
-		assert(hip.X > .5 and hip.Y < 0 and rig:muzzle().Z < -1.5)
+		assert(hip.X > .5 and math.abs(hip.Y) < .11 and rig:muzzle().Z < -1.5)
+		if id==0 then
+			local u=.5+hip.X/(-hip.Z*2*math.tan(math.rad(38))*16/9)
+			assert(math.abs(u-.66)<.01, "hip framing")
+		end
 		local lens = model.Glass.Transparency
 		assert(model.Foil.Position.Y < -20)
 		local function aligned(width)
@@ -39,6 +110,15 @@ return function(workspace, scripts, loadModule, geometry)
 		end
 		aligned(.49)
 		aligned(1)
+		if id==0 then
+			local span=shell.style(id).width/(-pose(1,7,0,1,true).Z*math.tan(math.rad(27)))
+			assert(span>.20 and span<.23,"focused window width / viewport height")
+		end
+		local plate = model["Pulse plate"].CFrame
+		rig:pose(C.new(),"pulse",.55,0,0,0,false,1,0,7,true,1,0,.19)
+		assert((model["Pulse plate"].Position-plate.Position).Magnitude>.08)
+		aligned(1)
+		assert(model["Pulse plate"].CFrame==plate)
 		local dial = model["Flux dial"].Position
 		pose(1, 0, .5)
 		assert(model.Ring.Material == roblox.Enum.Material.SmoothPlastic)
@@ -50,9 +130,11 @@ return function(workspace, scripts, loadModule, geometry)
 	end
 
 	geometry.limit = 0
-	shell.request(0)
-	assert(not shell.get(0))
-	exercise(0)
+	for id=0,4 do
+		shell.request(id)
+		assert(not shell.get(id))
+		exercise(id)
+	end
 	shell.clear()
 	geometry.limit = nil
 	geometry.pauseAt = geometry.builds + 1

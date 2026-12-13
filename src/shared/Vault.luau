@@ -4,7 +4,7 @@ local Vault = {}
 Vault.__index = Vault
 
 Vault.frames = {
-	{ name = "SPINDLE", ticks = 10, capacity = 10, refill = .62,
+	{ name = "SPINDLE", ticks = 10, capacity = 27, refill = .88,
 		ability = "Each third hit in a streak returns one cell." },
 	{ name = "MERIDIAN", ticks = 20, capacity = 7, refill = .56,
 		ability = "Precision hits pierce halos and deal 300 damage." },

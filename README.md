@@ -20,7 +20,7 @@ A gold halo absorbs one hit. A **rebounded** shot bypasses it and returns two ce
 
 The starting Origin shares eight cells across all three patterns. An empty emitter refills in 0.58 seconds. Leave a partial charge alone for 0.74 seconds and it fills too, even while the room is frozen. Shoot an incoming red projectile to refill immediately.
 
-The four small bars beside the pattern name track consecutive hits. Every fourth hit refills the emitter and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
+On wide screens, each edge of the diamond beside the ammo counter lights up for one consecutive hit. The compact HUD uses four bars beside the pattern name. Every fourth hit refills the emitter and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
 
 ### Overprint
 
@@ -42,9 +42,9 @@ You can commit all three to one target or split them. The markers record directi
 
 Press **G** to pause and open the Vault. Select a pairing with the arrows and press Enter to equip it. A fresh loadout changes the rhythm, capacity and recharge. Switching during combat preserves spent cells. Already fired rays retain the properties they had at release. Classic keeps its original equipment.
 
-Each frame has its own outline, tinted glass, sound and recoil. The ring at screen center shows movement and recovery. Hold Aim to bring the glass up to the center and shrink the ring to a point. The ring and the motion of the hands are visual cues. They never change the direction of a shot.
+Each frame has its own outline, tinted glass, sound and recoil. On wide screens the lower left shows your current loadout and the number of cells left. **Drop** at the top of the screen shows what clearing the room will earn. The ring at screen center shows movement and recovery. Hold Aim to bring the glass up to the center and shrink the ring to a point. The ring and the motion of the hands are visual cues. They never change the direction of a shot.
 
-The two digits below the glass show the cells left. When they hit zero, the lights turn orange, the left hand pulls the dial out and the last click cues the return to full charge. The hands keep moving even while the room is frozen.
+The two digits below the glass show the cells left. A higher click and amber numbers warn you when only two remain. When they hit zero, the lights turn orange, the left hand pulls the dial out and the last click cues the return to full charge. The hands keep moving even while the room is frozen.
 
 Every completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
 
@@ -53,12 +53,14 @@ Every completed Pulse room awards the item shown at its exit. In Night Shift, co
 | Frame | Base Pulse rate | Cells | Specialty |
 | --- | ---: | ---: | --- |
 | Origin | 8/s | 8 | Starting emitter. All frames earn Overprint. |
-| Spindle | 12/s | 10 | Returns a cell on every third consecutive hit. |
+| Spindle | 12/s | 27 | Returns a cell on every third consecutive hit. |
 | Meridian | 6/s | 7 | A precision hit passes through a halo and deals 300 damage. |
 | Vesper | 8.6/s | 9 | Prism recovers faster and its fan tightens while focused. |
 | Eclipse | 7.1/s | 7 | Every wave begins with a stored Overprint. |
 
 Each collectible frame can roll one of six traits. Reserve adds two cells. Echo gives two back on precision finishes. Relay primes Overprint on a rebound finish. Tempo shortens recovery by two simulation ticks. Quench staggers nearby figures in sight on a precision finish. Reflux shortens recharge by 25%.
+
+**For sustained fire**, track Spindle with Tempo in the Vault. The base roll can fire 27 consecutive pulses at 15 per second. Holding fire keeps time moving. Release and stand still to stop it. An empty Spindle takes about 0.69 seconds to recharge at Rare grade.
 
 The Vault holds all 24 pairings. Rare starts at one mark. At three marks, Epic adds a cell. At seven, Solar also reduces recharge time by 18%. Duplicates add at least one mark until mastery, and higher grades immediately grant their minimum. A duplicate at seven passes a mark to another unfinished pairing you own on the same frame, if possible.
 
@@ -156,6 +158,8 @@ The walking and running curves in `src/client/Gait.luau` use samples from Meshy'
 
 The supplied model was reduced from 774,548 to 3,452 triangles across 16 articulated sections. The client shares one set of meshes between figures. A palette of eight colors replaces the texture maps. The head and chest also have 24-face shells for shattering.
 
+The break starts where the shot lands. A few planes fly off first. The upper body turns and the free leg finishes its step while the planted foot holds. The remaining sections separate in sequence, carrying their motion into the loose pieces. The pose and the second crack both wait while time is stopped. Seeking to the same moment restores the pose silently.
+
 The detailed version uses Roblox's [EditableMesh API](https://create.roblox.com/docs/reference/engine/classes/EditableMesh). For a published experience, review the Roblox terms and enable **Mesh / Image APIs** in the experience settings to use the full mesh. During loading, when access is unavailable or when a device runs out of mesh memory, the client uses the same animations with the simpler head and chest shells and primitive limbs. No model or animation asset IDs are required.
 
 The generated geometry is checked in at `src/client/SentinelData.luau`. Normal builds need neither Blender nor the original GLB. To regenerate it from the original file, run this command from the checkout using Blender 5.3.1.
@@ -166,7 +170,9 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 ### First-person models
 
-`src/client/EmitterShell.luau` builds the five original shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the same moving parts, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, fins and gloves from the current pose. No external model or texture IDs are needed.
+`src/client/EmitterShell.luau` builds the five original shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the same moving parts, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 5,956 to 7,464 triangles apiece. No external model or texture IDs are needed.
+
+`Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. The spring carries any remaining motion into the next shot and settles even if the room is frozen. In focus the frame can move a little behind the center dot. The simulation always uses the player's look direction.
 
 ### Masks and room details
 
@@ -205,7 +211,7 @@ For a repeatable check, use the same window size and quality setting. Stand stil
 - `src/shared/Levels.luau` defines the six individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
 - `src/shared/Vault.luau` defines drops and the fixed-size progress record. `Profile.luau` and `Session.server.luau` handle account storage. `Meter.luau` monitors display intervals locally.
 - `src/client/` builds rooms and effects from Roblox primitives. `Art.luau` poses the figures and `Sentinel.luau` prepares their shared meshes. The client runs its own encounter and shapes spatial audio and a movement-driven score from engine sounds.
-- `src/shared/Flight.luau` predicts where fragments will land. `src/client/Fragments.luau` reuses up to 320 wedges and samples each flight on the room clock, including during replay.
+- `src/client/BreakPose.luau` preserves the joint transforms at impact and samples each section at release. `src/shared/Flight.luau` predicts where fragments will land. `src/client/Fragments.luau` reuses up to 320 wedges and samples each flight on the room clock, including during replay.
 - `src/client/Angle.luau` checks potential replay camera positions against room bounds, cover and the recorded contact poses. `Skyline.luau` builds the freight lift and samples its scenery at the current room time.
 - `tests/` covers combat, timing, controls and replay transitions. Scripted inputs clear all six rooms in each mode at 30, 60 and 144 Hz. Jump tests cover takeoff, suspension, passing shots, standing on cover and landing at 20–240 Hz.
 

@@ -645,6 +645,7 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 			overprint = overprint}
 		event(self, "fire", x, y, z, {
 			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun, frame = frame, focus = not hostile and self.zoom or 0,
+			cells = if group and i==0 then self.ammo else nil,
 			cycle = if group and i==0 and self.ammo==0 then self.refillLength else nil,
 			overprint = overprint,
 		})

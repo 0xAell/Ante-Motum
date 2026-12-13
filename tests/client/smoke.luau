@@ -8,6 +8,8 @@ local game = roblox.deserializePlace(fs.readFile("dist/Ante-Motum.rbxl"))
 local Enum, V2, V3 = roblox.Enum, roblox.Vector2, roblox.Vector3
 local key, device = Enum.KeyCode, Enum.UserInputType
 local workspace = game:GetService("Workspace")
+local lighting = game:GetService("Lighting")
+local oldFog = {lighting.FogStart,lighting.FogEnd,lighting.FogColor}
 local scripts = game:GetService("StarterPlayer").StarterPlayerScripts.AnteMotum
 local gui = roblox.Instance.new("PlayerGui")
 local camera = roblox.Instance.new("Camera")
@@ -266,6 +268,41 @@ local frozen = workspace.AnteMotumScene.Impression.Head.CFrame
 tick(11)
 assert(workspace.AnteMotumScene.Impression.Head.CFrame == frozen)
 assert(session.sim.shotsFired == 0 and hud("Held").Text == "PULSE")
+do
+	-- Fit the largest stored roll plus the extra four Night Shift cells.
+	-- The main counter and both rows are driven by the real combat state.
+	local sim, v = session.sim, session.vault
+	local mark,selected,plate,revision=v.marks[1],v.selected,sim.level.plate,v.revision
+	v.marks[1]=7
+	assert(v:equip(1))
+	sim.level.plate=3
+	session:applyItem()
+	sim:equip(v:current(),true)
+	tick(2)
+	assert(sim.ammo==34 and hud("Cells").Text=="34/34")
+	local rows={}
+	for _,part in gui.AnteMotumHUD:GetDescendants() do
+		if part.Name=="Cell" and part.Visible then
+			local y=part.Position.Y.Offset
+			rows[y]=(rows[y] or 0)+1
+			assert(part.Position.X.Offset>10 and part.Position.X.Offset<156)
+		end
+	end
+	assert(rows[42]==17 and rows[50]==17)
+	assert(hud("Remaining").Text=="34" and hud("Capacity").Text=="/34")
+	assert(hud("Drop preview").Text:find("DROP"))
+	switch(device.Touch)
+	tick()
+	assert(hud("Cells").Visible and not hud("Remaining").Visible)
+	switch(device.MouseButton1)
+	tick()
+	assert(not hud("Cells").Visible and hud("Remaining").Visible)
+	v.marks[1],sim.level.plate=mark,plate
+	assert(v:equip(selected))
+	v.revision=revision
+	session:applyItem()
+	tick()
+end
 press(nil)
 tick(24)
 local firstBurst = session.sim.shotsFired
@@ -858,8 +895,11 @@ local clusters, count = {0, 0, 0}, 0
 for _, shard in workspace.AnteMotumScene.Fragments:GetChildren() do
 	if shard.Name ~= "Splinter" then continue end
 	count += 1
-	if shard.Color.R > 1.6 * shard.Color.G then
-		local cluster = if shard.Position.Z > 5.5 then 1 elseif shard.Position.Z > -3.5 then 2 else 3
+	-- Intact surfaces hide the prepared shards until they detach.
+	-- Only the frame is authoritative for a never-moved wedge in Lune.
+	if shard.Transparency < .95 and shard.Color.R > 1.6 * shard.Color.G then
+		local z = shard.CFrame.Position.Z
+		local cluster = if z > 5.5 then 1 elseif z > -3.5 then 2 else 3
 		clusters[cluster] += 1
 	end
 end
@@ -1144,6 +1184,7 @@ end
 assert(loadedShells > 0)
 signalFor(scripts.Main):fire()
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
+assert(lighting.FogStart == oldFog[1] and lighting.FogEnd == oldFog[2] and lighting.FogColor == oldFog[3])
 print("Frontal return, simultaneous flank warning and client cleanup passed")
 require("./progress")(game,signal,scripts,loadModule)
 
@@ -1220,6 +1261,7 @@ assert(not sentinel.ready and geometry.live == 0 and fallbackWarning:find("mesh 
 print("Partial mesh allocation cleaned up and lightweight fallback activated")
 geometry.limit = nil
 require("./emitters")(workspace, scripts, loadModule, geometry)
+require("./fracture")(workspace, scripts, loadModule, geometry)
 -- Drive the lightweight figure along a straight path. At full stride the
 -- supporting heel stays planted, and both leg segments meet at the knee.
 local art = loadModule(scripts.Art)

@@ -42,6 +42,7 @@ do
 	assert(sim:act("prism") and sim:act("primary", ahead))
 	local events, cycles = sim:drainEvents(), 0
 	for _, e in events do
+		if e.kind=="fire" then assert((e.cells==0)==not e.side) end
 		if e.cycle then
 			cycles += 1
 			S.close(e.cycle, sim.refillLength)
@@ -54,6 +55,27 @@ do
 	assert(snap.reload == 1 and next(snap.shots))
 	for _, ray in snap.shots do assert(ray.frame == 1) end
 end
+
+-- A held Spindle with Tempo can spend 27 cells before the first
+-- recharge. Keep the actual countdown and its final cue on every display.
+for _,hz in {20,30,60,144,240} do
+	local sim=Combat.new(map(13,{{x=-30,z=28}}))
+	assert(sim.capacity==27 and sim:act("primary",ahead))
+	for _=1,2*hz do sim:advance(1/hz,idle,nil,ahead) end
+	assert(sim.shotsFired==27 and sim.refills==0 and sim.ammo==0)
+	local n,cycles=0,0
+	for _,event in sim:drainEvents() do
+		if event.cells then
+			n+=1
+			assert(event.cells==27-n)
+			if event.cycle then cycles+=1 end
+		end
+	end
+	assert(n==27 and cycles==1)
+	S.run(sim,1,idle,hz)
+	assert(sim.ammo==27 and sim.refills==1)
+end
+print("Spindle held through all 27 Tempo pulses with one final recharge from 20 to 240 Hz")
 
 -- No amount of opening, inspecting, retrying or visiting a replay
 -- creates gear. A completed exit can pay out exactly once.
@@ -74,7 +96,7 @@ do
 	local rare = Vault.item(1,1)
 	assert(win(v,rare,true)[1].note=="NEW")
 	assert(win(v,rare,false)[1].note=="+1 MARK" and v.progress==1)
-	assert(win(v,rare,true)[1].note=="UPGRADED" and v:get(1).capacity==13)
+	assert(win(v,rare,true)[1].note=="UPGRADED" and v:get(1).capacity==30)
 	assert(v:owned()==2 and v:get(1).grade==2 and v.tracking==12 and v.progress==2)
 	local prior = v:pack()
 	assert(#prior==29 and Vault.valid(prior))
@@ -98,7 +120,7 @@ do
 		win(v,Vault.item(i,7),false)
 		assert(v:get(i).grade==3 and v:equip(i))
 		local item = v:current()
-		assert(item.ticks>=8 and item.capacity<=13 and item.empty<item.refill)
+		assert(item.ticks>=8 and item.capacity<=(if item.frame==1 then 30 else 12) and item.empty<item.refill)
 		assert(item.frame >= 1 and item.mod >= 1 and item.mod<=6)
 	end
 	assert(v:owned()==24 and v.tracking==0 and Vault.valid(v:pack()))
@@ -151,7 +173,7 @@ do
 	assert(sim:act("primary",{x=0,y=.03,z=-1}))
 	local before=sim.ammo
 	sim:equip(Vault.item(1,7),false)
-	assert(sim.ammo==before and sim.capacity==13 and S.only(sim.shots).frame==2)
+	assert(sim.ammo==before and sim.capacity==30 and S.only(sim.shots).frame==2)
 	S.run(sim,.25,flow)
 	assert(sim.criticals==1 and sim.halos==0 and sim.kills==1 and sim.charge==2)
 	assert(sim.refill>0)
@@ -177,7 +199,7 @@ do
 	S.close(rush.recovery,8/120)
 	local solar=Combat.new(map(21,nil,7))
 	assert(solar:act("primary",ahead))
-	S.close(solar.refill,.62*.75*.82)
+	S.close(solar.refill,.88*.75*.82)
 	local eclipse=Combat.new(map(4))
 	assert(eclipse.overprint and eclipse:act("primary",ahead) and not eclipse.overprint)
 	eclipse:equip(Vault.item(4,7),false)

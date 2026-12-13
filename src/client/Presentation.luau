@@ -1,9 +1,11 @@
 local Room = require(script.Parent:WaitForChild("Room"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
+local Discharge = require(script.Parent:WaitForChild("Discharge"))
 local Art = require(script.Parent:WaitForChild("Art"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Fragments = require(script.Parent:WaitForChild("Fragments"))
+local BreakPose = require(script.Parent:WaitForChild("BreakPose"))
 local Angle = require(script.Parent:WaitForChild("Angle"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 
@@ -121,12 +123,14 @@ end
 local function reset(self)
 	removeActors(self)
 	self.debris:reset()
+	self.world.resetShadows()
 	for _, flare in self.flares do retireFlare(self, flare) end
 	self.fx:ClearAllChildren()
 	table.clear(self.flares)
 	table.clear(self.wakes)
 	self.audio:reset()
-	self.kick, self.kickVelocity, self.twist, self.spring = 0, 0, 0, 26
+	if self.discharge then self.discharge:reset() end
+	self.kick, self.kickVelocity, self.twist = 0, 0, 0
 	self.reaction, self.coolHit, self.connected = 0, false, false
 	self.lineCount, self.lineAge = 0, 0
 	self.punch, self.grab, self.hit, self.flash, self.stop = 0, 0, 0, 0, 0
@@ -138,6 +142,7 @@ local function reset(self)
 	self.slide = 0
 	self.lift, self.landing, self.weight = 0, 1, 0
 	self.muzzleLocal, self.grip = nil, nil
+	self.zooming,self.aligned=false,false
 	self.offHand, self.roll, self.lagX, self.lagY = false, 0, 0, 0
 	self.lastYaw, self.lastPitch, self.stride = nil, nil, 0
 	self.pickup = nil
@@ -160,6 +165,7 @@ function Presentation.new(level, guiParent, enqueue)
 		litPool = {}, flatPool = {}, flareCount = 0, lightCount = 0,
 		roundPool = {[true] = {}, [false] = {}},
 	}, Presentation)
+	if level.volley then self.discharge = Discharge.new(folder) end
 	self.debris = Fragments.new(level, fx, self.audio)
 	self.audio.skyline = level.scene == "skyline"
 	reset(self)
@@ -218,7 +224,7 @@ local function expose(self, time)
 end
 
 -- The break travels out from the actual contact. Plates near it separate
--- first. The far side keeps the pose for a few more ticks of world time.
+-- first. The far side is still carried by the turning, folding figure.
 local function shatter(self, event)
 	local pose, debris = event.pose, self.debris
 	local actor = self.actors[event.id]
@@ -234,9 +240,13 @@ local function shatter(self, event)
 	-- Local randomness makes a replay jump independent of earlier breaks.
 	local rng = Random.new(3151 + event.id * 97)
 	local power = if event.line then 1.38 elseif event.returned then 1.32 elseif event.melee then 1.13 else 1
+	local response = BreakPose.new(self.level, rig.joints, event, power)
+	self.world.shadow(event.id, response.start.FootL, response.start.FootR, event.time + .265/power)
 	local face = 0
-	rig:fracture(function(cf, size, color, mate, otherSize)
-		local offset = (if mate then cf.Position:Lerp(mate.Position, 0.5) else cf.Position) - center
+	rig:fracture(function(cf, size, color, mate, otherSize, name)
+		local point = if mate then cf.Position:Lerp(mate.Position, 0.5) else cf * Vector3.new(0,-size.Y/6,size.Z/6)
+		local held = response:hold(name, point)
+		local offset = point - center
 		local distance = offset.Magnitude
 		local charge = 1 / (1 + 0.78 * distance * distance)
 		local radial = offset - direction * offset:Dot(direction)
@@ -244,28 +254,32 @@ local function shatter(self, event)
 		local push = direction * (2 + 9 * charge) + side * (1.1 + 4.3 * charge)
 		local velocity = push * power + randomVector(rng, 1.4 + charge * 4.6) + Vector3.yAxis * (1.4 + 3.4 * charge)
 		local spin = randomVector(rng, 5 + charge * 12)
-		debris.born = event.time - 0.009 - charge * 0.031
-		local fragment = debris:add(cf, size, color, velocity, spin, rng:NextNumber(1.45, 2.2))
+		debris.born = if held then event.time else event.time - .005 - charge * .012
+		if held then velocity *= .66 end
+		local fragment = debris:add(cf, size, color, velocity, spin, rng:NextNumber(1.45, 2.2), nil, false, held)
 		if mate then debris:join(fragment, mate, otherSize, color) end
 		face += 1
-		if charge > 0.46 and face % 4 == 1 then
+		if (not held and charge > .46 and face % 7 == 1) or (held and face % 19 == 1) then
+			fragment.glowAt = if held then held.delay else 0
 			fragment.tint, fragment.hot = color, if event.line then mint elseif event.returned then ice else amber
 		end
 	end)
 	if borrowed then releaseRig(self, actor) end
+	debris.born = event.time
+	response:seams(debris, if event.line then mint elseif event.returned then ice else ivory)
 	-- A short fan of sharp splinters reads even when the clock stops on contact.
-	debris.born = event.time - 0.048
+	debris.born = event.time - 0.033
 	local phase = rng:NextNumber(0, math.pi)
-	for i = 1, 22 do
-		local theta = phase + (i + rng:NextNumber(-0.31, 0.31)) * math.pi / 11
+	for i = 1, 24 do
+		local theta = phase + (i + rng:NextNumber(-0.31, 0.31)) * math.pi / 12
 		local tangent = basis.RightVector * math.cos(theta) + basis.UpVector * math.sin(theta)
 		local heading = (tangent - direction * rng:NextNumber(-0.55, 0.85)).Unit
-		local width = rng:NextNumber(0.024, 0.066)
-		local length = rng:NextNumber(0.10, 0.43)
+		local width = rng:NextNumber(0.023, 0.067)
+		local length = rng:NextNumber(0.055, 0.238)
 		local color = if i % 5 == 0 then (if event.returned then ice else ivory) else glass[1 + i % 4]
 		local frame = look(center, heading) * CFrame.Angles(0, 0, theta)
 		debris:add(frame, Vector3.new(width, width * 1.65, length), color,
-			heading * rng:NextNumber(9, 23) * power, randomVector(rng, 5), rng:NextNumber(0.17, 0.38))
+			heading * rng:NextNumber(4.3, 14.8) * power, randomVector(rng, 9), rng:NextNumber(0.21, 0.45))
 	end
 end
 
@@ -503,13 +517,13 @@ local function burst(self, position, direction, color, radius, duration, rays, w
 			local y = basis.UpVector
 			local root = position + x*.06 + y*.035
 			for i=1,4 do
-				local rise = if i==1 then -.018 elseif i==2 then .106 elseif i==3 then .197 else .256
-				local span = (if i==2 then .78 elseif i==4 then .26 else .5) * self.rng:NextNumber(.91,1.09)
+				local rise = if i==1 then -.096 elseif i==2 then .047 elseif i==3 then .198 else .321
+				local span = (if i==2 then .814 elseif i==4 then .305 else .554) * self.rng:NextNumber(.79,1.12)
 				local endPoint = root + (x*span + y*rise + direction*.08)*wings
-				local width = y*(if i==3 then .059 else .025)
+				local width = y*(if i==3 then .168 elseif i==2 then .131 else .09)
 				local tint = if i%2==1 then color else rays
 				Art.triangle(root-width,root+width,endPoint,function(size,cf)
-					blade(size,cf,tint,x*2.6 + y*1.2)
+					blade(size,cf,tint,x*3.4 + y*1.1)
 				end)
 			end
 		end
@@ -550,21 +564,7 @@ local function collide(self, event, position)
 	self.audio:note("ring", position, 3.6, 0.31, 0.11, -0.7, 0.049)
 end
 
-local spectrum = {mint, amber, Color3.fromRGB(189,145,255), Color3.fromRGB(255,121,68)}
--- Press and recovery are local to the view. Rapid frames settle faster
--- than the slow floating ones. Use the recorded shot ID for repeatable roll.
-local response = {
-	[0]={36,33,.52}, {32,43,.78}, {50,24,.63}, {43,32,.47}, {48,28,.36},
-}
-local function launch(self, event)
-	local r=response[event.frame or 0]
-	local strong=event.overprint or event.gun=="prism" or event.gun=="bank"
-	self.spring = if strong then 28 else r[2]
-	self.twist = (if event.id%2==0 then -.68 else 1) * r[3]
-	self.kickVelocity = if event.overprint then 59 elseif event.gun=="prism" then 56
-		elseif event.gun=="bank" then 49 else r[1]
-end
-
+local spectrum = {[0]=Color3.fromRGB(255,166,92), mint, amber, Color3.fromRGB(189,145,255), Color3.fromRGB(255,121,68)}
 local function fire(self, event)
 	local direction = Vector3.new(event.dx, event.dy, event.dz)
 	local position = Vector3.new(event.x, event.y, event.z)
@@ -582,7 +582,7 @@ local function fire(self, event)
 		return
 	end
 	if self.level.volley and not event.hostile then
-		launch(self,event)
+		self.discharge:launch(event,Shell.style(event.frame or 0))
 		if event.cycle then self.audio:cycle(position,event.cycle) end
 	end
 	local split = event.gun == "prism"
@@ -598,11 +598,11 @@ local function fire(self, event)
 	end
 	local edge = if event.hostile then scarlet elseif split or event.gun == "pulse" then spectrum[event.frame] or ice else amber
 	burst(self, muzzle + direction * 0.19, direction, ivory, if event.hostile then .84 elseif split then .62*scale else .49*scale, if event.hostile then .062 else .047, edge,
-		if not event.hostile and self.level.volley then (if split then .76 else .54)+.30*focus else nil)
+		if not event.hostile and self.level.volley then (if split then .88 else .68)+.22*focus else nil)
 	if not event.hostile then
 		if not self.level.volley then self.kickVelocity = if split then 66 else 48 end
 		if event.gun == "pulse" or event.gun == "bank" then
-			self.audio:release(muzzle, event.frame, event.gun == "bank", focus > .6, event.id)
+			self.audio:release(muzzle, event.frame, event.gun == "bank", focus > .6, event.id, event.cells)
 			return
 		end
 	end
@@ -637,7 +637,7 @@ local function process(self, event)
 	elseif kind == "cancel" then
 		self.audio:note("tone",position,1.73,.27,.2,-.84)
 	elseif kind == "triptych" then
-		self.kickVelocity, self.spring, self.twist = 49,26,.27
+		self.discharge:triptych()
 		self.flash = math.max(self.flash,.066)
 		self.audio:note("crack",position,.92,.64,.31,-.24)
 		self.audio:note("knock",position,.84,.52,.24,-.32)
@@ -754,7 +754,7 @@ local function process(self, event)
 			self.flash = math.max(self.flash, 0.10)
 			if event.critical then
 				self.audio:note("tone", position, 2.53, .43, .17, .24, .008)
-				impact(self, event, {amber, ivory, amber}, 5)
+				impact(self, event, {scarlet, glass[2], glass[3]}, 5)
 			end
 			if event.curator then
 				impact(self, event, {amber, ink, amber}, 12)
@@ -845,6 +845,8 @@ local function syncScene(self, sim)
 			or actor.recoil ~= enemy.recoil or actor.aimPitch ~= enemy.aimPitch then
 			actor.rig:pose(x, z, yaw, stride, enemy.windup, enemy.stagger, enemy.gun,
 				enemy.recoil, enemy.aimPitch, motion, false, shuffle, enemy.halo, nil, nil, enemy.armor, sim.renderTime or sim.worldTime)
+			local joints = actor.rig.joints
+			self.world.shadow(id, joints.FootL.frame, joints.FootR.frame)
 			actor.armor = enemy.armor
 			actor.preview = false
 			actor.shuffle, actor.halo = shuffle, enemy.halo
@@ -922,13 +924,17 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.reaction *= math.exp(-elapsed * 24)
 	self.fold *= math.exp(-elapsed * 19)
 	self.flash *= math.exp(-elapsed * 20)
-	-- Closed-form critical spring, stable when a display frame is late.
-	local frequency = self.spring
-	local tangent = self.kickVelocity + frequency * self.kick
-	local decay = math.exp(-frequency * elapsed)
-	self.kick = (self.kick + tangent * elapsed) * decay
-	self.kickVelocity = (self.kickVelocity - frequency * tangent * elapsed) * decay
-	if math.abs(self.kick) + math.abs(self.kickVelocity) < .0002 then self.kick, self.kickVelocity = 0,0 end
+	if self.discharge then
+		self.discharge:advance(elapsed)
+	else
+		-- Classic retains its critical spring.
+		local frequency = 26
+		local tangent = self.kickVelocity + frequency * self.kick
+		local decay = math.exp(-frequency * elapsed)
+		self.kick = (self.kick + tangent * elapsed) * decay
+		self.kickVelocity = (self.kickVelocity - frequency * tangent * elapsed) * decay
+		if math.abs(self.kick) + math.abs(self.kickVelocity) < .0002 then self.kick, self.kickVelocity = 0,0 end
+	end
 	for i = #self.flares, 1, -1 do
 		local flare = self.flares[i]
 		flare.remaining -= elapsed
@@ -949,6 +955,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.debris.born = event.time or renderTime
 		process(self, event)
 	end
+	if self.discharge then
+		self.kick,self.twist=self.discharge.offset,self.discharge.roll
+	end
 	local title = run.mode == "title"
 	if self.time ~= renderTime or #events > 0 or (self.wasTitle and not title) then
 		self.debris:render(renderTime, events[1] and events[1].kind == "reset")
@@ -958,6 +967,14 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.time = renderTime
 
 	local eye = Vector3.new(sim.renderX, sim.renderEye, sim.renderZ)
+	if self.discharge then
+		local lifting,locked=focus>.001,focus>.92
+		if elapsed>0 and (playing or replaying) and not (events[1] and events[1].kind=="reset") then
+			if lifting~=self.zooming then self.audio:focus(eye,lifting) end
+			if locked and not self.aligned then self.audio:note("click",eye,1.66,.26,.064,-.27) end
+		end
+		self.zooming,self.aligned=lifting,locked
+	end
 	local drops = run.vault and run.vault.recent
 	if drops and not replaying and self.award ~= drops and run.vault.age < .36 then
 		self.award = drops
@@ -1073,7 +1090,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		sway *= CFrame.Angles(.014*self.gait*math.sin(self.walk*2)-self.lagY*.38,
 			self.lagX*.49, -.021*swing + self.lagX*.87 - .047*self.slide)
 	end
-	local hands = gripView * sway:Lerp(CFrame.identity, focus)
+	-- A little residual motion inside the focused window lets the frame
+	-- settle after a turn. Its movement is separate from the centered dot.
+	local hands = gripView * sway:Lerp(CFrame.identity, focus * .87)
 	local reload = sim.reload or (if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0)
 	local design = if self.level.volley then (if sim.item then sim.item.frame else 0) else nil
 	if design and Sentinel.decorated and not title then Shell.request(design) end
@@ -1082,16 +1101,20 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.hands = Art.hands(self.folder,design)
 		self.handFrame = nil
 	end
-	if hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or punch ~= self.lastPunch
+	if hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
 		or self.lift ~= self.handLift or sim.ammo ~= self.handAmmo or sim.overprint ~= self.primed
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
-			sim.ammo, sim.overprint, focus, reload, self.kick * (self.twist or 0))
+			sim.ammo, sim.overprint, focus, reload, self.twist)
+		self.handTwist=self.twist
 		self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
 		self.handFrame,self.held,self.handKick,self.lastPunch,self.lastGrab=hands,held,self.kick,punch,grab
 		self.poseTime,self.handWidth,self.handLift,self.handAmmo,self.primed=renderTime,handWidth,self.lift,sim.ammo,sim.overprint
 		self.handFocus,self.heldItem,self.handReload=focus,sim.item,reload
+	end
+	if self.discharge then
+		self.discharge:render(gripView, self.grip, playing or (replaying and not run.feature))
 	end
 	local aim = { x = dir.X, y = dir.Y, z = dir.Z }
 	bankGuide(self, if playing and not sim.marks and sim.weapon == "bank" then sim:bankPath(aim) else nil)

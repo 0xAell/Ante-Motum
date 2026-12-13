@@ -1,0 +1,125 @@
+-- Sensor motion and discarded energy cells run on the same clock as the
+-- hands. Neither can change the player's aim or advance the encounter.
+local Discharge = {}
+Discharge.__index = Discharge
+local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
+
+-- Initial speed, decay, oscillation and lateral response. The short return
+-- past neutral happens sooner on the faster frames.
+local responses = {
+	[0]={34,25,30,.50}, {29,33,43,.72}, {44,18,21,.53}, {39,24,30,.43}, {43,21,24,.32},
+}
+
+-- Analytic underdamped motion. Splitting a frame does not change either
+-- displacement or speed. Keep both when a second pulse arrives mid-return.
+local function step(x, velocity, decay, rate, dt)
+	if dt==0 or (x==0 and velocity==0) then return x,velocity end
+	local a=rate*dt
+	local fade=math.exp(-decay*dt)
+	local c,s=math.cos(a)*fade,math.sin(a)*fade/rate
+	local offset=x*c+(velocity+decay*x)*s
+	local speed=velocity*c-(decay*velocity+(rate*rate+decay*decay)*x)*s
+	if math.abs(offset)+math.abs(speed)<.0002 then return 0,0 end
+	return offset,speed
+end
+
+local function cell(parent)
+	local model=Instance.new("Model")
+	model.Name="Spent light"
+	local function make(size,color)
+		local p=Instance.new("Part")
+		p.Name="Cell"
+		p.Size,p.Color,p.Shape=size,color,Enum.PartType.Cylinder
+		p.Anchored,p.CanCollide,p.CanQuery,p.CanTouch,p.CastShadow=true,false,false,false,false
+		p.Material=Enum.Material.SmoothPlastic
+		p.Transparency=1
+		p.Parent=model
+		return p
+	end
+	local core=make(V(.115,.032,.032),rgb(222,190,137))
+	local seal=make(V(.023,.039,.039),rgb(41,47,57))
+	local cap=make(V(.012,.046,.046),rgb(245,193,111))
+	local light=make(V(.019,.034,.034),rgb(255,249,195))
+	light.Material=Enum.Material.Neon
+	model.Parent=parent
+	return {core=core,seal=seal,cap=cap,light=light,parts={core,seal,cap,light}}
+end
+
+local function hide(slot)
+	if slot.time then
+		for _,v in slot.parts do v.Transparency=1 end
+		slot.time=nil
+	end
+end
+
+function Discharge.new(parent)
+	local self=setmetatable({slots={cell(parent),cell(parent),cell(parent)}},Discharge)
+	self:reset()
+	return self
+end
+
+function Discharge:reset()
+	self.index,self.offset,self.velocity,self.roll,self.spin=0,0,0,0,0
+	self.decay,self.frequency=25,30
+	for _,slot in self.slots do hide(slot) end
+end
+
+function Discharge:advance(dt)
+	self.offset,self.velocity=step(self.offset,self.velocity,self.decay,self.frequency,dt)
+	self.roll,self.spin=step(self.roll,self.spin,self.decay*.9,self.frequency*1.05,dt)
+	for _,slot in self.slots do
+		if slot.time then slot.time+=dt end
+	end
+end
+
+function Discharge:triptych()
+	self.decay,self.frequency=20,22
+	self.offset,self.velocity,self.spin=.21,43,13
+end
+
+function Discharge:launch(event,style)
+	local r=responses[event.frame or 0]
+	local force=if event.overprint then 54 elseif event.gun=="prism" then 50
+		elseif event.gun=="bank" then 44 else r[1]
+	local heavy=event.overprint or event.gun=="prism" or event.gun=="bank"
+	self.decay,self.frequency=if heavy then 21 else r[2],if heavy then 26 else r[3]
+	-- The pulse itself is visible in this frame, even on a slow display.
+	local side=if event.id%2==0 then -.68 else 1
+	self.offset=math.clamp(self.offset+.005*force,-.13,.83)
+	self.velocity=force*.83+math.clamp(self.velocity,-7,2)*.42
+	self.spin=side*r[4]*force+.18*self.spin
+
+	self.index=self.index%#self.slots+1
+	local slot=self.slots[self.index]
+	hide(slot)
+	slot.time,slot.origin=0,nil
+	slot.light.Color=if event.overprint then rgb(121,255,215) else style.glow
+	slot.shift=style.body*.51
+	local j=(event.id*17%29)/29
+	slot.drift=V(6.8+.9*j,1.65+j*1.39,.87+.5*j)
+	slot.turn=(if j<.5 then 1 else -1)*(20+14*j)
+end
+
+function Discharge:render(camera,grip,visible)
+	for _,slot in self.slots do
+		local t=slot.time
+		if not t then continue end
+		if not visible or not grip or t>=.165 then hide(slot) continue end
+		if not slot.origin then
+			slot.origin=camera:PointToObjectSpace(grip*V(slot.shift,-.267,.093))
+		end
+		-- A tiny light capsule crosses the outer edge of the screen.
+		-- The projection is local to the recorded view, including on replay.
+		local age=math.max(0,t-.008)
+		local center=slot.origin+slot.drift*age-V(0,23*age*age,0)
+		local cf=camera*C(center)*A(1.1+age*27,1.32-age*15,age*slot.turn)
+		slot.core.CFrame=cf
+		slot.seal.CFrame=cf*C(-.053,0,0)
+		slot.cap.CFrame=cf*C(-.068,0,0)
+		slot.light.CFrame=cf*C(.034,0,0)
+		local fade=math.clamp((t-.126)/.039,0,1)
+		for _,v in slot.parts do v.Transparency=fade end
+	end
+end
+
+return Discharge
