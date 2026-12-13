@@ -24,6 +24,8 @@ step("vault")
 step("right","equip")
 assert(not vault.open and vault.selected==2 and run.sim.item.frame==2)
 step("night")
+assert(run.mode=="concourse")
+step("retry")
 local shift=run.shift
 assert(run.sim.item.frame==2 and run.sim.partner.item.frame==0)
 step("primary")

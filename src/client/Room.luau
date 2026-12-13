@@ -73,6 +73,14 @@ local function letter(host, text, color)
 	return label
 end
 
+-- The public concourse uses the same non-interactive parts and signs
+-- as the rooms beyond it, without constructing the encounter itself.
+function Room.fixtures(parent)
+	return function(name,frame,x,y,z,color,material,shape)
+		return part(parent,name,V(x,y,z),frame,color,shape,material)
+	end,letter
+end
+
 local function paneModel(parent, pane)
 	local root = model(parent, "Safety glass")
 	local face = C(pane.x, pane.h / 2, pane.z) * A(0, if pane.d > pane.w then math.pi / 2 else 0, 0)

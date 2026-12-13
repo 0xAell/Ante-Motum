@@ -26,6 +26,13 @@ return function(session,camera,V2,key,device,keys,hud,tap,press,switch,tick,keyb
 	tap("load")
 	for i,door in {1,2,1,2,1} do
 		assert(session.level.floor==i)
+		if i==1 or i==4 then
+			assert(session.mode=="concourse" and session.shift.concourse.platform==(i==4))
+			send(key.ButtonA,device.Gamepad1)
+			assert(session.shift.concourse.read)
+			send(key.ButtonA,device.Gamepad1)
+			assert(session.mode=="play" and session.sim.worldTime==0 and session.sim.shotsFired==0)
+		end
 		for attempt=0,18 do
 			if session.mode=="dead" then send(key.R) end
 			for n=0,1450 do
@@ -63,6 +70,8 @@ return function(session,camera,V2,key,device,keys,hud,tap,press,switch,tick,keyb
 	tap("Pin card")
 	assert(not v.open and session.mode=="results" and v.pinned==1 and hud("File reward").Text:find("PINNED"))
 	send(key.Space)
+	assert(session.mode=="concourse" and session.shift.concourse.id==2)
+	send(key.ButtonY,device.Gamepad1)
 	assert(session.level.case.id==2 and session.level.pass.id==1 and session.sim.passLeft>=1)
 	assert(hud("Pinned card").Visible and hud("Pinned card").Text=="01 x"..session.sim.passLeft)
 	local frozen=session.sim.worldTime
@@ -81,6 +90,7 @@ return function(session,camera,V2,key,device,keys,hud,tap,press,switch,tick,keyb
 	tap("revisit")
 	assert(session.codeInput=="0001522509" and session.savedShift==saved)
 	tap("load")
+	send(key.R)
 	assert(not hud("Pinned card").Visible)
 	assert(session.level.case.id==1 and not session.level.pass and session.shift.score==0 and v.cards[1]==stamp)
 	camera.ViewportSize=original

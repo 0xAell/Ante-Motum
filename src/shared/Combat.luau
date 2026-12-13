@@ -1441,11 +1441,12 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 		self.worldTime += worldDt
 		stepHeight(self, worldDt)
 		if self.waveDelay then
-			self.waveDelay -= worldDt / WAVE_LEAD
+			local lead = self.level.pauses and self.level.pauses[self.wave] or WAVE_LEAD
+			self.waveDelay -= worldDt / lead
 			local planned = planWave(self.level, self.x, self.z, self.arrivals, self.enemies)
 			if planned ~= self.arrivals then
 				self.arrivals = planned
-				self.waveDelay = math.max(self.waveDelay, 0.2 / WAVE_LEAD)
+				self.waveDelay = math.max(self.waveDelay, 0.2 / lead)
 			end
 			if self.waveDelay <= 0 then startWave(self) end
 		end

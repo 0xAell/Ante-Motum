@@ -3,21 +3,21 @@
 local Card={length=5}
 local roster={
 	{name="MARA VALE",desk="014",prop="coat",home="Mara calls from the last bus.",notes={
-		"A COAT ON THE CHAIR","BUS PASS IN ONE POCKET","LAST BUS AT 18:02","THE DRIVER IS WAITING"}},
+		"A COAT ON THE CHAIR","TWO PUNCHES AT 17:59","LAST BUS AT 18:02","THE DRIVER IS WAITING"}},
 	{name="IVO CHEN",desk="028",prop="rail",home="Ivo meets his sister at the station.",notes={
-		"TWO TRAIN TICKETS","NEXT SEAT RESERVED","A TEXT FROM HIS SISTER","PLATFORM SIX. HURRY."}},
+		"TWO TRAIN TICKETS","SAME CARRIAGE. SAME SEAT.","A STAIN ON ONE TICKET","SHE WAVES AT THE OTHER ONE"}},
 	{name="RINA OKAFOR",desk="063",prop="cake",home="Rina gets home for the candles.",notes={
 		"A CAKE IN THE FRIDGE","SEVEN LITTLE CANDLES","A DRAWING ON THE WALL","MUM WILL BE HERE AT SIX"}},
 	{name="TOM RIOS",desk="107",prop="key",home="Tom turns his key in the door.",notes={
-		"A SINGLE HOUSE KEY","A LABEL IN HIS WRITING","FLAT 6. THE LOCK STICKS.","LIFT THE HANDLE FIRST"}},
+		"A SINGLE HOUSE KEY","A SECOND LOCK","BEHIND THE CLOCK","THE LINE IS STILL LIVE"}},
 	{name="EMI TAN",desk="121",prop="mug",home="Emi leaves the dishes until morning.",notes={
-		"A MUG STILL WARM","THREE MISSED CALLS","A MESSAGE FROM HOME","DINNER IS GETTING COLD"}},
+		"A MUG STILL WARM","THREE MISSED CALLS","YOUR VOICE ON THE TAPE","DESK ZERO PICKS UP"}},
 	{name="NIA REED",desk="203",prop="cinema",home="Nia arrives before the lights dim.",notes={
-		"TWO CINEMA STUBS","TONIGHT ONLY","A SEAT ON THE AISLE","THE TRAILERS ARE OVER"}},
+		"TWO CINEMA STUBS","THE LOBBY ON FILM","THE CLOCK RUNS BACKWARDS","ONLY ONE WATCH KEEPS TIME"}},
 	{name="LEV IVIC",desk="314",prop="radio",home="Lev hears the end of the match.",notes={
-		"A SILENT RADIO","THE DIAL TURNS BY ITSELF","TWO GOALS EACH","ONE MINUTE LEFT"}},
+		"A SILENT RADIO","THE SAME FINAL MINUTE","SIX NAMES IN THE STATIC","ROOM FOR ONE MORE"}},
 	{name="ADA PIKE",desk="000",prop="card",home="Ada holds the lift for you.",notes={
-		"YOUR OWN SIGNATURE","YOUR NAME ON HER CARD","TWO PEOPLE CLOCKED IN","ONE MORE PLACE IN THE LIFT"}},
+		"A VACANCY AT DESK ZERO","YOUR NAME ON HER CARD","ONE EMPTY LINE","LEAVE IT BLANK"}},
 }
 -- Slots in the published profile are permanent. Keep the desk order stable.
 -- An employee's card is issued at clock-out, even on a zero-stamp run.

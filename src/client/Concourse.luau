@@ -1,0 +1,183 @@
+-- A playable space on its own side of the time clock. No encounter
+-- models, equipment or countdowns are running behind the conversation.
+local Room=require(script.Parent:WaitForChild("Room"))
+local Returns=require(script.Parent:WaitForChild("Returns"))
+local Daylight=require(script.Parent:WaitForChild("Daylight"))
+local Audio=require(script.Parent:WaitForChild("Audio"))
+local Lighting=game:GetService("Lighting")
+local Concourse={}
+Concourse.__index=Concourse
+local V,C,A=Vector3.new,CFrame.new,CFrame.Angles
+local rgb,at=Color3.fromRGB,UDim2.fromOffset
+local navy,cream=rgb(13,26,46),rgb(248,249,242)
+local amber,mint=rgb(255,204,75),rgb(126,248,201)
+local function band(gui,name,color)
+	local f=Instance.new("Frame")
+	f.Name,f.BackgroundColor3,f.BorderSizePixel=name,color,0
+	f.Parent=gui
+	return f
+end
+local function text(parent,name,face,color)
+	local label=Instance.new("TextLabel")
+	label.Name,label.Font,label.TextColor3=name,face,color
+	label.TextXAlignment=Enum.TextXAlignment.Left
+	label.TextYAlignment=Enum.TextYAlignment.Center
+	label.Text,label.BackgroundTransparency="",1
+	label.Parent=parent
+	return label
+end
+
+local function display(self,parent)
+	local gui=Instance.new("ScreenGui")
+	gui.Name,gui.DisplayOrder,gui.ResetOnSpawn="AnteMotumHUD",1,false
+	gui.IgnoreGuiInset=true
+	gui.ScreenInsets=Enum.ScreenInsets.None
+	local page=band(gui,"Returns window",navy)
+	page.AnchorPoint=Vector2.new(0,0)
+	page.BackgroundTransparency=.058
+	local line=band(page,"Marker",amber)
+	line.Size=UDim2.new(0,4,1,0)
+	local caption=band(gui,"Conversation",navy)
+	caption.BackgroundTransparency=.05
+	caption.AnchorPoint=Vector2.new(.5,1)
+	self.chapter=text(page,"Chapter",Enum.Font.GothamBold,cream)
+	self.mic=text(caption,"Speaker",Enum.Font.GothamBold,mint)
+	self.words=text(caption,"Message",Enum.Font.GothamMedium,cream)
+	self.words.TextWrapped=true
+	self.command=text(caption,"Action",Enum.Font.Code,amber)
+	self.command.TextXAlignment=Enum.TextXAlignment.Right
+	self.page,self.caption,self.gui=page,caption,gui
+	gui.Parent=parent
+end
+local function layout(self,size,device)
+	local s=self.stop
+	-- The right relay is heard behind a closed blind. Give its operator
+	-- a moment to appear before explaining the copy in the caption.
+	local reply=s.read and s.elapsed>=(if s.kind=="arrival" then .942 else .57)
+	if size==self.size and self.device==device and self.read==s.read and self.reply==reply then return end
+	self.reply=reply
+	self.size,self.device,self.read=size,device,s.read
+	local touch,controller=device=="touch",device=="gamepad"
+	local small=size.X<800 or size.Y<500
+	local portrait=size.Y>size.X
+	local y=if small then 10 else 22
+	local w=math.min(size.X-(if small then 20 else 40),if small then 610 else 748)
+	local compact=small or w<620
+	local h=if w<382 then 123 elseif w<501 then 103 elseif compact then 86 else 94
+	local topWidth=math.min(if touch then size.X-132 else size.X-34,if small then 286 else 383)
+	self.page.Position=at(y,if portrait then 56 else y)
+	self.page.Size=at(topWidth,if small then 31 else 40)
+	self.chapter.TextSize=if small then 12 else 16
+	self.chapter.Position=at(15,0)
+	self.chapter.Size=UDim2.new(1,-22,1,0)
+	self.chapter.Text=if s.final then "18:01    /    ONE MINUTE PAST"
+		else string.format("%02d    /    %s",s.id,string.upper(s.title))
+	-- Leave the thumb areas clear, including on a narrow portrait display.
+	local margin=if touch then (if portrait then 155 else 127) else y
+	if touch and not portrait and size.Y<450 then
+		w=math.min(590,size.X-244)
+		h=if w<390 then 113 else 98
+		margin=10
+	end
+	self.caption.Position=UDim2.new(.5,if touch and not portrait and size.Y<450 then 14 else 0,1,-margin)
+	self.caption.Size=at(w,h)
+	local inset=if compact then 12 else 20
+	local scale=if compact then 12 else 14
+	self.mic.Position=at(inset,4)
+	self.mic.Size=at(w*.45,26)
+	self.mic.TextSize=scale
+	self.mic.Text=if s.final then "ADA PIKE" else s.file.name
+	local verb=if s.read then (if s.final then "OVERTIME" else "ENTER") else s.task
+	self.command.Text=if touch then "USE   /   "..verb
+		elseif controller then "A  "..verb.."     Y  SKIP" else "SPACE  "..verb.."     R  SKIP"
+	self.command.Position=at(w*.38,4)
+	self.command.Size=at(w*.62-inset-5,26)
+	self.command.TextSize=if w<350 then 12 elseif compact then 14 else 17
+	self.words.TextSize=if w<350 then 14 elseif compact then 16 else 20
+	self.words.Position=at(inset,27)
+	self.words.Size=at(w-2*inset,h-34)
+	self.words.Text=s.lines[if reply then 2 else 1]
+end
+
+function Concourse.new(stop,parent)
+	local folder=Instance.new("Folder")
+	folder.Name,folder.Parent="AnteMotumScene",workspace
+	local hall=Instance.new("Model")
+	hall.Name,hall.Parent="Returns",folder
+	local saved={}
+	for _,key in {"Ambient","OutdoorAmbient","ClockTime","Brightness","ExposureCompensation","FogColor","FogStart","FogEnd"} do
+		saved[key]=Lighting[key]
+	end
+	local bloom,grade=Daylight.apply(Lighting,if stop.platform or stop.final then "eclipse" else "gallery")
+	local add,letter=Room.fixtures(hall)
+	local self=setmetatable({
+		stop=stop,folder=folder,move=Returns.build(add,letter,stop),
+		bloom=bloom,grade=grade,saved=saved,audio=Audio.new(folder),
+		last=stop.time,punch=stop.read,step=math.floor(stop.stride/2.55),
+	},Concourse)
+	display(self,parent)
+	return self
+end
+
+-- Keys hit the platen, then the relay answers from the other booth.
+-- An empty chair has no reply. Resuming a visit must never ring twice.
+local function sound(self,dt,eye,focused)
+	local s,bank=self.stop,self.audio
+	if not focused then bank:update(0,0,1) return end
+	local left,right=V(-3.84,3.5,-6.3),V(3.84,3.5,-6.3)
+	if not self.rang then
+		self.rang=true
+		if s.time==0 and not s.read then
+			bank:note("tone",left,.82,.41,.41,-.04)
+			bank:note("tone",left,1.23,.47,.58,-.01,.154)
+			if s.final then bank:note("tone",V(0,8,-7),1.64,.55,.79,-.01,.416) end
+		end
+	end
+	if s.read and not self.punch then
+		self.punch=true
+		bank:note("paper",left,.94,.108,.26,.067)
+		bank:note("latch",left,.723,.39,.123,-.07,.098)
+		bank:note("knock",left,.93,.23,.114,-.05,.15)
+		if not s.final and not (s.platform and s.id==8) then
+			bank:note("latch",right,.632,.25,.135,-.074,.378)
+			bank:note("paper",right,1.04,.12,.267,-.16,.43)
+		end
+		bank:note("air",V(0,4,-7),.74,.06,.6,-.09,.074)
+		bank:note("ring",V(0,4,-7),1.52,.45,.44,-.076,.562)
+	end
+	local index=math.floor(s.stride/2.55)
+	if index>self.step then
+		self.step=index
+		bank:note("click",eye-V(0,3,0),if index%2==0 then .82 else .92,.092,.123,-.24)
+	end
+	if dt>0 then bank:update(dt,if s.platform then .168 else .062,1) end
+end
+
+function Concourse:renderDesk(camera,device,focused)
+	local s=self.stop
+	local dt=s.time-self.last
+	self.last=s.time
+	self.move()
+	local tilt=math.min(1,dt*12)
+	self.sway=(self.sway or 0)+(s.speed-(self.sway or 0))*tilt
+	local phase=s.stride*math.pi/2.55
+	local eye=V(s.x,3.881-.045*self.sway*math.cos(phase*2),s.z)
+	local size=camera.ViewportSize
+	-- Keep both faces inside the frustum at the call line in portrait.
+	local aspect=size.X/math.max(1,size.Y)
+	camera.FieldOfView=math.clamp(2*math.deg(math.atan(.6/math.max(.1,aspect))),64,109)
+	camera.CFrame=C(eye)*A(0,-s.yaw,0)*A(s.pitch,0,-.004*self.sway*math.sin(phase))*C(.025*self.sway*math.sin(phase),0,0)
+	layout(self,size,device)
+	sound(self,dt,eye,focused)
+end
+
+function Concourse:destroy()
+	self.audio:reset()
+	self.gui:Destroy()
+	self.folder:Destroy()
+	self.bloom:Destroy()
+	self.grade:Destroy()
+	for key,value in self.saved do Lighting[key]=value end
+end
+
+return Concourse

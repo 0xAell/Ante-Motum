@@ -17,9 +17,13 @@
 
 ---
 
-**17:59. Nobody at the Office of Hours has clocked out.** A coat hangs on a chair in Payroll. The pass in its pocket belongs to Mara Vale, desk 014. The last bus leaves in three minutes.
+**17:59. Nobody at the Office of Hours has clocked out.** Mara Vale has left her coat on a chair. She has three minutes to catch her bus. You punch one card and hear two clicks.
 
-Press **N** for **Night Shift**. Trace one employee across five departments, pick a route after each fight and clock them out at six. Shoot for stamps to bring a rare perk into your next shift. Your two primary guns gain marks as you play.
+Press **N** for **Night Shift**. Walk up to the returns window. Watch the blind to the right of the lift. Follow one employee across five departments, choose your route and get them out at six.
+
+![The returns window, the second clerk, the dispatch board and the last train](docs/relief.jpg)
+
+*An offline preview of the new scenes, rendered from the packaged place. [Read the story and pacing notes](docs/narrative.md) for spoilers and a playtest route.*
 
 ![Eight departments of the Office of Hours, from Reception to Payroll](docs/office.jpg)
 
@@ -52,6 +56,8 @@ Every weapon silhouette, articulated enemy rig, optical reticle, radial glass fr
    python3 tools/check.py
    ```
    Open the generated `dist/Ante-Motum.rbxl` in Roblox Studio, or run `rojo serve` at the root for live Studio syncing.
+
+**Start the story with N.** Walk across the line to process the card, then through the lift. You can also tap **Space** twice. The captions stay up while you look around. Press **R** to go straight into the room. For a single fight, choose a department on the title screen.
 
 > [!TIP]
 > **First 60 Seconds in Reception**
@@ -168,7 +174,7 @@ In **Atrium**, hold **Flow** until the first red shot leaves the far doorway. Wa
 ### Modes
 
 1. **Pulse (Standard Arenas):** Pick any of the seven individual rooms, clear three waves with your full two-gun + Noon loadout, and claim the illuminated exit by walking through or shooting its floating diamond. Best room-clock clear times persist for the session.
-2. **Night Shift** (`N`) follows a missing employee across five floors. Each chapter offers a new route, starting with **Payroll** on the first run.
+2. **Night Shift** (`N`) starts at the returns window. The first case takes you into **Payroll**. The same window opens on the service platform after floor three. Your choice of exit still decides where the lift goes.
    - **Use a Fold.** Press **F** to mark the floor, fire through the glass, step out to the side and press **F** again to return. Only you move back. Everything you set in motion stays in play. A figure standing on the mark blocks the return. Pressing F near the mark cancels it for free.
    - **Choose your next floor.** Each door previews the department, rule, shooting objective and mastery reward. Once the last hostile shot is gone, walk through a door or release Fire and shoot its diamond. A gate shot costs no cells and preserves your streak and pattern charges. It passes through glass. Solid cover and hanging chimes can block it. On floors 1–4, hit the mint center for **+1 Power** on the next floor, including retries. The blue swift offers standard scoring. The amber scarab doubles room points, offers at least two marks and adds a Cantor on floors two and four.
 
@@ -182,9 +188,17 @@ In **Atrium**, hold **Flow** until the first red shot leaves the far doorway. Wa
    - **Chapter codes.** Return to the title with `M` and press `N` to resume the current floor during the session. Save the ten-digit code displayed on the menu to reload that chapter with its starting perk and a fresh score. `V` opens the keypad. **Get Daily Code** changes at `00:00 UTC`.
 3. **Classic (`Z` on Title):** Switches the seven individual rooms to traditional empty-handed Superhot-style rules—disarm figures with melee strikes, snatch airborne weapons, throw empties to stagger threats, and clear in one hit without Retake. Best times are tracked separately.
 
+### The returns window
+
+Two short, playable scenes frame each of eight cases. Listen for the second machine. On your way back, check the notice behind the employee. Dialogue is captioned, with spatial cues from the machines and lift. Walk or advance at your own pace. There is no timer, compulsory camera turn or spoken dialogue.
+
+The story clock pauses when focus leaves the game. Returning from the menu with **N** restores your position and the conversation during that session. A retry in the room goes straight back to the fight. Chapter codes restart at the beginning of a case. They do not carry over progress inside a scene.
+
+After the eighth employee’s fifth floor, choose a perk and take the **Last Train**. The office has one more stop. Continue into **Overtime** for further routes, cards and rewards without repeat conversations. Loading a ninth chapter code starts directly in Overtime.
+
 ### Timecards
 
-**Clock in.** New runs begin in Payroll. Eight employee files rotate in order. Look for a personal item on a desk behind the glass. After each clear, read the new line above the doors. On floor five the clock finally reaches 18:00, and the results screen tells you what happened to that employee. The next person is still inside.
+**Clock in.** The first encounter is Payroll. Eight employee files rotate in order. Look for a personal item on a desk behind the glass. After each clear, read the new line above the doors. On floor five the clock finally reaches 18:00, and the results screen tells you what happened to that employee. The next person is still inside.
 
 **Play Mara’s route.** From the title screen press **V**, enter `0001522509` and load. This starts a fresh run and replaces any current shift. From Payroll, take **blue → amber → blue → amber** to visit Atrium, Shuttle, Boardroom and Copy Room. Try landing two precision hits in Payroll, Atrium and Boardroom. At the end, either gate takes you to the perk choice.
 
@@ -264,6 +278,8 @@ To return to a file, open Timecards from the title, select an issued card and pr
 
 | Action | Keyboard & Mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
+| Process card, then enter lift | Walk forward or tap `Space` twice | Left stick or tap `A` twice | Left stick or tap `Use` twice |
+| Skip current conversation | `R` | `Y` | `Skip` |
 | Start or resume Night Shift | `N` | `D-pad Up` | `Night Shift` / `Resume` |
 | Toggle Pulse / Classic on title | `Z` | `L3` | Tap mode name |
 | Select room or chapter perk | `Left` / `Right Arrows` | `D-pad Left` / `Right` | Tap arrows |
@@ -365,10 +381,10 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 | Path | Responsibility |
 | --- | --- |
 | `default.project.json` | Rojo project tree mapping `ReplicatedStorage.AnteMotum`, `ServerScriptService.Session`, and `StarterPlayerScripts.AnteMotum`. |
-| `src/shared/` | Pure simulation & rules (`Combat`, `Navigation`, `Gate`, `Levels`, `NightShift`, `Timecard`, `Director`, `Trace`, `Crossing`, `Flight`, `Handling`, `Holster`, `Lens`, `Replay`, `Retake`, `Vault`, `Meter`). |
-| `src/client/` | `Archive` draws the eight personnel files. `Office`, `Pavilion`, `Operations` and `Furnishings` build the rooms. `Daylight`, `District` and `Passage` handle light, the skyline and doorways. `Express` and `Skyline` animate the shuttle and lift. The client also handles meshes, first-person motion, `GateLight` targets, HUD, replay cameras and spatial audio. |
+| `src/shared/` | Pure simulation & rules (`Combat`, `Navigation`, `Gate`, `Levels`, `NightShift`, `Timecard`, `Relief`, `Director`, `Trace`, `Crossing`, `Flight`, `Handling`, `Holster`, `Lens`, `Replay`, `Retake`, `Vault`, `Meter`). |
+| `src/client/` | `Concourse`, `Returns` and `Clerk` stage the conversations. `Archive` draws the eight personnel files. `Office`, `Pavilion`, `Operations` and `Furnishings` build the rooms. `Daylight`, `District` and `Passage` handle light, the skyline and doorways. `Express` and `Skyline` animate the shuttle and lift. The client also handles meshes, first-person motion, `GateLight` targets, HUD, replay cameras and spatial audio. |
 | `src/server/` | `Session.server.luau` — characterless solo setup and coalesced, monotonic `DataStoreService` persistence. |
-| `tests/` | `41` deterministic Luau simulation suites (`5–240 Hz`), `22` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
+| `tests/` | `42` deterministic Luau simulation suites (`5–240 Hz`), `23` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
 | `tools/` | `check.py` reproducible SHA-256-pinned build/test harness, plus `sentinel.py` and `ornaments.py` offline Blender bakers. |
 
 ---
@@ -379,9 +395,11 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 
 1. **Pinned Toolchain Fetch:** Downloads and SHA-256-verifies **Luau `0.749`**, **Rojo `7.7.1`**, and **Lune `0.11.2`** (or uses local `LUAU_BIN_DIR`, `ROJO`, and `LUNE` environment overrides for offline builds).
 2. **Bytecode Compilation & Static Analysis:** Compiles all Luau sources and tests with `luau-compile` and runs `luau-analyze` across shared simulation modules and test suites.
-3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `41` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
-4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`70` scripts).
-5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`22` client test files) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
+3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `42` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
+4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`74` scripts).
+5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`23` client test files) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
+
+The story tests walk all 16 conversations at six tick rates, resume a partially played scene, check the copy machines and physical notices in the packaged place and verify that chapter codes cannot skip to the ending. They also check the positions of the controls and captions in portrait and landscape.
 
 The architecture checks build 23 rooms, including both orientations of all eight Night Shift departments. They sample 39 openings at three heights, check the lighting after leaving each room, and run the train and clock forward, backward and through a freeze.
 
@@ -394,7 +412,7 @@ The paper tests cover 10,752 trajectories, including desk and floor landings. Th
 ### Targeted Test Commands
 
 ```sh
-# Full build, static analysis, 63 test files, and dist/Ante-Motum.rbxl packaging
+# Full build, static analysis, 65 test files, and dist/Ante-Motum.rbxl packaging
 python3 tools/check.py
 
 # Run the packaged-place Lune client integration suite standalone

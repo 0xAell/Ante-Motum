@@ -18,6 +18,8 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	send(key.V)
 	for digit in ("0001522509"):gmatch(".") do tap(digit) end
 	tap("load")
+	assert(session.mode=="concourse")
+	send(key.R)
 	local function clearRoom()
 		local s=session.sim
 		for n=1,1250 do

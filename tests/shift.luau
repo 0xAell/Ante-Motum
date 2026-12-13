@@ -63,6 +63,13 @@ local function tap(k)
 	input(0, 0, 0, 0, {k})
 end
 tap("night")
+local function passDesk()
+	if run.mode=="concourse" then
+		assert(run.level.floor==1 or run.level.floor==4)
+		input(1/60,0,0,0,{"retry"})
+	end
+end
+passDesk()
 local doors = {2, 1, 2, 1, 1, 2, 1, 2, 2, 1, 2, 1, 2, 1, 1, 1}
 local total, kills, attempts, pages = 0, 0, 0, 0
 local shots, direct, halos, clashes, armed, enemies = 0, 0, 0, 0, 0, 0
@@ -157,6 +164,7 @@ while pages < (if paired or duet then 100 else #doors) or (marathon and total < 
 			assert(run.mode == "turn")
 			input(0.25, 0, 0, 0, {})
 		end
+		passDesk()
 		assert(run.index == nextIndex and run.mode == "play" and run.sim ~= room and vault.clears == page)
 		assert(run.sim.charge==(if room.gateShot and room.gateShot.power then 1 else 0))
 		assert(run.level.risk == (door == 2) and shift.score == score and shift.clears == page)

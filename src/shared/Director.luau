@@ -1,6 +1,7 @@
 -- Owns the transition between a live take, its playback and the next room.
 local Retake = if script then require(script.Parent:WaitForChild("Retake")) else require("./Retake")
 local Card = if script then require(script.Parent:WaitForChild("Timecard")) else require("./Timecard")
+local Relief = if script then require(script.Parent:WaitForChild("Relief")) else require("./Relief")
 local Director = {}
 Director.__index = Director
 
@@ -144,7 +145,8 @@ local function nextPage(self)
 	local shift = self.shift
 	if shift.done then shift:advance() else shift:resetRoom() end
 	self.attempts = 1
-	loadRoom(self, shift.ticket.index, "play", shift:build(self.levels))
+	local stop=Relief.enter(shift)
+	loadRoom(self, shift.ticket.index, if stop then "concourse" else "play", shift:build(self.levels))
 end
 
 local function start(self, index)
@@ -402,6 +404,23 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 end
 
 function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low, held, aim)
+	-- The room is staged, but its initial events, history and time all
+	-- wait for the crossing. Menu resume restores the clerk's last line.
+	if self.mode=="concourse" then
+		if table.find(actions,"menu") then
+			navigate(self,"menu")
+			return self.sim,self.sim:drainEvents()
+		end
+		local shift=self.shift
+		if shift.concourse:step(dt,x,z,lookX,lookY,actions) then
+			shift.visited,shift.concourse=shift.number,nil
+			setMode(self,"play")
+			local opening=self.sim:drainEvents()
+			record(self,0,opening)
+			return self.sim,opening
+		end
+		return self.sim,{}
+	end
 	if inventory(self, actions) then
 		self.catalogueTime = (self.catalogueTime or 0) + dt
 		return self.sim, {}
@@ -421,6 +440,7 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low,
 				-- A navigation press must never also trigger the first attack.
 				if self.mode == "replay" then return playbackStep(self, 0) end
 				if self.mode == "rewind" then return Retake.step(self) end
+				if self.mode=="concourse" then return self.sim,{} end
 				local events = self.sim:drainEvents()
 				if self.mode == "play" then record(self, 0, events) end
 				if previous == "replay" and (self.mode == "results" or self.mode == "dead") then
@@ -440,6 +460,7 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low,
 	end
 	if self.mode == "turn" and self.age >= 0.24 then
 		nextPage(self)
+		if self.mode=="concourse" then return self.sim,{} end
 		local events = self.sim:drainEvents()
 		record(self, 0, events)
 		return self.sim, events

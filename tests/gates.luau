@@ -118,6 +118,8 @@ local function press(action:string?,dt:number?,held:boolean?)
 	return run:step(dt or 0,dt or 0,0,0,0,0,false,if action then {action} else {},false,held)
 end
 press("night")
+assert(run.mode=="concourse")
+press("retry",1/60)
 for floor=1,5 do
 	local s=run.sim
 	assert(s.charge==(if floor==2 or floor==4 or floor==5 then 1 else 0))
@@ -161,6 +163,7 @@ for floor=1,5 do
 		assert(run.mode=="turn")
 		press(nil,.28)
 	end
+	if run.mode=="concourse" then press("retry",1/60) end
 	assert(run.mode=="play" and run.level.title==gate.title and not run.sim.gateShot)
 	local earned=run.sim.charge
 	press("retry")

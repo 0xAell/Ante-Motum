@@ -246,15 +246,21 @@ function Controls:setActive(active)
 	Input.MouseIconEnabled = false
 end
 
-function Controls:sample(dt, active, volley)
+function Controls:configure(volley,visiting)
+	volley = volley and not visiting
+	if self.volley==volley and self.visiting==visiting then return end
+	self.volley,self.visiting=volley,visiting
+	for _,name in {"grab","throw","flow","duck","jump"} do self.layout[name].Visible=not visiting end
+	self.layout.aim.Visible = volley == true
+	self.layout.primary.Text = if visiting then "USE" elseif volley then "FIRE" else "ATTACK"
+	self.layout.retry.Text = if visiting then "SKIP" else "RETRY"
+	self.layout.grab.Text = if volley then "PRISM" else "GRAB"
+	self.layout.throw.Text = if volley then "BANK" else "THROW"
+end
+
+function Controls:sample(dt, active, volley, visiting)
 	self:setActive(active)
-	if self.volley ~= volley then
-		self.volley = volley
-		self.layout.aim.Visible = volley == true
-		self.layout.primary.Text = if volley then "FIRE" else "ATTACK"
-		self.layout.grab.Text = if volley then "PRISM" else "GRAB"
-		self.layout.throw.Text = if volley then "BANK" else "THROW"
-	end
+	self:configure(volley,visiting)
 	if not self.captured then return Vector2.zero, Vector2.zero, false, false end
 	if self.device == "touch" then
 		local look = self.aimDelta * 0.0048

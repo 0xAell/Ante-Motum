@@ -708,7 +708,7 @@ local function showMenu(self, size, run, device)
 		local chapter=if saved then saved:chapterNumber() + (if saved.options then 1 else 0) else 1
 		local file=Card.file(chapter)
 		self.description.Text = if saved then file.name.."    /    DESK "..file.desk.."\n"..file.notes[1]
-			else "17:59. Nobody has clocked out.\nFind Mara Vale’s timecard. Stop to aim."
+			else "17:59. Nobody has clocked out.\nMeet Mara at the returns window."
 		self.roomName.Text = string.format("%02d    %s",run.index,string.upper(run.level.title))
 			..(if best then string.format("   %.2fs",best) else "")
 		self.enter.Text = trigger .. (if run.classic then "ENTER ROOM" else "ENTER   /   PULSE")
@@ -721,7 +721,7 @@ local function showMenu(self, size, run, device)
 		self.second.Text = string.format("CHOOSE A PERK    %d / %d", shift.choice, #shift.options)
 		self.description.Text = file.home..string.format("\n%d/5 stamps    %d pts    Next  /  %s",shift.chapterSeals,shift.score,shift.next.title)
 		self.roomName.Text = (if shift.choice==3 then "★  " else "")..string.upper(shift:plateName())
-		self.enter.Text = trigger .. "NEXT SHIFT"
+		self.enter.Text = trigger .. (if shift.number==Card.size*Card.length then "LAST TRAIN" else "NEXT SHIFT")
 	else
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail

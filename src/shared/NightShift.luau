@@ -281,6 +281,11 @@ local function waves(source, sign, roll, ticket, number)
 	return result
 end
 
+-- Time between entrances belongs to the simulation. Give the first
+-- handoff room to breathe and tighten the approach to the third floor.
+-- Preserve the stagger in Overlap, including on a loaded ticket.
+local pauses={{.62,.50},{.45,.41},{.38,.40},{.68,.55},{.44,.38,.63}}
+
 function Shift:build(levels)
 	local ticket = self.ticket
 	local roll = random(ticket.seed)
@@ -308,6 +313,7 @@ function Shift:build(levels)
 	level.job=Card.job(self.number,ticket)
 	level.case=Card.file(self:chapterNumber())
 	level.floor=floor
+	if not level.overlap then level.pauses=pauses[floor] end
 	level.punches=self.punches
 	level.notice=level.case.notes[floor] or ("CLOCK OUT   /   "..level.case.name)
 	if ticket.rule == "glass" then

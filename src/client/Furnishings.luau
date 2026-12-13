@@ -49,7 +49,7 @@ local function phone(add,f,accent)
 	add("Line light",desk*C(.133,.306,-.273),.453,.038,.082,signal,neon)
 end
 
-local function chair(add,f)
+function Furniture.chair(add,f)
 	add("Caster",f*C(0,.18,0),1.64,.134,.25,graphite)
 	add("Caster",f*C(0,.18,0),.25,.134,1.64,graphite)
 	add("Chair post",f*C(0,.76,0),.28,1.15,.28,steel)
@@ -60,7 +60,7 @@ end
 
 -- A single desk behind the interior partition is still in use.
 -- The object is part of the furniture, outside the collision boundary.
-local function personal(add,desk,seat,prop)
+function Furniture.personal(add,desk,seat,prop)
 	local f=desk*C(1.976,2.074,.29)*A(0,-.23,0)
 	local function round(name,at,h,d,color)
 		local p=add(name,at*A(0,0,math.pi/2),h,d,d,color)
@@ -112,8 +112,8 @@ function Furniture.bay(add,f,i,prop)
 	add("Leg",f*C(2.82,1,0),.12,1.92,2.61,steel)
 	terminal(add,f*C(.27,2.068,-.512),if i%2==1 then signal else manila)
 	local seat=f*C(.28,0,2.38)*A(0,if i%2==0 then -.48 else .18,0)
-	chair(add,seat)
-	if prop then personal(add,f,seat,prop) end
+	Furniture.chair(add,seat)
+	if prop then Furniture.personal(add,f,seat,prop) end
 	add("Desk tidy",f*C(-1.94,2.28,-.54),1.21,.418,1.11,linen)
 	add("Receiver",f*C(-1.94,2.59,-.62)*A(-.21,.16,0),1.39,.24,.316,graphite)
 end

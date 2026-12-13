@@ -12,6 +12,7 @@ local Vault = require(shared:WaitForChild("Vault"))
 local Profile = require(script.Parent:WaitForChild("Profile"))
 local Controls = require(script.Parent:WaitForChild("Controls"))
 local Presentation = require(script.Parent:WaitForChild("Presentation"))
+local Concourse = require(script.Parent:WaitForChild("Concourse"))
 
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
@@ -46,8 +47,9 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	camera.CameraType = Enum.CameraType.Scriptable
 	local focused = controls:available()
 	local dt = if focused then math.min(delta, 0.20) else 0
+	local visiting = run.mode == "concourse"
 	local playing = run.mode == "play" and not vault.open
-	local move, look, flow, low = controls:sample(dt, playing, run.level.volley)
+	local move, look, flow, low = controls:sample(dt, playing or visiting, run.level.volley, visiting)
 	if not focused then
 		table.clear(actions)
 		run.pending = false
@@ -55,17 +57,31 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	local oldLevel = run.level
 	local composing, noon, item = run.sim.marks, run.sim.weapon == "noon", run.sim.item
 	local frozen = vault.open or table.find(actions, "vault") ~= nil
-	local frame, events = run:step(dt, view:simulationDelta(if frozen then 0 else dt), move.X, move.Y, look.X, look.Y, flow,
+	local simDt = if visiting then 0 else view:simulationDelta(if frozen then 0 else dt)
+	local frame, events = run:step(dt, simDt, move.X, move.Y, look.X, look.Y, flow,
 		actions, low, controls.trigger ~= nil, controls.aimHold ~= nil)
 	profile:sync()
 	controls.inVault = vault.open
 	table.clear(actions)
 	if item~=run.sim.item or noon ~= (run.sim.weapon=="noon") or composing or run.sim.marks or not playing or run.mode ~= "play" or run.age == 0 and run.sim.worldTime == 0 then controls.trigger = nil end
 	-- Input can arrive between frames. Hand it to the new screen immediately.
-	if playing ~= (run.mode == "play" and not vault.open) then controls:setActive(not playing) end
-	if oldLevel ~= run.level then
+	local atDesk = run.mode == "concourse"
+	local active = (run.mode == "play" or atDesk) and not vault.open
+	if visiting~=atDesk then
+		-- Release held touches and clicks at both ends of the crossing.
+		controls:release()
+		controls:configure(run.level.volley,atDesk)
+		controls:setActive(active)
+	elseif playing~=active and not atDesk then
+		controls:setActive(active)
+	end
+	if oldLevel ~= run.level or visiting~=atDesk then
 		view:destroy()
-		view = Presentation.new(run.level, gui, enqueue)
+		view = if atDesk then Concourse.new(run.shift.concourse, gui) else Presentation.new(run.level, gui, enqueue)
+	end
+	if atDesk then
+		view:renderDesk(camera,controls.device,focused)
+		return
 	end
 	view.debris.limit = if meter.lean then 184 else 320
 	view.lean = meter.lean

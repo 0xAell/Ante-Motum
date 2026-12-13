@@ -15,6 +15,8 @@ local function room(index, hz, mode)
 	end
 	if mode=="night" then
 		step("night")
+		assert(run.mode=="concourse")
+		step("retry")
 	else
 		if mode=="classic" then step("style") end
 		for _=2,index do step("right") end

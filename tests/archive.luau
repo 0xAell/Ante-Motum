@@ -80,6 +80,8 @@ do
 	assert(not run.level.pass and run.sim.passLeft==0)
 	send("menu")
 	send("night")
+	assert(run.mode=="concourse")
+	send("retry")
 	assert(run.level.pass.id==1 and run.sim.passLeft==1)
 	run.sim.passLeft=0
 	send("vault")
