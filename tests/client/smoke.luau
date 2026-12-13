@@ -940,6 +940,10 @@ switch(device.Keyboard)
 press(key.N)
 tick()
 assert(session.shift and session.level.title == "Loom")
+switch(device.Touch)
+require("./layout")(gui,camera,session,tick,V2)
+switch(device.Keyboard)
+tick()
 local ticket = session.shift.code
 local loom = workspace.AnteMotumScene.Loom
 local shuttle = loom.Shuttle
@@ -1059,7 +1063,9 @@ do
 	tick()
 	assert(hud("Blueprint").Position.Y.Offset>500)
 	tap("slot:"..found.id)
+	assert(hud("Frame action").Visible and hud("Frame action").Text==found.ability)
 	tap("equip")
+	assert(hud("compose").Visible and hud("compose").Text:find("TRIPTYCH"))
 	assert(sim.item.id==found.id and not vault.open and sim.ammo==sim.capacity and sim.shotsFired==0)
 	assert(gui.AnteMotumControls.TouchControls.Visible and sim.worldTime==frozen)
 	local fingers=gui.AnteMotumControls.TouchControls

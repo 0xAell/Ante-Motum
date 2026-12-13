@@ -291,7 +291,7 @@ local function showNight(self, size, run, device)
 	local sim = run.sim
 	local life = math.clamp(1 - (sim.worldTime - shift.chainTime) / shift.window, 0, 1)
 	local color = if shift.ticket.risk then amber else cyan
-	self.score.Position = if touch then at(12, if size.X < 480 then 50 elseif small then 92 else 68)
+	self.score.Position = if touch then at(12, if size.Y<366 then 58 elseif size.X < 480 then 50 elseif small then 92 else 68)
 		else UDim2.new(0, 20, 1, -71)
 	self.total.Text = string.format("%07d  PTS", shift.score + shift.points)
 	self.chain.TextColor3, self.fuse.BackgroundColor3 = color, color
@@ -302,7 +302,7 @@ local function showNight(self, size, run, device)
 	local fold = sim:foldAction()
 	self.fold.Text = key .. (fold or "") .. (if fold == "MARK" then "  " .. sim.folds else "")
 	self.fold.TextColor3 = if fold == "BLOCKED" then amber elseif fold == "LAND" then muted else cyan
-	self.fold.Position = if touch then UDim2.new(1, if size.X<605 then -212 else -334, 1, if size.X<605 then -314 else -249)
+	self.fold.Position = if touch then UDim2.new(0,12,1,-166)
 		else UDim2.new(0, 20, 1, -116)
 	if sim.phase ~= "exit" then return end
 	local landscape = touch and size.Y < 600
@@ -657,9 +657,11 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
 	if self.score then showNight(self, size, run, device) end
 	self.collection:update(sim,camera,device,run,dt or 0,events or {})
+	if self.collection.usesHeader then self.strip.Visible=false end
 	if not active then return end
 	local narrow = size.X < 750
-	self.strip.Position = UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow then 58 else 20)
+	self.strip.Position = if touch and size.Y<366 then UDim2.new(.5,-150,0,18)
+		else UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow then 58 else 20)
 	self.caption.Text = if sim.arrivals then string.format("NEXT    /    WAVE %02d", sim.wave + 1)
 		else string.format("%s    /    %d OF %d", string.upper(self.level.title), sim.wave, #self.level.waves)
 	if run.shift and not sim.arrivals then
@@ -764,7 +766,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	if run.shift and not touch and size.X >= 720 then width = math.min(width, size.X - 448) end
 	if sim.kills == 0 and (sim.zoom or 0) < .16 and not (run.vault and run.vault.age and run.vault.age < 3.85) and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
 		self.lesson.Visible = true
-		local y = if stacked then -287 elseif run.shift and not touch and size.X < 720 then -126 else -26
+		local y = if stacked then -319 elseif run.shift and not touch and size.X < 720 then -126 else -26
 		self.lesson.Position = UDim2.new(0.5, offset, 1, y)
 		self.lesson.Size = at(width, 62)
 		self.help.Size = at(width - 16, 62)

@@ -103,9 +103,9 @@ local function build(self, v)
 	block(emblem,"Aperture",-3,-3,6,6,panel,45)
 	self.name = text(plate,"Frame",22,173,338,48,38,paper,nil,left,heavy)
 	self.trait = text(plate,"Ability",24,218,338,25,17,sky)
-	self.ability = text(plate,"Frame action",24,249,334,44,16,paper)
+	self.frameAction = text(plate,"Frame action",24,249,334,44,16,paper)
 	self.detail = text(plate,"Trait action",24,294,334,42,16,faint)
-	self.ability.TextWrapped, self.detail.TextWrapped = true,true
+	self.frameAction.TextWrapped, self.detail.TextWrapped = true,true
 	block(plate,"Rule",24,345,334,1,line)
 	self.stats = text(plate,"Statistics",24,350,334,39,17,paper)
 	self.progress = text(plate,"Next",24,385,334,32,15,faint)
@@ -165,7 +165,7 @@ local function redraw(self, v, size, device)
 		piece.Rotation = side*(angle+5*(i-2))
 		piece.BackgroundColor3 = if i==1 then tint elseif i==2 then paper else line
 	end
-	self.ability.Text, self.detail.Text = selected.ability,selected.detail
+	self.frameAction.Text, self.detail.Text = selected.ability,selected.detail
 	self.stats.Text = string.format("%02d CELLS   %.1f / S   %.2f S RECHARGE",selected.capacity,120/selected.ticks,selected.refill)
 	self.progress.Text = if locked then "Track this pairing for a sure drop."
 		elseif selected.id == 0 then "2 precision hits or 1 Bank earns bonus."
@@ -216,13 +216,14 @@ local function project(self,sim,camera,device,active,replay)
 		self.ability.Text = if marking then key.."CANCEL" elseif ready then key.."TRIPTYCH"
 			else "TRIPTYCH    "..sim.charge.." / 4"
 		local narrow = size.X<605 and size.Y>=600
-		self.ability.Position = if touch then UDim2.new(1,if narrow then -82 else -15,1,if narrow then -264 else -235)
+		self.ability.Position = if touch and size.Y<366 then UDim2.new(0,178,1,-172)
+			elseif touch then UDim2.new(1,if narrow then -82 else -15,1,if narrow then -264 else -235)
 			else UDim2.new(1,-21,1,if sim.overprint then -106 else -81)
 		for i,tick in self.bars do tick.BackgroundColor3 = if sim.charge>=i then (if on then paper else gold) else line end
 	end
 	self.composition.Visible = (active or replay) and marking ~= nil
 	if not self.composition.Visible then return end
-	self.cue.Position = UDim2.new(.5,0,.5,math.min(108,size.Y*.19))
+	self.cue.Position = UDim2.new(.5,0,.5,math.min(if touch then 59 else 108,size.Y*.19))
 	self.cue.Text = "TAP FIRE    /    SET SHOT  "..(#marking+1).." OF 3"
 	local scale = .5*size.Y/math.tan(math.rad(camera.FieldOfView)*.5)
 	for i,p in self.points do
@@ -320,6 +321,8 @@ function Collection:update(sim,camera,device,run,dt,events)
 	local thin = size.X < 750
 	local narrow = thin and touch and size.X < 480
 	local top = if narrow then 140 elseif thin then 96 else 57
+	local compact = touch and size.Y < 560
+	self.usesHeader = false
 	local live = play and not visible and run.level.volley == true
 	self.open.Visible = (touch or not live or sim.zoom < .16) and v ~= nil and not visible and not run.codeInput and (live or run.mode=="title" or run.mode=="results" or run.mode=="dead")
 	if self.open.Visible then
@@ -346,13 +349,14 @@ function Collection:update(sim,camera,device,run,dt,events)
 	end
 	self.boss.Visible = curator ~= nil
 	if curator then
-		self.boss.Position = UDim2.new(.5,0,0,top)
+		self.usesHeader = compact
+		self.boss.Position = if compact then at(math.min(size.X*.5,size.X-328),16) else UDim2.new(.5,0,0,top)
 		self.chief.Text = (if curator.enraged then "CURATOR   /   BREACH" else "CURATOR").."    "..curator.armor
 		self.life.Size = UDim2.new(curator.armor/600,0,0,4)
 		self.life.BackgroundColor3 = if curator.enraged then coral else gold
 	end
 	local offers = run.level.offers
-	self.offer.Visible = live and offers ~= nil and not curator and (sim.phase == "exit" or (not thin and not run.shift and sim.worldTime<1.1 and (sim.zoom or 0)<.16 and sim.kills == 0))
+	self.offer.Visible = live and offers ~= nil and not (compact and size.X<640) and not curator and (sim.phase == "exit" or (not thin and not run.shift and sim.worldTime<1.1 and (sim.zoom or 0)<.16 and sim.kills == 0))
 	if self.offer.Visible then
 		local item = offers.doors[1]
 		local bonus = v.bonus(sim)
@@ -364,13 +368,22 @@ function Collection:update(sim,camera,device,run,dt,events)
 	local show = v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")
 	for i,p in self.alerts do
 		local item = show and v.recent[i]
+		if compact and item then
+			local slot = if v.recent[2] and v.age >= 2 then 2 else 1
+			if curator or sim.phase == "exit" or slot ~= i then item = nil end
+		end
 		p.root.Visible = item ~= nil and item ~= false
 		if item then
 			local age = v.age - (if run.shift and play then .24 else 0) - (i-1)*.115
 			local shift = math.clamp(math.max(1-age/.19,(age-3.34)/.28),0,1)^3
 			local y = if narrow then 175 elseif thin then 101 else 73
 			if thin and size.Y<500 then y = 60 end
-			p.root.Position = UDim2.new(1,-16+275*shift,0,y+(i-1)*60)
+			if compact then
+				self.usesHeader = true
+				p.root.Position = at(math.min(size.X*.5+124,size.X-202),2-64*shift)
+			else
+				p.root.Position = UDim2.new(1,-16+275*shift,0,y+(i-1)*60)
+			end
 			local tint = colors[item.grade]
 			p.title.Text = item.name.."   "..item.trait
 			p.note.Text = item.note.."    /    "..v.grades[item.grade].."   "..item.marks.."/7"
