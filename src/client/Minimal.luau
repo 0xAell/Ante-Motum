@@ -89,7 +89,13 @@ function Minimal:show(hud,sim,device,size,dt,ammo,capacity,chorus,streak,scored)
 	-- Keep the count available for a last interception. On narrow
 	-- Night Shift exits the two gate offers occupy the bottom row.
 	local aboveGates=exiting and hud.level.gates and size.X<780
-	self.base.Position=if aboveGates then UDim2.new(1,-163,1,-126) else UDim2.new(0,margin,1,-margin)
+	if aboveGates then
+		local card=hud.routes[2].frame
+		local lift=math.max(126,card.Size.Y.Offset-card.Position.Y.Offset+8)
+		self.base.Position=UDim2.new(1,-163,1,-lift)
+	else
+		self.base.Position=UDim2.new(0,margin,1,-margin)
+	end
 	self.reserve.Visible=not narrow
 	local width=if narrow then 149 else 207
 	self.base.Size=at(width,63)
