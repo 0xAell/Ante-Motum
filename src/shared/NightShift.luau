@@ -316,7 +316,7 @@ function Shift:build(levels)
 end
 
 local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65,
-	FAN = 180, CORONA = 360, CHIME = 125, CHORUS = 400, CANTOR = 350, SWEEP = 225, SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
+	FAN = 180, TRIAD = 225, CORONA = 360, CHIME = 125, CHORUS = 400, CANTOR = 350, SWEEP = 225, SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
 	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200, COUNTER = 275 }
 function Shift:resetRoom()
 	self.window = if self.plate == 2 then 2.8 else Shift.window
@@ -339,6 +339,7 @@ local function kind(e)
 		if e.critical then return "PRECISION" end
 		if e.gun == "prism" then return "PRISM" end
 		return if e.gun then "PULSE" else "BREAK"
+	elseif e.kind=="triad" then return "TRIAD"
 	elseif e.kind=="fan" then return if #e.points==3 then "CORONA" else "FAN"
 	elseif e.kind == "chime" then return if e.count==3 then "CHORUS" else "CHIME"
 	elseif e.kind == "halo" and not e.hostile then return "HALO"

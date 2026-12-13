@@ -69,7 +69,8 @@ return function(place, signal, scripts, loadModule)
 	local initial=Vault.new(1)
 	initial.marks[6]=1
 	initial:equip(6)
-	saved["v1/19"]=initial:pack()
+	-- Load the 24-slot record that predates Cadence.
+	saved["v1/19"]=initial:pack():sub(1,29)
 	local profile = Profile.new(vault,function() calls+=1 end)
 	timeout()
 	assert(calls==1 and vault.status=="CLOUD" and vault.selected==6)
@@ -81,6 +82,7 @@ return function(place, signal, scripts, loadModule)
 	-- Concurrent progress on a second device survives the delayed write.
 	initial.marks[6]=7
 	saved["v1/19"]=initial:pack()
+	vault.marks[30]=3
 	vault:track(15)
 	profile:sync()
 	vault:track(7)
@@ -88,7 +90,7 @@ return function(place, signal, scripts, loadModule)
 	assert(vault.status=="SAVING")
 	assert(coroutine.resume(worker,1))
 	assert(updates==1 and vault.status=="CLOUD" and vault.marks[6]==7 and vault.tracking==7)
-	assert(saved["v1/19"]==vault:pack())
+	assert(#saved["v1/19"]==35 and vault.marks[30]==3 and saved["v1/19"]==vault:pack())
 	vault.marks[11]=3
 	vault:equip(11)
 	profile:sync()

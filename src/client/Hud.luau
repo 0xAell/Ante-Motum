@@ -162,6 +162,7 @@ local function showFilm(self, size, device, run)
 			title = string.format("SHOT %02d / %02d", run.feature.index, #tape.takes)
 		end
 		if run.feature.sunburst then detail = string.format("SUNBURST  ×%d", #run.feature.hits)
+		elseif run.feature.series then detail = string.format("CADENCE  ×%d", #run.feature.hits)
 		elseif run.feature.fan then detail = string.format("%s  ×%d", if run.feature.corona then "CORONA" else "PRISM", #run.feature.hits)
 		elseif #run.feature.hits > 1 then detail = string.format("%d IN LINE", #run.feature.hits)
 		elseif run.feature.counter then detail = "COUNTER" end
@@ -647,7 +648,9 @@ local function showMenu(self, size, run, device)
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
 		self.first.Text, self.second.Text = "ROOM", "CLEAR"
-		local report = if run.sim.bestFan>=2 then string.format("%d shots   /   %d streak   /   %d rays",
+		local report = if (run.sim.triads or 0)>0 then string.format("%d shots   /   %d streak   /   %d %s",
+			run.sim.shotsFired,run.sim.precision.best,run.sim.triads,if run.sim.triads==1 then "triad" else "triads")
+			elseif run.sim.bestFan>=2 then string.format("%d shots   /   %d streak   /   %d rays",
 			run.sim.shotsFired, run.sim.precision.best, run.sim.bestFan)
 			elseif run.sim.longestLine >= 2 then string.format("%d shots   /   %d streak   /   %d in line",
 			run.sim.shotsFired, run.sim.precision.best, run.sim.longestLine)
@@ -971,18 +974,25 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.ready.Text = if fan then "CORONA   READY" elseif showFan then prismKey .. "   /   CORONA"
 			elseif charged then effect .. "   READY" else key .. "   /   " .. effect
 		if self.fanTimer then self.fanTimer=math.max(0,self.fanTimer-dt) end
+		if self.beat then
+			self.beatTime-=dt
+			if self.beatTime<=0 then self.beat=nil end
+		end
 		for _,e in events or {} do
 			if e.kind=="reset" then self.fanTimer=nil end
+			if e.kind=="fire" and e.beat then self.beat,self.beatTime=e.beat,1/15 end
+			if e.kind=="reset" or e.kind=="swap" or e.kind=="pattern" then self.beat=nil end
 			if e.kind=="fan" then self.fanTimer,self.rays=.65,#e.points end
+			if e.kind=="triad" then self.fanTimer,self.rays=.75,nil end
 		end
 		local praise = (self.fanTimer or 0)>0 and count<2
 		local spread = (self.alignedRays or 0)>=2 and not praise
 		self.beacon.Visible = praise or spread or count >= 2 or line >= 2
 		if self.beacon.Visible then
-			self.aligned.Text = if praise then string.format("%d RAYS",self.rays)
+			self.aligned.Text = if praise then (if self.rays then string.format("%d RAYS",self.rays) else "TRIAD")
 				elseif spread then string.format("%d IN FAN",self.alignedRays)
 				elseif count >= 2 then string.format("%d IN LINE", count) else string.format("%d HITS", line)
-			self.beacon.BackgroundColor3 = if praise then orchid elseif spread or count >= 2 then ink else mint
+			self.beacon.BackgroundColor3 = if praise then (if self.rays then orchid else cyan) elseif spread or count >= 2 then ink else mint
 			self.aligned.TextColor3 = if spread then orchid elseif count >= 2 then mint else ink
 		end
 		local p = sim.precision
@@ -1062,7 +1072,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		local raised=(sim.zoom or 0)>.74 and not sim.marks
 		if counter or sim.marks or (sim.draw or 0)>0 or (sim.reload or 0)>0 then contact=nil end
 		focusRing(self,sim,size,raised,contact)
-		self.optic:show(sim,size,raised,counter~=nil,hit,contact)
+		self.optic:show(sim,size,raised,counter~=nil,hit,contact,self.beat)
 	end
 	for i, tick in self.ticks do
 		local a = (i - 1) * math.pi / 2

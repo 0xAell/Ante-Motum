@@ -49,15 +49,15 @@ local function button(parent, send, name, x, y, w, h, str, color, bg, size)
 end
 
 -- One small flat silhouette per slot keeps the catalogue to a single
--- 3D viewport, even when all 24 combinations have been found.
+-- 3D viewport, even when all 30 combinations have been found.
 local function stamp(cell,frame)
-	local root=block(cell,"Outline",19,9,67,27,nil,8)
+	local root=block(cell,"Outline",10,9,67,27,nil,8)
 	local pieces={}
 	local function stroke(x,y,w,h,angle,trim)
 		local p=block(root,"Stroke",x,y,w,h,line,angle)
 		table.insert(pieces,{p,trim})
 	end
-	local long=frame==2 or frame==4
+	local long=frame==2 or frame==4 or frame==6
 	stroke(if long then 0 else 6,9,34,4)
 	stroke(18,7,39,8)
 	stroke(31,2,if frame==2 then 8 else 6,6,if frame==2 then 45 else 0)
@@ -75,6 +75,10 @@ local function stamp(cell,frame)
 		stroke(25,10,8,8,45)
 		stroke(37,6,16,3,-9,true)
 		stroke(37,10,12,2,-9,true)
+	elseif frame==6 then
+		stroke(8,7,12,9)
+		stroke(25,2,3,9,-8)
+		for j=0,2 do stroke(38+6*j,4,4,7,-12,true) end
 	else
 		stroke(18,12,10,7,0)
 		stroke(2,7,6,8)
@@ -100,17 +104,18 @@ local function build(self, v)
 	block(grid,"Hairline",0,55,548,1,line)
 	self.slot = {}
 	for i,frame in v.frames do
-		text(grid,"Design",115+(i-1)*109,65,103,32,14,faint,frame.name,mid,bold)
+		text(grid,"Design",115+(i-1)*87,65,84,32,13,faint,frame.name,mid,bold)
 	end
 	for i,trait in v.traits do
 		text(grid,"Trait",0,103+(i-1)*54,110,48,16,paper,trait.name)
 	end
 	for i = 1, v.count do
-		local x, y = 115 + (i-1)%4 * 109, 103 + math.floor((i-1)/4)*54
-		local cell = button(grid,self.send,"slot:"..i,x,y,103,48,"",faint,panel,13)
+		local column,row = v.location(i)
+		local x, y = 115 + (column-1)*87, 103 + (row-1)*54
+		local cell = button(grid,self.send,"slot:"..i,x,y,84,48,"",faint,panel,13)
 		local stripe = block(cell,"Grade",0,0,3,48,line)
-		local installed = block(cell,"In use",91,5,7,7,mint,45)
-		local frame=(i-1)%4+1
+		local installed = block(cell,"In use",72,5,7,7,mint,45)
+		local frame=v.frames[column].frame or column
 		local strokes=stamp(cell,frame)
 		local flag=block(cell,"Pursuit",9,6,6,6,gold,45)
 		self.slot[i] = {cell=cell, stripe=stripe, installed=installed,strokes=strokes,flag=flag}
@@ -204,7 +209,8 @@ local function redraw(self, v, size, device)
 	self.stockLabel.TextColor3 = if v.selected == v.cursor then mint elseif tracking then gold else faint
 	self.name.Text, self.trait.Text, self.trait.TextColor3 = selected.name,selected.trait,tint
 	self.frameAction.Text, self.detail.Text = selected.ability,selected.detail
-	self.stats.Text = string.format("%02d CELLS   %.1f / S   %.2f S RECHARGE",selected.capacity,120/selected.ticks,selected.refill)
+	self.stats.Text = if selected.frame==6 then string.format("%02d CELLS   3 × %.1f / S   %.2f S FILL",selected.capacity,120/selected.ticks,selected.refill)
+		else string.format("%02d CELLS   %.1f / S   %.2f S RECHARGE",selected.capacity,120/selected.ticks,selected.refill)
 	self.progress.Text = if locked then "Track this pairing for a sure drop."
 		elseif selected.id == 0 then "A countershot finish earns a bonus."
 		elseif selected.grade == 3 then "7 / 7    FULLY UPGRADED"

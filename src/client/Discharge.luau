@@ -7,18 +7,18 @@ local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 -- Initial speed, decay, oscillation and lateral response. The short return
 -- past neutral happens sooner on the faster frames.
 local responses = {
-	[0]={34,25,30,.50}, {29,33,43,.72}, {44,18,21,.53}, {39,24,30,.43}, {43,21,24,.32}, {43,13,12.7,.48},
+	[0]={34,25,30,.50}, {29,33,43,.72}, {44,18,21,.53}, {39,24,30,.43}, {43,21,24,.32}, {43,13,12.7,.48}, {30,28,36,.39},
 }
 
 -- Let the energy left in the metal outlast the flash. A second shot
 -- before the plate returns catches it open and postpones the closing tick.
-local release = { [0]=.162, .114, .207, .154, .187, .263 }
+local release = { [0]=.162, .114, .207, .154, .187, .263, .135 }
 
 -- A slower second response takes the weight after the hand moves.
 -- Radians per second of pitch, damping, return speed and sideways ratio.
 local shoulders = {
 	[0]={.92,22,24,.22}, {.68,31,36,.31}, {1.42,18,19,.13},
-	{1.05,22,24,.35}, {1.32,20,23,.18}, {1.78,14,14,.21},
+	{1.05,22,24,.35}, {1.32,20,23,.18}, {1.78,14,14,.21}, {.84,24,28,.16},
 }
 
 -- Analytic underdamped motion. Splitting a frame does not change either
@@ -81,12 +81,16 @@ function Discharge:reset()
 	self.heat,self.hue,self.age=0,nil,1
 	self.frame,self.energy,self.settled,self.sweep=nil,0,false,0
 	self.winding,self.zenith=0,nil
+	self.keys=nil
 	for _,slot in self.slots do hide(slot) end
 end
 
 function Discharge:advance(dt)
 	local previous=self.age
 	self.age=math.min(1,self.age+dt)
+	if self.keys then
+		for i,t in self.keys do self.keys[i]=if t+dt<.21 then t+dt else nil end
+	end
 	self.settled=false
 	if self.energy>0 then
 		local delay=release[self.frame]
@@ -131,9 +135,14 @@ function Discharge:launch(event,style,hue)
 	self.frame,self.settled,self.sweep=event.frame or 0,false,0
 	local load=if event.overprint then .86 elseif self.frame==5 then 1 elseif self.frame==1 then .29 else .55
 	self.energy=math.min(1,self.energy+load)
+	if event.beat then
+		self.keys=self.keys or {}
+		self.keys[event.beat]=0
+	end
 	local r=responses[self.frame]
 	local force=if event.overprint then 54 elseif event.gun=="prism" then 50
 		elseif event.gun=="bank" then 44 else r[1]
+	if event.beat and not event.overprint then force+=3*(event.beat-1) end
 	if event.zenith then force=if event.zenith%2==0 then 48 else 36 end
 	local heavy=event.zenith or event.overprint or event.gun=="prism" or event.gun=="bank"
 	self.decay,self.frequency=if heavy then 21 else r[2],if heavy then 26 else r[3]
@@ -153,7 +162,7 @@ function Discharge:launch(event,style,hue)
 	local slot=self.slots[self.index]
 	hide(slot)
 	slot.time,slot.origin=0,nil
-	slot.light.Color=if (event.zenith or event.corona) and hue then hue elseif event.counter or event.chorus then rgb(255,174,42) elseif event.overprint then rgb(121,255,215) else style.glow
+	slot.light.Color=if (event.zenith or event.corona or event.beat==3) and hue then hue elseif event.counter or event.chorus then rgb(255,174,42) elseif event.overprint then rgb(121,255,215) else style.glow
 	slot.shift=style.body*.51
 	local j=(event.id*17%29)/29
 	slot.drift=V(6.8+.9*j,1.65+j*1.39,.87+.5*j)

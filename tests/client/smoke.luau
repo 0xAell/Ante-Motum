@@ -311,14 +311,14 @@ do
 	-- central point stationary, keep wall text out of the aperture and
 	-- show hand recovery even after the room has stopped.
 	local forms={}
-	local frames={[0]=12,7,13,9,11,9}
-	local power={[0]=1.52,1.43,2.59,1.56,1.78,1.70}
-	for id=0,5 do
+	local frames={[0]=12,7,13,9,11,9,10}
+	local power={[0]=1.52,1.43,2.59,1.56,1.78,1.70,1.88}
+	for id=0,6 do
 		switch(device.Keyboard)
 		if id==0 or id==5 then press(key.Space)
 		else
 			tap("vault")
-			tap("slot:"..id)
+			tap("slot:"..(if id==6 then 25 else id))
 			tap("trial")
 		end
 		tick(19)
@@ -379,12 +379,30 @@ do
 			assert(yaw==session.yaw and pitch==session.pitch)
 			return pos.Y.Offset
 		end
+		local function pulsePair(beat)
+			local index,lit=0,0
+			for _,p in projection:GetChildren() do
+				if p.Name=="Index" then
+					index+=1
+					if p.BackgroundTransparency==0 then
+						assert(math.ceil(index/2)==beat)
+						lit+=1
+					end
+				end
+			end
+			assert(lit==(if beat then 2 else 0))
+		end
+		if id==6 then pulsePair(1) end
 		local peak=0
-		for _=1,32 do
+		for i=1,32 do
 			tick()
 			peak=math.max(peak,checkProjection())
+			if id==6 then
+				if i==4 then pulsePair(2) elseif i==8 then pulsePair(3) elseif i==14 then pulsePair(nil) end
+			end
 		end
 		assert(peak>0 and peak<22 and checkProjection()==0)
+		if id==6 then assert(session.sim.shotsFired==3 and session.sim.ammo==17 and not session.sim.burst) end
 		local now=session.sim.worldTime
 		tick(3)
 		assert(session.sim.worldTime==now and light.Position==center)
@@ -429,12 +447,39 @@ do
 			camera.ViewportSize=restore
 			tick()
 			assert(not hud("Left ray").Visible and not hud("Right ray").Visible)
+		elseif id==6 then
+			-- One tap in Counterproof. The release happens before the turn.
+			-- The last pulse must still follow the mouse to the second mask.
+			local old=session.vault:pack()
+			switch(device.Keyboard)
+			press(key.R)
+			tick(18)
+			local s=session.sim
+			local function turn(dx,dz)
+				local pitch=math.atan2(3.7-s.eye,math.sqrt(dx*dx+dz*dz))
+				mouse=V2.new((math.atan2(dx,dz)-session.yaw)/.0027,(session.pitch-pitch)/.0027)
+			end
+			turn(0,5.2)
+			tick()
+			switch(device.MouseButton1)
+			press(nil)
+			tick()
+			input.InputEnded:fire({UserInputType=device.MouseButton1})
+			tick(3)
+			assert(s.shotsFired==2 and s.burst)
+			turn(-9.1,6.6)
+			tick(6)
+			keys[key.Space]=true
+			tick(15)
+			keys[key.Space]=nil
+			assert(s.shotsFired==3 and s.ammo==17 and s.kills==2 and s.triads==1)
+			assert(s.overprint and hud("Aligned").Text=="TRIAD" and session.vault:pack()==old)
 		end
 		switch(device.Keyboard)
 		press(key.M) tick(2)
 		if session.vault.open then tap("slot:0") tap("vault") end
 	end
-	print("Six measured zoom curves, projected sights, clear center, post-shot travel and frozen return verified")
+	print("Seven measured zoom curves, projected sights, clear center, post-shot travel and frozen return verified")
 end
 do
 	-- Warm swaps reuse both rigs. A stopped room must retain the exact
@@ -1804,7 +1849,7 @@ end
 
 local loadedShells = 0
 local shells = loadModule(scripts.EmitterShell)
-for id = 0, 5 do
+for id = 0, 6 do
 	if shells.get(id) then loadedShells += 1 end
 end
 assert(loadedShells > 0)

@@ -51,7 +51,7 @@ local function response(workspace,scripts,loadModule,shell)
 		for _,slot in model.slots do assert(slot.core.Transparency==1) end
 		return samples
 	end
-	for id=0,5 do
+	for id=0,6 do
 		local expected=sequence(id,240)
 		for _,hz in {20,30,60,144} do
 			local result=sequence(id,hz)
@@ -60,9 +60,20 @@ local function response(workspace,scripts,loadModule,shell)
 			end
 		end
 	end
+	-- Every pair of keys has its own travel, even as case recoil overlaps.
+	model:reset()
+	for beat=1,3 do
+		model:launch({frame=6,id=beat,beat=beat,gun="pulse"},shell.style(6))
+		for j=1,beat do compare(model.keys[j],(beat-j)/15) end
+		model:advance(1/15)
+	end
+	model:advance(.02)
+	assert(not model.keys[1] and model.keys[2] and model.keys[3])
+	model:reset()
+	assert(not model.keys)
 	-- A string has one closing stroke, independent of how frames divide
 	-- the hand time. Neither a draw nor a retry can emit a stale one.
-	for id=0,5 do
+	for id=0,6 do
 		for _,hz in {20,30,60,144,240} do
 			model:reset()
 			local count=0
@@ -94,7 +105,7 @@ local function response(workspace,scripts,loadModule,shell)
 		for _,part in slot.parts do assert(part.Transparency==1 and not part.CanQuery) end
 	end
 	parent:Destroy()
-	print("Six discharge responses, 27-shot overlaps, frozen cells, pause and reset agree at 20–240 Hz")
+	print("Seven discharge responses, 27-shot overlaps, frozen cells, pause and reset agree at 20–240 Hz")
 end
 
 local function reflections(workspace,scripts,loadModule)
@@ -103,7 +114,7 @@ local function reflections(workspace,scripts,loadModule)
 	local audio=loadModule(scripts.Audio).new(group)
 	-- Counter hits can interrupt a turn. No paid-back latch should
 	-- survive the refill, even when the hand clock was paused.
-	for frame=0,4 do
+	for _, frame in {0,1,2,3,4,6} do
 		local s={ammo=0,refill=.79,weapon="pulse"}
 		audio:cycle(V.zero,1,frame)
 		audio:turn(s)
@@ -155,7 +166,7 @@ local function reflections(workspace,scripts,loadModule)
 	-- three simultaneous fractures nor hostile shots can steal those.
 	local voices={}
 	local attacks={}
-	for frame=0,5 do
+	for frame=0,6 do
 		local event={gun=if frame==5 then "noon" else "pulse",frame=frame,id=7,focus=1,cells=6}
 		local function trigger()
 			audio:release(V.zero,event)
@@ -166,6 +177,17 @@ local function reflections(workspace,scripts,loadModule)
 		end
 		audio:reset()
 		local pitch,start=trigger()
+		if frame==6 then
+			local prior=0
+			for beat=1,3 do
+				event.beat,event.id=beat,6+beat
+				local note=trigger()
+				assert(note>prior)
+				prior=note
+				audio:update(1/15,1/15,1)
+			end
+			event.beat,event.id=nil,7
+		end
 		assert(not voices[pitch])
 		voices[pitch]=true
 		event.gun=if frame==5 then "noon" else "prism"
@@ -230,7 +252,7 @@ local function reflections(workspace,scripts,loadModule)
 	for _,pool in audio.banks do
 		for _,v in pool do assert(not v.sound.Playing and v.remaining==0 and v.delay==0) end
 	end
-	print("Six voices, flight, time stop, precision clusters, fast fire, pitch and silent cuts verified")
+	print("Seven voices, flight, time stop, precision clusters, fast fire, pitch and silent cuts verified")
 	group:Destroy()
 	print("Stereo returns, pause, 27-shot reuse and reset verified")
 end
@@ -291,6 +313,30 @@ return function(workspace, scripts, loadModule, geometry)
 			assert(n == 2 and strips == 14)
 			assert(lit == (if ammo == 8 then 13 elseif ammo == 7 then 9 else 12))
 			return sum / n
+		end
+		if id==6 then
+			local keys,measures={},{}
+			for _,p in parts do
+				if p.Name=="Key" then table.insert(keys,p) end
+				if p.Name=="Measure" then table.insert(measures,p) end
+			end
+			assert(#keys==6 and #measures==6)
+			local function animate(beat)
+				local d={heat=0,offset=0,roll=0,age=1,keys={[beat]=.022}}
+				rig:pose(C.new(),"pulse",0,0,0,0,false,1,0,7,false,1,0,0,false,0,d)
+			end
+			animate(0)
+			local rest={}
+			for i,p in keys do rest[i]=p.Position end
+			local base=measures[1].Color
+			for beat=1,3 do
+				animate(beat)
+				for i,p in keys do
+					local active=math.ceil(i/2)==beat
+					assert(((p.Position-rest[i]).Magnitude>.02)==active)
+					assert((measures[i].Color~=base)==active)
+				end
+			end
 		end
 		-- All frames have independent marks for stored Triptych energy,
 		-- including the solid model seen while a mesh request is pending.
@@ -582,7 +628,7 @@ return function(workspace, scripts, loadModule, geometry)
 	end
 
 	geometry.limit = 0
-	for id=0,4 do
+	for _, id in {0,1,2,3,4,6} do
 		shell.request(id)
 		assert(not shell.get(id))
 		exercise(id)
@@ -600,7 +646,7 @@ return function(workspace, scripts, loadModule, geometry)
 	geometry.pauseAt = nil
 
 	local start = geometry.builds
-	for id = 0, 4 do
+	for _, id in {0,1,2,3,4,6} do
 		shell.request(id)
 		local record = assert(shell.get(id))
 		assert(record.faces > 1000 and record.faces < 12000)
@@ -611,8 +657,8 @@ return function(workspace, scripts, loadModule, geometry)
 	shell.request(5)
 	assert(shell.get(5) and shell.get(5).faces<8000)
 	noon()
-	assert(geometry.builds == start + 6 and geometry.live == 6)
+	assert(geometry.builds == start + 7 and geometry.live == 7)
 	shell.clear()
 	assert(geometry.live == 0)
-	print("Five primary models, Noon and their solid fallbacks align in both aspect ratios, count down and recover without rebaking")
+	print("Six primary models, Noon and their solid fallbacks align in both aspect ratios, count down and recover without rebaking")
 end

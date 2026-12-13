@@ -86,8 +86,8 @@ local function inventory(self, actions)
 			loadRoom(self, self.index, "play")
 			break
 		elseif action == "left" or action == "right" or action == "night" or action == "fold" then
-			local delta = if action == "left" then -1 elseif action == "right" then 1 elseif action == "night" then -4 else 4
-			v.cursor = (v.cursor + delta) % (v.count + 1)
+			v:move(if action=="left" then -1 elseif action=="right" then 1 else 0,
+				if action=="night" then -1 elseif action=="fold" then 1 else 0)
 		elseif string.sub(action, 1, 5) == "slot:" then
 			local slot = tonumber(string.sub(action, 6))
 			if slot and slot % 1 == 0 and slot >= 0 and slot <= v.count then v.cursor = slot end
@@ -321,7 +321,7 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 			if sim:act(choice, dir) then self.pending = false end
 		end
 	end
-	local intent = { x = x * cosine - z * sine, z = x * sine + z * cosine, flow = flow, low = low }
+	local intent = { x = x * cosine - z * sine, z = x * sine + z * cosine, flow = flow, low = low, aim = dir }
 	self.pending = sim:advance(dt, intent, if self.pending then dir else nil, if held then dir else nil, responseDt)
 	local events = sim:drainEvents()
 	self.tape:record(sim, self.yaw, self.pitch, if self.level.volley then responseDt else dt, events)

@@ -24,7 +24,9 @@ On wide screens, each edge of the diamond beside the ammo counter lights up for 
 
 **Read the dot.** Red means the center ray meets a figure. Gold means a precision hit. Cyan means a halo would block the hit. Glass lets the ray through. Solid cover stops it. The sight reads the current pose, so targets can still move out of the way once the room starts running.
 
-**Try all six.** Hold focus on the first figure in Counterproof with Origin. Tap **V** to see the halo cue change to gold as Noon comes up over the mask. In the Vault, select **Spindle + Tempo** and choose **Trial** for continuous fire. Try Meridian for the long round sight, Vesper for the wide violet one and Eclipse for the tall glass. Trials do not spend gear or award drops.
+**Try all seven sights.** Hold focus on the first figure in Counterproof with Origin. Tap **V** to see the halo cue change to gold as Noon comes up over the mask. In the Vault, select **Spindle + Tempo** and choose **Trial** for continuous fire. Try Meridian for the long round sight, Vesper for the wide violet one, Eclipse for the tall glass and Cadence for the open blue forks. Trials do not spend gear or award drops.
+
+**Try a burst.** From Counterproof on the title screen, press **G**, choose **Cadence + Reserve** in the top right of the grid and press **V**. Focus on the first mask and tap once. Let the first two pulses break the halo and the figure. Swing left during the burst to send the third pulse at the runner. For an easier first Triad, start the same trial in Roller Room and hold the sight on the Cantor's mask for the whole burst.
 
 **Try an off-center hit.** Select Vesper in the Vault, start a trial and press **E** for Prism. Hold focus and move one of the small violet diamonds over a mask. If it turns gold, that outside ray has a clear precision shot. The center ray can hit a different figure. Release focus to widen the fan.
 
@@ -112,7 +114,7 @@ The two digits below the glass show the cells left. A higher click and amber num
 
 Outside trials, each completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
 
-**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, collecting the gold seal, finishing two figures on different rays of one Prism, sweeping two figures with one signal, or hitting all three chimes. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
+**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, collecting the gold seal, finishing two figures on different rays of one Prism, sweeping two figures with one signal, hitting all three chimes, or landing a Triad. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
 
 | Frame | Base Pulse rate | Cells | Specialty |
 | --- | ---: | ---: | --- |
@@ -121,6 +123,11 @@ Outside trials, each completed Pulse room awards the item shown at its exit. In 
 | Meridian | 6/s | 7 | A precision hit passes through a halo and deals 300 damage. |
 | Vesper | 8.6/s | 9 | Prism recovers faster and its fan tightens while focused. |
 | Eclipse | 7.1/s | 7 | Every wave begins with a stored Overprint. |
+| Cadence | 2.86 bursts/s | 18 | Landing all three pulses arms Overprint. |
+
+**Cadence.** Tap once for three pulses spaced 67 ms apart or hold to start a burst every 350 ms. Tempo cuts the interval between bursts to 333 ms. The forked sight lights one pair of marks per pulse. Listen for two rising clicks and a higher final ring. You can turn between pulses, even after letting go. A shot in flight keeps its course.
+
+A burst spends one cell at a time. With two cells left, you get two shots. Changing pattern, drawing Noon or starting Triptych cuts off the remaining pulses. Chorus gives you full bursts even at zero. Each pulse must connect to earn **Triad**. A piercing shot can hit a whole line and still counts once. The reward is an Overprint, 225 base points in Night Shift and eligibility for the second drop on clear outside trials.
 
 **Focus and recovery.** Bringing the sight up shades the edges of the screen. Meridian has the strongest effect. Spindle shows its final six cells in the glass. When a primary empties, the view opens as the support hand turns the dial. Keep holding focus to bring the sight back up. Tap fire in the final 100 ms to fire once as the dial seats. The shot follows your aim at that instant. Switching patterns, changing frames or leaving play cancels the tap.
 
@@ -130,7 +137,7 @@ Each collectible frame can roll one of six traits. Reserve adds two cells. Echo 
 
 **For sustained fire**, track Spindle with Tempo in the Vault. The base roll can fire 27 consecutive pulses at 15 per second. Holding fire keeps time moving. Release and stand still to stop it. An empty Spindle takes about 0.69 seconds to recharge at Rare grade.
 
-The Vault holds all 24 pairings. Rare starts at one mark. At three marks, Epic adds a cell. At seven, Solar also reduces recharge time by 18%. Duplicates add at least one mark until mastery, and higher grades immediately grant their minimum. A duplicate at seven passes a mark to another unfinished pairing you own on the same frame, if possible.
+The Vault holds all 30 pairings. Older saves keep their 24 slots, equipped item and tracking progress. The six Cadence pairings occupy slots 25 through 30. Rare starts at one mark. At three marks, Epic adds a cell. At seven, Solar also reduces recharge time by 18%. Duplicates add at least one mark until mastery, and higher grades immediately grant their minimum. A duplicate at seven passes a mark to another unfinished pairing you own on the same frame, if possible.
 
 **Progress.** The collection, selected gear and tracked reward persist between rooms in all builds. Unpublished places and Studio keep them for the current session. A published place uses a private [Roblox data store](https://create.roblox.com/docs/cloud-services/data-stores) per player. The status line shows SESSION, LOADING, SAVING or CLOUD. A failed read leaves the prior record alone. Concurrent saves preserve the highest marks per slot. The encounter runs locally and the server checks record format and ownership. Progress is self-reported and suitable for solo play. There is no trading, paid progression or competitive ranking.
 
@@ -176,7 +183,7 @@ A hit ends the attempt. Restart immediately or choose **Last Hit** to see the la
 
 During playback, jump between the diamonds on the timeline. White marks show hits, amber marks show Close Calls, countershots, crossfire, rebounds and halo breaks, and blue marks show returns, Folds and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
 
-Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The shot with the most finishes wins. Sunburst ties every figure caught in the wave to the original hit and frames them together from above when space permits. Prism joins the finishes from one trigger press into a single view. Violet diamonds stack vertically for simultaneous hits. Countershots, multi-ray finishes, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
+Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The shot with the most finishes wins. Sunburst ties every figure caught in the wave to the original hit and frames them together from above when space permits. Prism and Cadence group all finishes from one trigger press into a single view. A Cadence replay starts before the first pulse, even when its hit arrives last. Violet diamonds stack vertically for simultaneous hits. Countershots, multi-ray finishes, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
 
 Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause to inspect the point of impact. Choose **Full** to return to first person and restart the complete replay. Browsing shots leaves the room time, score and awards alone.
 
@@ -251,11 +258,11 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 ### First-person models
 
-`src/client/EmitterShell.luau` builds the five primary shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the moving plate, dial, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 10,276 to 11,872 triangles apiece. No external model or texture IDs are needed. The Vault poses a single copy of the selected frame without the gloves in a ViewportFrame. Only the camera moves during a turn. Closing the Vault releases that copy.
+`src/client/EmitterShell.luau` builds the six primary shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the moving plate, dial, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The six detailed shells range from 9,820 to 11,872 triangles apiece. No external model or texture IDs are needed. The Vault poses a single copy of the selected frame without the gloves in a ViewportFrame. Only the camera moves during a turn. Closing the Vault releases that copy.
 
-The five primary cases sit below and ahead of the glass. Each has a separate mount, so the rear panels stay out of the sight picture during focus. Origin's seven gold links advance through an arc over a dark wheel. They reverse while the player winds the dial. The simple model keeps the same movement.
+The six primary cases sit below and ahead of the glass. Each has a separate mount, so the rear panels stay out of the sight picture during focus. Origin's seven gold links advance through an arc over a dark wheel. They reverse while the player winds the dial. The simple model keeps the same movement.
 
-Each primary and Noon has a distinct sight. Hold focus to bring up the illuminated marks. They spread when you shoot and close on the center point as the frame recovers, even when the room is frozen. Gate lettering fades out of the glass. Counter prompts take priority. `Optic.luau` reuses eight pairs of marks across all six models.
+Each primary and Noon has a distinct sight. Hold focus to bring up the illuminated marks. They spread when you shoot and close on the center point as the frame recovers, even when the room is frozen. Gate lettering fades out of the glass. Counter prompts take priority. `Optic.luau` reuses eight pairs of marks across all seven models.
 
 `src/shared/Lens.luau` defines the optical motion. Magnification measures the change in projected size at screen center. The camera and input sensitivity follow the same curve between hand ticks, including a mid-lift reversal. The view blends between powers when you swap to Noon while holding focus. The lift and click follow each frame's sound, with an extra glass note on Meridian and Eclipse.
 
@@ -266,21 +273,22 @@ Each primary and Noon has a distinct sight. Hold focus to bring up the illuminat
 | Meridian | 2.59× | 217 ms | 183 ms |
 | Vesper | 1.56× | 150 ms | 117 ms |
 | Eclipse | 1.78× | 183 ms | 150 ms |
+| Cadence | 1.88× | 167 ms | 133 ms |
 | Noon | 1.70× | 150 ms | 117 ms |
 
 When a primary runs dry, `SupportHand.luau` closes the fingers around its dial. Each frame has its own reach, turn and sound. A double click follows Spindle, a single chime marks Meridian, Vesper plays two notes together and Eclipse vents air. The final sound follows the dial's progress, so an instant refill interrupts it.
 
-The sixth model, `Noon.luau`, uses a separate one-handed pose, a moving shutter, a rotating dial and three lights tied to the reserve. The detailed shell has 6,156 triangles. A switch takes 20 hand ticks, seven to lower the old frame and thirteen to raise the new one. The client keeps a single stowed model outside the scene for the next swap.
+The sidearm in `Noon.luau` uses a separate one-handed pose, a moving shutter, a rotating dial and three lights tied to the reserve. The detailed shell has 6,156 triangles. A switch takes 20 hand ticks, seven to lower the old frame and thirteen to raise the new one. The client keeps a single stowed model outside the scene for the next swap.
 
 `Zenith.luau` builds a six-light ring and a second glove on first use. The turn takes 144 hand ticks (1.2 seconds), plus the draw if Noon was stowed. The ring, grip, sound and ammo readout follow the same three stops. Focusing folds the rays under the sight. The first-person motion leaves the simulated direction unchanged.
 
 When a wall or a figure gets too close, `Foreground.luau` moves the existing hands, light cells and fins into one transparent viewport under the HUD. Its camera follows the current view and field of view. A small margin keeps the model there through the sway of a step. In open space the layer switches off. The simulation still decides what each shot hits.
 
-The Cantor's wings and chimes move on the room clock. The fins unfold on the hand clock so the reward still lands when the room stops. All five primary frames reuse the same six fins. The two digits below the glass rearrange their existing fourteen segments into the infinity sign. Light mode hides decorative surfaces and keeps the silhouette, lit spines and targeting centers.
+The Cantor's wings and chimes move on the room clock. The fins unfold on the hand clock so the reward still lands when the room stops. All six primary frames reuse the same six fins. The two digits below the glass rearrange their existing fourteen segments into the infinity sign. Light mode hides decorative surfaces and keeps the silhouette, lit spines and targeting centers.
 
 `Sunburst.luau` uses the recorded impact time and 36 distances to nearby walls to reconstruct the wave. All active waves share up to 108 pieces, or 42 in light mode. Pausing holds the same pose. Seeking restores it without replaying damage.
 
-In the detailed models, Spindle's vents open on a burst, Meridian's second hand counts down the cells, Vesper's vanes open wider in Prism and Eclipse lifts its orange fins when charged. Each has its own travel at the shoulder and through the glass.
+In the detailed models, Spindle's vents open on a burst, Meridian's second hand counts down the cells, Vesper's vanes open wider in Prism and Eclipse lifts its orange fins when charged. Each has its own travel at the shoulder and through the glass. `Cadence.luau` adds three pairs of moving keys to both versions of the shell. They spring back independently on the hand clock. The third pulse throws a wider amber flash and ejects an amber cell.
 
 `Sparks.luau` draws brief streaks along ballistic arcs and stops them at the first wall, bench or floor. Launch sparks and colored reflections on the glass fade on the hand clock. Impact sparks stop with the shards and return on replay seeks. At most 64 streaks are active at once, or 24 in light mode.
 
@@ -316,11 +324,13 @@ The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with 
 
 `tests/corona.luau` takes the two formations from the doorway and the plinth at 20–240 Hz. It checks independent charges, one bonus per clear, the grade cap and the difference between multiple rays and several finishes on one ray. The packaged client test follows the Vesper trial through its second fan, checks both replay orientations and retries with the same collection.
 
-`tests/optics.luau` checks all six sights at eight update rates from 5 to 240 Hz. It also checks the two outer Prism rays against actual contacts, tests a tap on both sides of the recharge window and follows 50 empty turns across grades and traits.
+`tests/burst.luau` checks Cadence at 5–240 Hz, including sustained fire, short bursts, direction changes, stopping the room, Chorus, late hits, score, loot and replay grouping. The packaged client tests both shell versions, independent key motion and the sequence of sight lights.
 
-The normal suite compares 24 reticle predictions with actual contacts and checks projection to within half a pixel on each axis through recoil. It also checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, Zenith timing at 5–240 Hz, every tick of the winding animation, dial grip and interrupted recharge audio on five frames, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
+`tests/optics.luau` checks all seven sights at eight update rates from 5 to 240 Hz. It also checks the two outer Prism rays against actual contacts, tests a tap on both sides of the recharge window and follows 62 empty turns across grades and traits.
 
-The client checks the six sight patterns and the return to center, both joins in a long red trail and motion near a wall and bench at 120 Hz. It compares the same break in continuous play and silent seeks, including reduced effects and fallback geometry.
+The normal suite compares 24 reticle predictions with actual contacts and checks projection to within half a pixel on each axis through recoil. It also checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, Zenith timing at 5–240 Hz, every tick of the winding animation, dial grip and interrupted recharge audio on six frames, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all seven models, a cancelled mesh build, the fallback model, all five collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
+
+The client checks the seven sight patterns and the return to center, both joins in a long red trail and motion near a wall and bench at 120 Hz. It compares the same break in continuous play and silent seeks, including reduced effects and fallback geometry.
 
 For the paired loadout test, run `luau tests/shift.luau -a paired`. It starts each room with Noon, switches back to it at full charge and checks the reserve, gates, rewards and chapter transitions over 100 clears.
 

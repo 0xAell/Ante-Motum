@@ -1,14 +1,15 @@
--- The origin of each shell is the middle of its glass. All five share the
+-- The origin of each shell is the middle of its glass. All six primaries share the
 -- same animated attachments. A low-cost solid version works without mesh APIs.
 local AssetService = game:GetService("AssetService")
 local Origin = require(script.Parent:WaitForChild("Origin"))
 local Noon = require(script.Parent:WaitForChild("Noon"))
+local Cadence = require(script.Parent:WaitForChild("Cadence"))
 local Shell = {}
 local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local soot, carbon, iron = rgb(15,20,28), rgb(33,43,55), rgb(67,78,87)
 local nickel, brass, pearl = rgb(144,159,166),rgb(217,157,68),rgb(229,226,201)
 local profiles = {
-	[5]=Noon.style,
+	[5]=Noon.style, [6]=Cadence.style,
 	-- Shape, tint and framing are authored together. The apparent size of
 	-- the window depends on both its dimensions and distance to the eye.
 	[0]={name="Origin", paint=rgb(31,34,46), trim=rgb(162,33,39), glow=rgb(255,199,101),
@@ -48,6 +49,9 @@ function Shell.indicator(id, j, solid)
 	elseif id == 2 then
 		local f = C(-.193,-.272,.815+j*.074) * flat
 		return f * A(0,0,math.pi/4), V(.032,.032,.005)
+	elseif id == 6 then
+		local face=C(-.181,-.275,.501+.054*j)*flat
+		return face*A(0,0,-.29),V(.023,.061,.008)
 	elseif id == 3 then
 		local face = C(if solid then -.17 else -.149, -.237,.775+j*.059) * flat
 		return face*A(0,0,.42), V(.018,.082-.011*j,.006)
@@ -91,6 +95,87 @@ local function undersides(id)
 	local slant = if id==1 then 1.79 elseif id==4 then 1.38 else 1.99
 	local depth = if id==1 then .452 elseif id==4 then .28 else .372
 	return grip,C(0,-.353,-.218)*A(slant,0,0),depth
+end
+
+local function bezel(id,s,vertex,join,slab,rivet)
+	-- Continuous hollow bezel with a dark inner wall and a bright inner lip.
+	local function outline(cut,z)
+		local r={}
+		for i=1,36 do r[i]=vertex(lens(s,i*math.pi/18,cut,z)) end
+		return r
+	end
+	local deep=id==2
+	local front=if deep then -.346 else -.091
+	local first=outline(.006,front)
+	local row=first
+	local function band(cut,z,tint,polish)
+		local nextRing=outline(cut,z)
+		join(row,nextRing,tint,polish)
+		row=nextRing
+	end
+	if deep then
+		band(0,-.334,brass,true)
+		band(0,-.31,carbon)
+		band(.004,-.306,s.trim,true)
+		band(.004,-.154,soot)
+		band(.009,-.14,nickel,true)
+		band(.009,-.113,s.paint)
+	end
+	local bevel=if id==0 then brass elseif id==1 then iron else s.trim
+	band(0,-.082,nickel,true)
+	band(0,-.067,s.paint)
+	band(.002,-.063,soot)
+	band(.002,.037,carbon)
+	band(0,.043,iron,true)
+	band(0,.052,s.paint)
+	band(.007,.063,bevel,true)
+	band(.018,.063,carbon,true)
+	band(.022,.059,soot)
+	band(.022,.051,s.trim,true)
+	band(.025,.049,brass,true)
+	if deep then
+		band(.025,-.147,rgb(15,47,55))
+		band(.023,-.15,brass)
+	end
+	band(.025,front+.011,if deep then rgb(15,32,38) else soot)
+	band(.021,front,iron)
+	join(row,first,carbon)
+
+	-- Each design has its own outer silhouette even if the chamber is
+	-- dark. Keep every strut outside the clear part of the glass.
+	for side=-1,1,2 do
+		local sideFace=C(side*s.width,0,0)
+		if id==0 then
+			local tab=sideFace*C(.006*side,-.07,.002)*A(0,0,-.074*side)
+			slab(tab,.023,.081,.091,carbon,.008)
+			slab(tab*C(0,0,.044),.016,.063,.006,iron,.003,.001)
+			slab(tab*C(0,-.019,.048),.009,.018,.004,s.trim,.002,0)
+		elseif id==1 then
+			local ear=sideFace*C(.011*side,-.045,.003)*A(0,0,-side*.138)
+			slab(ear,.044,.162,.13,soot,.014,.008)
+			slab(ear*C(.003*side,0,.067),.026,.149,.015,s.paint,.009,.002)
+			for j=1,3 do
+				slab(ear*C(0,-.055+.016*j,.077)*A(0,0,.28*side),.019,.007,.005,s.trim,.002,0)
+			end
+		elseif id==2 then
+			local crown=sideFace*C(0,0,-.043)*A(0,side*math.pi*.5,0)
+			slab(crown,.09,.09,.05,carbon,0,.005,14)
+			slab(crown*C(0,0,.026),.067,.067,.01,brass,0,.002,12)
+		elseif id==3 then
+			local swept=sideFace*C(.021*side,.033,-.009)*A(0,0,-.55*side)
+			slab(swept,.038,.151,.101,carbon,.009)
+			slab(swept*C(0,.011,.052),.023,.128,.016,s.paint,.008)
+			slab(swept*C(0,.014,.061),.006,.106,.005,s.trim,.001,0)
+		else
+			local upright=sideFace*C(.023*side,-.018,0)*A(0,0,-.11*side)
+			slab(upright,.046,.327,.122,carbon,.011,.006)
+			slab(upright*C(0,-.002,.057),.031,.314,.017,soot,.011,.003)
+			slab(upright*C(0,.077,.067),.006,.154,.005,s.trim,.003,0)
+			for j=1,3 do
+				slab(upright*C(0,-.124+.018*j,.069)*A(0,0,side*.59),.029,.007,.006,s.trim,.002,0)
+			end
+		end
+	end
 end
 
 local function sculpt(mesh, id, owner)
@@ -226,84 +311,8 @@ local function sculpt(mesh, id, owner)
 		Noon.sculpt(slab,rail,rivet)
 		return finish()
 	end
-	-- Continuous hollow bezel with a dark inner wall and a bright inner lip.
-	local function outline(cut,z)
-		local r={}
-		for i=1,36 do r[i]=vertex(lens(s,i*math.pi/18,cut,z)) end
-		return r
-	end
-	local deep=id==2
-	local front=if deep then -.346 else -.091
-	local first=outline(.006,front)
-	local row=first
-	local function band(cut,z,tint,polish)
-		local nextRing=outline(cut,z)
-		join(row,nextRing,tint,polish)
-		row=nextRing
-	end
-	if deep then
-		band(0,-.334,brass,true)
-		band(0,-.31,carbon)
-		band(.004,-.306,s.trim,true)
-		band(.004,-.154,soot)
-		band(.009,-.14,nickel,true)
-		band(.009,-.113,s.paint)
-	end
-	local bevel=if id==0 then brass elseif id==1 then iron else s.trim
-	band(0,-.082,nickel,true)
-	band(0,-.067,s.paint)
-	band(.002,-.063,soot)
-	band(.002,.037,carbon)
-	band(0,.043,iron,true)
-	band(0,.052,s.paint)
-	band(.007,.063,bevel,true)
-	band(.018,.063,carbon,true)
-	band(.022,.059,soot)
-	band(.022,.051,s.trim,true)
-	band(.025,.049,brass,true)
-	if deep then
-		band(.025,-.147,rgb(15,47,55))
-		band(.023,-.15,brass)
-	end
-	band(.025,front+.011,if deep then rgb(15,32,38) else soot)
-	band(.021,front,iron)
-	join(row,first,carbon)
-
-	-- Each design has its own outer silhouette even if the chamber is
-	-- dark. Keep every strut outside the clear part of the glass.
-	for side=-1,1,2 do
-		local sideFace=C(side*s.width,0,0)
-		if id==0 then
-			local tab=sideFace*C(.006*side,-.07,.002)*A(0,0,-.074*side)
-			slab(tab,.023,.081,.091,carbon,.008)
-			slab(tab*C(0,0,.044),.016,.063,.006,iron,.003,.001)
-			slab(tab*C(0,-.019,.048),.009,.018,.004,s.trim,.002,0)
-		elseif id==1 then
-			local ear=sideFace*C(.011*side,-.045,.003)*A(0,0,-side*.138)
-			slab(ear,.044,.162,.13,soot,.014,.008)
-			slab(ear*C(.003*side,0,.067),.026,.149,.015,s.paint,.009,.002)
-			for j=1,3 do
-				slab(ear*C(0,-.055+.016*j,.077)*A(0,0,.28*side),.019,.007,.005,s.trim,.002,0)
-			end
-		elseif id==2 then
-			local crown=sideFace*C(0,0,-.043)*A(0,side*math.pi*.5,0)
-			slab(crown,.09,.09,.05,carbon,0,.005,14)
-			slab(crown*C(0,0,.026),.067,.067,.01,brass,0,.002,12)
-		elseif id==3 then
-			local swept=sideFace*C(.021*side,.033,-.009)*A(0,0,-.55*side)
-			slab(swept,.038,.151,.101,carbon,.009)
-			slab(swept*C(0,.011,.052),.023,.128,.016,s.paint,.008)
-			slab(swept*C(0,.014,.061),.006,.106,.005,s.trim,.001,0)
-		else
-			local upright=sideFace*C(.023*side,-.018,0)*A(0,0,-.11*side)
-			slab(upright,.046,.327,.122,carbon,.011,.006)
-			slab(upright*C(0,-.002,.057),.031,.314,.017,soot,.011,.003)
-			slab(upright*C(0,.077,.067),.006,.154,.005,s.trim,.003,0)
-			for j=1,3 do
-				slab(upright*C(0,-.124+.018*j,.069)*A(0,0,side*.59),.029,.007,.006,s.trim,.002,0)
-			end
-		end
-	end
+	if id==6 then Cadence.bezel(slab,rivet)
+	else bezel(id,s,vertex,join,slab,rivet) end
 
 	-- Define the hood and the display in the sight plane. The case
 	-- pitches down behind it. The same transform is used by both rigs.
@@ -455,6 +464,8 @@ local function sculpt(mesh, id, owner)
 				{.21,.068,.083,carbon},{.46,.111,.157,s.paint},{.692,.095,.142,s.trim},
 				{1.166,.076,.119,carbon}
 			})
+		elseif id==6 then
+			Cadence.side(side,slab,rail,rivet)
 		else
 			rail(C(x*.693,-.248,0),{
 				{.238,.08,.083,soot},{.314,.126,.163,s.paint},{.363,.117,.145,iron},
@@ -675,7 +686,8 @@ function Shell.attach(id, group, add, bind)
 		local p=pad("Band",C(0,-.315,z*len)*A(0,math.pi*.5,0),d*len,r,r,tint)
 		p.Shape=Enum.PartType.Cylinder
 	end
-	local n=if id==0 then 14 else 16
+	if id==6 then Cadence.solidSight(pad) end
+	local n=if id==6 then 0 elseif id==0 then 14 else 16
 	for i=1,n do
 		local a,b=lens(s,(i-1)*2*math.pi/n,.012,0),lens(s,i*2*math.pi/n,.012,0)
 		local v=b-a
@@ -732,6 +744,8 @@ function Shell.attach(id, group, add, bind)
 				local f=C(x*1.15,-.273,.439+i*.114)*A(if id==1 then -.38 else .37,0,side*.25)
 				pad("Fin",f,if id==1 then .065 else .115,.205,if id==1 then .046 else .088,s.paint)
 			end
+		elseif id==6 then
+			Cadence.solidSide(side,pad)
 		elseif id==2 then
 			pad("Ivory",C(x,-.261,.964),.106,.192,.43,pearl)
 			pad("Relief",C(x,-.245,.734),.121,.182,.036,s.trim)
@@ -742,7 +756,7 @@ function Shell.attach(id, group, add, bind)
 		end
 	end
 	-- On the fast models the lights sit directly on the four fins.
-	if id==2 or id==3 then
+	if id==2 or id==3 or id==6 then
 		for j=1,4 do
 			local f,size=Shell.indicator(id,j,true)
 			pad("Socket",f*C(0,0,-.009),size.X+.017,size.Y+.022,.015,soot)

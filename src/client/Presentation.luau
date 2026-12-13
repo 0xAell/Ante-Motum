@@ -529,7 +529,7 @@ local function poseShot(self, shot, round, actual)
 	local reach = if round.gun == "noon" then 12 elseif round.gun == "triptych" then 14 elseif round.overprint then 20 else 5.75
 	local a, b, c = point(0.21), point(reach * 0.33), point(reach * 0.68)
 	local color = if round.corona then violet elseif round.zenith then azur elseif round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded or round.chorus then amber elseif round.gun == "bank" then amber
-		elseif round.frame then Shell.style(round.frame).glow
+		elseif round.beat==3 then amber elseif round.frame then Shell.style(round.frame).glow
 		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
 	if round.overprint or round.gun == "triptych" or round.gun == "noon" then
@@ -603,6 +603,9 @@ local function burst(self, position, direction, color, radius, duration, rays, w
 			local x,y = basis.RightVector*side,basis.UpVector
 			local root = position + x*.052 + y*.026
 			local span = wings.span * (if side == favor then 1.09 else .86)
+			-- The last beat opens outward. Keep the lower edge of the
+			-- glass visible throughout the two narrow lead flashes.
+			if wings.beat then span*=.69+.14*wings.beat end
 			local function tongue(out, rise, width, tint, drift)
 				local reach = (x*out + y*rise + direction*.08)*span
 				local edge = (y*out-x*rise).Unit * width
@@ -611,7 +614,7 @@ local function burst(self, position, direction, color, radius, duration, rays, w
 					blade(size,cf,tint,(x*3.4+y*1.35)*drift)
 				end)
 			end
-			local streak=wings.frame==5 or wings.frame==2
+			local streak=wings.frame==5 or wings.frame==2 or wings.beat==3
 			local peak = if streak then rng:NextNumber(-.035,.114) else rng:NextNumber(.03,.36)
 			local reach = if streak then 1.09 else rng:NextNumber(.69,.99)
 			local rise = if streak then .23 else rng:NextNumber(.38,.57)
@@ -661,7 +664,7 @@ local function collide(self, event, position)
 	self.audio:note("ring", position, 3.6, 0.31, 0.11, -0.7, 0.049)
 end
 
-local spectrum = {[0]=Color3.fromRGB(255,166,92), mint, amber, Color3.fromRGB(189,145,255), Color3.fromRGB(255,121,68), Color3.fromRGB(255,150,25)}
+local spectrum = {[0]=Color3.fromRGB(255,166,92), mint, amber, Color3.fromRGB(189,145,255), Color3.fromRGB(255,121,68), Color3.fromRGB(255,150,25), Color3.fromRGB(118,232,255)}
 local function fire(self, event)
 	local direction = Vector3.new(event.dx, event.dy, event.dz)
 	local position = Vector3.new(event.x, event.y, event.z)
@@ -679,7 +682,7 @@ local function fire(self, event)
 		return
 	end
 	if self.level.volley and not event.hostile then
-		local light = if event.corona then lilac elseif event.zenith and event.zenith%2==0 then azur elseif event.counter or event.chorus or event.gun=="bank" then amber elseif event.overprint then mint
+		local light = if event.corona then lilac elseif event.zenith and event.zenith%2==0 then azur elseif event.counter or event.chorus or event.gun=="bank" then amber elseif event.overprint then mint elseif event.beat==3 then amber
 			else spectrum[event.frame or 0]
 		self.audio:reflections(position,direction,event)
 		if event.chorus then
@@ -712,9 +715,9 @@ local function fire(self, event)
 		end
 		return
 	end
-	local edge = if event.hostile then scarlet elseif event.chorus then amber elseif split or event.gun == "pulse" then spectrum[event.frame] or ice else amber
+	local edge = if event.hostile then scarlet elseif event.chorus or event.beat==3 then amber elseif split or event.gun == "pulse" then spectrum[event.frame] or ice else amber
 	burst(self, muzzle + direction * 0.19, direction, ivory, if event.hostile then .84 elseif split then .62*scale else .49*scale, if event.hostile then .062 else .047, edge,
-		if not event.hostile and self.level.volley then {span=(if split then .93 elseif event.frame==1 then .7 else .81)+.15*focus,id=event.id,frame=event.frame} else nil)
+		if not event.hostile and self.level.volley then {span=(if split then .93 elseif event.frame==1 then .7 else .81)+.15*focus,id=event.id,frame=event.frame,beat=event.beat} else nil)
 	if not event.hostile then
 		if not self.level.volley then self.kickVelocity = if split then 66 else 48 end
 		return
@@ -790,6 +793,10 @@ local function process(self, event, time)
 		self.audio:note("tone",position,root*.5,.46,.39,.14,.062)
 		self.audio:note("ring",position,root*1.5,.42,.39,.09,.112)
 		self.stop = math.max(self.stop,if triple then .077 else .052)
+	elseif kind=="triad" then
+		self.audio:note("ring",position,1.68,.34,.27,.2)
+		self.audio:note("ring",position,2.12,.35,.27,.16,.067)
+		self.audio:note("ring",position,2.52,.38,.34,.11,.134)
 	elseif kind == "prime" then
 		self.audio:note("ring", position, 1.35, 0.21, 0.24, 0.72, 0.12)
 	elseif kind == "streak" then

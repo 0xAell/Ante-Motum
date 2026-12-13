@@ -10,6 +10,7 @@ local optics = {
 	{up=18,down=14,power=1.56}, -- Vesper
 	{up=22,down=18,power=1.78}, -- Eclipse
 	{up=18,down=14,power=1.70}, -- Noon
+	{up=20,down=16,power=1.88}, -- Cadence
 }
 
 local function ease(u: number): number

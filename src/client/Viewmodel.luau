@@ -1,7 +1,8 @@
--- First-person art for the five light emitters. Everything moves from the
+-- First-person art for the six primary emitters. Everything moves from the
 -- glass center, so a new silhouette can't change the direction of a shot.
 local Origin = require(script.Parent:WaitForChild("Origin"))
 local Noon = require(script.Parent:WaitForChild("Noon"))
+local Cadence = require(script.Parent:WaitForChild("Cadence"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local black, slate = rgb(12,18,26),rgb(47,61,72)
@@ -102,7 +103,7 @@ end
 -- cells along the edges, Vesper has two swept corners and Eclipse lifts
 -- an amber needle on the far side of the window.
 local function markings(id,s,body,bone,add,place,lamp)
-	if id==2 then return nil end
+	if id==2 or id==6 then return nil end
 	if id==4 then
 		local point=bone()
 		add(point,"Pillar",V(.063,.069,.06),C(0,-.123,0),black)
@@ -238,6 +239,7 @@ local response = {
 	{.248,.127,.078,.201},
 	{.168,.098,.053,.141},
 	{.198,.116,.064,.182},
+	[6]={.142,.075,.036,.158},
 }
 
 -- Tilt, yaw, roll and side travel of the frame while the left hand
@@ -248,6 +250,7 @@ local cycles = {
 	{pitch=.37,yaw=.09,roll=-.32,x=.16, hand=V(.139,-.086,-1.086),bow=-.068,turn=1},
 	{pitch=.24,yaw=.23,roll=-.64,x=.19, hand=V(-.103,-.209,-.932),bow=.096,turn=-1},
 	{pitch=.3,yaw=.31,roll=-.41,x=.22, hand=V(.055,-.132,-.975),bow=.011,turn=2},
+	[6]={pitch=.27,yaw=.27,roll=-.48,x=.206, hand=V(.025,-.121,-.968),bow=.043,turn=-1},
 }
 
 -- The empty frame swings past the sight before the palm takes its
@@ -258,6 +261,7 @@ local poses={
 	{near=V(.835,.426,-1.055),rot=V(1.09,.36,-.25),dip=.398},
 	{near=V(1.067,.106,-1.323),rot=V(.33,.7,-1.04),dip=.12},
 	{near=V(.827,.267,-1.13),rot=V(.743,.483,-.54),dip=.31},
+	[6]={near=V(.857,.204,-1.159),rot=V(.659,.43,-.66),dip=.27},
 }
 
 local function shoulder(camera,optic,id,width,t)
@@ -332,10 +336,11 @@ function Viewmodel.new(id,bone,add,bind,place)
 		return p
 	end
 	local mark=markings(id,s,body,bone,add,place,lamp)
+	local keys=if id==6 then Cadence.keys(body,bone,add,place) else nil
 	-- The open circle disappears as the projected marks come into focus.
 	local scaleColor=if id==0 then rgb(255,153,233) else s.glow
 	local crescent=if id==2 then aperture(body,add) else nil
-	for j=1,if crescent or id==4 then 0 else 10 do
+	for j=1,if crescent or id==4 or keys then 0 else 10 do
 		local f=A(0,0,j*math.pi*.2)*C(0,.024,.039)
 		local p=add(body,"Insignia",V(.016,.0025,.002),f,scaleColor)
 		p.Material=Enum.Material.Neon
@@ -515,6 +520,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local travel=math.clamp(kick*1.84,0,1)
 		if feed then feed(aim,if discharge then discharge.age or 1 else 1,progress,ammo,heat,endless) end
 		if gear then gear(aim,travel,heat,ammo,fan,charged,lift,progress) end
+		if keys then keys(aim,discharge,ammo,progress,endless) end
 		local held=energy*(1-ease(sweep,0,.5))*(1-lift)
 		line.Transparency=.61*(1-travel)*(1-held)
 		place(plate,aim*C(0,-.184+.014*travel+.008*held,.52+.119*travel+.147*draw+.047*held))

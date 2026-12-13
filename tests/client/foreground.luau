@@ -43,7 +43,7 @@ return function(workspace,scripts,loadModule)
 	-- In between the two thresholds, preserve the previous decision.
 	assert(bind(first,.22,0,true)==world)
 	assert(not bind(first,1,0,true) and not bind(first,.22,0,true))
-	for id=0,5 do
+	for id=0,6 do
 		local rig=if id==0 then first else art.hands(scene,id)
 		assert(bind(rig,-2,1,true)==world)
 		local count=#world:GetDescendants()
@@ -58,5 +58,5 @@ return function(workspace,scripts,loadModule)
 	scene:Destroy()
 	gui:Destroy()
 	camera:Destroy()
-	print("Near cover, focus, sidearms, trim and a single reusable foreground across all six models verified")
+	print("Near cover, focus, sidearms, trim and a single reusable foreground across all seven models verified")
 end

@@ -1,4 +1,4 @@
--- Rewind a moving chime and swap the same fins across all five sights.
+-- Rewind a moving chime and swap the same fins across all six sights.
 local roblox=require("@lune/roblox")
 local C,V=roblox.CFrame,roblox.Vector3
 
@@ -37,7 +37,7 @@ return function(workspace,scripts,loadModule)
 	figure.armor=600
 	art:update(sim,actors,0,false)
 	assert(wing.light.CFrame==rest and #holder:GetDescendants()==count)
-	for frame=0,4 do
+	for _,frame in {0,1,2,3,4,6} do
 		local style=shell.style(frame)
 		art.opening[3]=0
 		art:attune(C.identity,style,3,1,0,0)
@@ -60,5 +60,5 @@ return function(workspace,scripts,loadModule)
 	art:destroy()
 	assert(#holder:GetChildren()==0)
 	holder:Destroy()
-	print("Cantor rewind, ring alignment, pooled hinges and light mode passed for all five primaries")
+	print("Cantor rewind, ring alignment, pooled hinges and light mode passed for all six primaries")
 end

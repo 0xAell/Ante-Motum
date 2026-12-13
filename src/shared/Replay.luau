@@ -32,6 +32,7 @@ local function copyActors(actors, previous, kind)
 			actor.ox, actor.oy, actor.oz, actor.returned = a.ox, a.oy, a.oz, a.returned
 			actor.gun, actor.banked, actor.frame = a.gun, a.banked, a.frame
 			actor.zenith, actor.corona = a.zenith, a.corona
+			actor.series,actor.beat=a.series,a.beat
 			actor.overprint, actor.line, actor.chorus = a.overprint, a.line, a.chorus
 			actor.counter, actor.evaded = a.counter, a.evaded
 		else
@@ -125,25 +126,26 @@ local function endOfHit(self,slot,time,event)
 	return limit
 end
 
-local function highlight(self, paths, event, time, slot)
+local function highlight(self, paths, event, time, slot, opening)
 	if event.kind ~= "kill" or not event.pose or not event.shotId then return end
-	local id = event.fan or event.shotId
+	local id = event.series or event.fan or event.shotId
 	local take = paths[id]
 	if not take then
-		take = { start = math.max(0, time - 0.23), hits = {}, marks = {} }
+		take = { start = math.max(0, (opening or time) - 0.23), hits = {}, marks = {} }
 		paths[id] = take
 		take.index = #self.takes + 1
 		take.counter = event.counter
 		table.insert(self.takes, take)
 	end
 	if event.gun == "sunburst" then take.sunburst=true end
+	if event.series and take.hits[1] and take.hits[1].shotId~=event.shotId then take.series=true end
 	if event.fan and take.hits[1] and take.hits[1].shotId~=event.shotId then
 		take.fan, take.corona = true, event.corona
 	end
 	table.insert(take.hits, event)
 	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire, counter = event.counter, fan = event.fan})
 	take.finish = endOfHit(self,slot,time,event)
-	take.rank = #take.hits * 10 + (if event.counter then 6 elseif take.fan then 5 elseif event.banked then 4 elseif event.returned then 3
+	take.rank = #take.hits * 10 + (if event.counter then 6 elseif take.fan or take.series then 5 elseif event.banked then 4 elseif event.returned then 3
 		elseif event.line then 2 elseif event.crossfire then 1 else 0)
 	if not self.feature or take.rank >= self.feature.rank then self.feature = take end
 end
@@ -159,15 +161,16 @@ end
 function Replay:begin(window)
 	self.startTime = if window then math.max(0, self.duration - window) else 0
 	self.marks, self.takes, self.selected, self.feature = {}, {}, nil, nil
-	local paths = {}
+	local paths,openings = {},{}
 	local slot, zero = self.head, self.frames[self.head].t
 	while true do
 		local frame = self.frames[slot]
 		local time = frame.t - zero
 		if time >= self.startTime then
 			for _, event in frame.events do
+				if event.kind=="fire" and event.beat==1 then openings[event.series]=time end
 				if not marked[event.kind] then continue end
-				if not window then highlight(self, paths, event, time, slot) end
+				if not window then highlight(self, paths, event, time, slot,openings[event.series]) end
 				local prior = self.marks[#self.marks]
 				if not prior or time - prior.time > 0.115 then
 					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line, counter = event.counter, fan = event.fan})

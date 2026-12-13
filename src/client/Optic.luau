@@ -16,8 +16,9 @@ local forms={
 	{{13,-3,10,-21},{12,3,7,-21},{22,-7,3,-21}},
 	{{8,-8,6,45},{11,-2,6,76},{10,5,6,-60},{17,-1,5,82}},
 	{{10,-2,6,-30},{16,-6,6,-30},{20,-10,3,-60}},
+	{{9,3,7,-34},{15,6,5,-34},{21,9,3,-34},{12,-6,5,45}},
 }
-local tones={[0]=rgb(255,170,231),mint,gold,rgb(211,158,255),rgb(255,127,73),gold}
+local tones={[0]=rgb(255,170,231),mint,gold,rgb(211,158,255),rgb(255,127,73),gold,rgb(118,232,255)}
 
 function Optic.new(parent,mark)
 	local group=mark(parent,"Projection",ink,0,0,0,0,0)
@@ -86,7 +87,7 @@ function Optic:fan(sim,aim,camera,scale,x,y,obscured,targetId)
 	return distinct
 end
 
-function Optic:show(sim,size,raised,obscured,hit,contact)
+function Optic:show(sim,size,raised,obscured,hit,contact,beat)
 	local noon=sim.weapon=="noon"
 	local empty=not noon and sim.ammo==0 and not (sim.weapon=="pulse" and sim.chord==3)
 	local visible=raised and not obscured and not empty and (sim.draw or 0)==0
@@ -105,7 +106,9 @@ function Optic:show(sim,size,raised,obscured,hit,contact)
 	local open=math.floor(math.max(recovery,lift)*16+.5)/16
 	local fade=math.max(open,math.clamp(math.round(hit*100)/10,0,1))
 	local scale=math.clamp(math.min(size.X/.88,size.Y)/720,.8,1.5)
-	if frame==self.frame and hue==self.hue and open==self.open and fade==self.fade and scale==self.scale then return end
+	if frame~=6 or sim.weapon~="pulse" then beat=nil end
+	if frame==self.frame and hue==self.hue and open==self.open and fade==self.fade and scale==self.scale and beat==self.beat then return end
+	self.beat=beat
 	self.frame,self.hue,self.open,self.fade,self.scale=frame,hue,open,fade,scale
 	local shape=forms[frame]
 	local width=if scale>1.2 then 3 else 2
@@ -118,13 +121,16 @@ function Optic:show(sim,size,raised,obscured,hit,contact)
 		local x=(spec[1]+7*open)*side
 		local y=spec[2]*(1+.31*open)
 		local pos=at(math.round(x*scale),math.round(y*scale))
-		local len=math.round(spec[3]*scale)
+		-- Light one mirrored pair with each pulse. The hit color at the
+		-- exact center is independent of the rhythm of the burst.
+		local active=beat==math.ceil(i/2)
+		local len=math.round((spec[3]+(if active then 3 else 0))*scale)
 		rim.Size,light.Size=at(len+2,width+2),at(len,width)
 		rim.Position,light.Position=pos,pos
 		rim.Rotation,light.Rotation=spec[4]*side,spec[4]*side
-		rim.BackgroundTransparency=.32+.51*fade
-		light.BackgroundColor3=hue
-		light.BackgroundTransparency=.06+.65*fade
+		rim.BackgroundTransparency=if active then .08 else .32+.51*fade
+		light.BackgroundColor3=if active then (if beat==3 then gold else ice) else hue
+		light.BackgroundTransparency=if active then 0 else .06+.65*fade
 	end
 end
 

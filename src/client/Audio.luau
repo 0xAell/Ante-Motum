@@ -116,6 +116,7 @@ local registers = {
 	{ speed=1.51, weight=1.04, key=2.42, tail=.35, attack=3.42 }, -- Vesper
 	{ speed=1.15, weight=.86, key=2.07, tail=.384, attack=1.93 }, -- Eclipse
 	{ speed=.73, weight=.68, key=1.61, tail=.61, attack=2.96 }, -- Noon
+	{ speed=1.61, weight=1.16, key=2.74, tail=.251, attack=3.05 }, -- Cadence
 }
 
 -- Two quiet returns from the sides of the room. Use a softer region of
@@ -129,7 +130,7 @@ function Audio:reflections(position, direction, event)
 	local level = if event.overprint then .179 elseif frame==5 then .186 elseif frame==1 then .104 else .133
 	-- Three pairs rotate through the pool. Limit the longest tail on
 	-- the fastest roll so it fades out before a pair is needed again.
-	local window = if frame==1 then .185 elseif frame==3 then .28 elseif frame==0 then .35 elseif frame==4 then .36 elseif frame==2 then .435 else .68
+	local window = if frame==6 then .27 elseif frame==1 then .185 elseif frame==3 then .28 elseif frame==0 then .35 elseif frame==4 then .36 elseif frame==2 then .435 else .68
 	local pitch = 1.05+registers[frame].weight*.53
 	for sign=-1,1,2 do
 		local distance = if sign<0 then event.left else event.right
@@ -189,9 +190,10 @@ function Audio:release(position, event)
 	local r = registers[frame]
 	local id = event.id or 0
 	local pitch = 1 + (id*13%11-5)*.007
+	if event.beat then pitch*=1.083^(event.beat-2) end
 	local fan = event.gun=="prism"
 	local power = event.overprint
-	local fast = frame==1
+	local fast = frame==1 or frame==6
 	local heavy = frame==5
 	local focus = (event.focus or 0)>.6
 	local tail = r.tail
@@ -225,6 +227,10 @@ function Audio:release(position, event)
 	elseif frame==4 then
 		self:note("knock",position,.87,.7,.178,-.4,.056)
 		self:note("grit",position,.87,.47,.21,-.36,.102)
+	elseif frame==6 then
+		local key=event.beat or 2
+		self:note("strike",position,1.32*1.14^key,.34,.091,-.49)
+		if key==3 then self:note("ring",position,2.06,.34,.154,-.84,.024) end
 	elseif fast then
 		self:note("click",position,2.38,.29,.053,-.54)
 	end
@@ -291,6 +297,8 @@ function Audio:turn(sim)
 		elseif frame==3 then
 			self:note("ring",p,2.06,.22,.24,.17)
 			self:note("glass",p,3.09,.16,.22,.26)
+		elseif frame==6 then
+			for i=0,2 do self:note("latch",p,1.34*1.18^i,.41,.084,-.33,i/15) end
 		elseif frame==4 then
 			self:note("air",p,1.42,.32,dial.duration*.43,1.34)
 		else

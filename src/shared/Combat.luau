@@ -352,6 +352,7 @@ end
 -- A loadout change can never refill the current magazine or award a
 -- wave-opening bonus twice. Already airborne rounds keep their own roll.
 function Combat:equip(item, refill)
+	if refill or (self.item and self.item.id)~=(item and item.id) then self.burst=nil end
 	self.item = item
 	local cells = if item then item.capacity else 8
 	self.capacity = cells + (if self.level.plate == 3 then 4 else 0)
@@ -397,6 +398,7 @@ function Combat:reset()
 	self.overprint = self.level.volley == true and self.level.scene == "skyline"
 	self.prints, self.longestLine = 0, 0
 	self.corona, self.bestFan, self.constellation = false, 0, nil
+	self.burst,self.triads=nil,0
 	self.closeCalls, self.counterReady, self.counters = 0, false, 0
 	if self.level.volley then
 		self.weapon, self.ammo = if gear then gear.gun else "pulse", self.capacity
@@ -467,6 +469,17 @@ local function settle(self, shot, connected)
 	if not group or group.hit then return end
 	group.left -= 1
 	group.hit = connected
+	-- Each pulse can contribute once, even through a line of figures.
+	-- Keep the series with the flight so the last hit may arrive late.
+	if connected and group.series then
+		local series=group.series
+		series.hits+=1
+		if series.hits==3 then
+			self.triads+=1
+			prime(self)
+			event(self,"triad",self.x,self.eye,self.z,{series=series.id})
+		end
+	end
 	local p = self.precision
 	while true do
 		local first = p.waiting[p.first]
@@ -565,7 +578,7 @@ local function kill(self, e, source): ()
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
 		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
 		gun = source.gun, zenith=source.zenith, banked = source.banked, line = source.line, shotId = source.id, counter = source.counter,
-		fan = source.group and source.group.fan, corona = source.corona,
+		fan = source.group and source.group.fan, corona = source.corona, series = source.series, beat=source.beat,
 		critical = source.critical, damage = source.damage, curator = e.armor ~= nil and not e.cantor, cantor = e.cantor,
 		wake = if source.line then source.wake else nil,
 	})
@@ -857,6 +870,7 @@ end
 
 local function die(self, cause, source)
 	self.phase, self.clock, self.speed = "dead", 0, 0
+	self.burst=nil
 	self.loss = cause
 	self.fatal = {
 		id = source.id, owner = source.enemyId,
@@ -883,10 +897,11 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 	local spread = if emitter and emitter.enraged then 2 elseif gun == "prism" then 1 else 0
 	local item = if hostile or gun == "noon" then nil else self.item
 	local frame = if gun == "noon" then 5 elseif item then item.frame else 0
+	local series=if not hostile and gun=="pulse" then self.burst else nil
 	local volley = if hostile and self.level.volley then {spent=false} else nil
 	local group
 	if self.level.volley and not hostile then
-		group = {left = spread * 2 + 1, hit = false, frame = frame}
+		group = {left = spread * 2 + 1, hit = false, frame = frame, series = series}
 		if gun == "prism" then
 			-- Reuse the first ray's unique id, so grouping does not change
 			-- later spawns or the deterministic sound of the release.
@@ -900,6 +915,7 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 		local sx,sz = Lens.splay(dx,dz,angle)
 		self.shots[id] = {id = id, x = x, y = y, z = z, ox = x, oy = y, oz = z,
 			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId, gun = gun, group = group, frame = frame, mod = item and item.mod,
+			series=series and series.id,beat=series and series.beat,
 			overprint = overprint or corona, corona = corona, counter = counter, chorus = chorus, volley = volley, zenith = zenith}
 		-- Record the side walls once for the central ray. A replay uses
 		-- the recorded room reflections even with the camera facing away.
@@ -911,7 +927,7 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 			left,right = 40*math.min(1,a),40*math.min(1,b)
 		end
 		event(self, "fire", x, y, z, {
-			left=left,right=right,
+			left=left,right=right,series=series and series.id,beat=series and series.beat,
 			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun, frame = frame, focus = not hostile and self.zoom or 0,
 			chorus=if chorus then 1+self.shotsFired%3 else nil, zenith=zenith,
 			cells = if chorus then self.capacity elseif gun=="noon" then self.zenith or self.solar elseif group and i==0 then self.ammo else nil,
@@ -1582,6 +1598,7 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 		for i, exit in self.level.gates or {self.level.exit} do
 			if length(self.x - exit.x, self.z - exit.z) > 2.2 then continue end
 			self.phase, self.clock, self.speed, self.exitChoice = "won", 0, 0, i
+			self.burst=nil
 			event(self, "won", self.x, self.eye, self.z, {door = i})
 			break
 		end
@@ -1597,7 +1614,50 @@ function Combat:closing()
 end
 
 type Aim = { x: number, y: number, z: number }
-function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolean?, low: boolean? },
+type Burst = {id:number,beat:number,hits:number,aim:Aim,due:number}
+type PulseState = {
+	burst:Burst?, shotsFired:number, lastId:number, chord:number, recovery:number,
+	ammo:number, refillLength:number, refill:number, overprint:boolean,
+	item:{ticks:number,empty:number,refill:number}, x:number, eye:number, z:number,
+}
+-- Cadence spends a cell on each release, not at the start of the burst.
+-- The first ray fixes the next trigger deadline. The other two use the
+-- current hand pose even if the player has already let the trigger go.
+local function beat(self: PulseState, dx:number, dy:number, dz:number): ()
+	local b=self.burst
+	local chorus=self.chord==3
+	if not chorus then
+		self.ammo-=1
+		self.refillLength=if self.ammo==0 then self.item.empty else self.item.refill
+		self.refill=self.refillLength
+	end
+	b.beat+=1
+	b.due=8
+	release(self,if self.overprint then 28 else patterns.pulse.release)
+	fire(self,self.x,self.eye,self.z,dx,dy,dz,"pulse",nil)
+	if b.beat==3 or (not chorus and self.ammo==0) then self.burst=nil end
+end
+
+local function beginBurst(self: PulseState,dx:number,dy:number,dz:number): ()
+	local ticks=self.item.ticks
+	self.burst={id=self.lastId+1,beat=0,hits=0,due=0,aim={x=dx,y=dy,z=dz}}
+	self.recovery=(if self.chord==3 then math.round(ticks*.8) else ticks)*STEP
+	beat(self,dx,dy,dz)
+end
+
+local function follow(self: PulseState, aim:Aim?): ()
+	local b=self.burst
+	b.due-=1
+	if b.due>0 then return end
+	local dir=aim or b.aim
+	local n=distance3(dir.x,dir.y,dir.z)
+	if n<EPS then dir,n=b.aim,1 end
+	self.shotsFired+=1
+	beat(self,dir.x/n,dir.y/n,dir.z/n)
+end
+
+type Motion = { x: number, z: number, flow: boolean?, low: boolean?, aim: Aim? }
+function Combat:advance(dt: number, intent: Motion,
 	queued: Aim?, held: Aim?, responseDt: number?): boolean
 	-- A brief hit pause holds the room only. Both clocks still tick at
 	-- 120 Hz, with separate fractional remainders. Never let impact length
@@ -1653,6 +1713,7 @@ function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolea
 			roomAt += STEP
 		end
 		-- Tied deadlines preserve the original motion-before-fire order.
+		if hands and self.burst then follow(self,intent.aim or trigger or queued) end
 		if hands and self.recovery <= EPS and (queued or trigger) and not self:closing() then
 			local fired = self:act("primary", queued or trigger)
 			if fired and trigger then self.sustained = true end
@@ -1829,7 +1890,7 @@ function Combat:act(kind: string, dir: Aim?): boolean
 				return true
 			end
 			if self.draw > 0 or self.charge < 4 or self.phase ~= "play" then return false end
-			self.marks, self.sustained = {}, false
+			self.marks, self.sustained, self.burst = {}, false, nil
 			event(self,"compose",self.x,self.eye,self.z,{index=0})
 			return true
 		end
@@ -1840,13 +1901,17 @@ function Combat:act(kind: string, dir: Aim?): boolean
 		end
 		if kind == "noon" then
 			if self.draw>0 then return false end
-			if swap(self) then return true end
+			if swap(self) then
+				self.burst=nil
+				return true
+			end
 			event(self,"emptySun",self.x,self.eye,self.z)
 			return false
 		end
 		if kind == "bank" or kind == "prism" then
 			if self.draw>0 then return false end
 			if self.weapon == "noon" then return swap(self,kind) end
+			self.burst=nil
 			self.weapon = if self.weapon == kind then "pulse" else kind
 			event(self, "pattern", self.x, self.eye, self.z, {gun = self.weapon})
 			return true
@@ -1908,6 +1973,10 @@ function Combat:act(kind: string, dir: Aim?): boolean
 		end
 		local pattern = patterns[self.weapon]
 		local item = self.item
+		if self.weapon=="pulse" and item and item.frame==6 then
+			beginBurst(self,dx,dy,dz)
+			return true
+		end
 		if chorus then
 			-- The other patterns keep sharing their actual reserve. The
 			-- echo runs independently until this room's threshold.

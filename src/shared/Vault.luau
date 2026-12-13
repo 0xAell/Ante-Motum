@@ -12,6 +12,8 @@ Vault.frames = {
 		ability = "Faster Prism fans. Focus draws the three rays closer." },
 	{ name = "ECLIPSE", ticks = 17, capacity = 7, refill = .61,
 		ability = "Start each wave with a piercing Overprint." },
+	{ name = "CADENCE", frame = 6, ticks = 42, capacity = 18, refill = .96,
+		ability = "Pulse fires three shots. Hit all three to arm Overprint." },
 }
 Vault.traits = {
 	{ name = "RESERVE", detail = "Carry two extra cells." },
@@ -24,6 +26,39 @@ Vault.traits = {
 Vault.grades = {"RARE", "EPIC", "SOLAR"}
 Vault.count = #Vault.frames * #Vault.traits
 
+-- The first four columns occupy the original 24 save slots. Append
+-- the new column in trait order. Frame 5 remains the Noon sidearm.
+local original = 24
+function Vault.slot(column, row)
+	if column == 5 then return original + row end
+	return (row-1)*4 + column
+end
+
+function Vault.location(id)
+	if id==0 then return 0,1 end
+	if id > original then return 5, id-original end
+	return (id-1)%4+1, math.ceil(id/4)
+end
+
+-- Rows read left to right with Origin before slot one. A vertical
+-- move stays on the same frame, wrapping through the Origin button.
+function Vault:move(horizontal, vertical)
+	local column, row = Vault.location(self.cursor)
+	local width = #Vault.frames
+	if vertical~=0 then
+		local height = #Vault.traits
+		if column==0 then
+			column,row = self.lastColumn or 1,if vertical>0 then 0 else height+1
+		end
+		self.lastColumn=column
+		row+=vertical
+		self.cursor=if row<1 or row>height then 0 else Vault.slot(column,row)
+		return
+	end
+	local index = ((row-1)*width + column + horizontal) % (self.count+1)
+	self.cursor = if index==0 then 0 else Vault.slot((index-1)%width+1, math.ceil(index/width))
+end
+
 local function grade(marks)
 	return if marks >= 7 then 3 elseif marks >= 3 then 2 elseif marks > 0 then 1 else 0
 end
@@ -34,12 +69,12 @@ function Vault.item(id, marks)
 			grade = 0, ticks = 15, capacity = 8, refill = .74, empty = .58,
 			ability = "Four consecutive hits arm Overprint.", detail = "A seal also earns a bonus drop." }
 	end
-	local frame, mod = (id - 1) % #Vault.frames + 1, math.ceil(id / #Vault.frames)
-	local design, trait = Vault.frames[frame], Vault.traits[mod]
+	local column, mod = Vault.location(id)
+	local design, trait = Vault.frames[column], Vault.traits[mod]
 	local rank = grade(marks)
 	local factor = (if mod == 6 then .75 else 1) * (if rank == 3 then .82 else 1)
 	return {
-		id = id, name = design.name, trait = trait.name, frame = frame, mod = mod, marks = marks, grade = rank,
+		id = id, name = design.name, trait = trait.name, frame = design.frame or column, mod = mod, marks = marks, grade = rank,
 		ticks = design.ticks - (if mod == 4 then 2 else 0),
 		capacity = design.capacity + (if mod == 1 then 2 else 0) + (if rank >= 2 then 1 else 0),
 		refill = design.refill * factor, empty = design.refill * .78 * factor,
@@ -82,14 +117,14 @@ function Vault:offers(level, index, seed)
 	local count = if level.gates then #level.gates else 1
 	for i = 1, count do
 		local risk = level.gates and level.gates[i].risk
-		local frame = if i == 1 then first else (first + 1 + nextInt(3)) % 4
-		local id = frame + 1 + nextInt(#Vault.traits) * #Vault.frames
+		local column = if i == 1 then first else (first + 1 + nextInt(#Vault.frames-1)) % #Vault.frames
+		local id = Vault.slot(column+1, nextInt(#Vault.traits)+1)
 		local luck = nextInt(100)
 		local rank = if chapter or luck < (if risk then 12 else 3) then 3
 			elseif risk or level.risk or luck < 26 then 2 else 1
 		plan.doors[i] = Vault.item(id, ({1, 3, 7})[rank])
 	end
-	-- Precision, a reflected finish or a seal can earn an extra roll.
+	-- Keep the bonus distinct from both displayed offers.
 	local bonus = nextInt(Vault.count) + 1
 	while bonus == plan.doors[1].id or (plan.doors[2] and bonus == plan.doors[2].id) do
 		bonus = bonus % Vault.count + 1
@@ -99,7 +134,7 @@ function Vault:offers(level, index, seed)
 end
 
 function Vault.bonus(sim)
-	return (sim.bestFan or 0)>=2 or (sim.bestSweep or 0)>=2 or sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
+	return (sim.triads or 0)>0 or (sim.bestFan or 0)>=2 or (sim.bestSweep or 0)>=2 or sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
 end
 
 -- Use the same grade for the exit sign and the item that is banked.
@@ -114,8 +149,9 @@ local function acquire(self, item, carryRank)
 	local id = item.id
 	local prior = self.marks[id]
 	if prior == 7 then
+		local column, row = Vault.location(id)
 		for offset = 1, #Vault.traits - 1 do
-			local other = (id - 1 + 4 * offset) % Vault.count + 1
+			local other = Vault.slot(column, (row-1+offset)%#Vault.traits+1)
 			if self.marks[other] > 0 and self.marks[other] < 7 then
 				id = other
 				break
@@ -186,15 +222,17 @@ function Vault:pack()
 end
 
 function Vault.valid(s)
-	if type(s) ~= "string" or #s ~= Vault.count + 5 or not string.match(s, "^%d%d%d%d[0-2][0-7]+$") then return false end
-	if tonumber(string.sub(s,3,4)) > Vault.count then return false end
+	if type(s) ~= "string" then return false end
+	local slots = #s-5
+	if slots~=original and slots~=Vault.count then return false end
+	if not string.match(s, "^%d%d%d%d[0-2][0-7]+$") or tonumber(string.sub(s,3,4))>slots then return false end
 	local id = tonumber(string.sub(s, 1, 2))
-	return id == 0 or (id <= Vault.count and string.sub(s, 5 + id, 5 + id) ~= "0")
+	return id == 0 or (id <= slots and string.sub(s, 5 + id, 5 + id) ~= "0")
 end
 
 function Vault:merge(s, useSelection)
 	if not Vault.valid(s) then return false end
-	for i = 1, Vault.count do
+	for i = 1, #s-5 do
 		self.marks[i] = math.max(self.marks[i], tonumber(string.sub(s, 5 + i, 5 + i)))
 	end
 	if useSelection then

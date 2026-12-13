@@ -55,7 +55,7 @@ function Angle.plan(sim, take, aspect)
 	local hits = take.hits
 	local first, last = frame(hits[1]), frame(hits[#hits])
 	local center = (first + last) * 0.5
-	local wide = take.sunburst or take.fan
+	local wide = take.sunburst or take.fan or take.series
 	if wide then
 		-- A burst or fan can reach in any direction. Fit its entire footprint and
 		-- aim across its longest chord, regardless of contact order.
@@ -112,7 +112,7 @@ function Angle.plan(sim, take, aspect)
 		local angle = math.deg(2 * math.atan(tangent))
 		local fov = math.clamp(angle, 36, 89)
 		cost += math.abs(angle - fov) * 1.9 + math.abs(angle - 55) * 0.13
-		if take.fan then cost += math.max(0,.56-separation/tangent)*57
+		if take.fan or take.series then cost += math.max(0,.56-separation/tangent)*57
 		elseif #hits > 1 then cost += math.max(0, 0.42 - separation / tangent) * 32 end
 		if cost < bestCost then
 			bestCost = cost

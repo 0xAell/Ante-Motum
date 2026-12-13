@@ -25,12 +25,12 @@ local function driver(id)
 end
 
 local hzList={5,20,30,60,90,120,144,240}
-local rise={[0]=24,14,26,18,22,18}
-local fall={[0]=18,12,22,14,18,14}
-local power={[0]=1.52,1.43,2.59,1.56,1.78,1.70}
-for id=0,5 do
+local rise={[0]=24,14,26,18,22,18,20}
+local fall={[0]=18,12,22,14,18,14,16}
+local power={[0]=1.52,1.43,2.59,1.56,1.78,1.70,1.88}
+for id=0,6 do
 	for _,hz in hzList do
-		local run,step=driver(if id==5 then 0 else id)
+		local run,step=driver(if id==5 then 0 elseif id==6 then 25 else id)
 		local sim=run.sim
 		if id==5 then
 			assert(sim:act("noon"))
@@ -96,7 +96,7 @@ end
 
 -- The field opens for the dial turn and is back on the sight at
 -- the first possible shot, including the fastest Solar Reflux items.
-for id=0,24 do
+for id=0,Vault.count do
 	for _,rank in {1,7} do
 		local sim=Combat.new(lane(id,rank))
 		sim.aiming=true
@@ -114,7 +114,7 @@ for id=0,24 do
 		assert(lowest==0 and sim.zoom==1 and sim.shotsFired==2 and sim.worldTime==0)
 	end
 end
-print("All six powers, sub-tick motion, swaps, replay and 50 empty returns verified")
+print("All seven powers, sub-tick motion, swaps, replay and 62 empty returns verified")
 
 -- The last 100 ms accepts one tap. Earlier taps expire. Switching
 -- cancels the queued action, and the final aim is read at release.
