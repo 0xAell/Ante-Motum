@@ -379,6 +379,7 @@ end
 -- that had already happened, including a hit on the oldest retained frame.
 -- The first resumed sample then emits only what follows this moment.
 function Replay:still(time)
+	self.selected=nil
 	seek(self,math.clamp(time,0,self.duration))
 	self.first=false
 	local frame=self:sample(0)

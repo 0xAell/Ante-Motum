@@ -162,6 +162,9 @@ function Controls.new(guiParent, onAction)
 			elseif input.KeyCode==Enum.KeyCode.ButtonR3 then
 				onAction("hide")
 				return
+			elseif input.KeyCode==Enum.KeyCode.DPadLeft or input.KeyCode==Enum.KeyCode.DPadRight then
+				onAction(if input.KeyCode==Enum.KeyCode.DPadLeft then "previous" else "next")
+				return
 			elseif input.KeyCode==Enum.KeyCode.W or input.KeyCode==Enum.KeyCode.S then
 				local direction=if input.KeyCode==Enum.KeyCode.W then 1 else -1
 				self.dragTime+=direction/60

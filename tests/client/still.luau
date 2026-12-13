@@ -119,9 +119,17 @@ return function(run,workspace,camera,key,device,input,keys,pad,hud,press,tap,tic
 	table.clear(pad)
 	send(key.DPadDown)
 	expect(start)
+	assert(run.feature==tape.takes[1] and #tape.takes>1,"Records should open on the first of several takes")
+	local nextTake=tape.takes[2]
+	local nextTime=tape:opening(nextTake)
 	send(key.DPadRight)
-	assert(run.paused and run.feature==tape.takes[2] and tape.time>=run.feature.impact)
+	assert(run.mode=="replay" and run.paused,"advancing to the next shot left the paused replay")
+	assert(run.feature==nextTake,string.format("expected take 2 of %d, reached %s at %.6f",
+		#tape.takes,tostring(run.feature and run.feature.index),tape.time))
+	assert(nextTime>=nextTake.impact,"second shot opens before contact")
+	expect(nextTime)
 	send(key.DPadLeft)
+	assert(run.feature==tape.takes[1],"D-pad left should return to the first take")
 	expect(start)
 	switch(device.Keyboard)
 	keys[key.D]=true

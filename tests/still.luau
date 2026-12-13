@@ -4,6 +4,7 @@ local Still=require("../src/shared/Still")
 local Replay=require("../src/shared/Replay")
 local Combat=require("../src/shared/Combat")
 local Levels=require("../src/shared/Levels")
+local Director=require("../src/shared/Director")
 
 for _,take in {
 	{start=.1,impact=.36,finish=1.21},
@@ -98,6 +99,25 @@ Still.resume(run)
 assert(not run.paused and run.still.anchor==at)
 Still.pause(run)
 assert(run.paused and not run.still.pending)
+-- Move directly between stills, including wrap and the second contact
+-- of a pair. Only the selected pose should arrive on the render step.
+local viewer=Director.new(Levels,Combat,Replay)
+viewer.tape,viewer.mode=tape,"replay"
+tape:still(second+.01)
+local function selectShot(action,index,contact)
+	local _,cues=viewer:step(1/60,0,0,0,0,0,false,{action})
+	local take=tape.takes[index]
+	assert(viewer.paused and viewer.feature==take and not tape.selected)
+	assert(tape.time==tape:opening(take,contact) and #cues==1 and cues[1].still)
+end
+selectShot("fold",2,second)
+selectShot("fold",2,second)
+selectShot("previous",1)
+selectShot("previous",3)
+selectShot("next",1)
+selectShot("next",2)
+selectShot("right",3)
+selectShot("left",2)
 -- A player stopped for a long look. Freeze near the first break even
 -- if the usual fragment separation would take us past the next event.
 tape=Replay.new()

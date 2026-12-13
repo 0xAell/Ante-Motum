@@ -217,14 +217,19 @@ function Director:adjustStill(turn, seconds)
 	Still.adjust(self, turn, seconds)
 end
 
-local function freezeFrame(self)
-	local take,mark=self.feature,nil
+local function freezeFrame(self,selected)
+	local take,mark=selected or self.feature,nil
 	if not take then
 		if self.mode=="results" then take=self.tape.feature
 		else take,mark=self.tape:nearest() end
 	end
 	if not take then return end
-	if not self.feature then bestShot(self,take) end
+	-- Enter a new still directly. Going through highlight would seek to
+	-- the lead-in first, only to seek a second time to the actual break.
+	if selected or not self.feature then
+		setMode(self,"replay")
+		self.feature,self.slow=take,true
+	end
 	Still.select(self,take,mark)
 end
 
@@ -400,9 +405,8 @@ local function navigate(self, action)
 			local step = if previous then -1 else 1
 			if self.feature then
 				local list = self.tape.takes
-				local frozen=self.paused
-				bestShot(self, list[(self.feature.index - 1 + step) % #list + 1])
-				if frozen then freezeFrame(self) end
+				local nextTake=list[(self.feature.index - 1 + step) % #list + 1]
+				if self.paused then freezeFrame(self,nextTake) else bestShot(self,nextTake) end
 			elseif self.tape:jump(step) then
 				self.paused, self.turn, self.focus = false, nil, 0
 			end
