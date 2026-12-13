@@ -69,6 +69,39 @@ return function(session,camera,V2,key,device,keys,input,press,switch,tick,run,gu
 		end
 		keys[key.W]=nil
 	end
+	-- Reverse halfway up and halfway down while the room is still.
+	-- Measure the change in visible velocity on both sides of each
+	-- press in camera space, independent of the changing field of view.
+	for _,id in {0,2,5} do
+		startWith(id)
+		tick(18)
+		local check=observe()
+		local before=camera.CFrame:ToObjectSpace(view.grip).Position
+		local velocity=before*0
+		local function move(raise,count,turn)
+			if raise then switch(device.MouseButton2) press(nil)
+			else input.InputEnded:fire({UserInputType=device.MouseButton2}) end
+			for i=1,count do
+				run.callback(1/240)
+				check(true)
+				local p=camera.CFrame:ToObjectSpace(view.grip).Position
+				local v=(p-before)*240
+				if turn and i==1 then
+					assert(v:Dot(velocity)>0 and (v-velocity).Magnitude<2.6,
+						"grip reversed in one frame")
+				end
+				velocity,before=v,p
+			end
+		end
+		move(true,if id==0 then 24 elseif id==2 then 26 else 18)
+		move(false,60,true)
+		move(true,60)
+		move(false,if id==0 then 18 elseif id==2 then 22 else 14)
+		move(true,60,true)
+		move(false,60)
+		assert(session.sim.zoom==0 and not session.sim.handFocus)
+	end
+	print("All three grips hold palm contact and wrist velocity through six focus reversals")
 	-- Totality has a clear center approach. Check both cuffs through
 	-- the pane and through a shot while the wrists are still yielding.
 	send(key.M) tick()

@@ -293,7 +293,7 @@ Each primary and Noon has a distinct sight. Hold focus to bring up the illuminat
 
 Replays store the visible movement, including the short settling motion after the world stops. The packed client test turns Origin through 0.32 radians horizontally and 0.168 vertically in 200 ms. The center of its sight housing moves about 8.5 pixels horizontally at 720p across simulated 20, 30, 60, 120 and 240 Hz. This measures motion consistency. Rendering speed still needs a device test.
 
-`src/shared/Lens.luau` defines the optical motion. Magnification measures the change in projected size at screen center. The camera and input sensitivity follow the same curve between hand ticks, including a mid-lift reversal. The view blends between powers when you swap to Noon while holding focus. The lift and click follow each frame's sound, with an extra glass note on Meridian.
+`src/shared/Lens.luau` defines the optical motion. Magnification measures the change in projected size at screen center. The camera and input sensitivity follow the same curve between hand ticks. If you reverse focus mid-lift, the hands and lens keep their incoming velocity and blend back to the usual path within 75 ms. Firing and full focus keep their original timing. The view blends between powers when you swap to Noon while holding focus. The lift and click follow each frame's sound, with an extra glass note on Meridian.
 
 | Sight | Magnification | Raise | Lower |
 | --- | ---: | ---: | ---: |
@@ -359,6 +359,7 @@ The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with 
 - `tests/interception.luau` compares the sight with 225 simulated contacts and checks glass, cover, moving fronts and competing shots. `tests/client/interception.luau` tracks the first hand movement, projected flash edges and sight clearance on all three grips. It also checks frozen fragments, both ring budgets, portrait and landscape camera paths and the last frame before impact.
 - `tests/retake.luau` covers resuming under the same shot, single use, Night Shift scoring, shared fan rewards and branching a full replay. `tests/client/retake.luau` checks the wrist motion across the transition, glass and cell restoration, the threat marker, touch and gamepad.
 - `tests/glass.luau` checks running and sliding through a pane, solid cover, firing on contact and replay. `tests/client/glass.luau` checks both pane orientations, corner impacts, delayed sound, silent seeks, floor contact and recycling under both limits.
+- `tests/optics.luau` checks interrupted focus at 5–240 Hz, including repeated changes of direction and replay. `tests/client/hands.luau` measures the wrist velocity on either side of a direction change for all three grips.
 - `tests/handling.luau` compares visible poses at 20–240 Hz. `tests/client/hands.luau` checks grip contact, cuff alignment, firing and switching mid-run, and the handoff during a portrait inspection. It also follows both wrists through an impact, Retake and duck on all three guns at 30, 60, 120 and 240 Hz.
 - `tests/client/inspection.luau` checks all three input schemes, portrait and landscape framing, interruptions and the stopped replay clock.
 - `tests/loadout.luau` and `tests/pair.luau` cover the starting order, switching under fire, delayed hits, Duets and replay. The client checks touch, controller, mouse wheel and number keys.

@@ -472,8 +472,7 @@ local function surround(gui)
 	shade(90,0,0,1,.405)
 	shade(-90,0,.595,1,.405)
 	local previous=0
-	return function(zoom,frame)
-		local t=zoom*zoom*(3-2*zoom)
+	return function(t,frame)
 		local amount=math.round(t*(if frame==2 then 66 elseif frame==4 then 55 else 43))/256
 		if amount==previous then return end
 		previous=amount
@@ -943,7 +942,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	if self.surround then
 		local visible=(active or self.film.Visible and not run.feature) and wind==0 and not sim.aimYaw
 		local frame=if sim.weapon=="noon" then 5 elseif sim.item then sim.item.frame else 0
-		self.surround(if visible then sim.zoom or 0 else 0,frame)
+		self.surround(if visible then run.combat.focus(sim) else 0,frame)
 	end
 	local quiet = active and self.minimal and not run.fullHud and not (run.vault and run.vault.open)
 	local corner = quiet and not touch and not sim.marks and wind==0

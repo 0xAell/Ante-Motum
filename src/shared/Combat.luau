@@ -13,6 +13,7 @@ Combat.interception = Crossing.interception
 Combat.clearView, Combat.bankPath = Trace.clearView, Trace.bankPath
 Combat.alignment = Trace.alignment
 Combat.magnification = Lens.magnification
+Combat.focus = Lens.focus
 Combat.fanRay = Lens.fanRay
 Combat.rechargePose = Holster.pose
 Combat.__index = Combat
@@ -391,6 +392,7 @@ function Combat:reset()
 	self.loss, self.fatal, self.exitTime = nil, nil, nil
 	self.weapon, self.ammo, self.recovery = "fists", 0, 0
 	local gear = self.level.gear
+	self.focusCurve,self.focusRate,self.handFocus=nil,nil,nil
 	self.charge, self.triptychs, self.marks = 0, 0, nil
 	self.solar, self.draw, self.stowed, self.sunKills = 2, 0, nil, 0
 	self.exchange,self.partner,self.handDraw=nil,nil,nil

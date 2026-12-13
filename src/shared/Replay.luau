@@ -2,6 +2,7 @@
 -- A circular buffer caps memory even if a player never leaves the room.
 local Handling = if script then require(script.Parent:WaitForChild("Handling")) else require("./Handling")
 local Holster = if script then require(script.Parent:WaitForChild("Holster")) else require("./Holster")
+local Lens = if script then require(script.Parent:WaitForChild("Lens")) else require("./Lens")
 local Replay = {}
 Replay.__index = Replay
 local CAPACITY = 2700
@@ -97,7 +98,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
 		overprint = sim.overprint, corona = sim.corona, bestFan = sim.bestFan, constellation = sim.constellation,
-		counterReady = sim.counterReady, zoom = sim.zoom, item = sim.item, reload = reload, cycle=cycle,
+		counterReady = sim.counterReady, zoom = sim.zoom, handFocus = sim.handFocus, item = sim.item, reload = reload, cycle=cycle,
 		solar = sim.solar, draw = draw, stowed = sim.stowed, exchange = sim.exchange, paired = sim.partner~=nil,
 		zenith = sim.zenith, winding = wind,
 		chord = sim.chord, chimes = if sim.chimes and next(sim.chimes) then table.clone(sim.chimes) else nil,
@@ -380,6 +381,7 @@ function Replay:sample(dt)
 	if a.winding and b.winding and b.winding<=a.winding then frame.winding=interpolate(a.winding,b.winding,t) end
 	if a.draw and b.draw and b.draw <= a.draw then frame.draw = interpolate(a.draw,b.draw,t) end
 	frame.zoom = interpolate(a.zoom or 0, b.zoom or 0, t)
+	if a.handFocus or b.handFocus then frame.handFocus=interpolate(Lens.focus(a),Lens.focus(b),t) end
 	frame.vx, frame.vz = interpolate(a.vx, b.vx, t), interpolate(a.vz, b.vz, t)
 	frame.speed = interpolate(a.speed, b.speed, t)
 	frame.worldTime = interpolate(a.worldTime, b.worldTime, t)

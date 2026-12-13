@@ -1144,8 +1144,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	end
 	local playing = run.mode == "play"
 	self.crossing=run.feature and run.feature.clash
-	local focus = sim.zoom or 0
-	focus = focus * focus * (3 - 2 * focus)
+	local focus = run.combat.focus(sim)
 	local replaying = run.mode == "replay"
 	local elapsed = math.clamp(if replaying then run.playbackDelta else dt, 0, 0.25)
 	local speed = if replaying and dt > 0 then elapsed / dt else 1

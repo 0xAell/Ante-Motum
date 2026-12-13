@@ -94,6 +94,54 @@ do
 	assert(sim.worldTime==0)
 end
 
+-- Interrupted lifts keep the same deadlines and optics on every display.
+-- A second interruption can arrive before the first turn has finished.
+for _,id in {0,2,5} do
+	local function runTurns(hz)
+		local s=Combat.new(lane(if id==5 then 0 else id))
+		if id==5 then
+			assert(s:act("noon"))
+			s:advance(.25,still)
+		end
+		local tape=Replay.new()
+		tape:record(s,0,0,0,{})
+		local result={}
+		for i,length in {.08,.03,.02,.04,.031,.009,.23,.055,.025,.19} do
+			s.aiming=i%2==1
+			local left=length
+			while left>1e-8 do
+				local dt=math.min(left,1/hz)
+				s:advance(0,still,nil,nil,dt)
+				left-=dt
+				local f=Combat.focus(s)
+				assert(f>=0 and f<=1)
+				S.close(Combat.magnification(s),1+(power[id]-1)*f)
+				if i<=6 then
+					assert(tape:record(s,0,0,dt,{}))
+					table.insert(result,{f=f,t=tape.duration,zoom=s.zoom,last=left<1e-8})
+				end
+			end
+		end
+		assert(s.worldTime==0 and s.zoom==0 and not s.handFocus and not s.focusCurve)
+		tape:begin()
+		local prev=0
+		local turns={}
+		for _,point in result do
+			local frame=tape:sample(point.t-prev)
+			S.close(Combat.focus(frame),point.f)
+			S.close(frame.zoom,point.zoom)
+			if point.last then table.insert(turns,point.f) end
+			prev=point.t
+		end
+		return turns
+	end
+	local base=runTurns(240)
+	for _,hz in hzList do
+		for i,f in runTurns(hz) do S.close(f,base[i]) end
+	end
+end
+print("Quick focus reversals agree live and on tape at 5–240 Hz")
+
 -- The field opens for the dial turn and is back on the sight at
 -- the first possible shot, including the fastest Solar Reflux items.
 for id=0,30 do
