@@ -1,5 +1,6 @@
 -- A sixth hand on the face of Noon. The clock and the glove belong
 -- to the viewmodel and only exist once Zenith has been chosen.
+local Sleeve=require(script.Parent:WaitForChild("Sleeve"))
 local Zenith={}
 Zenith.__index=Zenith
 local V,C,A,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
@@ -129,11 +130,9 @@ local function reach(self,t,camera,dial,width,world)
 	local rest=camera*C(-.42*width,-1.14,-.74)*A(-.63,.14,-.54)
 	local palm=rest:Lerp(wrist,ease(t,.107,.36)*(1-ease(t,.73,.965)))
 	h.place(h.back,palm)
-	local base=palm*V(0,-.084,0)
-	local elbow=camera*V(-.83*width,-1.04,-.22)
-	local down=(elbow-base).Unit
-	local right=down:Cross(camera.LookVector).Unit
-	h.place(h.cuff,CFrame.fromMatrix(base,right,-down))
+	local hand=camera:ToObjectSpace(palm)
+	local sleeve=Sleeve.at(hand*V(0,-.084,0),V(-.83*width,-1.04,-.22),hand.RightVector)
+	h.place(h.cuff,camera*sleeve*A(0,0,math.pi))
 	for j,pair in h.fingers do
 		local curve=(j-2.5)*.16
 		local root=palm*C((j-2.5)*.055,.074-.006*math.abs(j-2.5),0)*A(-.56+.36*grasp,0,-curve*(1-grasp))

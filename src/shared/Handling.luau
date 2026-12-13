@@ -15,9 +15,20 @@ local feel = {
 	{26,20,.061,.061,.94},       -- Cadence
 }
 
+local function newPose()
+	local function stride()
+		return {phase=0,gait=0,roll=0,side=0,brake=0,lift=0}
+	end
+	local function joint()
+		return {before=0,now=0,speed=0}
+	end
+	return {before=stride(),current=stride(),visible={}::{[string]:number},
+		lead=joint(),cruise=joint(),slide=joint()}
+end
+
 function Handling.new(yaw:number)
 	return {
-		yaw=yaw, pitch=0, sine=math.sin(yaw), cosine=math.cos(yaw),
+		pose=newPose(), yaw=yaw, pitch=0, sine=math.sin(yaw), cosine=math.cos(yaw),
 		horizontal=0, vertical=0, dx=0, dy=0, age=1, mass=1,
 		turn=0, tilt=0, bank=0, side=0, brake=0, forward=0, slip=0,
 		gait=0, phase=0, slide=0, cruise=0, lead=0, lift=0, roll=0,
@@ -107,17 +118,84 @@ function Handling.move(h:State, vx:number, vz:number, speed:number, slide:number
 	h.lead=h.cruise*math.min(1,.15+3*h.age)
 end
 
+-- Input owns the aim and the firing deadline. Only the visible arms
+-- have weight. Advance this spring on the 120 Hz hand clock, retaining
+-- velocity on a reversal and the two poses around a render sample.
+-- The stride still counts actual distance, including during a time stop.
+local tick=1/120
+local rate=79
+local decay=math.exp(-rate*tick)
+local function followGrip(joint,target:number)
+	local gap=joint.now-target
+	joint.before=joint.now
+	if gap==0 and joint.speed==0 then return end
+	local impulse=joint.speed+rate*gap
+	local offset=(gap+impulse*tick)*decay
+	local speed=(joint.speed-rate*impulse*tick)*decay
+	if math.abs(offset)+math.abs(speed)*tick<.00003 then offset,speed=0,0 end
+	joint.now,joint.speed=target+offset,speed
+end
+
+-- Side, gait and braking already ease towards their targets in move().
+-- The extra weight belongs only to the longer sweeps across the screen.
+local function copyStride(dst,h)
+	dst.phase,dst.gait,dst.roll=h.phase,h.gait,h.roll
+	dst.side,dst.brake,dst.lift=h.side,h.brake,h.lift
+end
+
+function Handling.stepPose(h:State)
+	local p=h.pose
+	copyStride(p.before,p.current)
+	copyStride(p.current,h)
+	followGrip(p.lead,h.lead)
+	followGrip(p.cruise,h.cruise)
+	followGrip(p.slide,h.slide)
+end
+
+local function mix(a:number,b:number,t:number):number
+	return a+(b-a)*t
+end
+
+-- This buffer belongs to the live hands. Handling.capture copies its
+-- values, so seeking never has to warm a spring or share a live pose.
+function Handling.sample(h:State,fraction:number)
+	local p=h.pose
+	local a,b,out=p.before,p.current,p.visible
+	local t=math.clamp(fraction,0,1)
+	out.turn,out.tilt,out.bank=h.turn,h.tilt,h.bank
+	out.phase=mix(a.phase,b.phase,t)
+	out.gait=mix(a.gait,b.gait,t)
+	out.roll=mix(a.roll,b.roll,t)
+	out.side=mix(a.side,b.side,t)
+	out.brake=mix(a.brake,b.brake,t)
+	out.lift=mix(a.lift,b.lift,t)
+	out.lead=mix(p.lead.before,p.lead.now,t)
+	out.cruise=mix(p.cruise.before,p.cruise.now,t)
+	out.slide=mix(p.slide.before,p.slide.now,t)
+	return out
+end
+
+function Handling.fold(h:State)
+	h.side,h.brake,h.forward,h.slip=0,0,0,0
+	h.slide,h.gait,h.cruise,h.lead,h.lift,h.roll=0,0,0,0,0,0
+	h.pose=newPose()
+	copyStride(h.pose.before,h)
+	copyStride(h.pose.current,h)
+	return Handling.sample(h,0)
+end
+
 -- A tape stores only the visible pose. Never share mutable spring state
 -- with an older frame or integrate again at quarter playback speed.
 local fields={"turn","tilt","bank","side","brake","gait","phase","slide","cruise","lead","lift","roll"}
 -- Use visible movement to keep a short follow-through on the tape
 -- even when room time has stopped. Tiny idle changes need no new frame.
-function Handling.moving(h:State, pose:{[string]:number}): boolean
+function Handling.moving(h:{[string]:number}, pose:{[string]:number}): boolean
 	return math.abs(h.turn-pose.turn)>.0006 or math.abs(h.tilt-pose.tilt)>.0006
 		or (h.turn==0 and pose.turn~=0) or (h.tilt==0 and pose.tilt~=0)
 		or math.abs(h.side-pose.side)>.012 or math.abs(h.brake-pose.brake)>.012
 		or math.abs(h.slide-pose.slide)>.004 or math.abs(h.gait-pose.gait)>.012
 		or math.abs(h.lift-pose.lift)>.012 or math.abs(h.cruise-pose.cruise)>.003
+		or math.abs(h.lead-pose.lead)>.002 or (h.lead==0 and pose.lead~=0)
 		or (h.cruise==0 and pose.cruise~=0)
 end
 

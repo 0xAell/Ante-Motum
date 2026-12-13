@@ -63,8 +63,27 @@ for _,id in {0,2} do
 		local again=tape:sample(0)
 		S.close(again.reload,pose.reload)
 		assert(t:act("primary",forward))
-		assert(not t.recall and t.ammo==0 and t.shotsFired==2)
-		S.close(Combat.rechargePose(t),1)
+		assert(t.ammo==0 and t.shotsFired==2 and t.refill==t.refillLength)
+		S.close(Combat.rechargePose(t),finish)
+		local previousPose=finish
+		local begin=tape.frames[tape.tail].t
+		for _=1,48 do
+			capture(1/240)
+			local current=Combat.rechargePose(t)
+			local delta=math.abs(current-previousPose)
+			assert(math.min(delta,1-delta)<.042,"jump while spending a refund")
+			previousPose=current
+		end
+		assert(not t.recall)
+		S.close(previousPose,t.refill/t.refillLength)
+		tape:begin()
+		previousPose=tape:sample(begin).reload
+		for _=1,96 do
+			local now=tape:sample(1/480)
+			local delta=math.abs(now.reload-previousPose)
+			assert(math.min(delta,1-delta)<.03,"replay crossed the entire cell")
+			previousPose=now.reload
+		end
 
 		-- A switch during that same feedback frame carries the exact
 		-- departing pose but the incoming frame starts clean.

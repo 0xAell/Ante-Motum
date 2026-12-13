@@ -69,29 +69,46 @@ function Holster.fit(s,item,second,fresh:boolean)
 	s.leadFrame=nil
 end
 
+local function ease(t:number)
+	return t*t*(3-2*t)
+end
+
+local function pose(s,fraction:number):number
+	local recall=s.recall
+	if recall then
+		local left=recall.span-recall.age-fraction
+		if left>0 then
+			local t=ease(1-left/recall.span)
+			local follow=recall.from+(recall.target-recall.from)*t
+			if s.ammo>0 then return follow end
+
+			-- The player already spent the refund. Blend into the new
+			-- reach over the remaining return time. Zero and one are
+			-- the same seated pose, so cross that seam only once.
+			local spent=s.refillLength-s.refill+fraction
+			local weight=ease(spent/(spent+left))
+			local nextPose=recall.target-spent/s.refillLength
+			return (follow+(nextPose-follow)*weight)%1
+		end
+	end
+	if s.ammo~=0 or not s.refillLength or s.refillLength<=0 then return 0 end
+	return math.max(0,s.refill-fraction)/s.refillLength
+end
+
 -- A bonus can return a cell while the glove is away. Give the player
 -- credit immediately, then close the shorter half of the gesture. This
 -- cosmetic tail cannot hold a trigger, start a cue or change the dial.
 function Holster.refund(s)
 	if s.ammo~=0 or s.refill<=0 or s.weapon=="noon" then return end
-	local from=s.refill/s.refillLength
+	local from=pose(s,0)
 	local target=if from>.52 then 1 else 0
 	local span=math.min(.155,math.abs(from-target)*s.refillLength)
-	if span>EPS then s.recall={from=from,target=target,age=0,span=span} end
+	s.recall=if span>EPS then {from=from,target=target,age=0,span=span} else nil
 end
 
-function Holster.pose(s): number
-	if s.reload~=nil then return s.reload end -- Already sampled on tape.
-	local fraction=s.handRemainder or 0
-	local recall=s.recall
-	if recall then
-		local t=(recall.age+fraction)/recall.span
-		if t>=1 then return 0 end
-		local u=t*t*(3-2*t)
-		return recall.from+(recall.target-recall.from)*u
-	end
-	if s.ammo~=0 or not s.refillLength or s.refillLength<=0 then return 0 end
-	return math.max(0,s.refill-fraction)/s.refillLength
+function Holster.pose(s):number
+	if s.reload~=nil then return s.reload end
+	return pose(s,s.handRemainder or 0)
 end
 
 function Holster.advance(s,dt:number)

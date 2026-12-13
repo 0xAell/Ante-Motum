@@ -802,7 +802,7 @@ local function process(self, event, time)
 		self.audio:note("knock",position,.64,.26,.29,-.25,.133)
 		for i=1,3 do self.audio:note("ring",position,1.65 * 2^(i/4),.28,.25,-.6,i*.029) end
 	elseif kind == "swap" then
-		self.discharge.handoff=if event.ticks then Shoulder.pass else .35
+		self.discharge.handoff=if event.ticks then Shoulder.pass else Shoulder.quickPass
 		if event.ticks then
 			if Sentinel.decorated then Shell.request(event.frame) end
 			self.audio:exchange(position,event.frame,event.ticks)
@@ -1231,8 +1231,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local dir = Vector3.new(math.sin(yaw) * horizontal, math.sin(pitch), -math.cos(yaw) * horizontal)
 	local aspect = camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
 	local handWidth = math.clamp(aspect, 0.49, 1)
-	local winding=sim.winding or 0
-	local handling=sim.handling
+	local winding=sim.handWind or sim.winding or 0
+	local handling=sim.handPose or sim.handling
 	if handling then
 		self.gait,self.slide,self.walk=handling.gait,handling.slide,handling.phase
 		self.lift,self.roll=handling.lift,handling.roll
@@ -1356,33 +1356,26 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			held = "fists"
 		end
 	end
+	-- Keep the visible case and both wrists on the same side of a
+	-- handoff. The running poses of Noon and the primaries are different.
+	local motion,previous,transfer=nil,nil,0
+	if sim.exchange then
+		local lower
+		motion,lower,transfer=Shoulder.exchange(draw,handWidth,power,sim.exchange.frame,sim.item.frame)
+		if lower then previous,held=sim.exchange,sim.exchange.weapon end
+	elseif draw>0 then
+		motion,transfer=Shoulder.quick(draw,handWidth)
+		if 1-draw<Shoulder.quickPass then held=if sim.weapon=="noon" then sim.stowed or "pulse" else "noon" end
+	end
+	local noon=held=="noon"
 	local hands
 	if handling then
-		hands=gripView*Shoulder.pose(handling,focus,power,handWidth,held=="noon",rise,self.lift,dip)
+		local pivot=if motion then gripView*motion else gripView
+		hands=pivot*Shoulder.pose(handling,focus,power,handWidth,noon,rise,self.lift,dip)
 	else
 		local sway=CFrame.new(math.sin(self.walk)*.028*self.gait-self.lagX,math.cos(self.walk*2)*.018*self.gait-self.lagY,0)
 		hands=gripView*sway*CFrame.new(0,-.085*rise-.075*dip,.055*self.lift)*CFrame.Angles(-.04*rise,0,-.053*self.lift)
 	end
-	-- Paired primaries each have a different lift. The short Noon
-	-- draw still uses seven ticks to lower and thirteen to settle.
-	local previous,transfer=nil,0
-	if sim.exchange then
-		local motion,lower,open=Shoulder.exchange(draw,handWidth,power,sim.exchange.frame,sim.item.frame)
-		hands*=motion
-		transfer=open
-		if lower then previous,held=sim.exchange,sim.exchange.weapon end
-	elseif draw>.65 then
-		held = if sim.weapon=="noon" then sim.stowed or "pulse" else "noon"
-		local lower = (1-draw)/.35
-		local t = lower*lower
-		hands *= CFrame.new(.124*t,-1.22*t,.15*t)*CFrame.Angles(-.57*t,.16*t,-.36*lower)
-	elseif draw>0 then
-		local rise = draw/.65
-		local tuck = rise*rise
-		local crest = math.sin(math.pi*rise)
-		hands *= CFrame.new(.163*tuck,-1.22*tuck+.087*crest,.18*tuck)*CFrame.Angles(-.43*tuck+.057*crest,.2*tuck,-.47*rise)
-	end
-	local noon = held=="noon"
 	local chorus = held=="pulse" and sim.chord==3
 	if self.discharge then
 		self.discharge.chorus=chorus
@@ -1429,7 +1422,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.hands.grade=if shownItem and not noon then shownItem.grade else nil
 	local viewing=self.inspection
 	if viewing or self.inspectRequested then
-		viewing=if playing then Inspection.step(viewing,self.inspectRequested,sim,camera,elapsed,self.audio) else nil
+		viewing=if playing then Inspection.step(viewing,self.inspectRequested,sim,camera,elapsed,self.audio,design) else nil
 		self.inspection,self.inspectRequested=viewing,nil
 	end
 	local front
@@ -1451,7 +1444,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
 			ammo, primed, focus, reload, self.twist, sim.counterReady and held=="pulse", sim.charge, self.discharge,
-			gripView, if handling and draw==0 then math.max(handling.cruise,handling.slide)*(1-focus) else 0, transfer, viewing)
+			gripView, if handling then math.max(handling.cruise,handling.slide)*(1-focus)*(1-transfer) else 0, transfer, viewing)
 		self.wasInspecting=viewing~=nil
 		if self.cantor then
 			local mount=if held=="pulse" then self.grip else nil

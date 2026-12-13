@@ -32,12 +32,16 @@ return function(session,camera,V2,key,device,input,hud,tap,press,switch,tick,gui
 	keyboard(key.T) tick(33)
 	local first=check("Origin")
 	tick(53)
-	assert(first~=check("Origin") and s.worldTime==0 and s.ammo==8 and session.tape.duration==0)
+	local across=check("Origin")
+	assert(first~=across and s.worldTime==0 and s.ammo==8 and session.tape.duration==0)
 	switch(device.MouseButton1) press(nil) tick()
-	assert(s.shotsFired==1 and s.ammo==7)
-	clear()
+	-- The shot and reticle are immediate. The same hands ease out
+	-- underneath them and stay in the near layer until the turn ends.
+	assert(s.shotsFired==1 and s.ammo==7 and hud("Sight").Visible)
+	local turning=gui.AnteMotumHands:FindFirstChild("Origin shell",true).CFrame
+	assert(across~=turning and across.LookVector:Dot(turning.LookVector)>.95)
 	input.InputEnded:fire({UserInputType=device.MouseButton1})
-	keyboard(key.T) tick()
+	keyboard(key.T) tick(5)
 	clear()
 
 	keyboard(key.R) tick(4)
@@ -82,8 +86,9 @@ return function(session,camera,V2,key,device,input,hud,tap,press,switch,tick,gui
 	keyboard(key.T) tick(37)
 	check("Origin")
 	keyboard(key.Two) tick()
-	clear()
-	tick(22)
+	assert(hud("Sight").Visible and s.item.frame==2 and gui.AnteMotumHands:FindFirstChild("Origin shell",true))
+	tick(6) clear()
+	tick(16)
 	keyboard(key.T) tick(44)
 	check("Meridian")
 	keyboard(key.G) tick()

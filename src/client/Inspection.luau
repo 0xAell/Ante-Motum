@@ -2,6 +2,7 @@
 -- outside simulation and tape time. A live shot always takes priority.
 local Inspection={}
 local C,A,V=CFrame.new,CFrame.Angles,Vector3.new
+local Shoulder=require(script.Parent:WaitForChild("Shoulder"))
 local Shell=require(script.Parent:WaitForChild("EmitterShell"))
 
 -- Extremities of the visible silhouette, in the same coordinates as
@@ -57,11 +58,22 @@ local function pose(state,camera)
 	state.flex=wrist
 end
 
-function Inspection.step(state,request,sim,camera,dt,audio)
+function Inspection.step(state,request,sim,camera,dt,audio,displayed)
 	local id=if sim.weapon=="noon" then 5 elseif sim.item then sim.item.frame else 0
-	if not profiles[id] or sim.marks or sim.winding>0 or sim.draw>0 or sim.ammo==0 and id~=5
-		or (state and (state.id~=id or state.shots~=sim.shotsFired or state.pattern~=sim.weapon)) then return nil end
-	local ready=sim.clock==0 and sim.speed<.01 and not sim.airborne and sim.zoom==0
+	-- The command takes effect on its original frame. Keep the outgoing
+	-- inspection in its own hand until the draw takes it below the view.
+	if state and sim.draw>0 then
+		if displayed~=state.id then return nil end
+		local pass=if sim.exchange then Shoulder.pass else Shoulder.quickPass
+		local phase=(1-(sim.handDraw or sim.draw))/pass
+		state.depart=state.depart or state.weight
+		state.release=state.depart
+		state.weight=state.depart*(1-ease(phase,0,1))
+		return state
+	end
+	if not profiles[id] or sim.draw>0 or (state and state.id~=id) then return nil end
+	local ready=not sim.marks and sim.winding==0 and (sim.ammo>0 or id==5)
+		and sim.clock==0 and sim.speed<.01 and not sim.airborne and sim.zoom==0
 		and not sim.aiming and sim.recovery<=0 and not sim.recall
 	local profile=profiles[id]
 	local eye=camera.CFrame
@@ -69,13 +81,14 @@ function Inspection.step(state,request,sim,camera,dt,audio)
 		if not request or not ready then return nil end
 		state={id=id,time=0,weight=0,shots=sim.shotsFired,pattern=sim.weapon}
 		audio:note("cloth",eye.Position,.91,.22,.267,-.52)
-	elseif request or not ready then
+	elseif request or not ready or state.shots~=sim.shotsFired or state.pattern~=sim.weapon then
 		state.release=state.release or state.weight
 	end
 	if state.release then
-		state.out=(state.out or 0)+dt
-		if state.out>=.114 then return nil end
-		state.weight=state.release*(1-ease(state.out,0,.114))
+		local duration=if state.shots~=sim.shotsFired then .094 else .114
+		state.out=(state.out or 0)+dt/duration
+		if state.out>=1 then return nil end
+		state.weight=state.release*(1-ease(state.out,0,1))
 	else
 		local before=state.time/profile.duration
 		state.time+=dt
@@ -92,7 +105,7 @@ function Inspection.step(state,request,sim,camera,dt,audio)
 			audio:note("air",eye.Position,1.13,.178,.223,-.67)
 		end
 	end
-	pose(state,camera)
+	if not state.release then pose(state,camera) end
 	return state
 end
 

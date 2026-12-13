@@ -3,6 +3,7 @@ local Crown = require(script.Parent:WaitForChild("Crown"))
 local Gait = require(script.Parent:WaitForChild("Gait"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
+local Sleeve = require(script.Parent:WaitForChild("Sleeve"))
 local SupportHand = require(script.Parent:WaitForChild("SupportHand"))
 local Zenith = require(script.Parent:WaitForChild("Zenith"))
 local Viewmodel = require(script.Parent:WaitForChild("Viewmodel"))
@@ -537,6 +538,7 @@ end
 
 -- Hand space follows the slant of the held prop. Each fingertip
 -- overlaps its knuckle around the curved face, including at full flex.
+local rightCuff=C(.014,-.011,.104)
 local function gripHand(frame,palm,bone,add,place)
 	local black,cloth,guard,seam=Shell.shade(14),Shell.shade(31),Shell.shade(44),Shell.shade(61)
 	local rifle=frame==0
@@ -548,7 +550,7 @@ local function gripHand(frame,palm,bone,add,place)
 	end
 	-- The wrist reference sits behind the padded side of the palm.
 	local center=C(-.057,0,-.046)
-	cap(palm,"Cuff",V(.245,.221,.235),C(.014,-.011,.104),black)
+	cap(palm,"Cuff",V(.245,.221,.235),rightCuff,black)
 	add(palm,"Palm",V(.103,.263,depth*1.96),center*C(width+.037,0,.002),cloth)
 	add(palm,"Plate",V(.028,.189,depth*1.37),center*C(width+.09,.006,.01)*A(.07,0,-.07),guard)
 	add(palm,"Seam",V(.011,.147,.02),center*C(width+.105,.006,.036)*A(.07,0,-.07),seam)
@@ -620,7 +622,7 @@ function Art.hands(parent, frame)
 			limb(add,forearm,"Sleeve",1.05,.33,.192,.235,plaster,concrete)
 		end
 		if emitter and side<0 then
-			local close=SupportHand.new(Shell.style(frame),emitter.shell~=nil,palm,bone,add,place)
+			local close=SupportHand.new(Shell.style(frame),emitter.shell~=nil,palm,bone,add,place,frame==0)
 			arms[side]={forearm,palm,close}
 			continue
 		end
@@ -701,23 +703,28 @@ function Art.hands(parent, frame)
 				local spread=viewing.weight*(1-width)
 				elbow+=V(side*1.24*spread,0,0)
 			end
-			if carry and carry>0 and side<0 and emitter and emitter.reach==0 then
+			if carry and carry>0 and side<0 and emitter then
 				-- The wrist turns with the case. Lead with the elbow below
 				-- the left shoulder so it does not cross the other arm.
 				local shoulder=torso*V(-.66*width,-1.44,-.38)
-				elbow=elbow:Lerp(camera:PointToObjectSpace(shoulder),carry)
+				elbow=elbow:Lerp(camera:PointToObjectSpace(shoulder),carry*(1-emitter.reach))
 			end
 			local arm = arms[side]
-			-- Forearms meet the cuff even at the end of a full extension.
-			local cuff = camera:PointToObjectSpace(hand:PointToWorldSpace(V(0, -0.016, 0.14)))
-			local base = cuff + (elbow - cuff).Unit * (if emitter then 1.79 else 1.02)
-			place(arm[1], camera * segment(base, cuff))
+			if emitter then
+				local localHand=camera:ToObjectSpace(hand)
+				local cuff=localHand*(if side<0 then SupportHand.cuff.Position else rightCuff.Position)
+				local sleeve=Sleeve.at(cuff,elbow,localHand.RightVector)
+				place(arm[1],camera*sleeve*C(0,.895,0))
+			else
+				local cuff=camera:PointToObjectSpace(hand*V(0,-.016,.14))
+				place(arm[1],camera*segment(cuff+(elbow-cuff).Unit*1.02,cuff))
+			end
 			place(arm[2], hand)
 			if side==1 and arm[3] then
 				arm[3](hand,math.max(0,kick),if viewing then viewing.weight*viewing.flex else 0)
 			elseif arm[3] then
 				local open=transfer or 0
-				arm[3](hand,math.max(open,emitter.reach),emitter.grasp*(1-open))
+				arm[3](hand,math.max(open,emitter.reach),emitter.grasp*(1-open),emitter.reach)
 			end
 		end
 		commit(nil,self.world)

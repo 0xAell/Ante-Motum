@@ -89,7 +89,10 @@ function Viewmodel.new(id,bone,add,bind,place)
 		if viewing then
 			local w=viewing.weight
 			local dip=4*w*(1-w)
-			root=root:Lerp(camera*viewing.target,w)*C(0,-.063*dip,-.13*dip)
+			-- Travel between the two wrist anchors so the fingers and the
+			-- handle turn together, even when a shot cuts the inspection short.
+			local wrist=(root*main):Lerp(camera*viewing.target*main,w)
+			root=(wrist+camera:VectorToWorldSpace(V(0,-.063*dip,-.13*dip)))*main:Inverse()
 		end
 		local left
 		if recharge then root,left=recharge(self,camera,root,rest,t,width)

@@ -12,7 +12,7 @@ A single-player Roblox shooter set in a printworks. Moving runs the clock. Stop 
 
 Press **H** or open **Gear** and select **HUD** to switch to Full. This restores floating damage numbers, the second gun's charge, bonus previews and the replay timeline. The setting lasts for the session.
 
-**Inspect a gun.** In Pulse or Night Shift, stand still and release focus. When time stops, press **T**, press **D-pad up** or tap the ammo count. Each gun turns in your hand. Try Noon after a shot to see which of its three shutters closed. Press the same control to lower the gun early. Firing or switching guns interrupts the pose immediately. Inspections stay out of the replay.
+**Inspect a gun.** In Pulse or Night Shift, stand still and release focus. When time stops, press **T**, press **D-pad up** or tap the ammo count. Each gun turns in your hand. Try Noon after a shot to see which of its three shutters closed. Press the same control to lower the gun early. Firing brings the reticle back immediately as the hands swing into place. Switching lowers the inspected gun out of view before the next one rises. Inspections stay out of the replay.
 
 ## Pulse
 
@@ -268,7 +268,9 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 Each primary and Noon has a distinct sight. Hold focus to bring up the illuminated marks. They spread when you shoot and close on the center point as the frame recovers, even when the room is frozen. Gate lettering fades out of the sight picture. Counter prompts take priority. `Optic.luau` reuses eight pairs of marks across all three models.
 
-`src/shared/Handling.luau` gives each frame its own response when you turn or stop. Origin settles quickly. Meridian follows through longer. `src/client/Shoulder.luau` moves both hands around the wrists, leaving the aim direction independent. Ground travel sets the stride. Jumping, sliding and pushing against a wall add no steps. Firing brings the wrist in first, then the elbow. The flash follows the moving hand for its brief lifetime while the trail stays where it began.
+`src/shared/Handling.luau` gives each frame its own response when you turn or stop. Origin settles quickly. Meridian follows through longer. `src/client/Shoulder.luau` moves both hands around the wrists, leaving the aim direction independent. Ground travel sets the stride. Jumping, sliding and pushing against a wall add no steps. A spring on the 120 Hz hand clock cushions the transition from a run to a shot or a slide. The client samples between poses on faster displays and records the same motion for replay. Firing brings the wrist in first, then the elbow. The flash follows the moving hand for its brief lifetime while the trail stays where it began.
+
+`Sleeve.luau` anchors each sleeve to its glove. The forearm turns from a neutral angle and follows some of the palm roll so the cuff stays joined even when the wrist passes in front of the elbow. During a switch, the outgoing gun keeps its own running pose until it leaves view.
 
 Replays store the visible movement, including the short settling motion after the world stops. The packed client test turns Origin through 0.32 radians horizontally and 0.168 vertically in 200 ms. The center of its sight housing moves about 8.5 pixels horizontally at 720p across simulated 20, 30, 60, 120 and 240 Hz. This measures motion consistency. Rendering speed still needs a device test.
 
@@ -280,7 +282,7 @@ Replays store the visible movement, including the short settling motion after th
 | Meridian | 2.59× | 217 ms | 183 ms |
 | Noon | 1.70× | 150 ms | 117 ms |
 
-`Viewmodel.luau` samples the pose from the current kick, focus and recharge progress. The level can stop while the hands finish moving. A replay seek restores the same pose. In `Cell.luau`, the glove and the power cell share a single point of contact through the lift and return. The sound follows the cell. A bonus refill during the animation credits the shot immediately, silences the pending click and eases the hand back to the grip.
+`Viewmodel.luau` samples the pose from the current kick, focus and recharge progress. The level can stop while the hands finish moving. A replay seek restores the same pose. In `Cell.luau`, the glove and the power cell share a single point of contact through the lift and return. The sound follows the cell. A bonus refill during the animation credits the shot immediately, silences the pending click and eases the hand back to the grip. Spend the bonus right away and the glove blends into the next recharge while the shot goes out on time.
 
 `Inspection.luau` projects the widest points of each gun into the view and tilts it upright on a phone. The hands use the same foreground layer as they do near walls. Each gun has its own wrist turn and timing. The effect runs locally while the room is frozen.
 
@@ -329,6 +331,7 @@ The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with 
 - `tests/shootingRoutes.luau` clears each of the seven Pulse rooms with each primary alone at 30, 60 and 144 Hz.
 - `tests/client/emitters.luau` checks the three silhouettes at every grade, all mesh colors, the full turn in the loadout viewer, motion during recharge, reserve marks, fallback geometry and interrupted mesh builds.
 - `tests/recharge.luau` checks fractional poses at 240 Hz, early and late refunds, immediate follow-up shots, swaps and replay.
+- `tests/handling.luau` compares visible poses at 20–240 Hz. `tests/client/hands.luau` checks grip contact, cuff alignment, firing and switching mid-run, and the handoff during a portrait inspection.
 - `tests/client/inspection.luau` checks all three input schemes, portrait and landscape framing, interruptions and the stopped replay clock.
 - `tests/loadout.luau` and `tests/pair.luau` cover the starting order, switching under fire, delayed hits, Duets and replay. The client checks touch, controller, mouse wheel and number keys.
 - `tests/vault.luau` checks the two marks totals, upgrade boundaries, one payout per clear and older progress. A fresh record uses 13 characters. Migrated saves keep the original 29, 35 or 38 characters as a suffix. Origin inherits the earlier automatic and burst totals. Meridian inherits the precision and Eclipse totals. Each path retains at least its highest previous grade.

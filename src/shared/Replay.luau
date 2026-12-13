@@ -56,14 +56,19 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	-- Preserve the route through a stationary turn, even if it ends at its starting angle.
 	local turn = if prev then math.sqrt(angleDelta(prev.yaw, yaw)^2 + (prev.pitch - pitch)^2) else 0
 	local draw=sim.handDraw or sim.draw
-	local winding = prev and prev.winding ~= sim.winding
+	local handling=sim.handPose or sim.handling
+	local wind=sim.handWind or sim.winding
+	local winding = prev and prev.winding ~= wind
 	local settled = prev and ((sim.crouch ~= prev.crouch and (sim.crouch == 0 or sim.crouch == 1))
 		or (prev.vy > 0 and sim.vy == 0))
 	local reload = Holster.pose(sim)
+	-- The glove may still be returning when the next charge begins.
+	-- The sound follows the new dial from the moment it starts.
+	local cycle=if sim.recall and sim.ammo==0 then (sim.refill-(sim.handRemainder or 0))/sim.refillLength else nil
 	local interval = 1/60 - 1e-6
 	local follow = 0
-	if prev and prev.handling and sim.handling and elapsed < interval and elapsed + self.idle >= interval
-		and Handling.moving(sim.handling,prev.handling) then
+	if prev and prev.handling and handling and elapsed < interval and elapsed + self.idle >= interval
+		and Handling.moving(handling,prev.handling) then
 		-- A moving grip is visible with the room at rest. Bound the gap
 		-- before a fresh turn so planning time stays out of playback.
 		follow = math.min(1/30,elapsed + self.idle)
@@ -87,14 +92,14 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		t = if prev then prev.t + math.max(duration, 0.001) else 0,
 		x = sim.x, z = sim.z, renderX = sim.x, renderZ = sim.z, speed = sim.speed, vx = sim.vx, vz = sim.vz,
 		eye = sim.eye, renderEye = sim.eye, slide = sim.slide,
-		handling = if sim.handling then Handling.capture(sim.handling) else nil,
+		handling = if handling then Handling.capture(handling) else nil,
 		feet = sim.feet, vy = sim.vy, airborne = sim.airborne, crouch = sim.crouch,
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
 		overprint = sim.overprint, corona = sim.corona, bestFan = sim.bestFan, constellation = sim.constellation,
-		counterReady = sim.counterReady, zoom = sim.zoom, item = sim.item, reload = reload,
+		counterReady = sim.counterReady, zoom = sim.zoom, item = sim.item, reload = reload, cycle=cycle,
 		solar = sim.solar, draw = draw, stowed = sim.stowed, exchange = sim.exchange, paired = sim.partner~=nil,
-		zenith = sim.zenith, winding = sim.winding,
+		zenith = sim.zenith, winding = wind,
 		chord = sim.chord, chimes = if sim.chimes and next(sim.chimes) then table.clone(sim.chimes) else nil,
 		signal=sim.signal, surges=if sim.surges and next(sim.surges) then table.clone(sim.surges) else nil,
 		suns = if sim.suns and next(sim.suns) then table.clone(sim.suns) else nil,
@@ -326,8 +331,11 @@ function Replay:sample(dt)
 	-- Never animate through a whole empty cycle on a new shot, a
 	-- handoff or the last frame of a cancelled reach.
 	if a.reload>0 and a.item==b.item and not (a.ammo>0 and b.ammo==0) then
-		local goal=if b.reload==0 and a.reload>.52 then 1 else b.reload
-		frame.reload=interpolate(a.reload,goal,t)
+		local wrap=a.cycle and b.reload-a.reload>.5
+		local goal=if wrap then b.reload-1 elseif b.reload==0 and a.reload>.52 then 1 else b.reload
+		local value=interpolate(a.reload,goal,t)
+		frame.reload=if wrap then value%1 else value
+		if a.cycle then frame.cycle=interpolate(a.cycle,b.cycle or b.reload,t) end
 	end
 	if a.winding and b.winding and b.winding<=a.winding then frame.winding=interpolate(a.winding,b.winding,t) end
 	if a.draw and b.draw and b.draw <= a.draw then frame.draw = interpolate(a.draw,b.draw,t) end

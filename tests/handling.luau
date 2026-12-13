@@ -155,5 +155,59 @@ for _,hz in {20,60,120,240} do
 	assert(tape:sample(.045).handling.turn>.001)
 	assert(tape:sample(1).handling.turn==0)
 end
+-- Sample the same run, shot and slide on different display clocks.
+-- In particular, the two 240 Hz samples around a movement deadline
+-- should be different even when there is no camera turn.
+do
+	local poses={}
+	local function advanceFor(sim,span,intent,hz)
+		local frames=math.floor(span*hz)
+		for _=1,frames do sim:advance(1/hz,intent) end
+		if span>frames/hz then sim:advance(span-frames/hz,intent) end
+	end
+	for _,hz in {20,30,60,120,144,240} do
+		local sim=lane()
+		S.run(sim,.5,run,hz)
+		local before=Handling.capture(sim.handPose)
+		poses.run=poses.run or before
+		same(poses.run,before)
+		assert(before.lead>.9 and sim:act("primary",aim(0,0)))
+		assert(sim.shotsFired==1 and sim.handPose.lead==before.lead)
+		advanceFor(sim,.1,run,hz)
+		assert(sim.handPose.lead<.065)
+		poses.fire=poses.fire or Handling.capture(sim.handPose)
+		same(poses.fire,sim.handPose)
+		advanceFor(sim,.15,duck,hz)
+		poses.slide=poses.slide or Handling.capture(sim.handPose)
+		same(poses.slide,sim.handPose)
+	end
+
+	local sim=lane()
+	S.run(sim,.25,run,240)
+	local tape=Replay.new()
+	local phase=sim.handPose.phase
+	for i=1,60 do
+		sim:advance(1/240,run)
+		local step=sim.handPose.phase-phase
+		assert(step>.044 and step<.046,"stride held or skipped between ticks")
+		phase=sim.handPose.phase
+		if i==17 then tape:record(sim,0,0,1/240,sim:drainEvents()) end
+	end
+	local recorded=tape.frames[tape.tail].handling
+	assert(recorded~=sim.handPose and recorded.phase<phase)
+	S.close(phase-recorded.phase,43*.045)
+	assert(sim:act("primary",aim(0,0)))
+	local last=sim.handPose.lead
+	for _=1,24 do
+		sim:advance(1/240,run)
+		local lead=sim.handPose.lead
+		assert(last-lead<.12 and lead<=last+.003,"wrist popped on a running shot")
+		last=lead
+	end
+	assert(last<.065)
+	sim:advance(0,run)
+	S.close(sim.handPose.lead,last)
+end
 assert(not Combat.new(S.level()).handling)
+print("Continuous grip through running shots, slides and fractional strides verified at 20–240 Hz")
 print("Seven handling profiles at 5–240 Hz, planted strides, instant aim, hold, slow replay and Fold verified")

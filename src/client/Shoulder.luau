@@ -50,6 +50,7 @@ end
 -- curves have a zero derivative at rest, including the small overshoot.
 local weight={[0]=1,.79,1.24,.91,1.14,.72,1.03}
 Shoulder.pass=.39
+Shoulder.quickPass=.35
 local function ease(t)
 	t=math.clamp(t,0,1)
 	return t*t*(3-2*t)
@@ -74,6 +75,20 @@ function Shoulder.exchange(draw,width,power,prior,frame)
 	local lift=C(width*(-.46*tuck+.052*check)/power,(-1.08*tuck+.042*check)/power,.12*tuck-.028*check)
 	local roll=.48*tip*heavy-.071*check
 	return lift*A((-.46*tuck+.021*check)/power,.23*width*tip/power,roll),false,1-ease((u-.16)/.51)
+end
+
+-- The seven-tick drop and thirteen-tick lift have no angular step
+-- at either end. The spare hand lets go before the case leaves view.
+function Shoulder.quick(draw,width)
+	if 1-draw<Shoulder.quickPass then
+		local u=(1-draw)/Shoulder.quickPass
+		local t=u*u
+		return C(.124*width*t,-1.22*t,.15*t)*A(-.57*t,.16*t,-.36*ease(u)),ease(u*1.2)
+	end
+	local u=draw/(1-Shoulder.quickPass)
+	local t=u*u
+	local crest=math.sin(math.pi*ease(u))
+	return C(.163*width*t,-1.22*t+.087*crest,.18*t)*A(-.43*t+.057*crest,.2*t,-.47*ease(u)),ease((u-.24)/.62)
 end
 
 return Shoulder

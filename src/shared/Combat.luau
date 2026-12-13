@@ -379,7 +379,7 @@ function Combat:reset()
 	self.exchange,self.partner,self.handDraw=nil,nil,nil
 	self.recall=nil
 	self.switches,self.duets,self.leadFrame=0,0,nil
-	self.zenith, self.winding = nil, 0
+	self.zenith, self.winding, self.handWind, self.handPose = nil, 0, nil, nil
 	self.suns, self.swept = {}, {}
 	self.signal,self.surges,self.surgeHits=nil,nil,nil
 	if self.level.signals then self.surges,self.surgeHits={},{} end
@@ -924,7 +924,6 @@ end
 
 local function fire(self, x: number, y: number, z: number, dx: number, dy: number, dz: number, gun: string, enemyId: number?): ()
 	local hostile = enemyId ~= nil
-	if not hostile then self.recall=nil end
 	local overprint = not hostile and gun == "pulse" and self.overprint
 	local corona = not hostile and gun == "prism" and self.corona
 	if corona then self.corona = false end
@@ -1730,6 +1729,7 @@ function Combat:advance(dt: number, intent: Motion,
 		-- Only the sight can move. No firing, recharge or physics ticks
 		-- accumulate while composing, including on a held trigger.
 		self.zoom = Lens.sample(self,elapsed,0)
+		if self.handling then self.handPose=Handling.sample(self.handling,self.handRemainder/STEP) end
 		return false
 	end
 	-- Winding consumes hand ticks, even on a stalled frame. The room
@@ -1781,12 +1781,15 @@ function Combat:advance(dt: number, intent: Motion,
 			if fired and trigger then self.sustained = true end
 			queued = nil
 		end
+		if hands and self.handling then Handling.stepPose(self.handling) end
 	end
 	self.handRemainder = math.max(0, elapsed + STEP - handsAt)
 	-- Sample the moving hands between deadlines. Keep the firing gate on
 	-- fixed ticks even on displays faster than the simulation.
 	local ticks=if self.exchange then self.exchange.ticks else 20
 	self.handDraw=if self.draw>0 then math.max(0,self.draw-self.handRemainder/(STEP*ticks)) else nil
+	if self.handling then self.handPose=Handling.sample(self.handling,self.handRemainder/STEP) end
+	self.handWind=if self.winding>0 and self.draw==0 then math.max(0,self.winding-self.handRemainder/(STEP*WIND)) else nil
 	if self.handRemainder>past and self.phase~="dead" and self.phase~="won" then
 		self.zoom = Lens.sample(self,self.handRemainder-past,past)
 	end
@@ -1912,9 +1915,7 @@ local function fold(self)
 		if self.handling then
 			-- Preserve the step count, but do not carry lateral momentum
 			-- across a Fold or draw a footfall across the gap on replay.
-			local h=self.handling
-			h.side,h.brake,h.forward,h.slip=0,0,0,0
-			h.slide,h.gait,h.cruise,h.lead,h.lift,h.roll=0,0,0,0,0,0
+			self.handPose=Handling.fold(self.handling)
 		end
 		-- A teleport never counts as passing through the incoming line.
 		for _,shot in self.shots do shot.danger,shot.near=nil,nil end

@@ -1,10 +1,10 @@
 -- The fingers flex independently on a swap or a recharge.
 local V,C,A,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local black,slate,steel=rgb(15,15,15),rgb(31,31,31),rgb(45,45,45)
-local SupportHand={}
+local SupportHand={cuff=C(0,-.013,.14)*A(.16,math.pi/2,0)}
 
-function SupportHand.new(style,detail,palm,bone,add,place)
-	local sleeve=C(0,-.013,.14)*A(.16,math.pi/2,0)
+function SupportHand.new(style,detail,palm,bone,add,place,rifle)
+	local sleeve=SupportHand.cuff
 	local cuff=add(palm,"Cuff",V(.128,.216,.216),sleeve,black)
 	cuff.Shape=Enum.PartType.Cylinder
 	add(palm,"Palm",V(.198,.112,.199),C(),slate)
@@ -39,7 +39,9 @@ function SupportHand.new(style,detail,palm,bone,add,place)
 		add(tip,"Grip",V(.073,.075,.021),C(0,0,-.024),steel)
 		add(tip,"Inlay",V(.046,.02,.045),C(0,.033,-.045),style.trim)
 	end
-	return function(hand,reach,grasp)
+	local opposed=C(.076,-.006,if rifle then .108 else .048)*A(.26,-.115,0)*A(0,math.pi,0)
+	local fold=A(-.955,.127,0)
+	return function(hand,reach,grasp,travel)
 		local release=reach-grasp
 		for i,pair in fingers do
 			local x=i-2.5
@@ -48,14 +50,13 @@ function SupportHand.new(style,detail,palm,bone,add,place)
 			place(pair[1],joint)
 			place(pair[2],joint*C(0,0,-pair[3])*A(-.89+.52*release,0,0))
 		end
-		local root=C(.078,.011,-.016)*A(.38+.36*grasp,-.38-.45*release,-.14)
-		local bend=A(-.48+.31*grasp,.18+.89*grasp,0)
-		if grasp>0 then
-			-- Oppose the fingers across the exposed face. Leave the
-			-- top clear so the charge marks still read at full curl.
-			local long=style.kind=="ASSAULT RIFLE"
-			root=root:Lerp(C(.076,-.006,if long then .108 else .048)*A(.26,-.115,0)*A(0,math.pi,0),grasp)
-			bend=bend:Lerp(A(-.955,.127,0),grasp)
+		-- Begin turning the thumb with the wrist. Waiting for the fingers
+		-- to close would squeeze this entire sweep into a few frames.
+		local root,bend=opposed,fold
+		if travel<1 then
+			local open=C(.078,.011,-.016)*A(.38,-.38-.28*release,-.14)
+			root=open:Lerp(opposed,travel)
+			bend=A(-.48,.18+.19*release,0):Lerp(fold,travel)
 		end
 		place(thumb,hand*root)
 		place(tip,hand*root*C(0,0,-.079)*bend)

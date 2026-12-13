@@ -313,7 +313,7 @@ function Audio:turn(sim,cell)
 	local dial=self.dial
 	if not dial then return end
 	if sim.ammo~=0 or sim.chord==3 or sim.weapon=="noon" then self.dial=nil return end
-	local progress=1-(sim.reload or (sim.refill-(sim.handRemainder or 0))/dial.duration)
+	local progress=1-(sim.cycle or sim.reload or (sim.refill-(sim.handRemainder or 0))/dial.duration)
 	local prev=dial.progress
 	if progress<=prev then return end
 	dial.progress=progress

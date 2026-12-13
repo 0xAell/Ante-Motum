@@ -261,6 +261,8 @@ camera.ViewportSize = V2.new(1366, 768)
 tap("left")
 require("./minimal")(session,camera,V2,key,device,input,hud,tap,press,switch,tick)
 require("./inspection")(session,camera,V2,key,device,input,hud,tap,press,switch,tick,gui,geometry)
+require("./hands")(session,camera,V2,key,device,keys,input,press,switch,tick,run,gui,geometry,
+	loadModule(scripts.Presentation),function(delta) mouse=delta end)
 do
 	local vault, before = session.vault, session.vault:pack()
 	tap("vault")

@@ -410,7 +410,7 @@ return function(workspace,scripts,loadModule,geometry)
 				end
 			else
 				for _,zoom in {0,1} do
-					local last,mid,contact
+					local last,mid,contact,bend
 					local hand,trace=model["Thumb tip"],model["Cell trace 2"]
 					local home=pose(width,zoom,0,3,0,0)
 					local seat=home:PointToObjectSpace(trace.Position)
@@ -419,6 +419,9 @@ return function(workspace,scripts,loadModule,geometry)
 						local root=pose(width,zoom,0,0,1-j/120,0)
 						local v=root:PointToObjectSpace(hand.Position)
 						if last then assert((v-last).Magnitude<.088,"jump in hand pose") end
+						local thumb=hand.CFrame.LookVector
+						if bend then assert(thumb:Dot(bend)>.965,"thumb snapped during recharge") end
+						bend=thumb
 						if j>=34 and j<=90 then
 							local link=trace.CFrame:ToObjectSpace(hand.CFrame)
 							contact=contact or link
