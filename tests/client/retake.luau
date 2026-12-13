@@ -89,6 +89,18 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	local pointer=hud("Last threat")
 	assert(pointer.Visible and session.waiting.id==sim.shots[session.waiting.id].id)
 	switch(device.Keyboard)
+	-- Sweep the fatal flight through the header on a short display.
+	camera.ViewportSize=V2.new(568,320)
+	local flipped=false
+	for i=0,30 do
+		aim(0,-i*.025)
+		local px,py=pointer.Position.X.Offset,160+pointer.Position.Y.Offset
+		local clock=hud("Retake clock").Position
+		assert(pointer.Visible and sim.worldTime==t and py>=16 and py<=304)
+		assert(math.abs(px-clock.X.Offset)>126 or py<clock.Y.Offset-16 or py>clock.Y.Offset+48,"pointer crossed clock")
+		if pointer.Rotation==180 then flipped=true end
+	end
+	assert(flipped)
 	aim(1.56,0)
 	assert(pointer.Visible and pointer.Position.X.Offset<0 and sim.worldTime==t)
 	-- The saved incoming shot is still there. Intercept it. After

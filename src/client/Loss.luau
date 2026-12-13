@@ -115,9 +115,21 @@ local function locate(loss, wait, camera, sim, shots, age)
 	local x,y = p.X * scale,-p.Y * scale
 	local pulse = 2*math.cos(age*6)
 	local angle = 0
+	local clock = loss.bar.Position
+	local function clearOfClock(dx,dy)
+		local top = size.Y*.5+dy
+		return top>=18 and (math.abs(dx-clock.X.Offset)>128 or top<clock.Y.Offset-18 or top>clock.Y.Offset+50)
+	end
 	if p.Z<-.1 and math.abs(x)<size.X*.41 and math.abs(y)<size.Y*.32 then
 		-- Stay clear of the incoming brackets and the raised sight.
-		y -= math.clamp(scale*(if ray then .22 else .63)+27,32,73)+pulse
+		local gap = math.clamp(scale*(if ray then .22 else .63)+27,32,73)+pulse
+		if clearOfClock(x,y-gap) then
+			y -= gap
+		else
+			-- Read the cue from below when the top edge or clock would hide it.
+			y += gap
+			angle = 180
+		end
 	else
 		local axis = Vector2.new(p.X,-p.Y)
 		if p.Z>=0 then
@@ -127,6 +139,10 @@ local function locate(loss, wait, camera, sim, shots, age)
 		if axis.Magnitude<.001 then return end
 		local a = axis.Unit
 		local radius = math.min(size.X*.34, size.Y*.29, 210)+pulse
+		-- Keep the bearing when the offscreen arrow crosses the clock.
+		if a.Y<0 and not clearOfClock(a.X*radius,a.Y*radius) then
+			radius = math.max(0,(size.Y*.5-clock.Y.Offset-51)/-a.Y)
+		end
 		x,y = a.X*radius,a.Y*radius
 		angle = math.deg(math.atan2(-a.X,a.Y))
 	end
@@ -143,7 +159,6 @@ function Loss.update(hud, size, device, run, sim, camera, shots)
 	if dead then placement(hud,loss,run,size,device) end
 	local hold = run.mode=="play" and run.waiting ~= nil
 	loss.pointer.Visible = false
-	if hold then locate(loss,run.waiting,camera,sim,shots,run.age) end
 	loss.bar.Visible = reverse or hold
 	if not loss.bar.Visible then return end
 	local progress = if reverse then run.retake.progress else 1
@@ -153,6 +168,7 @@ function Loss.update(hud, size, device, run, sim, camera, shots)
 	local narrow = device=="touch" and size.X<480
 	loss.bar.Position = UDim2.new(.5,if compact then -36 else 0,0,
 		if compact then 18 elseif hold and narrow then 104 else 26)
+	if hold then locate(loss,run.waiting,camera,sim,shots,run.age) end
 	loss.reading.Text = if reverse then string.format("RETAKE      −%.2f s",run.sim.worldTime-sim.worldTime)
 		else "TIME HELD   /   MOVE OR FIRE"
 	loss.reading.TextSize = if hold then 13 else 15
