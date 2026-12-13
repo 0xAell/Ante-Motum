@@ -60,10 +60,35 @@ local function response(workspace,scripts,loadModule,shell)
 			end
 		end
 	end
+	-- A string has one closing stroke, independent of how frames divide
+	-- the hand time. Neither a draw nor a retry can emit a stale one.
+	for id=0,5 do
+		for _,hz in {20,30,60,144,240} do
+			model:reset()
+			local count=0
+			for j=1,27 do
+				model:launch({frame=id,id=j,gun="pulse"},shell.style(id))
+				local energy=model.energy
+				assert(energy>0 and energy<=1 and model.sweep==0)
+				model:advance(0)
+				assert(model.energy==energy and not model.settled)
+				model:advance(1/15)
+				assert(not model.settled and model.energy<energy)
+			end
+			for _=1,hz do
+				model:advance(1/hz)
+				if model.settled then
+					assert(model.sweep<.33 and model.energy>0)
+					count+=1
+				end
+			end
+			assert(count==1 and model.energy==0 and model.sweep==0)
+		end
+	end
 	model:launch({frame=0,id=19,gun="prism"},shell.style(0))
 	model:render(C.identity,C.new(0,0,-1),true)
 	model:reset()
-	assert(model.velocity==0 and model.spin==0 and model:camera(1)==C.identity and model.age==1)
+	assert(model.velocity==0 and model.spin==0 and model:camera(1)==C.identity and model.age==1 and model.energy==0 and not model.settled)
 	assert(#parent:GetDescendants()==count)
 	for _,slot in model.slots do
 		for _,part in slot.parts do assert(part.Transparency==1 and not part.CanQuery) end
@@ -126,6 +151,86 @@ local function reflections(workspace,scripts,loadModule)
 	audio:update(1,0,1)
 	for _,v in bank do assert(not v.sound.Playing and v.delay==0) end
 	assert(count==#group:GetDescendants())
+	-- At full cadence the player still owns the front and body. Neither
+	-- three simultaneous fractures nor hostile shots can steal those.
+	local voices={}
+	local attacks={}
+	for frame=0,5 do
+		local event={gun=if frame==5 then "noon" else "pulse",frame=frame,id=7,focus=1,cells=6}
+		local function trigger()
+			audio:release(V.zero,event)
+			local body=audio.banks.body[audio.cursor.body]
+			local edge=audio.banks.edge[audio.cursor.edge]
+			assert(body.sound.Playing and edge.sound.Playing)
+			return body.pitch,edge.start
+		end
+		audio:reset()
+		local pitch,start=trigger()
+		assert(not voices[pitch])
+		voices[pitch]=true
+		event.gun=if frame==5 then "noon" else "prism"
+		local nextPitch,nextStart=trigger()
+		assert(pitch==nextPitch and nextStart==start)
+		event.overprint=true
+		assert(trigger()<pitch)
+		audio:reset()
+		local p,s=trigger()
+		assert(p==pitch*.81 and s==start)
+		audio:update(.031,0,.25)
+		local v=audio.banks.body[audio.cursor.body]
+		assert(v.sound.PlaybackSpeed>0 and v.sound.PlaybackSpeed<pitch*.25)
+		audio:afterglow(V.zero,frame,.6)
+		assert(audio.banks.bloom[audio.cursor.bloom].remaining>0)
+	end
+	audio:reset()
+	for i=1,27 do
+		for _,kind in {"body","edge","wash"} do
+			local bank=audio.banks[kind]
+			local nextVoice=bank[audio.cursor[kind]%#bank+1]
+			assert(nextVoice.remaining==0 and (nextVoice.delay or 0)<=0)
+		end
+		audio:release(V.zero,{frame=1,id=i,gun="pulse",cells=27-i})
+		local v=audio.banks.body[audio.cursor.body]
+		for j=1,3 do
+			audio:fracture(V.new(j,0,0),true)
+			audio:note("crack",V.new(-j,0,0),1.3,.4,.22,-.4)
+		end
+		assert(v.sound.Playing and v.origin.Position==V.zero)
+		attacks[audio.banks.edge[audio.cursor.edge].start]=true
+		for _=1,8 do audio:update(1/120,0,1) end
+	end
+	local variations=0
+	for _ in attacks do variations+=1 end
+	assert(variations==4)
+	-- Flyby moves with the round, drops in pitch on the far side,
+	-- follows the room to silence, and survives pausing at half speed.
+	audio:reset()
+	local stream=audio.banks.stream[1]
+	audio:update(.4,1,1)
+	audio:flyby(.4,-V.xAxis,1,1)
+	assert(stream.sound.Playing and stream.origin.Position==-V.xAxis)
+	local high=stream.sound.PlaybackSpeed
+	audio:update(0,0,1)
+	audio:flyby(0,V.xAxis,1,-1)
+	assert(not stream.sound.Playing and stream.origin.Position==-V.xAxis)
+	audio:update(.05,1,.5)
+	audio:flyby(.05,V.xAxis,1,-1)
+	assert(stream.sound.Playing and stream.origin.Position==V.xAxis and stream.sound.PlaybackSpeed<high*.5)
+	for _=1,60 do
+		audio:update(1/60,0,1)
+		audio:flyby(1/60,V.xAxis,1,-1)
+	end
+	assert(not stream.sound.Playing)
+	audio:reset()
+	audio:update(.5,1,1)
+	audio:flyby(.5,nil,12,0)
+	assert(not stream.sound.Playing)
+	audio:reset()
+	assert(count==#group:GetDescendants())
+	for _,pool in audio.banks do
+		for _,v in pool do assert(not v.sound.Playing and v.remaining==0 and v.delay==0) end
+	end
+	print("Six voices, flight, time stop, precision clusters, fast fire, pitch and silent cuts verified")
 	group:Destroy()
 	print("Stereo returns, pause, 27-shot reuse and reset verified")
 end
@@ -270,6 +375,23 @@ return function(workspace, scripts, loadModule, geometry)
 		assert((model["Pulse plate"].Position-plate.Position).Magnitude>.08)
 		aligned(1)
 		assert(model["Pulse plate"].CFrame==plate)
+		-- Stored Triptych energy and residual light can change independently.
+		local function vent(energy,sweep,charge)
+			local d={age=.21,energy=energy,sweep=sweep,heat=0}
+			rig:pose(C.identity,"pulse",0,0,0,0,false,1,0,7,true,1,0,0,false,charge,d)
+			local luminous=roblox.Enum.Material.Neon
+			assert((model["Reservoir 1"].Material==luminous)==(charge>0))
+			local lit=0
+			for _,p in parts do
+				if p.Name=="Vent" and p.Material==luminous then lit+=1 end
+			end
+			return lit
+		end
+		assert(vent(1,0,4)==3)
+		assert((plate.Position-model["Pulse plate"].Position).Magnitude>.04)
+		assert(vent(1,0,0)==3)
+		assert(vent(.54,.63,0)<3)
+		assert(vent(0,0,0)==0 and model["Pulse plate"].CFrame==plate)
 		local dial = model["Flux dial"].Position
 		pose(1, 0, .5)
 		assert(model.Ring.Material == roblox.Enum.Material.SmoothPlastic)

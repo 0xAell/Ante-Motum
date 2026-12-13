@@ -6,15 +6,23 @@ local carriers = {
 	click = { file = "action_footsteps_plastic.mp3", attack = 1.228, voices = 3, gain = 3.8, bands = {-9, 4, 6} },
 	cloth = { file = "action_get_up.mp3", attack = .106, voices = 1, gain = 3.3, bands = {-8, 0, 1} },
 	knock = { file = "action_jump_land.mp3", attack = 0.037, voices = 4, gain = 2.6, bands = {5, 2, -5} },
-	reflection = { file = "impact_explosion_03.mp3", attack = .731, voices = 6, gain = 1.5, bands = {3,-3,-14} },
-	edge = { file = "impact_explosion_03.mp3", attack = .213, voices = 2, gain = 1.08, bands = {-32, 4, 9} },
-	wash = { file = "impact_explosion_03.mp3", attack = .452, voices = 3, gain = 1.03, bands = {-7, 3, 5} },
-	crack = { file = "impact_explosion_03.mp3", attack = 0.043, voices = 3, gain = 0.72, bands = {0, -1, -3} },
-	glass = { file = "volume_slider.ogg", attack = 0, voices = 5, gain = 0.95, bands = {-12, -2, 3} },
-	grit = { file = "impact_water.mp3", attack = 0.073, voices = 3, gain = 0.76, bands = {-22, -6, 2} },
-	ring = { file = "volume_slider.ogg", attack = 0.025, voices = 8, gain = 1.1, bands = {-20, 0, 3} },
+	-- Player attacks have their own voices. A multi-hit shatter or
+	-- several enemies firing together cannot take a shot's tail away.
+	body = { file = "impact_explosion_03.mp3", attack = .047, voices = 3, gain = .55, bands = {0,1,-4} },
+	edge = { file = "impact_explosion_03.mp3", attack = .064, voices = 3, gain = .63, bands = {-32,2,9} },
+	wash = { file = "impact_water.mp3", attack = .057, voices = 4, gain = .72, bands = {-20,-2,8}, swell = .026 },
+	latch = { file = "action_footsteps_plastic.mp3", attack = 1.237, voices = 3, gain = 3.6, bands = {-16,5,7} },
+	reflection = { file = "impact_explosion_03.mp3", attack = .842, voices = 6, gain = 1.25, bands = {-7,1,1}, swell = .038 },
+	bloom = { file = "impact_explosion_03.mp3", attack = .944, voices = 3, gain = .89, bands = {-9,1,4}, swell = .079 },
+	strike = { file = "action_jump.mp3", attack = .087, voices = 2, gain = 2.05, bands = {-14,-4,9} },
+	stream = { file = "action_falling.ogg", voices = 1, bands = {-9,5,8} },
+	-- World sounds, hand motions and musical cues.
+	crack = { file = "impact_explosion_03.mp3", attack = .049, voices = 3, gain = .59, bands = {-2,-1,1} },
+	glass = { file = "volume_slider.ogg", attack = .006, voices = 4, gain = .33, bands = {-17,-2,6} },
+	grit = { file = "impact_water.mp3", attack = .062, voices = 4, gain = .69, bands = {-22,-4,4} },
+	ring = { file = "volume_slider.ogg", attack = .03, voices = 7, gain = .38, bands = {-20,-4,4} },
 	air = { file = "action_falling.ogg", attack = 1.15, voices = 3, gain = 6.5, bands = {0, 6, 4} },
-	tone = { file = "volume_slider.ogg", attack = 0.015, voices = 3, gain = 1.1, bands = {2, -2, -14} },
+	tone = { file = "volume_slider.ogg", attack = 0.015, voices = 3, gain = .38, bands = {2, -4, -12} },
 }
 
 local function filter(sound, bands)
@@ -33,7 +41,7 @@ function Audio.new(parent)
 	wind.Volume = 0
 	filter(wind, {3, -1, -8})
 	wind.Parent = parent
-	self.wind, self.pressure = wind, 0
+	self.wind, self.pressure, self.stream = wind, 0, 0
 	for kind, sample in pairs(carriers) do
 		local bank = {}
 		self.banks[kind] = bank
@@ -50,6 +58,7 @@ function Audio.new(parent)
 			origin.Parent = parent
 			local sound = Instance.new("Sound")
 			sound.Name = kind
+			sound.Looped = kind=="stream"
 			sound.SoundId = "rbxasset://sounds/" .. sample.file
 			sound.RollOffMode = Enum.RollOffMode.InverseTapered
 			sound.RollOffMinDistance = 7
@@ -63,8 +72,9 @@ function Audio.new(parent)
 end
 
 local function volume(voice, envelope)
-	local ramp=if voice.soft then math.min(1, (1-envelope)*12) else 1
-	return voice.gain * envelope * envelope * ramp
+	local ramp = if voice.swell then math.min(1,(1-envelope)*voice.duration/voice.swell) else 1
+	local fade = if voice.swell then envelope * (1.36 - .36*envelope) else envelope * envelope
+	return voice.gain * fade * ramp
 end
 
 local function soundVoice(voice, offset, rate)
@@ -75,11 +85,12 @@ local function soundVoice(voice, offset, rate)
 	sound.PlaybackSpeed = (voice.pitch + voice.bend * (1 - envelope)) * rate
 	sound.Volume = volume(voice,envelope)
 	sound:Play()
-	sound.TimePosition = voice.start + offset * voice.pitch
+	sound.TimePosition = voice.start + offset * (voice.pitch + .5 * voice.bend * (1 - envelope))
 end
 
-function Audio:note(kind, position, pitch, gain, duration, bend, delay)
-	gain *= carriers[kind].gain
+function Audio:note(kind, position, pitch, gain, duration, bend, delay, variation)
+	local sample = carriers[kind]
+	gain *= sample.gain
 	local bank = self.banks[kind]
 	local index = self.cursor[kind] % #bank + 1
 	self.cursor[kind] = index
@@ -87,9 +98,8 @@ function Audio:note(kind, position, pitch, gain, duration, bend, delay)
 	voice.origin.Position = position
 	voice.remaining, voice.delay = 0, delay or 0
 	voice.duration = duration
-	voice.soft = kind=="reflection" or kind=="wash"
-	voice.start = carriers[kind].attack
-	if kind=="edge" or kind=="wash" then voice.start+=.047*(index-1) end
+	voice.swell = sample.swell
+	voice.start = sample.attack + (variation or 0)
 	voice.pitch = pitch
 	voice.bend = bend
 	voice.gain = gain
@@ -97,15 +107,15 @@ function Audio:note(kind, position, pitch, gain, duration, bend, delay)
 	if voice.delay == 0 then soundVoice(voice, 0, self.rate) end
 end
 
--- The transient, low body, escaping air and pitched tail are separate
--- voices. Frame identity stays audible when the light is off-screen.
+-- The hand, sight and shot all use the same register. The longest
+-- layer is the diffuse wake, which can overlap the next attack.
 local registers = {
-	[0] = {1.92, 1.22, 3.05, .11},
-	{2.26, 1.42, 3.61, .085},
-	{1.23, .78, 1.83, .19},
-	{1.76, 1.04, 2.42, .14},
-	{1.38, .86, 2.07, .17},
-	{1.016, .68, 1.61, .265},
+	[0] = { speed=1.36, weight=1.22, key=3.05, tail=.342, attack=2.47 }, -- Origin
+	{ speed=2.08, weight=1.42, key=3.61, tail=.22, attack=3.94 }, -- Spindle
+	{ speed=1.04, weight=.78, key=1.83, tail=.53, attack=3.96 }, -- Meridian
+	{ speed=1.51, weight=1.04, key=2.42, tail=.35, attack=3.42 }, -- Vesper
+	{ speed=1.15, weight=.86, key=2.07, tail=.384, attack=1.93 }, -- Eclipse
+	{ speed=.73, weight=.68, key=1.61, tail=.61, attack=2.96 }, -- Noon
 }
 
 -- Two quiet returns from the sides of the room. Use a softer region of
@@ -114,20 +124,20 @@ function Audio:reflections(position, direction, event)
 	if not event.left or not event.right then return end
 	local side = Vector3.new(-direction.Z,0,direction.X)
 	side = if side.Magnitude<.001 then Vector3.xAxis else side.Unit
-	local frame = event.frame or 0
-	local duration = if event.overprint then .362 else registers[frame][4]*1.74
-	local level = if event.overprint then .163 elseif frame==5 then .182 elseif frame==1 then .079 else .115
+	local frame = if event.gun=="noon" then 5 else event.frame or 0
+	local duration = registers[frame].tail + (if event.overprint then .12 else .048)
+	local level = if event.overprint then .179 elseif frame==5 then .186 elseif frame==1 then .104 else .133
 	-- Three pairs rotate through the pool. Limit the longest tail on
 	-- the fastest roll so it fades out before a pair is needed again.
-	local window = if frame==1 then .185 elseif frame==3 then .28 elseif frame==0 then .35 else .60
-	local pitch = .86+registers[frame][2]*.37
+	local window = if frame==1 then .185 elseif frame==3 then .28 elseif frame==0 then .35 elseif frame==4 then .36 elseif frame==2 then .435 else .68
+	local pitch = 1.05+registers[frame].weight*.53
 	for sign=-1,1,2 do
 		local distance = if sign<0 then event.left else event.right
 		local width = math.min(7,distance)
 		local delay = .014 + distance*.0021 + (if sign>0 then .007 else 0)
 		local tail = math.min(window-delay,duration+math.min(.07,distance*.0021))
 		local gain = level/(1+.021*distance)
-		self:note("reflection",position+side*(sign*width),pitch+.089*sign,gain,tail,-.36,delay)
+		self:note("reflection",position+side*(sign*width),pitch+.089*sign,gain,tail,-.48,delay,.12*(1+sign))
 	end
 end
 
@@ -158,52 +168,88 @@ end
 
 function Audio:focus(position, enter, frame)
 	-- Match the weight of the lift to the voice of the equipped frame.
-	local weight = registers[frame][2] / registers[0][2]
+	local weight = registers[frame].weight / registers[0].weight
 	self:note("cloth",position,(if enter then 1.19 else .89)*math.sqrt(weight),.14,.155,-.24)
 end
 
 function Audio:aligned(position, frame)
 	local r = registers[frame]
-	self:note("click",position,.64 + .53*r[1],.26,.064,-.27)
+	self:note("click",position,.42 + .43*r.speed,.165,.096,-.27)
+	self:note("knock",position,.7+.28*r.weight,.155,.14,-.34)
 	-- A short glass overtone settles on the two magnified towers.
 	if frame==2 or frame==4 then
-		self:note("glass",position,r[3],.105,.119,-.13)
+		self:note("glass",position,r.key,.105,.119,-.13)
 	end
 end
 
-function Audio:release(position, frame, bank, focused, id, cells)
-	local r = registers[frame or 0]
-	-- Vary the texture slightly without advancing the simulation RNG. A
-	-- replay of the same shot always gets the same tuning and return tick.
-	local pitch = 1 + (((id or 0)*13)%11-5)*.006
-	local tail = if bank then 1.78 else r[3]
-	-- A short bright front, a slower low note and a wide textured decay.
-	-- Leave space between successive strikes even on a 15 Hz Spindle.
-	local rate=if bank then 1.43 else r[1]
-	local duration=r[4]
-	local tap=if frame==1 then .18 elseif frame==5 then .33 else .258
-	self:note("edge",position,(2.14+rate*.88)*pitch,tap,math.min(.076,duration*.6),-1.36)
-	self:note("crack",position,rate*.78*pitch,.46,duration*1.17,-.34)
-	self:note("wash",position,(.81+rate*.25)*pitch,if frame==1 then .132 else .21,
-		math.min(.41,duration*1.86),-.31,math.min(.054,duration*.27))
-	self:note("knock", position, r[2]*pitch, if focused then .37 else .3, r[4] * .94, -.32)
-	self:note("ring", position, tail*pitch, .091, r[4] * 1.2, -.28, .012)
-	local low=cells and cells<=2
-	self:note("click",position,(if low then 2.7 else 1.52)*pitch,if low then .36 else .225,.073,-.29,r[4]*.31)
-	if low and cells>0 then
-		self:note("click",position,if cells==1 then 3.14 else 2.62,.29,.059,-.53,r[4]*.64)
+-- One voice per layer per trigger, including the common ray of a fan.
+-- Variation comes from the shot id so a tape sounds the same after a cut.
+function Audio:release(position, event)
+	local frame = if event.gun=="noon" then 5 else event.frame or 0
+	local r = registers[frame]
+	local id = event.id or 0
+	local pitch = 1 + (id*13%11-5)*.007
+	local fan = event.gun=="prism"
+	local power = event.overprint
+	local fast = frame==1
+	local heavy = frame==5
+	local focus = (event.focus or 0)>.6
+	local tail = r.tail
+	local speed = r.speed*pitch*(if power then .81 else 1)
+	local edge = r.attack*pitch
+	local level = if power then .75 elseif fast then .46 elseif heavy then .81 else .58
+	self:note("body",position,speed,level,tail*.73,-speed*.39)
+	self:note("edge",position,edge,if fast then .34 else .46,tail*.61,-edge*.47,nil,.013*(id%4))
+	self:note("wash",position,(if fan then 1.68 else .85+r.speed*.48)*pitch,
+		if fan then .39 elseif fast then .18 else .27,tail,if frame==3 then 1.06 else -.63,.013,.01*(id%3))
+
+	-- Bring the moving plate forward in the mix while focused.
+	-- The last two cells lift the return and add a second tap.
+	local low = event.cells and event.cells<=2
+	local tick = (if low then 2.73 else .57+r.weight*.65)*pitch
+	local delay = tail*.26
+	self:note("latch",position,tick,if low then .47 elseif focus then .35 else .28,.087,-.28,delay)
+	if low and event.cells>0 then
+		self:note("latch",position,if event.cells==1 then 3.14 else 2.62,.32,.067,-.53,delay+.043)
 	end
-	self:note("glass", position, 1.8+r[2], if focused then .115 else .085, .054, -.72, r[4]*.49)
-	self:note("air", position, 2.57, if frame == 1 then .064 else .098, r[4] * 1.46, -1.24, .029)
-	if frame == 5 then
-		self:note("grit",position,1.84,.32,.112,-.58,.014)
-		self:note("tone",position,.78,.31,.265,-.535,.036)
-		self:note("knock",position,1.76,.21,.092,-.4,.124)
-	elseif frame == 2 or frame == 4 then
-		self:note("grit", position, 1.38, .176, .076, -.46, .055)
-	elseif frame == 3 then
-		self:note("tone", position, tail * .75, .17, .12, .14, .032)
+	if heavy then
+		self:note("tone",position,.43,.73,.51,-.24,.059)
+		self:note("knock",position,.67,.52,.245,-.31,.019)
+		self:note("grit",position,1.18,.24,.26,-.37,.108)
+		self:note("latch",position,1.02,.25,.13,-.45,.228)
+	elseif frame==2 then
+		self:note("glass",position,3.86,.44,.23,-2.36,.069)
+		self:note("cloth",position,.83,.64,.355,.86,.085)
+	elseif frame==3 then
+		self:note("ring",position,.91,.75,.24,1.74,.046)
+	elseif frame==4 then
+		self:note("knock",position,.87,.7,.178,-.4,.056)
+		self:note("grit",position,.87,.47,.21,-.36,.102)
+	elseif fast then
+		self:note("click",position,2.38,.29,.053,-.54)
 	end
+	if power then
+		self:note("crack",position,.79,.34,.266,-.25,.042)
+		self:note("air",position,2.3,.37,.42,-1.4)
+	elseif event.gun=="bank" then
+		self:note("ring",position,1.73,.42,.22,1.86,.036)
+	elseif fan then
+		self:note("air",position,2.8,.41,.32,-1.26)
+	end
+end
+
+-- One return at the end of a string. The firing hand owns the tick,
+-- while the sound of the room decays behind it even with time stopped.
+function Audio:afterglow(position, frame, energy)
+	local r=registers[frame]
+	local level=.42+energy
+	local speed=.61+.51*r.weight
+	local length=.46+.64*r.tail
+	self:note("bloom",position,speed,.172*level,length,-.29)
+	self:note("strike",position,.45+.46*r.attack,.29*level,.12,-.24)
+	self:note("cloth",position,.92*r.weight,.47*level,.23,.22,.036)
+	self:note("latch",position,speed,.23*level,.115,-.4,.058)
+	self:note("grit",position,1.26*r.weight,.16*level,.237,-.43,.027,.085)
 end
 
 -- Tie the arrival of the upper note to the passing side. A long freeze
@@ -233,8 +279,8 @@ function Audio:turn(sim)
 	local frame,p=dial.frame,dial.position
 	local r=registers[frame]
 	if prev<.13 and progress>=.13 then
-		self:note("grit",p,1.12+.41*r[1],.24,.13,-.81)
-		self:note("air",p,.87+.17*r[2],.43,dial.duration*.58,.49*r[2])
+		self:note("grit",p,1.12+.41*r.speed,.24,.13,-.81)
+		self:note("air",p,.87+.17*r.weight,.43,dial.duration*.58,.49*r.weight)
 		self:note("cloth",p,.68,.215,dial.duration*.47,.68)
 	end
 	if prev<.38 and progress>=.38 then
@@ -252,10 +298,10 @@ function Audio:turn(sim)
 		end
 	end
 	if frame==1 and prev<.515 and progress>=.515 then self:note("click",p,3.16,.29,.061,-.48) end
-	if prev<.78 and progress>=.78 then self:note("knock",p,r[2]*1.14,.33,.105,-.48) end
+	if prev<.78 and progress>=.78 then self:note("knock",p,r.weight*1.14,.33,.105,-.48) end
 	if progress>=.83 then
-		self:note("glass",p,r[3]*1.05,.135,.092,-.31)
-		self:note("click",p,1.56*r[2],.36,.107,-.58)
+		self:note("glass",p,r.key*1.05,.135,.092,-.31)
+		self:note("click",p,1.56*r.weight,.36,.107,-.58)
 		self.dial=nil
 	end
 end
@@ -272,10 +318,11 @@ end
 -- Start with a broad crackle, then separate the small falling pieces in space and time.
 -- The pool owns the delayed notes so none can spill into the next attempt.
 function Audio:fracture(position, pane)
-	local scale = if pane then 1 else 0.65
-	self:note("grit", position, if pane then 1.4 else 1.88, 0.52 * scale, 0.26, -0.65)
+	local scale = if pane then 1 else 0.78
+	self:note("grit", position, if pane then 1.38 else 2.34, .67*scale, .29, -.93)
+	self:note("grit", position + Vector3.new(-.6,.13,0), .94, .26*scale, .31, -.34, .042, .04)
 	self:note("ring", position + Vector3.new(0.42, 0, 0), 3.75, 0.27 * scale, 0.15, -0.36, 0.045)
-	self:note("ring", position - Vector3.new(0.83, 0.3, 0), 2.55, 0.24 * scale, 0.16, -0.12, 0.082)
+	self:note("click", position - Vector3.new(.83, .3, 0), 2.28, .29*scale, .12, -.63, .082)
 	self:note("ring", position + Vector3.new(1.1, -0.6, 0), 3.12, 0.16 * scale, 0.15, 0.20, 0.148)
 	if pane then self:note("ring", position, 1.92, 0.13, 0.19, -0.22, 0.24) end
 end
@@ -297,8 +344,32 @@ end
 -- One spatial accent for the loudest landing in a short cluster.
 function Audio:land(position, speed)
 	local gain = math.min(0.15, 0.008 * speed)
-	self:note("ring", position, 2.95 - 0.032 * speed, gain, 0.13, -0.32)
+	self:note("click", position, 2.95 - .032*speed, gain, .091, -.32)
 	self:note("knock", position, 1.84, gain * 0.45, 0.082, -0.23)
+end
+
+-- One moving air layer for the nearest red streak. The closest approach
+-- bends the pitch down, even when the streak passes outside the sights.
+function Audio:flyby(dt, position, distance, closing)
+	if dt<=0 then return end
+	local v=self.banks.stream[1]
+	local sound=v.sound
+	local proximity=if position then math.max(0,1-distance/12) else 0
+	local target=proximity*self.pressure
+	local gain=self.stream+(target-self.stream)*(1-math.exp(-dt*33))
+	if gain<.002 and target==0 then
+		if self.stream>0 then sound:Stop() end
+		self.stream=0
+		return
+	end
+	if position then
+		v.origin.Position=position
+		self.bend=math.clamp(closing,-1,1)
+	end
+	sound.Volume=4.2*gain
+	sound.PlaybackSpeed=(.47+self.pressure*(1.86+.91*self.bend))*self.rate
+	if self.stream==0 then sound:Play() end
+	self.stream=gain
 end
 
 local function suspend(self, sound)
@@ -383,7 +454,7 @@ function Audio:score(position, time, room, wave)
 	local pitch = 0.36 * 2 ^ (notes[beat % #notes + 1] / 12)
 	local accent = beat % 4 == 0
 	if wave >= 2 or beat % 2 == 0 then
-		self:note("tone", position, pitch, if accent then 0.22 else 0.105, 0.81, -0.024)
+		self:note("tone", position, pitch, if accent then 0.15 else 0.073, 0.81, -0.024)
 	end
 	if accent or wave == 3 then
 		self:note("knock", position, 0.43, if accent then 0.18 else 0.09, 0.24, -0.16)
@@ -395,7 +466,7 @@ function Audio:reset()
 	self.beat = nil
 	table.clear(self.paused)
 	self.frozen = false
-	self.pressure = 0
+	self.pressure,self.stream=0,0
 	self.wind:Stop()
 	self.wind.Volume = 0
 	for _, bank in pairs(self.banks) do

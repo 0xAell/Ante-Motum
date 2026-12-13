@@ -420,6 +420,38 @@ local function arrange(self,wide)
 	self.capacity=nil
 end
 
+-- Four fixed gradients shape the edge of the image while the eye comes
+-- up to the glass. Draw them under the HUD and leave the middle clear.
+local function surround(gui)
+	local layer=box(gui,"Eye relief",Color3.fromRGB(0,0,0),at(0,0),fill,1)
+	layer.Visible=false
+	local edges={}
+	local point=NumberSequenceKeypoint.new
+	local fade=NumberSequence.new({
+		point(0,0),point(.2,.39),point(.42,.72),point(.72,.94),point(1,1)
+	})
+	local function shade(angle,x,y,w,h)
+		local p=box(layer,"Shade",Color3.fromRGB(8,15,32),UDim2.fromScale(x,y),UDim2.fromScale(w,h),1)
+		local g=Instance.new("UIGradient")
+		g.Transparency,g.Rotation=fade,angle
+		g.Parent=p
+		table.insert(edges,p)
+	end
+	shade(0,0,0,.45,1)
+	shade(180,.55,0,.45,1)
+	shade(90,0,0,1,.405)
+	shade(-90,0,.595,1,.405)
+	local previous=0
+	return function(zoom,frame)
+		local t=zoom*zoom*(3-2*zoom)
+		local amount=math.round(t*(if frame==2 then 66 elseif frame==4 then 55 else 43))/256
+		if amount==previous then return end
+		previous=amount
+		layer.Visible=amount>0
+		for _,p in edges do p.BackgroundTransparency=1-amount end
+	end
+end
+
 function Hud.new(level, guiParent, enqueue)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "AnteMotumHUD"
@@ -430,6 +462,7 @@ function Hud.new(level, guiParent, enqueue)
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = guiParent
 	local self = setmetatable({ gui = gui, level = level }, Hud)
+	if level.volley then self.surround=surround(gui) end
 	self.flash = box(gui, "Exposure", stock, at(0, 0), fill, 1)
 	self.strip = box(gui, "Register", ink, UDim2.new(0.5, -114, 0, 19), at(228, 29), 0.12)
 	self.caption = label(self.strip, "Room", 0, 0, 228, 29, 14, mono, stock)
@@ -880,6 +913,11 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.film.Visible = run.mode == "replay"
 	if self.film.Visible then showFilm(self, size, device, run) end
 	local wind=sim.winding or 0
+	if self.surround then
+		local visible=(active or self.film.Visible and not run.feature) and wind==0 and not sim.aimYaw
+		local frame=if sim.weapon=="noon" then 5 elseif sim.item then sim.item.frame else 0
+		self.surround(if visible then sim.zoom or 0 else 0,frame)
+	end
 	self.sight.Visible = active and wind==0
 	self.strip.Visible = active
 	self.ammo.Visible = active and sim.weapon ~= "fists"

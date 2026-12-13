@@ -326,9 +326,15 @@ do
 		switch(device.MouseButton2)
 		press(nil)
 		local previous=camera.FieldOfView
+		local field=hud("Eye relief")
+		assert(not field.Visible and #field:GetChildren()==4)
+		local opacity=0
 		for i=1,frames[id] do
 			tick()
 			assert(camera.FieldOfView<previous)
+			local darkness=1-field.Shade.BackgroundTransparency
+			assert(field.Visible and darkness>opacity and darkness<.27)
+			opacity=darkness
 			previous=camera.FieldOfView
 			local factor=math.tan(math.rad(38))/math.tan(math.rad(camera.FieldOfView/2))
 			local u=i/frames[id]
@@ -338,6 +344,10 @@ do
 		local projection=hud("Projection")
 		local title=workspace.AnteMotumScene:FindFirstChild("Gallery lettering",true):FindFirstChildWhichIsA("TextLabel",true)
 		assert(projection.Visible and not title.Visible)
+		for _,p in field:GetChildren() do
+			local stops=p.UIGradient.Transparency.Keypoints
+			assert((p.Size.X.Scale<.5 or p.Size.Y.Scale<.5) and stops[1].Value==0 and stops[#stops].Value==1)
+		end
 		local count=#projection:GetChildren()
 		local signature=""
 		for _,p in projection:GetChildren() do
@@ -382,7 +392,7 @@ do
 		input.InputEnded:fire({UserInputType=device.MouseButton2})
 		tick(11)
 		assert(session.sim.zoom==0 and math.abs(camera.FieldOfView-76)<.0001)
-		assert(not projection.Visible and title.Visible)
+		assert(not projection.Visible and not field.Visible and title.Visible)
 		if id==3 then
 			switch(device.Keyboard)
 			press(key.E)
@@ -1359,6 +1369,13 @@ do
 	tick(9)
 	assert(sim.weapon=="prism" and hud("Aligned").Text=="2 IN FAN")
 	fire()
+	do
+		local counts={body=0,edge=0}
+		for sound in playing do
+			if counts[sound.Name] and sound:IsDescendantOf(scene) then counts[sound.Name]+=1 end
+		end
+		assert(counts.body==1 and counts.edge==1,"the three rays must share one release")
+	end
 	tick(24)
 	assert(sim.kills==0 and sim.clock==0 and not sim.corona)
 	flow(13)

@@ -122,7 +122,9 @@ Outside trials, each completed Pulse room awards the item shown at its exit. In 
 | Vesper | 8.6/s | 9 | Prism recovers faster and its fan tightens while focused. |
 | Eclipse | 7.1/s | 7 | Every wave begins with a stored Overprint. |
 
-**Focus and recovery.** Spindle shows its final six cells in the glass. When a primary empties, the view opens as the support hand turns the dial. Keep holding focus to bring the sight back up. Tap fire in the final 100 ms to fire once as the dial seats. The shot follows your aim at that instant. Switching patterns, changing frames or leaving play cancels the tap.
+**Focus and recovery.** Bringing the sight up shades the edges of the screen. Meridian has the strongest effect. Spindle shows its final six cells in the glass. When a primary empties, the view opens as the support hand turns the dial. Keep holding focus to bring the sight back up. Tap fire in the final 100 ms to fire once as the dial seats. The shot follows your aim at that instant. Switching patterns, changing frames or leaving play cancels the tap.
+
+**Listen for the last shot.** Try Spindle in the Vault. Fire once, hold for a burst, then release. The vents stay bright during the burst. As they cool, the moving plate closes with a single click and the room echo fades. Switch to Noon for a heavier return. These motions keep playing when you stand still. The rush of a passing red shot slows with the room and fades when time stops.
 
 Each collectible frame can roll one of six traits. Reserve adds two cells. Echo gives two back on precision finishes. Relay primes Overprint on a rebound finish. Tempo shortens recovery by two simulation ticks. Quench staggers nearby figures in sight on a precision finish. Reflux shortens recharge by 25%.
 
@@ -284,7 +286,11 @@ In the detailed models, Spindle's vents open on a burst, Meridian's second hand 
 
 `Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. Separate springs model hand motion and the slower movement of the shoulder. They carry momentum into the next shot and settle even if the room is frozen. Noon pivots up and to the right as the rear dial drops. During a run it rides upright while the primaries swing low. The HUD projects the original look direction through the moving camera, so the dot follows the actual shot without adding spread or steering the aim.
 
-A short bright attack over a lower note gives each release a clear start. The decay overlaps the next shot on the faster frames. The stereo mix measures the distance to cover on either side at release. A nearby wall gives a quick, stronger return. An open side gives a softer, later one. Each Prism fan produces one pair. A pool of six reflection voices handles a continuous Spindle burst and resets on a retry or replay seek.
+The vents and the final click share a timer. Each new shot adds light and restarts the timer. The delay ranges from 114 ms for Spindle to 263 ms for Noon. In the detailed models, three pairs of chevrons light up as the plate settles. The fallback uses the existing vents. Neither path changes shot timing or stored Triptych energy.
+
+`Audio.luau` layers sounds bundled with Roblox. Separate voices keep the player's attack, low body and trailing hiss audible during a cluster of impacts. The shot ID controls small variations in pitch and texture. Prism and Overprint keep the equipped frame's sound. A fan plays one attack and a single pair of echoes. Six voices handle reflections from nearby walls, with a stronger, quicker return on the closer side.
+
+One spatial sound follows the nearest red shot within 12 studs. Its pitch falls as the shot passes. The same interpolated position drives the sound and the red trail. Pausing suspends the active voices and a replay cut clears pending sounds.
 
 ### Masks and room details
 

@@ -378,8 +378,18 @@ function Viewmodel.new(id,bone,add,bind,place)
 	add(case,"Track",V(.097,.048,.542),C(0,-.199,.633),black)
 	local carriage=add(plate,"Pulse plate",V(.089,.035,.312),C(),slate)
 	add(plate,"Spine",V(.047,.009,.225),C(0,.016,-.028),black)
+	local vents,rails={},{}
 	for j=1,3 do
-		add(plate,"Vent",V(.039,.009,.012),C(0,.02,.033*j-.101)*A(0,-.22,0),s.trim)
+		vents[j]=add(plate,"Vent",V(.041,.01,.014),C(0,.02,.043*j-.144)*A(0,-.22,0),s.trim)
+	end
+	if Shell.get(id) then
+		for side=-1,1,2 do
+			for j=1,3 do
+				-- Flush chevrons travel away from the sight along the moving carriage.
+				local cf=C(side*.034,.018,.051+j*.032)*A(0,side*.48,0)
+				rails[#rails+1]=add(plate,"Return",V(.022,.006,.014),cf,black)
+			end
+		end
 	end
 	local line=lamp(plate,"Counter light",V(.042,.007,.012),C(0,.018,.113))
 	local center=if id==0 then Origin.dial else C(-s.body*.63-.022,-.309,.23)*A(0,-math.pi*.5,0)
@@ -446,6 +456,25 @@ function Viewmodel.new(id,bone,add,bind,place)
 		-- catches it first. Keep the central aiming band clear throughout.
 		local heat=if discharge then discharge.heat else 0
 		local hue=discharge and discharge.hue or s.glow
+		local energy=if discharge then discharge.energy or 0 else 0
+		local sweep=if discharge then discharge.sweep or 0 else 0
+		if self.residue~=energy or self.heat~=heat or self.hue~=hue then
+			self.residue=energy
+			local hot=hue:Lerp(ivory,.52)
+			for j=1,3 do
+				local vent=vents[j]
+				local forward=math.min(1,heat+energy*1.35*(1-ease(sweep,(j-1)*.22,.44+j*.18)))
+				vent.Color=s.trim:Lerp(hot,forward)
+				vent.Material=if forward>.25 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				if not rails[j] then continue end
+				local u=math.clamp(1-math.abs(sweep*4-j),0,1)
+				local back=math.min(1,(.35+u*1.7)*energy*(1-sweep)+heat*.4)
+				local enamel=black:Lerp(hot,back)
+				local finish=if back>.17 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				rails[j].Color,rails[j+3].Color=enamel,enamel
+				rails[j].Material,rails[j+3].Material=finish,finish
+			end
+		end
 		if self.glass~=tint or self.heat~=heat or self.hue~=hue then
 			self.heat,self.hue=heat,hue
 			if crescent then crescent(tint,heat,hue) end
@@ -486,8 +515,9 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local travel=math.clamp(kick*1.84,0,1)
 		if feed then feed(aim,if discharge then discharge.age or 1 else 1,progress,ammo,heat,endless) end
 		if gear then gear(aim,travel,heat,ammo,fan,charged,lift,progress) end
-		line.Transparency=.61*(1-travel)
-		place(plate,aim*C(0,-.184+.014*travel,.52+.119*travel+.147*draw))
+		local held=energy*(1-ease(sweep,0,.5))*(1-lift)
+		line.Transparency=.61*(1-travel)*(1-held)
+		place(plate,aim*C(0,-.184+.014*travel+.008*held,.52+.119*travel+.147*draw+.047*held))
 		local spin=ease(progress,.15,.83)*2*math.pi*cycle.turn
 		local eject=ease(progress,.048,.214)*(1-ease(progress,.824,.959))
 		local socket=if stem then stem(aim,.017*kick+.15*eject) else aim*center*C(0,0,.017*kick+.271*eject)

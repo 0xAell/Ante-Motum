@@ -169,17 +169,20 @@ function Noon.new(shell,bone,add,bind,place)
 	local rig={frame=5,shell=shell.get(5),tip=tip}
 	function rig:pose(camera,_mode,focus,width,kick,roll,change,_reload,ammo,_primed,_counter,_charge,discharge)
 		local glow=if discharge then discharge.heat else 0
+		local energy=discharge and discharge.energy or 0
+		local settle=discharge and discharge.sweep or 0
 		local wind=discharge and discharge.winding or 0
 		if discharge and discharge.zenith then ammo=math.min(math.ceil(discharge.zenith/2),Zenith.pairs(wind)) end
-		if self.cells~=ammo or self.glow~=glow then
+		if self.cells~=ammo or self.glow~=glow or self.energy~=energy then
+			self.energy=energy
 			self.cells,self.glow=ammo,glow
 			for j,light in cells do
 				light.Color=if ammo>=j then heat:Lerp(ceramic,glow) else coal
 				light.Material=if ammo>=j then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			end
-			spine.Color=heat:Lerp(flame,glow)
+			spine.Color=heat:Lerp(flame,math.max(glow,energy*(1-settle)))
 			for _,bar in crest do bar.Color=if ammo==0 then coal else heat:Lerp(ceramic,glow) end
-			for _,p in trim do p.Color=ceramic:Lerp(flame,.68*glow) end
+			for _,p in trim do p.Color=ceramic:Lerp(flame,.68*math.max(glow,energy*(1-settle))) end
 		end
 		local base=Noon.style.carry
 		local hip=1-focus
@@ -195,7 +198,7 @@ function Noon.new(shell,bone,add,bind,place)
 		if wind>0 then mount=Zenith.raise(camera,mount,width,wind) end
 		local cf=mount*C(0,-clear,0)
 		place(body,cf)
-		place(shutter,cf*C(0,0,-.25+.116*lift+.038*glow))
+		place(shutter,cf*C(0,0,-.25+.116*lift+.038*glow+.065*energy*(1-settle)))
 		local turn=(ammo+glow-.21*lift)*math.pi*2/3-math.pi*4*wind
 		self.hub=cf*disc*C(0,0,.099)
 		place(rotor,self.hub*A(0,0,turn))

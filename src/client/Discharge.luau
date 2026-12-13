@@ -10,6 +10,10 @@ local responses = {
 	[0]={34,25,30,.50}, {29,33,43,.72}, {44,18,21,.53}, {39,24,30,.43}, {43,21,24,.32}, {43,13,12.7,.48},
 }
 
+-- Let the energy left in the metal outlast the flash. A second shot
+-- before the plate returns catches it open and postpones the closing tick.
+local release = { [0]=.162, .114, .207, .154, .187, .263 }
+
 -- A slower second response takes the weight after the hand moves.
 -- Radians per second of pitch, damping, return speed and sideways ratio.
 local shoulders = {
@@ -75,12 +79,24 @@ function Discharge:reset()
 	self.pitch,self.pitchSpeed,self.yaw,self.yawSpeed=0,0,0,0
 	self.rate=shoulders[0]
 	self.heat,self.hue,self.age=0,nil,1
+	self.frame,self.energy,self.settled,self.sweep=nil,0,false,0
 	self.winding,self.zenith=0,nil
 	for _,slot in self.slots do hide(slot) end
 end
 
 function Discharge:advance(dt)
+	local previous=self.age
 	self.age=math.min(1,self.age+dt)
+	self.settled=false
+	if self.energy>0 then
+		local delay=release[self.frame]
+		self.settled=previous<delay and self.age>=delay
+		local since=self.age-delay
+		-- Drive the moving lights and the return with the same hand time.
+		self.energy*=math.exp(-dt*3.15)
+		self.sweep=math.clamp(since/.158,0,1)
+		if self.age>=.79 then self.energy,self.sweep=0,0 end
+	end
 	if self.heat>0 then
 		self.heat *= math.exp(-dt*31)
 		if self.heat<.009 then self.heat=0 end
@@ -105,13 +121,17 @@ end
 
 function Discharge:triptych()
 	self.heat,self.hue=1,rgb(255,193,63)
+	self.energy,self.settled,self.sweep=0,false,0
 	self.decay,self.frequency=20,22
 	self.offset,self.velocity,self.spin=.21,43,13
 end
 
 function Discharge:launch(event,style,hue)
 	self.heat,self.hue,self.age=1,hue or style.glow,0
-	local r=responses[event.frame or 0]
+	self.frame,self.settled,self.sweep=event.frame or 0,false,0
+	local load=if event.overprint then .86 elseif self.frame==5 then 1 elseif self.frame==1 then .29 else .55
+	self.energy=math.min(1,self.energy+load)
+	local r=responses[self.frame]
 	local force=if event.overprint then 54 elseif event.gun=="prism" then 50
 		elseif event.gun=="bank" then 44 else r[1]
 	if event.zenith then force=if event.zenith%2==0 then 48 else 36 end

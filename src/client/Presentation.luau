@@ -690,6 +690,7 @@ local function fire(self, event)
 		self.sparks:launch(event,muzzle+direction*.09,direction,light)
 		if event.cycle then self.audio:cycle(position,event.cycle,event.frame) end
 	end
+	if not event.hostile then self.audio:release(muzzle,event) end
 	local split = event.gun == "prism"
 	local focus = event.focus or 0
 	local scale = 1 - .62*focus
@@ -700,10 +701,6 @@ local function fire(self, event)
 		end
 		if event.counter then self.audio:note("ring",muzzle,1.19,.31,.27,1.63) end
 		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, if event.corona then violet elseif event.counter then amber else mint, {span=.85+.43*focus,id=event.id,frame=event.frame})
-		self.audio:note("knock", muzzle, 0.78, 0.37, 0.19, -0.34)
-		self.audio:note("crack", muzzle, 1.38, 0.70, 0.17, -0.46)
-		self.audio:note("air", muzzle, 2.30, 0.31, 0.26, -1.4)
-		self.audio:note("ring", muzzle, 3.31, 0.26, 0.21, -0.55, 0.029)
 		return
 	end
 	if event.gun == "noon" then
@@ -713,7 +710,6 @@ local function fire(self, event)
 			self.audio:note("tone",muzzle,1.09*2^(event.zenith/6),.36,.27,-.24,.018)
 			if sun then self.audio:note("air",muzzle,2.43,.34,.245,-1.48) end
 		end
-		self.audio:release(muzzle,5,false,focus>.6,event.id,event.cells)
 		return
 	end
 	local edge = if event.hostile then scarlet elseif event.chorus then amber elseif split or event.gun == "pulse" then spectrum[event.frame] or ice else amber
@@ -721,12 +717,9 @@ local function fire(self, event)
 		if not event.hostile and self.level.volley then {span=(if split then .93 elseif event.frame==1 then .7 else .81)+.15*focus,id=event.id,frame=event.frame} else nil)
 	if not event.hostile then
 		if not self.level.volley then self.kickVelocity = if split then 66 else 48 end
-		if event.gun == "pulse" or event.gun == "bank" then
-			self.audio:release(muzzle, event.frame, event.gun == "bank", focus > .6, event.id, event.cells)
-			return
-		end
+		return
 	end
-	self.audio:note("crack", muzzle, if event.hostile then 1.25 else 1.47, if event.hostile then 0.50 else 0.64, 0.15, -0.29)
+	self.audio:note("crack", muzzle, 1.25, .50, .15, -.29)
 	self.audio:note("grit", muzzle, 1.49, 0.17, 0.086, -0.18)
 	self.audio:note("glass", muzzle, 2.25, 0.17, 0.046, -0.65)
 end
@@ -988,7 +981,7 @@ local function process(self, event, time)
 	end
 end
 
-local function syncScene(self, sim)
+local function syncScene(self, sim, eye)
 	self.world:sync(sim,self.lean)
 	-- Use the camera's substep for the rest of the world, including fast-moving rounds.
 	-- Replay frames have already been interpolated on the recording timeline.
@@ -1062,6 +1055,7 @@ local function syncScene(self, sim)
 	for id, shot in pairs(self.shots) do
 		if not sim.shots[id] then releaseShot(self, shot) self.shots[id] = nil end
 	end
+	local distance,near,closing,chosen=12,nil,0,nil
 	for id, round in pairs(sim.shots) do
 		local shot = self.shots[id]
 		local actual = position(round)
@@ -1072,7 +1066,16 @@ local function syncScene(self, sim)
 			self.shots[id] = shot
 		end
 		poseShot(self, shot, round, actual)
+		if round.hostile then
+			local delta=eye-actual
+			local d=delta.Magnitude
+			if d<distance or (d==distance and chosen and id<chosen) then
+				near,distance,chosen=actual,d,id
+				closing=delta:Dot(Vector3.new(round.dx,round.dy,round.dz))/math.max(.5,d)
+			end
+		end
 	end
+	self.near,self.nearDistance,self.closing=near,distance,closing
 end
 
 function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
@@ -1144,18 +1147,20 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.kick,self.twist=self.discharge.offset,self.discharge.roll
 	end
 	local title = run.mode == "title"
+	local eye = Vector3.new(sim.renderX, sim.renderEye, sim.renderZ)
 	local trimChanged = self.cantor and self.cantor.lean ~= self.lean
 	if self.time ~= renderTime or #events > 0 or (self.wasTitle and not title) or trimChanged then
 		self.debris:render(renderTime, events[1] and events[1].kind == "reset")
 		expose(self, renderTime)
-		syncScene(self, sim)
+		syncScene(self, sim, eye)
 		if self.cantor and not title then self.cantor:update(sim,self.actors,renderTime,self.lean) end
 	end
 	self.sparks:render(renderTime)
 	self.time = renderTime
 
-	local eye = Vector3.new(sim.renderX, sim.renderEye, sim.renderZ)
+	self.audio:flyby(elapsed,self.near,self.nearDistance,self.closing)
 	if self.discharge then
+		if self.discharge.settled then self.audio:afterglow(eye,self.discharge.frame,self.discharge.energy) end
 		local lifting,locked=focus>.001,focus>.92
 		if elapsed>0 and (playing or replaying) and not (events[1] and events[1].kind=="reset") then
 			local frame = if sim.weapon=="noon" then 5 elseif sim.item then sim.item.frame else 0
@@ -1374,7 +1379,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if self.handWind~=winding or self.handZenith~=sim.zenith or front~=self.handWorld or trimChanged or unfolding or hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
 		or self.lift ~= self.handLift or self.handChord ~= sim.chord or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or primed ~= self.primed
-		or self.discharge and self.handHeat ~= self.discharge.heat
+		or self.discharge and (self.handHeat ~= self.discharge.heat or self.handEnergy ~= self.discharge.energy)
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
 			ammo, primed, focus, reload, self.twist, sim.counterReady and held=="pulse", sim.charge, self.discharge)
@@ -1385,6 +1390,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.handWind,self.handZenith=winding,sim.zenith
 		self.handChord,self.handWorld=sim.chord,front
 		self.handHeat=self.discharge and self.discharge.heat
+		self.handEnergy=self.discharge and self.discharge.energy
 		self.handCharge=sim.charge
 		self.handTwist,self.handCounter=self.twist,sim.counterReady
 		self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
