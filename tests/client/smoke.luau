@@ -46,7 +46,7 @@ end)
 roblox.implementMethod("Instance", "ClearAllChildren", function(object)
 	for _, child in object:GetChildren() do child:Destroy() end
 end)
-roblox.implementMethod("Workspace", "BulkMoveTo", function(_, parts, frames)
+roblox.implementMethod("WorldRoot", "BulkMoveTo", function(_, parts, frames)
 	assert(#parts == #frames)
 	-- Lune stores Position separately from CFrame.
 	for i, part in parts do part.CFrame, part.Position = frames[i], frames[i].Position end
@@ -1558,6 +1558,7 @@ geometry.limit = nil
 require("./emitters")(workspace, scripts, loadModule, geometry)
 require("./sparks")(workspace,scripts,loadModule)
 require("./cantor")(workspace,scripts,loadModule)
+require("./foreground")(workspace,scripts,loadModule)
 require("./fracture")(workspace, scripts, loadModule, geometry)
 -- Drive the lightweight figure along a straight path. At full stride the
 -- supporting heel stays planted, and both leg segments meet at the knee.

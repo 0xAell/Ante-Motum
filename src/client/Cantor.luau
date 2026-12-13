@@ -27,12 +27,13 @@ local function panel(group,name,size,offset,color,light,wedge,detail)
 	return part
 end
 
-local function pose(self,group,cf)
+local function pose(self,group,cf,space)
 	if not cf then
 		group.root.Parent=nil
 		return
 	end
-	if not group.root.Parent then group.root.Parent=self.folder end
+	local parent=space or self.folder
+	if group.root.Parent~=parent then group.root.Parent=parent end
 	for _,piece in group.parts do
 		local p=piece.part
 		if piece.detail then
@@ -155,7 +156,7 @@ function Cantor:advance(dt)
 	return true
 end
 
-function Cantor:attune(mount,style,chord,focus,kick,heat)
+function Cantor:attune(mount,style,chord,focus,kick,heat,space)
 	local count=if mount then chord or 0 else 0
 	if count==0 and not self.trim[1] then return end
 	table.clear(self.parts)
@@ -177,13 +178,14 @@ function Cantor:attune(mount,style,chord,focus,kick,heat)
 			for side,group in pair do
 				group.light.Color=if age and age<.065 then Color3.new(1,1,1) else heatColor
 				local base=mount*C(side*(style.width-.014+.029*focus),y,z)
-				pose(self,group,base*A(-.32-.23*lift,side*(.62-.5*focus+tuck*.96),-side*angle))
+				pose(self,group,base*A(-.32-.23*lift,side*(.62-.5*focus+tuck*.96),-side*angle),space)
 			end
 		elseif pair then
 			for _,group in pair do pose(self,group,nil) end
 		end
 	end
-	if #self.parts>0 then World:BulkMoveTo(self.parts,self.frames,Enum.BulkMoveMode.FireCFrameChanged) end
+	local world=space or World
+	if #self.parts>0 then world:BulkMoveTo(self.parts,self.frames,Enum.BulkMoveMode.FireCFrameChanged) end
 end
 
 -- Rebuild the angular debris from the event alone, including on a seek.

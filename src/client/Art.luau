@@ -66,9 +66,10 @@ local function puppet(parent, name, castsShadow)
 		end
 		for _, i in ipairs(group) do worldFrames[i] = frame * offsets[i] end
 	end
-	local function commit(display)
+	local function commit(display,space)
 		if not display then
-			World:BulkMoveTo(pieces, worldFrames, Enum.BulkMoveMode.FireCFrameChanged)
+			local world=space or World
+			world:BulkMoveTo(pieces, worldFrames, Enum.BulkMoveMode.FireCFrameChanged)
 			return
 		end
 		-- Viewport parts live outside Workspace. Bake the pose once and
@@ -673,7 +674,7 @@ function Art.hands(parent, frame)
 			place(arm[1], camera * segment(base, cuff))
 			place(arm[2], hand)
 		end
-		commit()
+		commit(nil,self.world)
 		return if armed then held else nil
 	end
 	function rig:muzzle() return currentMuzzle.Position end

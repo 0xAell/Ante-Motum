@@ -58,6 +58,10 @@ function Discharge.new(parent)
 	return self
 end
 
+function Discharge:reparent(parent)
+	for _,slot in self.slots do slot.core.Parent.Parent=parent end
+end
+
 function Discharge:reset()
 	self.index,self.offset,self.velocity,self.roll,self.spin=0,0,0,0,0
 	self.decay,self.frequency=25,30

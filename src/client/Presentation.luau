@@ -2,6 +2,7 @@ local Room = require(script.Parent:WaitForChild("Room"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Discharge = require(script.Parent:WaitForChild("Discharge"))
+local Foreground = require(script.Parent:WaitForChild("Foreground"))
 local Cantor = require(script.Parent:WaitForChild("Cantor"))
 local Sunburst = require(script.Parent:WaitForChild("Sunburst"))
 local Art = require(script.Parent:WaitForChild("Art"))
@@ -177,7 +178,10 @@ function Presentation.new(level, guiParent, enqueue)
 		litPool = {}, flatPool = {}, flareCount = 0, lightCount = 0,
 		roundPool = {[true] = {}, [false] = {}}, threadPool = {},
 	}, Presentation)
-	if level.volley then self.discharge = Discharge.new(folder) end
+	if level.volley then
+		self.discharge = Discharge.new(folder)
+		self.foreground = Foreground.new(level,guiParent,folder)
+	end
 	self.debris = Fragments.new(level, fx, self.audio)
 	self.sparks = Sparks.new(level,folder)
 	self.sunburst = Sunburst.new(folder)
@@ -1257,7 +1261,18 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 		self.handFrame = nil
 	end
-	if trimChanged or unfolding or hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
+	local front
+	if self.foreground then
+		local shown=not title and not run.feature and not sim.aimYaw
+		if hands~=self.handFrame or renderTime~=self.poseTime or focus~=self.handFocus or self.frontShown~=shown
+			or self.frontFov~=camera.FieldOfView or #events>0 then
+			front=self.foreground:bind(camera,hands,focus,sim.enemies,shown,self.hands,self.discharge)
+			self.frontShown,self.frontFov=shown,camera.FieldOfView
+		else
+			front=self.handWorld
+		end
+	end
+	if front~=self.handWorld or trimChanged or unfolding or hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
 		or self.lift ~= self.handLift or self.handChord ~= sim.chord or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or sim.overprint ~= self.primed
 		or self.discharge and self.handHeat ~= self.discharge.heat
@@ -1266,9 +1281,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			ammo, sim.overprint, focus, reload, self.twist, sim.counterReady, sim.charge, self.discharge)
 		if self.cantor then
 			local mount=if held=="pulse" then self.grip else nil
-			self.cantor:attune(mount,Shell.style(design),sim.chord,focus,self.kick,self.discharge.heat)
+			self.cantor:attune(mount,Shell.style(design),sim.chord,focus,self.kick,self.discharge.heat,front)
 		end
-		self.handChord=sim.chord
+		self.handChord,self.handWorld=sim.chord,front
 		self.handHeat=self.discharge and self.discharge.heat
 		self.handCharge=sim.charge
 		self.handTwist,self.handCounter=self.twist,sim.counterReady
@@ -1308,6 +1323,7 @@ function Presentation:destroy()
 	if self.spare then self.spare:destroy() end
 	self.debris:destroy()
 	self.hands:destroy()
+	if self.foreground then self.foreground:destroy() end
 	self.world:destroy()
 	self.hud:destroy()
 	self.folder:Destroy()

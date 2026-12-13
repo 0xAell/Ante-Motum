@@ -213,6 +213,8 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 The sixth model, `Noon.luau`, uses a separate one-handed pose, a moving shutter, a rotating dial and three lights tied to the reserve. The detailed shell has 6,156 triangles. A switch takes 20 hand ticks, seven to lower the old frame and thirteen to raise the new one. The client keeps a single stowed model outside the scene for the next swap.
 
+When a wall or a figure gets too close, `Foreground.luau` moves the existing hands, light cells and fins into one transparent viewport under the HUD. Its camera follows the current view and field of view. A small margin keeps the model there through the sway of a step. In open space the layer switches off. The simulation still decides what each shot hits.
+
 The Cantor's wings and chimes move on the room clock. The fins unfold on the hand clock so the reward still lands when the room stops. All five primary frames reuse the same six fins. The two digits below the glass rearrange their existing fourteen segments into the infinity sign. Light mode hides decorative surfaces and keeps the silhouette, lit spines and targeting centers.
 
 `Sunburst.luau` uses the recorded impact time and 36 distances to nearby walls to reconstruct the wave. All active waves share up to 108 pieces, or 42 in light mode. Pausing holds the same pose. Seeking restores it without replaying damage.
