@@ -111,6 +111,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		panes = table.clone(sim.panes), events = events,
 	}
 	self.duration = self.frames[slot].t - self.frames[self.head].t
+	return slot
 end
 
 local function seek(self, time)
@@ -271,10 +272,10 @@ end
 
 -- On a cut, reconstruct visible debris silently. Use room seconds here,
 -- since time spent turning the camera doesn't age a suspended fragment.
-local function recentBreaks(self)
+local function recentBreaks(self, floorTime)
 	local recent = {}
 	if self.slot == self.head then return recent end
-	local now, slot = self.frames[self.slot].worldTime, self.slot
+	local now, slot = floorTime or self.frames[self.slot].worldTime, self.slot
 	while slot ~= self.head do
 		local prior = (slot - 2) % CAPACITY + 1
 		if now - self.frames[prior].worldTime > 5 then break end
@@ -351,6 +352,53 @@ function Replay:sample(dt)
 	frame.shots = interpolateActors(a.shots, b.shots, t, { "x", "y", "z" })
 	frame.drops = interpolateActors(a.drops, b.drops, t, { "x", "y", "z", "spin" })
 	return frame, events, false
+end
+
+-- Walk backwards through the existing ring, including across a wrap.
+-- Incoming frames are visual only. No past inputs, rewards or sounds fire.
+function Replay:reverse(point, u, fresh, bias)
+	local events = {}
+	local first, last = point.frame, self.frames[self.tail]
+	if fresh then
+		self.slot, self.first = self.tail, false
+		table.insert(events, {kind="reset", reverse=true, lead=last.worldTime-first.worldTime,
+			debris=recentBreaks(self,first.worldTime)})
+	end
+	-- A player can turn for minutes between two room ticks. Weight
+	-- the scrub toward room time in that case. Keep a little screen
+	-- time so bursts and swaps inside a frozen interval still read.
+	local function cursor(frame)
+		return if bias then frame.worldTime + (frame.t-first.t)*bias else frame.t
+	end
+	local target = cursor(last) - u*(cursor(last)-cursor(first))
+	while self.slot~=point.slot and cursor(self.frames[self.slot])>target do
+		self.slot = (self.slot - 2) % CAPACITY + 1
+	end
+	local a = self.frames[self.slot]
+	local absolute = a.t
+	if self.slot~=self.tail then
+		local b = self.frames[nextSlot(self.slot)]
+		local alpha = math.clamp((target-cursor(a))/(cursor(b)-cursor(a)),0,1)
+		absolute += (b.t-a.t)*alpha
+	end
+	self.time = math.max(0, absolute - self.frames[self.head].t)
+	local frame = self:sample(0)
+	if frame == self.frames[self.tail] then frame = table.clone(frame) end
+	return frame, events
+end
+
+-- Remove the lost future, including its indexed shots. A later replay
+-- sees one continuous take and no extra reset at the branch point.
+function Replay:branch(slot)
+	while self.tail ~= slot do
+		self.frames[self.tail] = nil
+		self.tail = (self.tail - 2) % CAPACITY + 1
+	end
+	self.duration = self.frames[slot].t - self.frames[self.head].t
+	self.idle, self.time, self.startTime = 0, self.duration, 0
+	self.slot, self.first = slot, false
+	self.marks, self.takes, self.selected, self.feature = nil, nil, nil, nil
+	return {{kind="reset", resume=true, debris=recentBreaks(self)}}
 end
 
 return Replay

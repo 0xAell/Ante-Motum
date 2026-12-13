@@ -1,4 +1,5 @@
 -- Owns the transition between a live take, its playback and the next room.
+local Retake = if script then require(script.Parent:WaitForChild("Retake")) else require("./Retake")
 local Director = {}
 Director.__index = Director
 
@@ -39,6 +40,11 @@ function Director:applyItem()
 	end
 end
 
+local function record(self, dt, events)
+	local slot = self.tape:record(self.sim, self.yaw, self.pitch, dt, events)
+	Retake.capture(self, slot)
+end
+
 local function loadRoom(self, index, mode, level)
 	self.index = index
 	self.level = level or (if self.classic then self.levels[index] else self.practice[index])
@@ -47,6 +53,7 @@ local function loadRoom(self, index, mode, level)
 	self.tape = self.replay.new()
 	self.yaw, self.pitch = self.level.spawn.yaw, 0
 	self.pending = false
+	Retake.start(self)
 	setMode(self, mode)
 end
 
@@ -54,7 +61,7 @@ end
 -- even if the last input closes it, so a menu click cannot also shoot.
 local function inventory(self, actions)
 	local v = self.vault
-	if not v or self.codeInput or self.mode == "replay" or self.mode == "turn" or self.mode == "clear" then return false end
+	if not v or self.codeInput or self.mode == "replay" or self.mode == "turn" or self.mode == "clear" or self.mode == "rewind" then return false end
 	if not v.open then
 		if not table.find(actions, "vault") then return false end
 		if self.mode=="results" and self.sim.paid then
@@ -118,6 +125,7 @@ local function start(self, index)
 		self.tape = self.replay.new()
 		self.yaw, self.pitch = self.level.spawn.yaw, 0
 		self.pending = false
+		Retake.start(self)
 		setMode(self, "play")
 	else
 		loadRoom(self, index, "play")
@@ -260,6 +268,9 @@ local function navigate(self, action)
 				self.paused, self.turn, self.focus = false, nil, 0
 			end
 		end
+	elseif mode == "dead" and self.retake and (action == "retake" or action == "fold") then
+		Retake.begin(self)
+		setMode(self, "rewind")
 	elseif mode == "dead" and action == "watch" then
 		playBack(self)
 	elseif mode == "results" then
@@ -289,6 +300,11 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 	local sine, cosine = math.sin(self.yaw), math.cos(self.yaw)
 	local dir = { x = sine * math.cos(self.pitch), y = math.sin(self.pitch), z = -cosine * math.cos(self.pitch) }
 	local sim = self.sim
+	if Retake.hold(self, responseDt, x, z, flow, low, actions, held, dir) then
+		local events = {}
+		record(self, responseDt, events)
+		return sim, events
+	end
 	-- Execute presses in order. A quick strike followed by a grab can disarm
 	-- and catch within one frame, even when the display stalls.
 	for _, action in actions do
@@ -319,8 +335,9 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 	local intent = { x = x * cosine - z * sine, z = x * sine + z * cosine, flow = flow, low = low, aim = dir }
 	self.pending = sim:advance(dt, intent, if self.pending then dir else nil, if held then dir else nil, responseDt)
 	local events = sim:drainEvents()
-	self.tape:record(sim, self.yaw, self.pitch, if self.level.volley then responseDt else dt, events)
 	if self.shift then self.shift:record(events) end
+	record(self, if self.level.volley then responseDt else dt, events)
+	if sim.phase == "exit" or sim.phase == "won" then self.history = nil end
 	if sim.phase == "won" then
 		if self.vault and sim.level.offers then self.vault:bank(sim) end
 		if self.shift then
@@ -331,6 +348,8 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 			setMode(self, "clear")
 		end
 	elseif sim.phase == "dead" then
+		self.impactAngle = sim.fatal.yaw - self.yaw
+		Retake.offer(self, x, z, flow, low)
 		if self.shift then self.shift.losses += 1 end
 		setMode(self, "dead")
 	end
@@ -356,8 +375,9 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low,
 			if previous ~= self.mode or self.age == 0 then
 				-- A navigation press must never also trigger the first attack.
 				if self.mode == "replay" then return playbackStep(self, 0) end
+				if self.mode == "rewind" then return Retake.step(self) end
 				local events = self.sim:drainEvents()
-				if self.mode == "play" then self.tape:record(self.sim, self.yaw, self.pitch, 0, events) end
+				if self.mode == "play" then record(self, 0, events) end
 				if previous == "replay" and (self.mode == "results" or self.mode == "dead") then
 					table.insert(events, { kind = "reset" })
 				end
@@ -368,10 +388,15 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low,
 	if self.mode == "play" then
 		return liveStep(self, simulationDt, x, z, lookX, lookY, flow, actions, low, held, dt)
 	end
+	if self.mode == "rewind" then
+		local frame, events = Retake.step(self)
+		if self.waiting then setMode(self, "play") end
+		return frame, events
+	end
 	if self.mode == "turn" and self.age >= 0.24 then
 		nextPage(self)
 		local events = self.sim:drainEvents()
-		self.tape:record(self.sim, self.yaw, self.pitch, 0, events)
+		record(self, 0, events)
 		return self.sim, events
 	end
 	if self.mode == "clear" and self.age > 0.42 then playBack(self) end

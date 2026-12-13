@@ -89,6 +89,14 @@ A Close Call adds one Triptych segment and turns the next Pulse into a countersh
 
 **Try it in Lightwell.** Enter in Pulse and hold **Space** until the first shot gets gold brackets. Release Space. Hold **C** and briefly hold **Space** again until **Close Call** appears. Stay low, aim at the center figure and tap Fire. Let the shot hang in the air, then hold Space to finish the flight.
 
+### Retake
+
+After a hit, press **F**, press **D-pad down** or tap **Retake** to rewind the last fraction of a second. Watch the glass pull itself together and your hands return to their grip. The room stops with a blue chevron pointing to the shot that hit you, or to the figure if the shot has yet to leave. Look around and focus for as long as you like. Move, fire or use another action to continue. Release and press **Flow** again if you were holding it through the hit.
+
+**Try it in Lightwell.** In Pulse, hold **Space** until the opening shot hits you. Release Space and press **F**. When you see **Time Held**, hold **C** and briefly press **Space**. The same shot passes overhead and earns a Close Call. Release Space to line up the countershot.
+
+You get one Retake per Pulse attempt when enough of the exchange was recorded. In Night Shift it costs one Fold, which must be available both at the rewind point and when you fall. The hit still counts as a loss. Shots, points and chains return to their earlier state and only the new ending appears in the final replay. Classic keeps its one-hit rule. You can always press **R** to restart, or watch **Last Hit** before deciding.
+
 ### Cantor and Chorus
 
 Select **Roller Room** in Pulse to meet the Cantor immediately. Each pair of wings has 200 armor. One precision hit from Origin or two body hits tear off a pair. Each break interrupts the Cantor and releases a gold chime. You can stop time with the chimes halfway up, or wait until the room is clear. Shoot them in any order before you step through the exit. Your shots keep flying after contact.
@@ -184,7 +192,7 @@ Press **Z** on the title screen to switch the seven individual rooms to **Classi
 
 Stop after a hit to catch a Sentinel halfway down. The shoulder follows the hips to the floor, where a second crack sends a low fan of sparks across the tiles. In a tight corner, a low hit or an Overprint, the figure breaks apart sooner.
 
-A hit ends the attempt. Restart immediately or choose **Last Hit** to see the last few seconds again. The camera slows down and turns toward the threat while your hands keep their original aim. A successful run plays back with idle pauses shortened and quick turns smoothed out. Best times use the room clock and last for the session.
+After a hit, choose **Last Hit** to see the last few seconds again, restart immediately or use [Retake](#retake) when available. The camera slows down and turns toward the threat while your hands keep their original aim. A successful run plays back with idle pauses shortened and quick turns smoothed out. Best times use the room clock and last for the session.
 
 On Minimal, the timeline slides away while the replay runs. Pause, change speed, jump to a hit or tap the screen on touch to bring the controls back. Playback shortcuts stay active throughout.
 
@@ -209,6 +217,7 @@ Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause t
 | Action | Keyboard and mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
 | Start or resume Night Shift | N | D-pad up | Night Shift or Resume |
+| Retake after a hit | F | D-pad down | Retake |
 | Mark, cancel or Fold | F | D-pad down | Mark, Cancel or Fold |
 | Open keypad from title | V | LB | Code |
 | Enter digits or erase | Number row / Backspace | D-pad, A / X | Tap digits / Erase |
@@ -337,6 +346,7 @@ The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with 
 - `tests/shootingRoutes.luau` clears each of the seven Pulse rooms with each primary alone at 30, 60 and 144 Hz.
 - `tests/client/emitters.luau` checks the three silhouettes at every grade, all mesh colors, the full turn in the loadout viewer, motion during recharge, reserve marks, fallback geometry and interrupted mesh builds.
 - `tests/recharge.luau` checks fractional poses at 240 Hz, early and late refunds, immediate follow-up shots, swaps and replay.
+- `tests/retake.luau` covers resuming under the same shot, single use, Night Shift scoring, shared fan rewards and branching a full replay. `tests/client/retake.luau` checks the wrist motion across the transition, glass and cell restoration, the threat marker, touch and gamepad.
 - `tests/glass.luau` checks running and sliding through a pane, solid cover, firing on contact and replay. `tests/client/glass.luau` checks both pane orientations, corner impacts, delayed sound, silent seeks, floor contact and recycling under both limits.
 - `tests/handling.luau` compares visible poses at 20–240 Hz. `tests/client/hands.luau` checks grip contact, cuff alignment, firing and switching mid-run, and the handoff during a portrait inspection.
 - `tests/client/inspection.luau` checks all three input schemes, portrait and landscape framing, interruptions and the stopped replay clock.
@@ -361,6 +371,7 @@ For a repeatable check, use the same window size and quality setting. Stand stil
 ## Source
 
 - `src/shared/Levels.luau` defines the seven individual rooms. `NightShift.luau` adds Loom, generates routes and tracks the run. `Combat.luau` runs movement and collision at 120 Hz. `Trace.luau` shares the same geometry between the sight, flying shots and replay camera. `Director.luau` owns the room sequence and `Replay.luau` keeps the latest 2,700 samples in memory.
+- `src/shared/Retake.luau` holds up to 16 recent simulation snapshots at a maximum of 30 per room second. `src/client/Loss.luau` draws the choices, rewind progress and threat marker. `Discharge.luau` restores hand springs and the positions of spent cells.
 - `src/shared/Vault.luau` defines the two primary guns, gate rewards and versioned progress record. `Profile.luau` and `Session.server.luau` handle account storage. `Meter.luau` monitors display intervals locally.
 - `src/client/` builds rooms and effects from Roblox primitives. `Art.luau` poses the figures and `Sentinel.luau` prepares their shared meshes. The client runs its own encounter and shapes spatial audio and a movement-driven score from engine sounds.
 - `src/client/BreakPose.luau` preserves the joint transforms at impact and samples each section at release. `src/shared/Flight.luau` predicts where fragments will land. `src/client/Fragments.luau` reuses up to 320 wedges and samples each flight on the room clock, including during replay.

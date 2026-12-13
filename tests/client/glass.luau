@@ -108,6 +108,17 @@ return function(workspace,scripts,loadModule)
 		same(fallen,frame(.72))
 		assert(count==1,"silent jump played a cascade")
 		fx:reset()
+		-- The fracture must actually close again. Compare the flight
+		-- and the earlier suspended front across every floor contact.
+		fx.cut=0
+		pour(hit)
+		fx.cut=nil
+		same(fallen,frame(.72,true))
+		for i=83,6,-1 do frame(i/120,true) end
+		same(frozen,frame(.041,true))
+		fx:render(-.001,true,eye)
+		assert(count==1 and #host:GetChildren()==0 and #fx.spare==fx.count)
+		fx:reset()
 		for i=1,8 do pour(sample(i,false,-3+i*.72,2.9,i%2==0)) end
 		frame(.3,true)
 		fx:render(1.18)

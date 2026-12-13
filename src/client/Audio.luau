@@ -355,6 +355,32 @@ function Audio:turn(sim,cell)
 	end
 end
 
+-- The rise follows the length of the discarded section. The latch is
+-- driven by reaching the branch, so stopping the clock cannot fire it.
+function Audio:rewind(position, duration)
+	self:note("air",position,.59,.43,duration,2.88)
+	self:note("bloom",position,.63,.42,duration,1.59)
+	self:note("tone",position,.42,.24,duration,.48)
+	for i=0,4 do
+		local pitch = .82 * 2^(i*.39)
+		self:note("ring",position,pitch,.19+i*.031,.128,.21,duration*(1-(1-i/5)^.67))
+	end
+end
+
+function Audio:resumeTake(position, sim)
+	self:note("latch",position,1.57,.44,.084,-.67)
+	self:note("glass",position,1.68,.31,.21,.15)
+	self:note("ring",position,3.36,.16,.39,-.04,.026)
+	-- Restore the moving cell without replaying any earlier beats.
+	if sim.ammo==0 and sim.refill>0 and sim.weapon~="noon" then
+		local progress=1-(sim.refill-sim.handRemainder)/sim.refillLength
+		if progress<.83 then
+			self:cycle(position,sim.refillLength,sim.item and sim.item.frame)
+			self.dial.progress=progress
+		end
+	end
+end
+
 function Audio:award(position, grade, bonus)
 	self:note("glass", position, 2.83, .17, .11, -.6)
 	self:note("tone", position, .86, .38, .37, .036)

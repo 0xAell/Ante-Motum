@@ -94,7 +94,7 @@ function Fragments:reset()
 	for i = #self.active, 1, -1 do release(self, i) end
 	table.clear(self.moving)
 	table.clear(self.frames)
-	self.lastSound = -1
+	self.lastSound, self.cut = -1, nil
 end
 
 function Fragments:destroy()
@@ -154,7 +154,7 @@ function Fragments:add(cf, size, color, velocity, spin, life, opacity, fixed, no
 		origin = cf, velocity = velocity, opacity = opacity or 0,
 		speed = speed, axis = if speed > 0 then spin.Unit else Vector3.yAxis,
 		radius = math.min(0.14, size.X * 0.5), born = self.born,
-		life = life, start = 0, bounces = 0, fixed = fixed,
+		life = life, start = 0, bounces = 0, fixed = fixed, cut = self.cut,
 		priority = priority(self.born, size, opacity or 0, fixed),
 	}
 	if node then retain(self, f, node)
@@ -250,9 +250,38 @@ local function stage(self, part, cf)
 	table.insert(self.frames, cf)
 end
 
+-- During a Retake remember just the contacts crossed by a shard. This
+-- is allocated only on the backwards pass, never per live frame.
+local function remember(f)
+	f.before = {start=f.start, origin=f.origin, velocity=f.velocity, speed=f.speed, before=f.before}
+end
+
+local function reverse(f, age)
+	while f.before and age < f.start do
+		local a = f.before
+		f.origin, f.velocity, f.start, f.speed = a.origin, a.velocity, a.start, a.speed
+		f.flat, f.floor, f.before = nil, nil, a.before
+		f.contact, f.fixed = math.huge, false
+	end
+	if f.flat or f.bounces>0 then f.fixed = false end
+end
+
+-- Keep a released skin until the pieces meet again. A late fragment
+-- can be invisible at the start and re-enter its flight as we scrub.
+local function visible(f, shown)
+	local alpha = if shown then f.opacity else 1
+	f.part.Transparency = alpha
+	if f.mate then f.mate.Transparency = alpha end
+	if f.edge and not shown then f.edge.Transparency = 1 end
+end
+
 local function held(self, f, age, time)
 	local node = f.node
 	if age < node.delay then
+		if f.cut then
+			if node.surface then node.surface.Parent = self.folder end
+			visible(f, not node.surface)
+		end
 		if f.seam then
 			f.part.Transparency = math.clamp((node.delay-age)/f.seam*2.8-1.86,.06,1)
 		end
@@ -269,12 +298,13 @@ local function held(self, f, age, time)
 		end
 		return true
 	end
+	if f.launched then return false end
 	local origin, speed = node.pose:launch(node, f.relative)
 	if node.name=="Chest" and not node.released then
 		node.released=true
 		local fall=node.pose.fall
 		local point=node.finish.Position
-		if fall and self.sparks then
+		if fall and self.sparks and not f.cut then
 			self.sparks:floor(point,fall.dir,f.born+node.delay,time)
 		end
 		-- Several falls can land on a single frame. Use the heavier
@@ -289,7 +319,12 @@ local function held(self, f, age, time)
 	f.origin, f.velocity = origin, f.velocity + speed * .77
 	f.part.Transparency = f.opacity
 	if f.mate then f.mate.Transparency = f.opacity end
-	detach(self, f)
+	if f.cut then
+		f.launched = true
+		if node.surface then node.surface.Parent = nil end
+	else
+		detach(self, f)
+	end
 	arc(self, f)
 	return false
 end
@@ -301,7 +336,16 @@ function Fragments:render(time, silent, eye)
 	for i = #self.active, 1, -1 do
 		local f = self.active[i]
 		local age = math.max(0, time - f.born)
-		if age >= f.life then
+		if f.cut then
+			if time < f.cut then release(self, i) continue end
+			if age >= f.life then
+				if f.node and f.node.surface then f.node.surface.Parent = nil end
+				visible(f, false)
+				continue
+			end
+			if not f.sheet then visible(f, true) end
+			reverse(f, age)
+		elseif age >= f.life then
 			release(self, i)
 			continue
 		end
@@ -311,11 +355,12 @@ function Fragments:render(time, silent, eye)
 			local t = math.clamp((age - (f.glowAt or 0) - 0.03) / 0.135, 0, 1)
 			f.part.Color = f.hot:Lerp(f.tint, t)
 			if f.mate then f.mate.Color = f.part.Color end
-			if t == 1 then f.hot = nil end
+			if t == 1 and not f.cut then f.hot = nil end
 		end
 		if not f.fixed or f.sheet then
 			local resting=f.fixed
 			while age >= f.start + f.contact do
+				if f.cut then remember(f) end
 				bounce(self, f, age)
 			end
 			local elapsed = age - f.start

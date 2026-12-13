@@ -2,6 +2,7 @@ local Collection = require(script.Parent:WaitForChild("Collection"))
 local Zenith = require(script.Parent:WaitForChild("Zenith"))
 local Optic = require(script.Parent:WaitForChild("Optic"))
 local Minimal = require(script.Parent:WaitForChild("Minimal"))
+local Loss = require(script.Parent:WaitForChild("Loss"))
 local Hud = {}
 Hud.__index = Hud
 
@@ -536,6 +537,7 @@ function Hud.new(level, guiParent, enqueue)
 	film(self, gui, enqueue)
 	sights(self, gui)
 	menu(self, gui, enqueue)
+	self.loss = Loss.new(self,enqueue,box,label,mark,action)
 	self.collection = Collection.new(gui, enqueue, self.page)
 	return self
 end
@@ -567,7 +569,7 @@ local function incoming(sim, camera, player)
 end
 
 local function showMenu(self, size, run, device)
-	local title, dead = run.mode == "title", run.mode == "dead"
+	local title = run.mode == "title"
 	local portrait = size.X / math.max(1, size.Y) < 0.92
 	local inset = 24 * math.exp(-10 * run.age)
 	if portrait then
@@ -637,7 +639,7 @@ local function showMenu(self, size, run, device)
 	self.description.Position = at(0, if choosing then 199 elseif self.night.Visible then 222 else 251)
 	self.back.Text = (if gamepad then "B    " else "") .. "ROOMS"
 	local watchKey = if gamepad then "LB  " elseif device == "touch" then "" else "V  "
-	self.watch.Text = watchKey .. (if dead then "LAST HIT" else "REPLAY")
+	self.watch.Text = watchKey .. "REPLAY"
 	self.first.TextSize, self.second.TextSize = 96, 90
 	local serial = string.format("%02d / %02d", run.index, #run.levels)
 	if title then
@@ -653,17 +655,6 @@ local function showMenu(self, size, run, device)
 		self.description.Text = if run.classic then "Move to run the clock. Stop to aim." else "Hold to fire. Stop to aim."
 		self.roomName.Text = string.upper(run.level.title)
 		self.enter.Text = trigger .. (if run.classic then "ENTER ROOM" else "ENTER   /   PULSE")
-	elseif dead then
-		self.edition.Text = string.upper(run.level.title) .. string.format("   /   TAKE %02d", run.attempts)
-		self.first.Text, self.second.Text = "TAKE", "LOST"
-		self.description.Text = string.format("Wave %d of %d     /     %d shattered\n%s", run.sim.wave, #run.level.waves, run.sim.kills,
-			if run.sim.loss == "strike" then "Caught up close. Watch the flanks." else "Hit by a shot. Stop to see its path.")
-		self.enter.Text = trigger .. "TRY AGAIN"
-		if run.shift then
-			self.edition.Text = string.format("NIGHT SHIFT   /   %02d   %s", run.shift.number, string.upper(run.level.title))
-			self.description.Text = string.format("%d points kept   /   Wave %d of %d\nChapter code   %s",
-				run.shift.score, run.sim.wave, #run.level.waves, run.shift.code or "–")
-		end
 	elseif run.shift then
 		local shift = run.shift
 		self.edition.Text = "NEXT CODE    " .. (shift:nextCode() or "–")
@@ -939,7 +930,8 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	local active, touch = run.mode == "play", device == "touch"
 	local result = run.mode == "results" or run.mode == "dead"
 	self.page.Visible = run.mode == "title" or result
-	if self.page.Visible then showMenu(self, size, run, device) end
+	Loss.update(self, size, device, run, sim, camera, shots)
+	if self.page.Visible and run.mode ~= "dead" then showMenu(self, size, run, device) end
 	self.flash.BackgroundTransparency = 1 - flash
 	self.film.Visible = run.mode == "replay"
 	if self.film.Visible then showFilm(self, size, device, run, events) else self.filmSince=nil end
@@ -957,7 +949,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		if active then self.minimal:step(sim,dt or 0,events or {},inspecting) end
 	end
 	self.sight.Visible = active and wind==0 and not inspecting
-	self.strip.Visible = active and (not corner or (run.shift~=nil and sim.phase=="exit"))
+	self.strip.Visible = active and not run.waiting and (not corner or (run.shift~=nil and sim.phase=="exit"))
 	self.ammo.Visible = active and not corner and sim.weapon ~= "fists"
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
 	if self.count then
@@ -1139,7 +1131,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		tick.BackgroundColor3 = if counter then cyan elseif count > 1 then Color3.fromRGB(0, 91, 86) else ink
 		tick.Position = at(math.cos(a) * distance, math.sin(a) * distance)
 	end
-	local aimDirection = incoming(sim, camera, camera.CFrame.Position)
+	local aimDirection = if run.waiting then nil else incoming(sim, camera, camera.CFrame.Position)
 	if sim.phase == "exit" and not aimDirection then
 		local exit = self.level.exit
 		if self.level.gates then exit = self.level.gates[if sim.x < 0 then 1 else 2] end
@@ -1182,7 +1174,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	-- plan, the short room lesson can return until its usual deadline.
 	local motion=sim.handling
 	local fade=if motion then math.clamp(math.max(motion.gait,motion.slide,motion.cruise,motion.lift)*2-.12,0,1) else 0
-	if not inspecting and (openingLesson or fanLesson) and fade<1 and not sim.marks and wind==0 and not sim.aiming and (sim.zoom or 0)<.16
+	if not inspecting and not run.rescued and (openingLesson or fanLesson) and fade<1 and not sim.marks and wind==0 and not sim.aiming and (sim.zoom or 0)<.16
 		and not (run.vault and run.vault.age and run.vault.age<3.85) and width>=260 and sim.phase=="play" then
 		self.lesson.Visible = true
 		self.lesson.BackgroundTransparency=.1+.9*fade

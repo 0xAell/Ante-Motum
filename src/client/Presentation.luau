@@ -241,10 +241,11 @@ local function expose(self, time)
 	for i = #self.wakes, 1, -1 do
 		local trail = self.wakes[i]
 		local t = math.max(0, time - trail.born) / 0.38
-		if t >= 1 then
+		if (time < trail.born and self.reversing) or (t >= 1 and not self.reversing) then
 			trail.part:Destroy()
 			table.remove(self.wakes, i)
 		else
+			t = math.min(1,t)
 			local span = trail.span * (1 - 0.58*t*t)
 			local thickness = 0.018 + 0.034 * (1 - t)
 			trail.part.Size = Vector3.new(thickness, thickness, span)
@@ -459,7 +460,7 @@ end
 -- end stops at the launch point, even on the first 120 Hz tick.
 local function poseShot(self, shot, round, actual)
 	local dir = Vector3.new(round.dx, round.dy, round.dz)
-	if round.banked then
+	if round.banked or (self.reversing and round.ox) then
 		shot.start, shot.offset = Vector3.new(round.ox, round.oy, round.oz), Vector3.zero
 	end
 	local distance = (actual - shot.start).Magnitude
@@ -700,9 +701,11 @@ local function process(self, event, time)
 	local kind = event.kind
 	if kind == "reset" then
 		reset(self)
+		self.reversing = event.reverse
 		if event.debris then
 			for _, prior in event.debris do
-				self.sparks:contact(prior,time)
+				if event.reverse then self.debris.cut, self.sparks.cut = prior.time, prior.time end
+				self.sparks:contact(prior, if event.reverse then math.max(prior.time,time-event.lead) else time)
 				self.debris.born = prior.time
 				if prior.haloPose then Crown.release(self.debris,prior) end
 				if prior.kind == "kill" then shatter(self, prior)
@@ -710,6 +713,7 @@ local function process(self, event, time)
 				elseif prior.kind == "shed" or prior.kind == "chime" then Cantor.breakApart(self.debris,prior)
 				elseif prior.kind == "impact" then chip(self, prior, Vector3.new(prior.x, prior.y, prior.z)) end
 			end
+			self.debris.cut, self.sparks.cut = nil, nil
 		end
 		return
 	end
@@ -974,6 +978,8 @@ local function process(self, event, time)
 	elseif kind == "dead" then
 		self.flash = 0.22
 		self.audio:note("knock", position, 0.62, 0.65, 0.36, -0.31)
+		self.audio:note("bloom", position, 1.05, .54, .52, -.76)
+		self.audio:note("tone", position, .67, .17, .43, -.37, .042)
 	elseif kind == "exit" or kind == "won" or (kind == "wave" and event.wave > 1) then
 		self.audio:note("glass", position, if kind == "wave" then 0.93 else 1.2, 0.36, 0.26, 0.18)
 	end
@@ -1137,6 +1143,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	end
 	-- Use absolute world time for both the live pose and a sampled tape.
 	local renderTime = sim.renderTime or sim.worldTime
+	local cut = events[1]
 	self.debris:warm()
 	self.sparks:advance(elapsed, self.lean)
 	local unfolding=self.cantor and self.cantor:advance(elapsed)
@@ -1147,12 +1154,17 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.sunburst:update(sim.suns,renderTime,self.lean,sim.constellation)
 	local draw=sim.handDraw or sim.draw or 0
 	if self.discharge then
+		if self.reversing or (cut and cut.resume) then
+			self.discharge:reverse(self.responses,run.tape)
+		end
 		if self.discharge.handoff and 1-draw>=self.discharge.handoff then self.discharge:seat() end
 		self.kick,self.twist=self.discharge.offset,self.discharge.roll
 	end
 	local title = run.mode == "title"
 	local eye = Vector3.new(sim.renderX, sim.renderEye, sim.renderZ)
 	local position, origin = nil, eye
+	if cut and cut.reverse then self.audio:rewind(eye, run.retake.length) end
+	if cut and cut.resume then self.audio:resumeTake(eye, sim) end
 	local trimChanged = self.cantor and self.cantor.lean ~= self.lean
 	local refresh = self.time ~= renderTime or #events > 0 or (self.wasTitle and not title) or trimChanged
 	if refresh then
@@ -1249,15 +1261,27 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			local bank = strafe * (0.014 + self.lift * 0.02) + self.slide * 0.052
 			self.roll += (bank - self.roll) * (1 - math.exp(-elapsed * 13))
 		end
-		local fall = if run.mode == "dead" then 1 - math.exp(-run.age * 6) else 0
-		eye += dir * self.reaction - Vector3.new(0, 1.12 * fall + 0.125 * dip, 0)
-		local roll = CFrame.Angles(0, 0, (-self.kick * 0.012 - self.roll) * (1 - .87 * focus) + fall * 0.19)
+		-- Unwind the same camera and wrist arcs on the way back. Keep
+		-- the eye above the floor even on a crouched impact.
+		local fall = if run.mode == "dead" then 1 - math.exp(-run.age * 6)
+			elseif self.reversing then run.retake.fall * (1-run.retake.progress)^2 else 0
+		local side = if fall>0 and math.sin(run.impactAngle)<-.12 then -1 else 1
+		eye += dir * self.reaction - Vector3.new(0, math.min(1.12,eye.Y*.47) * fall + 0.125 * dip, 0)
+		local roll = CFrame.Angles(0, 0, (-self.kick * 0.012 - self.roll) * (1 - .87 * focus) + fall * .17 * side)
 		view = look(eye, dir) * roll
 		gripView = if sim.aimYaw then CFrame.new(eye) * CFrame.Angles(0, -aimYaw, 0) * CFrame.Angles(aimPitch, 0, 0) * roll else view
-		if self.discharge and not sim.aimYaw and (playing or replaying) and not run.feature then
+		if fall>0 then
+			local sink = fall * fall * (3-2*fall)
+			local flex = 4*fall*(1-fall)
+			gripView *= CFrame.new(side*(.23*sink-.082*flex),-.72*sink+.039*flex,.111*flex)
+				* CFrame.Angles(-.31*sink+.11*flex,side*.14*sink,side*(-.46*sink-.08*flex))
+		end
+		if self.discharge and not sim.aimYaw and (playing or replaying or run.mode=="dead" or self.reversing) and not run.feature then
 			view *= self.discharge:camera(focus)
 		end
 		local field=if power==1 then 76 else math.deg(2*math.atan(halfView/power))
+		field += (76-field)*fall*fall*(3-2*fall)
+		if self.reversing then field+=5*math.sin(math.pi*run.retake.progress)^2 end
 		camera.FieldOfView = field + (self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 + self.lift * 1.8) * (1 - .8 * focus)
 			- run.focus * 7 + self.fold * 6
 	end
@@ -1271,10 +1295,10 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 	end
 	if title and self.cantor then self.cantor:update(sim,self.actors,run.age,self.lean) end
-	if refresh then self.debris:render(renderTime, events[1] and events[1].kind == "reset",eye) end
+	if refresh then self.debris:render(renderTime, self.reversing or (events[1] and events[1].kind == "reset"),eye) end
 	camera.CFrame = view
 	camera.Focus = view * CFrame.new(0, 0, -12)
-	if (playing or replaying) and elapsed > 0 then
+	if (playing or replaying) and not run.waiting and elapsed > 0 then
 		self.audio:score(eye, sim.worldTime, run.index, sim.wave)
 		if not handling and sim.slide<=0 and not sim.airborne then self.walk+=sim.speed*elapsed*.90 end
 		if math.floor(self.walk / math.pi) > self.stride then
@@ -1293,7 +1317,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local punch = math.sin(self.punch * math.pi * (if self.connected then 0.60 else 0.83))
 	local grab = math.sin(self.grab * math.pi * 0.78)
 	local held = sim.weapon
-	if title or run.mode == "dead" then gripView = CFrame.new(0, -30, 0) end
+	if title then gripView = CFrame.new(0, -30, 0) end
 	if self.pickup then
 		local pickup = self.pickup
 		pickup.age += elapsed
@@ -1415,7 +1439,13 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	end
 	self.audio:turn(sim,self.hands.cellPoint)
 	if self.discharge then
-		self.discharge:render(gripView, self.grip, playing or (replaying and not run.feature))
+		self.discharge:render(gripView, self.grip, playing or self.reversing or (replaying and not run.feature))
+		if playing and run.history then
+			if not self.responses or self.responses.tape~=run.tape then self.responses={tape=run.tape} end
+			self.discharge:record(self.responses,run.tape.frames[run.tape.tail])
+		elseif not run.retake then
+			self.responses=nil
+		end
 	end
 	-- The shot leaves the current pose, even during a slide, a sudden
 	-- reversal or a change of lens. Follow only the short-lived flash.

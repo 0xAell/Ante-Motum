@@ -60,7 +60,7 @@ local function add(self, origin, speed, birth, lifetime, width, shutter, tint, l
 	slot.origin,slot.velocity,slot.born = origin,speed,birth
 	slot.life,slot.width,slot.shutter,slot.launch = life,width,shutter,launch
 	slot.part.Color,slot.part.Parent = tint,self.group
-	slot.drawn = nil
+	slot.drawn,slot.cut = nil,self.cut
 	table.insert(self.active,slot)
 end
 
@@ -167,7 +167,11 @@ function Sparks:render(time)
 		local clock = if slot.launch then self.now else time
 		if clock==slot.drawn then continue end
 		local t = math.max(.002,clock-slot.born)
-		if t>=slot.life then release(self,i) continue end
+		if slot.cut and clock<slot.cut then release(self,i) continue end
+		if t>=slot.life then
+			if slot.cut then slot.part.Transparency=1 else release(self,i) end
+			continue
+		end
 		slot.drawn=clock
 		local u=t/slot.life
 		local head=point(slot,t)

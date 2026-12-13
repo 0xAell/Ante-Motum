@@ -188,6 +188,53 @@ function Discharge:launch(event,style,hue)
 	slot.turn=(if j<.5 then 1 else -1)*(20+14*j)
 end
 
+-- Only a Retake plays backwards. Keep a small client-side ring keyed
+-- by the source frame, with no references to instances in the samples.
+-- These survive Last Hit, which may be reviewed before taking the offer.
+local fields = {"offset","velocity","roll","spin","heat","hue","age","frame","energy","sweep",
+	"handoff","index","collect","decay","frequency","pitch","pitchSpeed","yaw","yawSpeed","rate"}
+
+function Discharge:record(cache, frame)
+	if not frame or cache.last==frame then return end
+	cache.last=frame
+	if self.energy==0 and self.offset==0 and self.pitch==0 and self.collect==0 and self.heat==0 then return end
+	local index = (cache.index or 0)%120+1
+	local sample = cache[index] or {}
+	if sample.at then cache[sample.at]=nil end
+	sample.at,cache.index,cache[index],cache[frame]=frame,index,sample,sample
+	for _,field in fields do sample[field]=self[field] end
+	sample.keys=if self.keys then table.clone(self.keys) else nil
+	for i,slot in self.slots do
+		local cell=sample[i]
+		if slot.time then
+			cell=cell or {}
+			cell.origin,cell.drift,cell.turn=slot.origin,slot.drift,slot.turn
+			cell.time,cell.color=slot.time,slot.light.Color
+			sample[i]=cell
+		elseif cell then cell.time=nil end
+	end
+end
+
+function Discharge:reverse(cache,tape)
+	self:reset()
+	local frame=tape.frames[tape.slot]
+	local sample=cache and cache[frame]
+	if not sample then return end
+	for _,field in fields do self[field]=sample[field] end
+	if sample.keys then self.keys=table.clone(sample.keys) end
+	for i,slot in self.slots do
+		local cell=sample[i]
+		if cell and cell.time then
+			slot.origin,slot.drift,slot.turn=cell.origin,cell.drift,cell.turn
+			slot.time,slot.light.Color=cell.time,cell.color
+		end
+	end
+	-- Solve the actual return spring between recorded hand poses. Never
+	-- integrate it backwards or launch the same shot a second time.
+	self:advance(math.max(0,tape.time+tape.frames[tape.head].t-frame.t))
+	self.settled=false
+end
+
 function Discharge:render(camera,grip,visible)
 	for _,slot in self.slots do
 		local t=slot.time
