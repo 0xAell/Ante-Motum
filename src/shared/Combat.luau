@@ -5,6 +5,7 @@ local slab, solidAt, bodyAt = Trace.slab, Trace.solidAt, Trace.bodyAt
 local firstEnemy, bypass, PRECISION_Y = Trace.firstEnemy, Trace.bypass, Trace.precisionY
 local reflect, OFFSET = Trace.reflect, Trace.offset
 local Handling = if script then require(script.Parent:WaitForChild("Handling")) else require("./Handling")
+local Holster = if script then require(script.Parent:WaitForChild("Holster")) else require("./Holster")
 local Combat = {}
 Combat.clearView, Combat.bankPath = Trace.clearView, Trace.bankPath
 Combat.alignment = Trace.alignment
@@ -352,19 +353,9 @@ end
 
 -- A loadout change can never refill the current magazine or award a
 -- wave-opening bonus twice. Already airborne rounds keep their own roll.
-function Combat:equip(item, refill)
+function Combat:equip(item, refill, second)
 	if refill or (self.item and self.item.id)~=(item and item.id) then self.burst=nil end
-	self.item = item
-	local cells = if item then item.capacity else 8
-	self.capacity = cells + (if self.level.plate == 3 then 4 else 0)
-	if refill then
-		self.ammo = self.capacity
-	elseif self.ammo < self.capacity and self.refill <= 0 then
-		self.refillLength = if item then item.refill else .74
-		self.refill = self.refillLength
-	else
-		self.ammo = math.min(self.ammo, self.capacity)
-	end
+	Holster.fit(self,item,second,refill)
 end
 
 function Combat:reset()
@@ -384,6 +375,8 @@ function Combat:reset()
 	local gear = self.level.gear
 	self.charge, self.triptychs, self.marks = 0, 0, nil
 	self.solar, self.draw, self.stowed, self.sunKills = 2, 0, nil, 0
+	self.exchange,self.partner,self.handDraw=nil,nil,nil
+	self.switches,self.duets,self.leadFrame=0,0,nil
 	self.zenith, self.winding = nil, 0
 	self.suns, self.swept = {}, {}
 	self.signal,self.surges,self.surgeHits=nil,nil,nil
@@ -393,7 +386,7 @@ function Combat:reset()
 	self.zoom, self.aiming, self.criticals, self.paid = 0, false, 0, false
 	self.refill, self.refillLength, self.sustained = 0, 0, false
 	self.capacity = 8
-	if self.level.volley then self:equip(self.level.item, true) end
+	if self.level.volley then self:equip(self.level.item, true, self.level.partner) end
 	self.halos, self.banks, self.direct, self.refills, self.crowns = 0, 0, 0, 0, 0
 	self.precision = {waiting = {}, first = 1, streak = 0, best = 0, landed = 0, flash = 0}
 	self.overprint = self.level.volley == true and self.level.scene == "skyline"
@@ -452,7 +445,17 @@ local function stagger(self, e)
 	event(self, "stagger", e.x, 2.8, e.z, {id = e.id, disarmed = disarmed})
 end
 
-local function restore(self, count)
+-- A late Echo, Crown or Bank refund follows its original frame, even
+-- if the other grip is up by the time the projectile arrives.
+local function restore(self, count, frame:number?)
+	local other=self.partner
+	if frame~=nil and other and other.item.frame==frame then
+		other.ammo=math.min(other.capacity,other.ammo+count)
+		if other.ammo==other.capacity then other.refill=0 end
+		return
+	end
+	-- An inventory change may have removed the original frame entirely.
+	if frame~=nil and frame~=5 and self.item and frame~=self.item.frame then return end
 	if not self.level.volley or self.ammo == self.capacity then return end
 	self.ammo = math.min(self.capacity, self.ammo + count)
 	if self.ammo == self.capacity then self.refill = 0 end
@@ -492,7 +495,7 @@ local function settle(self, shot, connected)
 			p.landed += 1
 			p.streak += 1
 			p.best = math.max(p.best, p.streak)
-			if first.frame == 1 and p.streak % 3 == 0 then restore(self, 1) end
+			if first.frame == 1 and p.streak % 3 == 0 then restore(self, 1, first.frame) end
 			if p.streak % 4 == 0 then
 				restore(self, self.capacity)
 				prime(self)
@@ -573,10 +576,10 @@ local function kill(self, e, source): ()
 		if not source.noCharge and not source.zenith and source.gun ~= "triptych" then charge(self, if source.critical or source.banked then 2 else 1) end
 		if source.banked then
 			self.banks += 1
-			restore(self, 2)
+			restore(self, 2, source.frame)
 		end
 		if self.level.plate == 4 then restore(self, 1) end
-		if source.mod == 2 and source.critical then restore(self, 2) end
+		if source.mod == 2 and source.critical then restore(self, 2, source.frame) end
 		if source.mod == 3 and source.banked then prime(self) end
 		if source.mod == 5 and source.critical then
 			for _, other in self.enemies do
@@ -589,7 +592,9 @@ local function kill(self, e, source): ()
 			event(self, "quench", e.x, 2.6, e.z)
 		end
 	end
+	local opener=Holster.finish(self,source)
 	event(self, "kill", source.x, source.y, source.z, {
+		duet=opener~=nil,
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
 		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
 		gun = source.gun, zenith=source.zenith, banked = source.banked, line = source.line, shotId = source.id, counter = source.counter,
@@ -598,6 +603,10 @@ local function kill(self, e, source): ()
 		critical = source.critical, damage = source.damage, curator = e.armor ~= nil and not e.cantor, cantor = e.cantor,
 		wake = if source.line then source.wake else nil,
 	})
+	if opener then
+		prime(self)
+		event(self,"duet",self.x,self.eye,self.z,{first=opener,second=source.frame})
+	end
 	local first = next(self.enemies)
 	local early = self.level.overlap and first and next(self.enemies, first) == nil
 	if self.waveDelay then return end
@@ -754,7 +763,7 @@ local function damage(self, enemy, shot): ()
 	if shot.crown then
 		enemy.halo=false
 		self.crowns+=1
-		restore(self,1)
+		restore(self,1,shot.frame)
 	end
 	if shot.gun == "noon" and (critical or (shot.zenith and shot.zenith%2==0)) then
 		sunburst(self,shot,enemy)
@@ -927,6 +936,7 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 	local group
 	if self.level.volley and not hostile then
 		group = {left = spread * 2 + 1, hit = false, frame = frame, series = series}
+		if self.partner and patterns[gun] then group.pass=self.switches end
 		if gun == "prism" then
 			-- Reuse the first ray's unique id, so grouping does not change
 			-- later spawns or the deterministic sound of the release.
@@ -1560,8 +1570,12 @@ local function stepHands(self, dt: number): ()
 			elseif left==50 then 4 elseif left==29 then 5 elseif left==0 then 6 else nil
 		if stage then event(self,"wind",self.x,self.eye,self.z,{stage=stage}) end
 	end
-	self.draw = math.max(0,self.draw - dt/(20*STEP))
-	if self.draw<EPS then self.draw=0 end
+	if self.partner then Holster.advance(self.partner,dt) end
+	if self.draw>0 then
+		local ticks=if self.exchange then self.exchange.ticks else 20
+		self.draw-=dt/(ticks*STEP)
+		if self.draw<EPS then self.draw,self.exchange=0,nil end
+	end
 	if self.weapon=="noon" and (self.zenith or self.solar)==0 and self.recovery<=EPS then swap(self) end
 	self.precision.flash = math.max(0, self.precision.flash - dt)
 	if self.refill > 0 then
@@ -1759,6 +1773,9 @@ function Combat:advance(dt: number, intent: Motion,
 		end
 	end
 	self.handRemainder = math.max(0, elapsed + STEP - handsAt)
+	-- Sample the moving hands between deadlines. Keep the firing gate on
+	-- fixed ticks even on displays faster than the simulation.
+	self.handDraw=if self.exchange then math.max(0,self.draw-self.handRemainder/(STEP*self.exchange.ticks)) else nil
 	if self.handRemainder>past and self.phase~="dead" and self.phase~="won" then
 		self.zoom = Lens.sample(self,self.handRemainder-past,past)
 	end
@@ -1943,6 +1960,11 @@ function Combat:act(kind: string, dir: Aim?): boolean
 			if kind=="noon" then return wind(self) end
 			if kind ~= "primary" or not dir then return false end
 			return compose(self,dir)
+		end
+		if kind=="switch" then
+			if not Holster.exchange(self) then return false end
+			event(self,"swap",self.x,self.eye,self.z,{gun=self.weapon, frame=self.item.frame, ticks=self.exchange.ticks})
+			return true
 		end
 		if kind == "noon" then
 			if self.draw>0 then return false end

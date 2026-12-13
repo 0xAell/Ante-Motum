@@ -45,4 +45,35 @@ function Shoulder.pose(h,focus,power,width,noon,rise,lift,dip)
 	return shift*pad*wrist*pad:Inverse()
 end
 
+-- Tuck the departing case to the right, then lift the new one from
+-- below the left elbow. The transfer point is out of sight. All three
+-- curves have a zero derivative at rest, including the small overshoot.
+local weight={[0]=1,.79,1.24,.91,1.14,.72,1.03}
+Shoulder.pass=.39
+local function ease(t)
+	t=math.clamp(t,0,1)
+	return t*t*(3-2*t)
+end
+
+function Shoulder.exchange(draw,width,power,prior,frame)
+	local phase=1-draw
+	if phase<Shoulder.pass then
+		local u=phase/Shoulder.pass
+		local leave=u*u*(1.65-.65*u)
+		local twist=ease(u*1.37)
+		local heavy=weight[prior]
+		local sweep=.19*math.sin(math.pi*twist)*heavy
+		local drop=C(width*(.22*leave+sweep)/power,-.79*leave/power,.068*leave)
+		return drop*A(-.51*leave/power,.20*leave/power,-.43*twist*heavy),true,ease(u*1.4)
+	end
+	local u=(phase-Shoulder.pass)/(1-Shoulder.pass)
+	local heavy=weight[frame]
+	local tuck=math.max(0,1-u/.78)^2
+	local check=math.sin(math.pi*ease((u-.48)/.52))*heavy
+	local tip=1-ease(u/.92)
+	local lift=C(width*(-.46*tuck+.052*check)/power,(-1.08*tuck+.042*check)/power,.12*tuck-.028*check)
+	local roll=.48*tip*heavy-.071*check
+	return lift*A((-.46*tuck+.021*check)/power,.23*width*tip/power,roll),false,1-ease((u-.16)/.51)
+end
+
 return Shoulder

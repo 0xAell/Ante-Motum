@@ -134,13 +134,13 @@ function Vault:offers(level, index, seed)
 end
 
 function Vault.bonus(sim)
-	return (sim.crowns or 0)>0 or (sim.triads or 0)>0 or (sim.bestFan or 0)>=2 or (sim.bestSweep or 0)>=2 or sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
+	return (sim.duets or 0)>0 or (sim.crowns or 0)>0 or (sim.triads or 0)>0 or (sim.bestFan or 0)>=2 or (sim.bestSweep or 0)>=2 or sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
 end
 
 -- Use the same grade for the exit sign and the item that is banked.
 function Vault.bonusGrade(sim)
 	local steps = (if sim.chord==3 then 1 else 0) + (if sim.bestFan==3 then 1 else 0)
-		+ math.floor((sim.crowns or 0)/2)
+		+ math.floor((sim.crowns or 0)/2) + (if (sim.duets or 0)>0 then 1 else 0)
 	return math.min(3, sim.level.offers.bonus.grade + steps)
 end
 
@@ -200,7 +200,7 @@ function Vault:bank(sim)
 			end
 		end
 		local found = acquire(self, bonus, upgraded)
-		found.crowns = sim.crowns or 0
+		found.crowns,found.duets = sim.crowns or 0,sim.duets or 0
 		table.insert(drops, found)
 	end
 	if self.marks[self.tracking] == 7 then self.tracking = 0 end
@@ -220,37 +220,70 @@ function Vault:inspectPrize(action: string): ()
 	end
 end
 
+-- A player pins a different frame for the second grip. Origin (slot 0)
+-- can be pinned too. A quick swap never rewrites the saved opening order.
+function Vault:pair(id: number): boolean
+	if id~=0 and (not self.marks[id] or self.marks[id]==0) then return false end
+	if Vault.location(self.selected)==Vault.location(id) then return false end
+	self.partner = if self.partner==id then nil else id
+	self.revision += 1
+	return true
+end
+
+function Vault:second()
+	return if self.partner~=nil then self:get(self.partner) else nil
+end
+
 function Vault:equip(id)
 	if id ~= 0 and (not self.marks[id] or self.marks[id] == 0) then return false end
 	self.cursor = id
 	if self.selected ~= id then
+		if self.partner~=nil and Vault.location(self.partner)==Vault.location(id) then
+			self.partner=self.selected
+		end
 		self.selected = id
 		self.revision += 1
 	end
 	return true
 end
 
--- Fixed-size private progress record. Never store a table from a client.
+-- Preserve the 24- and 30-slot records. Only a paired profile carries
+-- the three-character suffix. Validate both slots against owned marks
+-- before applying either side of a cloud merge.
 function Vault:pack()
-	return string.format("%02d%02d%d", self.selected,self.tracking,self.progress) .. table.concat(self.marks)
+	local suffix=if self.partner~=nil then string.format("P%02d",self.partner) else ""
+	return string.format("%02d%02d%d", self.selected,self.tracking,self.progress) .. table.concat(self.marks) .. suffix
+end
+
+local function owns(s:string,id:number,slots:number):boolean
+	return id == 0 or (id <= slots and string.sub(s, 5 + id, 5 + id) ~= "0")
 end
 
 function Vault.valid(s)
 	if type(s) ~= "string" then return false end
 	local slots = #s-5
+	local partner
+	if slots==Vault.count+3 then
+		if not string.match(s,"P%d%d$") then return false end
+		slots=Vault.count
+		partner=tonumber(string.sub(s,-2))
+		s=string.sub(s,1,5+slots)
+	end
 	if slots~=original and slots~=Vault.count then return false end
 	if not string.match(s, "^%d%d%d%d[0-2][0-7]+$") or tonumber(string.sub(s,3,4))>slots then return false end
 	local id = tonumber(string.sub(s, 1, 2))
-	return id == 0 or (id <= slots and string.sub(s, 5 + id, 5 + id) ~= "0")
+	if partner~=nil and (not owns(s,partner,slots) or Vault.location(partner)==Vault.location(id)) then return false end
+	return owns(s,id,slots)
 end
 
 function Vault:merge(s, useSelection)
 	if not Vault.valid(s) then return false end
-	for i = 1, #s-5 do
+	for i = 1, math.min(Vault.count,#s-5) do
 		self.marks[i] = math.max(self.marks[i], tonumber(string.sub(s, 5 + i, 5 + i)))
 	end
 	if useSelection then
 		self.selected = tonumber(string.sub(s, 1, 2))
+		self.partner = if #s==Vault.count+8 then tonumber(string.sub(s,-2)) else nil
 		self.tracking = tonumber(string.sub(s, 3, 4))
 		self.progress = tonumber(string.sub(s,5,5))
 		if not self.open then self.cursor = self.selected end

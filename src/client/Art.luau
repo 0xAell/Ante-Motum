@@ -522,7 +522,7 @@ end
 function Art.exhibit(parent, item)
 	local root,bone,add,place,commit,bind = puppet(parent,"Exhibit",false)
 	local rig = Viewmodel.new(item.frame,bone,add,bind,place)
-	local aim = rig:pose(CFrame.identity,"pulse",0,1,0,0,0,0,item.capacity,item.frame==4,false,0)
+	local aim = rig:pose(CFrame.identity,"pulse",0,1,0,0,0,0,item.capacity,item.frame==4,false,0,nil,item.grade)
 	commit(aim:Inverse())
 	return root
 end
@@ -619,7 +619,7 @@ function Art.hands(parent, frame)
 		arms[side] = { forearm, palm }
 	end
 	local rig = {model=root,frame=frame,template=emitter and emitter.shell}
-	function rig:pose(cameraCFrame,equipped,kick,punch,grab,time,offHand,width,lift,ammo,primed,focus,reload,roll,counter,charge,discharge,torso,carry)
+	function rig:pose(cameraCFrame,equipped,kick,punch,grab,time,offHand,width,lift,ammo,primed,focus,reload,roll,counter,charge,discharge,torso,carry,transfer)
 		kick = math.clamp(kick or 0, if emitter then -.13 else 0, 1)
 		punch = math.clamp(punch or 0, 0, 1)
 		grab = math.clamp(grab or 0, 0, 1)
@@ -631,7 +631,7 @@ function Art.hands(parent, frame)
 		local pitch = .015+kick*.36
 		local held,left,right
 		if emitter then
-			held,left,right=emitter:pose(camera,equipped,focus,width,kick,roll,grab,reload,ammo,primed,counter,charge,discharge)
+			held,left,right=emitter:pose(camera,equipped,focus,width,kick,roll,grab,reload,ammo,primed,counter,charge,discharge,self.grade)
 			local fan = primed and equipped=="prism"
 			local full = fan or (primed and equipped=="pulse")
 			if full~=self.full or counter~=self.counter or fan~=self.fan then
@@ -654,6 +654,11 @@ function Art.hands(parent, frame)
 			local hand
 			if emitter then
 				hand=if side<0 then left else right
+				if side<0 and transfer and transfer>0 then
+					-- Let go with the fingers before the elbow follows the
+					-- case down. The palm catches the new grip from below.
+					hand*=C(-.105*transfer,-.218*transfer,.168*transfer)*A(-.47*transfer,.29*transfer,-.31*transfer)
+				end
 			else
 				local wrist
 				if side==1 and armed then
@@ -689,7 +694,10 @@ function Art.hands(parent, frame)
 			local base = cuff + (elbow - cuff).Unit * (if emitter then 1.79 else 1.02)
 			place(arm[1], camera * segment(base, cuff))
 			place(arm[2], hand)
-			if arm[3] then arm[3](hand,emitter.reach,emitter.grasp) end
+			if arm[3] then
+				local open=transfer or 0
+				arm[3](hand,math.max(open,emitter.reach),emitter.grasp*(1-open))
+			end
 		end
 		commit(nil,self.world)
 		if frame==5 and discharge and discharge.zenith then

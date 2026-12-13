@@ -800,7 +800,12 @@ local function process(self, event, time)
 		self.audio:note("knock",position,.64,.26,.29,-.25,.133)
 		for i=1,3 do self.audio:note("ring",position,1.65 * 2^(i/4),.28,.25,-.6,i*.029) end
 	elseif kind == "swap" then
-		self.discharge:reset()
+		self.discharge.handoff=if event.ticks then Shoulder.pass else .35
+		if event.ticks then
+			if Sentinel.decorated then Shell.request(event.frame) end
+			self.audio:exchange(position,event.frame,event.ticks)
+			return
+		end
 		local noon = event.gun == "noon"
 		if noon and Sentinel.decorated then Shell.request(5) end
 		self.audio:note("cloth",position,if noon then 1.31 else 1.07,.21,.152,-.23)
@@ -825,6 +830,8 @@ local function process(self, event, time)
 		self.audio:note("tone",position,root*.5,.46,.39,.14,.062)
 		self.audio:note("ring",position,root*1.5,.42,.39,.09,.112)
 		self.stop = math.max(self.stop,if triple then .077 else .052)
+	elseif kind=="duet" then
+		self.audio:duet(position,event.first,event.second)
 	elseif kind=="triad" then
 		self.audio:note("ring",position,1.68,.34,.27,.2)
 		self.audio:note("ring",position,2.12,.35,.27,.16,.067)
@@ -1186,7 +1193,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	end
 	self.audio:turn(sim)
 	self.sunburst:update(sim.suns,renderTime,self.lean,sim.constellation)
+	local draw=sim.handDraw or sim.draw or 0
 	if self.discharge then
+		if self.discharge.handoff and 1-draw>=self.discharge.handoff then self.discharge:seat() end
 		self.kick,self.twist=self.discharge.offset,self.discharge.roll
 	end
 	local title = run.mode == "title"
@@ -1352,10 +1361,15 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		local sway=CFrame.new(math.sin(self.walk)*.028*self.gait-self.lagX,math.cos(self.walk*2)*.018*self.gait-self.lagY,0)
 		hands=gripView*sway*CFrame.new(0,-.085*rise-.075*dip,.055*self.lift)*CFrame.Angles(-.04*rise,0,-.053*self.lift)
 	end
-	-- The first seven hand ticks lower the old grip. Exchange rigs under
-	-- the bottom edge, then use the other thirteen ticks to lift and settle.
-	local draw = sim.draw or 0
-	if draw>.65 then
+	-- Paired primaries each have a different lift. The short Noon
+	-- draw still uses seven ticks to lower and thirteen to settle.
+	local previous,transfer=nil,0
+	if sim.exchange then
+		local motion,lower,open=Shoulder.exchange(draw,handWidth,power,sim.exchange.frame,sim.item.frame)
+		hands*=motion
+		transfer=open
+		if lower then previous,held=sim.exchange,sim.exchange.weapon end
+	elseif draw>.65 then
 		held = if sim.weapon=="noon" then sim.stowed or "pulse" else "noon"
 		local lower = (1-draw)/.35
 		local t = lower*lower
@@ -1376,26 +1390,41 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local ammo = if noon then sim.zenith or sim.solar elseif chorus then sim.capacity else sim.ammo
 	local reload = if noon or chorus then 0 else sim.reload or (if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0)
 	local design = if noon then 5 elseif self.level.volley then (if sim.item then sim.item.frame else 0) else nil
+	if previous then
+		design=previous.frame
+		reload=if noon or chorus then 0 else previous.reload
+		ammo=if chorus then previous.capacity else previous.ammo
+	end
 	if design and Sentinel.decorated and not title then Shell.request(design) end
+	-- Only the visible model is in the scene. A pair can keep two
+	-- stowed grips warm, including Noon. Retain just one in light mode.
+	local rack=self.rack
+	local limit=if not self.lean and (sim.partner or sim.exchange or sim.paired) then 2 else 1
 	if self.hands.frame ~= design or (design and self.hands.template ~= Shell.get(design)) then
-		-- Keep one stowed rig outside Workspace for a warm swap.
-		local old, spare = self.hands, self.spare
-		self.spare = nil
-		if spare and spare.frame == design and spare.template == Shell.get(design) then
-			self.hands = spare
-			spare.model.Parent = self.folder
-		else
-			if spare then spare:destroy() end
-			self.hands = Art.hands(self.folder,design)
+		local old=self.hands
+		if not rack then rack={} self.rack=rack end
+		local found
+		for i,model in rack do
+			if model.frame~=design then continue end
+			table.remove(rack,i)
+			if model.template==Shell.get(design) then found=model else model:destroy() end
+			break
 		end
-		if (old.frame == 5) ~= noon then
-			old.model.Parent = nil
-			self.spare = old
+		if old.frame~=design then
+			old.model.Parent=nil
+			table.insert(rack,old)
 		else
 			old:destroy()
 		end
-		self.handFrame = nil
+		self.hands=found or Art.hands(self.folder,design)
+		if found then found.model.Parent=self.folder end
+		self.handFrame=nil
 	end
+	if rack then
+		while #rack>limit do table.remove(rack,1):destroy() end
+	end
+	local shownItem=if previous then previous.item else sim.item
+	self.hands.grade=if shownItem and not noon then shownItem.grade else nil
 	local front
 	if self.foreground then
 		local shown=not title and not run.feature and not sim.aimYaw
@@ -1415,7 +1444,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
 			ammo, primed, focus, reload, self.twist, sim.counterReady and held=="pulse", sim.charge, self.discharge,
-			gripView, if handling and draw==0 then math.max(handling.cruise,handling.slide)*(1-focus) else 0)
+			gripView, if handling and draw==0 then math.max(handling.cruise,handling.slide)*(1-focus) else 0, transfer)
 		if self.cantor then
 			local mount=if held=="pulse" then self.grip else nil
 			self.cantor:attune(mount,Shell.style(design),sim.chord,focus,self.kick,self.discharge.heat,front)
@@ -1489,7 +1518,7 @@ function Presentation:destroy()
 	self.sparks:destroy()
 	self.sunburst:destroy()
 	if self.cantor then self.cantor:destroy() end
-	if self.spare then self.spare:destroy() end
+	if self.rack then for _,rig in self.rack do rig:destroy() end end
 	self.debris:destroy()
 	self.hands:destroy()
 	if self.foreground then self.foreground:destroy() end

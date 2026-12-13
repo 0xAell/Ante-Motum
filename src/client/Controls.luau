@@ -118,6 +118,18 @@ function Controls.new(guiParent, onAction)
 	end)
 	bind(Input.WindowFocused, function() self.focused = true end)
 	bind(GuiService.MenuOpened, function() self:release() end)
+	-- A trackpad can send dozens of changes after one flick. Consume
+	-- one gesture and wait for the wheel to settle before accepting more.
+	local wheel=-math.huge
+	bind(Input.InputChanged,function(input,handled)
+		if input.UserInputType~=Enum.UserInputType.MouseWheel then return end
+		local now=os.clock()
+		local first=now-wheel>.16
+		wheel=now
+		if first and not handled and self.captured and self.volley and self:available() and input.Position.Z~=0 then
+			onAction("switch")
+		end
+	end)
 	bind(Input.InputBegan, function(input, handled)
 		if handled or not self:available() then return end
 		local kind = input.UserInputType
@@ -144,6 +156,8 @@ function Controls.new(guiParent, onAction)
 			if self.captured and self.volley then self.aimHold = input else onAction("throw") end
 		elseif self.captured and self.volley and input.KeyCode == Enum.KeyCode.ButtonL1 then
 			self.aimHold = input
+		elseif self.captured and self.volley and input.KeyCode == Enum.KeyCode.DPadLeft then
+			onAction("switch")
 		elseif self.captured and self.volley and input.KeyCode == Enum.KeyCode.ButtonL3 then
 			onAction("compose")
 		elseif self.captured and self.volley and (input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.DPadRight) then

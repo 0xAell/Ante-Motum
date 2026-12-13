@@ -82,7 +82,7 @@ end)
 
 local active, keys, pad, mouse = device.Keyboard, {}, {}, V2.zero
 local input = { TouchEnabled = false }
-for _, name in {"InputBegan", "InputEnded", "LastInputTypeChanged", "WindowFocusReleased", "WindowFocused", "TouchEnded", "TouchMoved"} do
+for _, name in {"InputBegan", "InputChanged", "InputEnded", "LastInputTypeChanged", "WindowFocusReleased", "WindowFocused", "TouchEnded", "TouchMoved"} do
 	input[name] = signal()
 end
 function input:GetLastInputType() return active end
@@ -1804,6 +1804,8 @@ switch(device.Keyboard)
 assert(session.mode == "title" and not session.classic and session.index == 1)
 print("Skyline lift, three-hit Overprint, Best Shot camera, pause, full replay and touch playback verified")
 require("./rewards")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,function(delta) mouse=delta end)
+require("./pair")(session,camera,V2,V3,key,device,input,hud,tap,press,switch,tick,function(delta) mouse=delta end,
+	workspace.AnteMotumScene,function(n) keys[key.Space]=true tick(n) keys[key.Space]=nil end)
 -- The packed place receives the same ten key presses a player would use.
 assert(hud("night").Visible and hud("Ticket").Visible)
 switch(device.Keyboard)

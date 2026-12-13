@@ -151,6 +151,7 @@ local function build(self, v)
 	for i=1,7 do self.marks[i] = block(plate,"Mark",24+(i-1)*48,424,45,5,line) end
 	self.equip = button(plate,self.send,"equip",24,448,193,54,"EQUIP",ink,sky,18)
 	self.track = button(plate,self.send,"track",225,448,134,54,"TRACK",paper,slate,14)
+	self.pair = button(plate,self.send,"pair",142,448,98,54,"PAIR",ink,mint,13)
 end
 
 local function redraw(self, v, size, device)
@@ -160,7 +161,8 @@ local function redraw(self, v, size, device)
 	self.plate.Position = if portrait then at(83,574) else at(578,0)
 	self.scale.Scale = math.min(1.56,(size.X-32)/w,(size.Y-58)/h)
 	self.amount.Text = string.format("%02d / %02d FOUND",v:owned(),v.count)
-	self.status.Text = "SAVE   /   "..v.status.."       EQUIPPED   /   "..v:current().name
+	local primary,other=v:current(),v:second()
+	self.status.Text = "SAVE   /   "..v.status.."       EQUIPPED   /   "..primary.name..(if other then "  +  "..other.name else "")
 	self.guide.Text = if device == "touch" then "TAP A SLOT TO INSPECT"
 		elseif device == "gamepad" then "D-PAD   SELECT     A   EQUIP     B   BACK"
 		else "ARROWS  SELECT    ENTER  EQUIP    G  BACK"
@@ -173,7 +175,17 @@ local function redraw(self, v, size, device)
 	self.track.Text = key..(if tracking then "UNTRACK" else "TRACK")
 	self.track.Visible = v.cursor~=0 and selected.marks<7
 	self.track.TextColor3 = if tracking then gold else paper
-	self.equip.Size = at(if self.track.Visible then 193 else 334,54)
+	local paired=v.cursor==v.partner
+	self.pair.Visible=selected.frame~=primary.frame and (selected.id==0 or selected.marks>0)
+	self.pair.Text=(if device=="touch" then "" elseif device=="gamepad" then "LT  " else "3  ")..(if paired then "UNPAIR" else "PAIR")
+	self.pair.BackgroundColor3=if paired then paper else mint
+	local split=self.pair.Visible and self.track.Visible
+	self.equip.Size=at(if split then 110 elseif self.pair.Visible or self.track.Visible then 193 else 334,54)
+	self.equip.TextSize=if split then 15 else 18
+	self.pair.Position=at(if split then 142 else 225,448)
+	self.pair.Size=at(if split then 98 else 134,54)
+	self.track.Position=at(if split then 248 else 225,448)
+	self.track.Size=at(if split then 110 else 134,54)
 	local tint = colors[selected.grade]
 	for i,slot in self.slot do
 		local it = v:get(i)
@@ -193,9 +205,10 @@ local function redraw(self, v, size, device)
 		slot.flag.BackgroundColor3 = if current then ink else gold
 		slot.cell.Text = if locked then "" else v.grades[it.grade]
 		slot.stripe.BackgroundColor3 = if current then coral else color
-		slot.installed.Visible = i == v.selected
-		slot.installed.BackgroundColor3 = if current then ink else mint
+		slot.installed.Visible = i == v.selected or i==v.partner
+		slot.installed.BackgroundColor3 = if current then ink elseif i==v.partner then sky else mint
 	end
+	self.stock.Text=if v.partner==0 then "ORIGIN   /   PAIRED" else "ORIGIN"
 	self.stock.BackgroundColor3 = if v.cursor == 0 then paper else slate
 	self.stock.TextColor3 = if v.cursor == 0 then ink else paper
 	self.rail.BackgroundColor3 = tint
@@ -204,9 +217,9 @@ local function redraw(self, v, size, device)
 	local locked = v.cursor > 0 and selected.grade == 0
 	self.rank.Text = v.grades[selected.grade] or (if locked then "UNDISCOVERED" else "STANDARD")
 	self.rank.TextColor3 = tint
-	self.stockLabel.Text = if v.selected == v.cursor then "EQUIPPED" elseif tracking then "TRACKING"
+	self.stockLabel.Text = if v.selected == v.cursor then "EQUIPPED" elseif paired then "PAIRED" elseif tracking then "TRACKING"
 		elseif self.trial.Visible then "TRY  /  NO LOOT" else ""
-	self.stockLabel.TextColor3 = if v.selected == v.cursor then mint elseif tracking then gold else faint
+	self.stockLabel.TextColor3 = if v.selected == v.cursor then mint elseif paired then sky elseif tracking then gold else faint
 	self.name.Text, self.trait.Text, self.trait.TextColor3 = selected.name,selected.trait,tint
 	self.frameAction.Text, self.detail.Text = selected.ability,selected.detail
 	self.stats.Text = if selected.frame==6 then string.format("%02d CELLS   3 × %.1f / S   %.2f S FILL",selected.capacity,120/selected.ticks,selected.refill)
@@ -287,9 +300,11 @@ local function reveal(self,v,run,size,device)
 			if drop then
 				local focus=i==v.prize
 				local count=drop.crowns or 0
-				p.source.Text=if i==1 then "GATE" elseif count>0 then "CROWN  ×"..count else "BONUS"
+				local duets=drop.duets or 0
+				p.source.Text=if i==1 then "GATE" elseif duets>0 then "DUET  ×"..duets..(if count>0 then "    CROWN  ×"..count else "")
+					elseif count>0 then "CROWN  ×"..count else "BONUS"
 				p.name.Text=drop.name.."   /   "..drop.trait
-				p.source.TextColor3=if focus then (if count>0 then gold else colors[drop.grade]) else steel
+				p.source.TextColor3=if focus then (if duets>0 then mint elseif count>0 then gold else colors[drop.grade]) else steel
 				p.name.TextColor3=if focus then paper else slate
 				p.tab.BackgroundColor3=if focus then ink else frost
 				p.bar.BackgroundColor3=if focus then colors[drop.grade] else steel
@@ -340,6 +355,12 @@ local function showcase(self,v,run)
 end
 
 local function ability(self,gui,send)
+	local link=button(gui,send,"switch",0,0,152,28,"",paper,ink,13)
+	link.AnchorPoint=Vector2.new(1,1)
+	self.link=link
+	self.linkLine=block(link,"Reserve charge",0,0,1,3,mint)
+	self.linkLine.Position=UDim2.new(0,0,1,-3)
+	self.duetLine=block(link,"Duet",0,0,1,3,mint)
 	self.swap = button(gui,send,"noon",0,0,93,28,"",gold,ink,12)
 	self.swap.AnchorPoint = Vector2.new(1,1)
 	self.ability = button(gui,send,"compose",0,0,166,38,"",faint,ink,13)
@@ -386,6 +407,31 @@ local function project(self,sim,camera,device,active,replay)
 			elseif self.wide then UDim2.new(0,107,1,-102)
 			else UDim2.new(1,-21,1,if primed then -148 else -123)
 	end
+	local beside=touch and (size.Y<366 or (primed and size.Y<390 and size.X<750))
+	local nextGun=sim.partner
+	self.link.Visible=active and sim.phase=="play" and not marking and wind==0 and nextGun~=nil
+	if self.link.Visible then
+		local it=nextGun.item
+		local prefix=if touch then "" elseif device=="gamepad" then "←   " else "3   "
+		local name=if sim.exchange then sim.item.name else it.name
+		local ammo=if sim.exchange then sim.ammo else nextGun.ammo
+		local span=if beside then 94 elseif touch then math.clamp(size.X-266,52,126) else 152
+		if span<90 then name=name:sub(1,3) end
+		self.link.TextSize=if span<115 then 11 else 13
+		self.link.Text=prefix..name.."  "..string.format("%02d",ammo)
+		self.link.BackgroundColor3=if sim.exchange then slate else ink
+		self.link.TextColor3=if sim.exchange then mint else colors[it.grade]
+		self.link.Size=if touch then at(span,39) elseif self.wide then at(152,28) else at(166,26)
+		self.link.Position=if touch then UDim2.new(0,(if beside then 118 else 12)+span,1,-172)
+			elseif self.wide then UDim2.new(0,438,1,if primed then -127 else -102)
+			else UDim2.new(1,-21,1,if primed then -178 else -153)
+		local ready=if sim.exchange then 1-(sim.handDraw or sim.draw) elseif nextGun.refill>0 then 1-nextGun.refill/nextGun.refillLength else 1
+		local fuse=if sim.leadFrame and sim.switches<=sim.leadPass+1 then sim.leadUntil-sim.worldTime else 0
+		self.duetLine.Visible=fuse>0
+		if fuse>0 then self.duetLine.Size=UDim2.new(fuse,0,0,3) end
+		self.linkLine.Size=UDim2.new(ready,0,0,3)
+		self.linkLine.BackgroundColor3=if sim.exchange then mint elseif nextGun.refill>0 then gold else colors[it.grade]
+	end
 	self.ability.Visible = active and sim.phase == "play"
 	local key = if touch then "" elseif device=="gamepad" then "L3   " else "X   "
 	if self.ability.Visible then
@@ -397,13 +443,18 @@ local function project(self,sim,camera,device,active,replay)
 			elseif ready then key..(if sim.zenith then "TRIPTYCH" else "TRIPTYCH / ZENITH")
 			else "TRIPTYCH    "..sim.charge.." / 4"
 		local narrow = size.X<605 and size.Y>=600
-		local beside = size.Y<366 or (primed and size.Y<390 and size.X<750)
-		self.ability.Position = if touch and beside then UDim2.new(0,178,1,-172)
+		local split=beside and self.link.Visible
+		if split then self.ability.Text="TRIPTYCH "..sim.charge.."/4" end
+		self.ability.TextSize=if split then 11 else 13
+		self.ability.Position = if beside then UDim2.new(0,if split then 112 else 178,1,-172)
 			elseif touch then UDim2.new(1,-82,1,if narrow or primed then -264 else -235)
 			elseif self.wide then UDim2.new(0,278,1,if primed then -127 else -102)
 			else UDim2.new(1,-21,1,if primed then -106 else -81)
-		self.ability.Size=at(166,if self.wide then 28 else 38)
-		for i,tick in self.bars do tick.Position=at((i-1)*42,if self.wide then 25 else 35) end
+		self.ability.Size=at(if split then 100 else 166,if self.wide then 28 else 38)
+		for i,tick in self.bars do
+			tick.Position=at((i-1)*(if split then 25 else 42),if self.wide then 25 else 35)
+			tick.Size=at(if split then 23 else 40,3)
+		end
 		for i,tick in self.bars do
 			tick.BackgroundColor3 = if wind>0 then (if (1-wind)*4>=i-1 then sky else line)
 				elseif sim.charge>=i then (if on then paper else gold) else line
@@ -728,7 +779,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 	if self.crownAge then self.crownAge+=dt end
 	for _,e in events do
 		if e.kind=="reset" then self.chordAge,self.crownAge=nil,nil end
-		if e.crown and live then self.crownAge=0 end
+		if (e.crown or e.kind=="duet") and live then self.crownAge=0 end
 		if e.kind=="chime" then self.chordAge=0 end
 	end
 	local singer=curator and curator.cantor
@@ -757,19 +808,28 @@ function Collection:update(sim,camera,device,run,dt,events)
 	local offers = run.level.offers
 	local notice = self.crownAge and self.crownAge<1.42 and not thin and size.Y>=500
 	local opening = not thin and not run.shift and sim.worldTime<1.1 and (sim.zoom or 0)<.16 and sim.kills==0
-	self.offer.Visible = live and offers ~= nil and not (compact and size.X<640) and not curator and not chord
-		and (sim.phase=="exit" or opening or notice==true)
-	if self.offer.Visible then
+	local lead=sim.partner and sim.leadFrame and sim.switches<=sim.leadPass+1 and sim.weapon~="noon"
+		and sim.worldTime<sim.leadUntil and sim.phase=="play" and not sim.marks
+		and not thin and size.Y>=500 and not sim.arrivals
+	self.offer.Visible = live and not (compact and size.X<640) and not curator and not chord
+		and (lead==true or (offers~=nil and (sim.phase=="exit" or opening or notice==true)))
+	if self.offer.Visible and lead then
+		local key=if touch then "TAP "..sim.partner.item.name elseif device=="gamepad" then "D-PAD LEFT" else "3   SWITCH"
+		self.offer.Position=UDim2.new(.5,0,0,top)
+		self.offer.TextColor3=mint
+		self.offer.Text=if sim.leadFrame==sim.item.frame then key.."   /   DUET"
+			else "DUET   /   LAND A PRECISION HIT"
+	elseif self.offer.Visible then
 		local item = offers.doors[1]
 		local bonus = v.bonus(sim)
 		self.offer.Position = UDim2.new(.5,0,0,top)
 		local reward = v.grades[v.bonusGrade(sim)].." BONUS"
-		self.offer.Text = if (sim.crowns or 0)>0 then reward.."   /   ON CLEAR"
+		self.offer.Text = if (sim.duets or 0)>0 then "DUET   /   "..reward elseif (sim.crowns or 0)>0 then reward.."   /   ON CLEAR"
 			elseif sim.bestFan==3 then "THREE RAYS   /   "..reward
 			elseif complete then "CHORUS   /   "..reward
 			elseif run.shift then (if bonus then "SECOND DROP   /   SECURED" else "WALK THROUGH A GATE FOR GEAR")
 			else "DROP  /  "..item.name.."  "..item.trait.."  "..(if bonus then "+ BONUS" else v.grades[item.grade])
-		self.offer.TextColor3 = if (sim.crowns or 0)>0 then colors[v.bonusGrade(sim)]
+		self.offer.TextColor3 = if (sim.duets or 0)>0 or (sim.crowns or 0)>0 then colors[v.bonusGrade(sim)]
 			elseif bonus then mint elseif run.shift then paper else colors[item.grade]
 	end
 	local show = not reward and not run.trial and v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")
@@ -793,7 +853,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 			end
 			local tint = colors[item.grade]
 			p.title.Text = item.name.."   "..item.trait
-			local source = if (item.crowns or 0)>0 then "CROWN ×"..item.crowns else item.note
+			local source = if (item.duets or 0)>0 then "DUET ×"..item.duets elseif (item.crowns or 0)>0 then "CROWN ×"..item.crowns else item.note
 			p.note.Text = source.."    /    "..v.grades[item.grade].."   "..item.marks.."/7"
 			p.rail.BackgroundColor3,p.outer.BackgroundColor3,p.note.TextColor3 = tint,if (item.crowns or 0)>0 then gold else tint,tint
 		end

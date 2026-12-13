@@ -16,7 +16,7 @@ local function outfit(self)
 	if not vault or not self.level.volley then return end
 	local level = table.clone(self.level)
 	local shift = self.shift
-	level.item = vault:current()
+	level.item, level.partner = vault:current(), vault:second()
 	level.offers = vault:offers(level, self.index, shift and shift.ticket.seed)
 	level.curator = shift and shift.number % self.night.chapter == 0
 	self.level = level
@@ -30,9 +30,9 @@ end
 
 function Director:applyItem()
 	if self.level.volley and not self.trial then
-		self.level.item = self.vault:current()
+		self.level.item, self.level.partner = self.vault:current(), self.vault:second()
 		if self.mode == "play" or self.mode == "title" then
-			self.sim:equip(self.level.item, self.mode == "title" or self.sim.shotsFired == 0)
+			self.sim:equip(self.level.item, self.mode == "title" or self.sim.shotsFired == 0, self.level.partner)
 		end
 	end
 end
@@ -42,6 +42,9 @@ local function loadRoom(self, index, mode, level)
 	if self.trial then
 		self.level = table.clone(self.practice[index])
 		self.level.item, self.level.offers = self.trial, nil
+		local other=self.vault:current()
+		if other.frame==self.trial.frame then other=self.vault:second() end
+		self.level.partner=other
 	else
 		self.level = level or (if self.classic then self.levels[index] else self.practice[index])
 		outfit(self)
@@ -92,11 +95,16 @@ local function inventory(self, actions)
 		elseif string.sub(action, 1, 5) == "slot:" then
 			local slot = tonumber(string.sub(action, 6))
 			if slot and slot % 1 == 0 and slot >= 0 and slot <= v.count then v.cursor = slot end
+		elseif action=="3" or action=="pair" or action=="throw" then
+			if v:pair(v.cursor) then self:applyItem() end
 		elseif action == "track" or action == "grab" then
 			v:track(v.cursor)
 		elseif action == "start" or action == "load" or action == "equip" or action == "primary" then
+			local changed=v.cursor~=v.selected
 			if v:equip(v.cursor) then
-				self:applyItem()
+				-- Confirming the saved order during a draw must leave the
+				-- active grip, its stored pattern and a pending Duet intact.
+				if changed or self.mode~="play" then self:applyItem() end
 				v.open = false
 				break
 			end
@@ -127,7 +135,9 @@ end
 local function start(self, index)
 	if self.shift then self.shift:resetRoom() end
 	if index == self.index then
-		if self.vault and self.level.volley and not self.trial then self.level.item = self.vault:current() end
+		if self.vault and self.level.volley and not self.trial then
+			self.level.item,self.level.partner=self.vault:current(),self.vault:second()
+		end
 		self.sim:reset()
 		self.tape = self.replay.new()
 		self.yaw, self.pitch = self.level.spawn.yaw, 0
@@ -306,7 +316,9 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 	-- Execute presses in order. A quick strike followed by a grab can disarm
 	-- and catch within one frame, even when the display stalls.
 	for _, action in actions do
-		if action == "noon" or (action == "2" and (sim.marks or sim.weapon ~= "noon")) or (action == "1" and not sim.marks and sim.weapon == "noon") then
+		if action=="3" or action=="switch" then
+			if self.level.volley and sim:act("switch") then self.pending,held=false,false end
+		elseif action == "noon" or (action == "2" and (sim.marks or sim.weapon ~= "noon")) or (action == "1" and not sim.marks and sim.weapon == "noon") then
 			if self.level.volley and sim:act("noon") then self.pending, held = false, false end
 		elseif action == "compose" then
 			if sim:act("compose") then self.pending, held = false, false end

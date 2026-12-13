@@ -75,6 +75,7 @@ return function(place, signal, scripts, loadModule)
 	timeout()
 	assert(calls==1 and vault.status=="CLOUD" and vault.selected==6)
 	remote:FireServer("save",{})
+	remote:FireServer("save",Vault.new(1):pack().."P00")
 	remote:FireServer("save",string.rep("7",29))
 	remote:FireServer("save",string.rep("0",300))
 	assert(coroutine.resume(worker,1))
@@ -93,10 +94,14 @@ return function(place, signal, scripts, loadModule)
 	assert(#saved["v1/19"]==35 and vault.marks[30]==3 and saved["v1/19"]==vault:pack())
 	vault.marks[11]=3
 	vault:equip(11)
+	assert(vault:pair(30))
 	profile:sync()
 	miss=1
 	players.PlayerRemoving:fire(player)
 	assert(updates==3 and saved["v1/19"]==vault:pack())
+	local reopened=Vault.new(1)
+	assert(#saved["v1/19"]==38 and reopened:merge(saved["v1/19"],true))
+	assert(reopened.selected==11 and reopened.partner==30 and reopened.marks[6]==7)
 	profile:destroy()
 	saved["v1/21"]="unknown-version"
 	for _,p in {b,c} do

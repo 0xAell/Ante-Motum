@@ -73,15 +73,23 @@ function Discharge:reparent(parent)
 	for _,slot in self.slots do slot.core.Parent.Parent=parent end
 end
 
+-- Release the moving plate only when its case goes below the screen.
+-- The shoulder and any ejected cells keep moving across the handoff.
+function Discharge:seat()
+	self.handoff=nil
+	self.offset,self.velocity,self.roll,self.spin=0,0,0,0
+	self.heat,self.hue,self.age=0,nil,1
+	self.frame,self.energy,self.settled,self.sweep=nil,0,false,0
+	self.keys=nil
+end
+
 function Discharge:reset()
-	self.index,self.offset,self.velocity,self.roll,self.spin=0,0,0,0,0
+	self:seat()
+	self.index,self.collect=0,0
 	self.decay,self.frequency=25,30
 	self.pitch,self.pitchSpeed,self.yaw,self.yawSpeed=0,0,0,0
 	self.rate=shoulders[0]
-	self.heat,self.hue,self.age,self.collect=0,nil,1,0
-	self.frame,self.energy,self.settled,self.sweep=nil,0,false,0
 	self.winding,self.zenith=0,nil
-	self.keys=nil
 	for _,slot in self.slots do hide(slot) end
 end
 
@@ -140,6 +148,8 @@ function Discharge:triptych()
 end
 
 function Discharge:launch(event,style,hue)
+	-- A long render step can include both the catch and a buffered shot.
+	if self.handoff then self:seat() end
 	self.heat,self.hue,self.age=1,hue or style.glow,0
 	self.frame,self.settled,self.sweep=event.frame or 0,false,0
 	local load=if event.overprint then .86 elseif self.frame==5 then 1 elseif self.frame==1 then .29 else .55

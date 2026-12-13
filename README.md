@@ -4,6 +4,8 @@ A single-player Roblox shooter set in a printworks. Moving runs the clock. Stop 
 
 **First run.** Press **N** for Night Shift. Hold the right mouse button to focus, then fire through the glass. Aim just above the center of the red mask for a gold precision hit. Press **G** to see the gear you can earn. Pick a gate after the last figure breaks.
 
+**Try two guns right away.** From the title, select Counterproof with Origin equipped. Open the Vault with **G**, pick **Meridian + Reserve** and press **V** for a trial. Focus on the first red mask and tap once when the dot turns gold. Press **3**, turn left and hit the second mask with Origin. Hold **Space** if the shot stops in midair. A mint **Duet** confirms both hits. A trial leaves your collection unchanged.
+
 ## Pulse
 
 Click **Enter** to start a room with a full emitter. Tap or hold fire with any pattern. Switch patterns while holding fire to change the next shot. Select the active pattern again to return to Pulse.
@@ -113,7 +115,13 @@ Fire once for gold, then again for blue. A gold shot needs a precision hit to tr
 
 Press **G** to pause and open the Vault. Select a pairing with the arrows and press Enter to equip it. A fresh loadout changes the rhythm, capacity and recharge. Switching during combat preserves spent cells. Already fired rays retain the properties they had at release. Classic keeps its original equipment.
 
-**Try before you unlock.** Choose any room on the title screen. Open the Vault, select a slot and press **V** to try it there. Locked gear uses its Rare stats. Owned gear uses its current rank. Press **R** to restart, or **G** to go straight back to the same slot. Trials use Pulse even when the menu is set to Classic. They leave drops, best times, equipment and any saved Night Shift alone.
+**Carry a second primary.** Select an owned frame different from your opening gun and press **3**, **LT** or **Pair**. Origin is always available. Select the same slot and repeat to unpair. Equipping your partner puts it first and moves the old primary into reserve. During play, press **3**, flick the mouse wheel, press **D-pad left** or tap the spare gun to switch. **V** still draws Noon. A retry restores your saved opening order.
+
+Each primary remembers its own cells, recharge and pattern. Both recharge while the room is still. You can switch during recovery, but the second gun must finish its draw and wait out any remaining recovery before it can fire. A new partner added after the first shot starts empty. The strip below the spare gun shows when it will be ready.
+
+**Duet.** Land one precision finish with each primary on opposite sides of a switch. The second finish has to arrive within one second on the room clock. You can stand still and take time to line up the shot. Either shot can land first. The mint strip shows the time left. Each Duet grants a piercing Overprint and adds 250 base points in Night Shift. The first Duet in a room raises the bonus drop one grade on a clear.
+
+**Try before you unlock.** Choose any room on the title screen. Open the Vault, select a slot and press **V** to try it there. A trial pairs the borrowed frame with your opening gun, or your saved partner if the opening gun uses the same frame. Locked gear uses its Rare stats. Owned gear uses its current rank. Press **R** to restart, or **G** to go straight back to the same slot. Trials use Pulse even when the menu is set to Classic. They leave drops, best times, equipment and any saved Night Shift alone.
 
 Each frame has its own outline, tinted glass, sound and recoil. On wide screens the lower left shows your current loadout and the number of cells left. **Drop** at the top of the screen shows what clearing the room will earn. The ring at screen center shows movement and recovery. Hold Aim to bring the glass up to the center and shrink the ring to a point. The ring and the motion of the hands are visual cues. They never change the direction of a shot.
 
@@ -123,7 +131,7 @@ Outside trials, each completed Pulse room awards the item shown at its exit. In 
 
 **Earn a second drop** by breaking a Crown, landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, collecting the gold seal, finishing two figures on different rays of one Prism, sweeping two figures with one signal, hitting all three chimes, or landing a Triad. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
 
-Every two Crowns in the same room raise the bonus by one grade. A Rare bonus reaches Epic at two and Solar at four. This stacks with the three-ray and Chorus bonuses up to Solar. The upgrade applies to tracked drops too. Walk through the gate to collect the rewards. Trials pay nothing.
+Every two Crowns in the same room raise the bonus by one grade. A Rare bonus reaches Epic at two and Solar at four. This stacks with Duet, the three-ray bonus and Chorus up to Solar. The upgrade applies to tracked drops too. Walk through the gate to collect the rewards. Trials pay nothing.
 
 On wide results screens, the latest drop appears in 3D. **Q**, **LT** or **Other Drop** switches between rewards. **G**, **View** or **Open in Vault** opens the selected roll. Equipping it is a separate choice. Small screens keep the compact reward cards. A gold diamond and the Crown count identify a bonus earned with a Crown.
 
@@ -150,7 +158,7 @@ Each collectible frame can roll one of six traits. Reserve adds two cells. Echo 
 
 The Vault holds all 30 pairings. Older saves keep their 24 slots, equipped item and tracking progress. The six Cadence pairings occupy slots 25 through 30. Rare starts at one mark. At three marks, Epic adds a cell. At seven, Solar also reduces recharge time by 18%. Duplicates add at least one mark until mastery, and higher grades immediately grant their minimum. A duplicate at seven passes a mark to another unfinished pairing you own on the same frame, if possible.
 
-**Progress.** The collection, selected gear and tracked reward persist between rooms in all builds. Unpublished places and Studio keep them for the current session. A published place uses a private [Roblox data store](https://create.roblox.com/docs/cloud-services/data-stores) per player. The status line shows SESSION, LOADING, SAVING or CLOUD. A failed read leaves the prior record alone. Concurrent saves preserve the highest marks per slot. The encounter runs locally and the server checks record format and ownership. Progress is self-reported and suitable for solo play. There is no trading, paid progression or competitive ranking.
+**Progress.** The collection, both selected primaries and the tracked reward persist between rooms in all builds. Unpublished places and Studio keep them for the current session. A published place uses a private [Roblox data store](https://create.roblox.com/docs/cloud-services/data-stores) per player. The status line shows SESSION, LOADING, SAVING or CLOUD. A failed read leaves the prior record alone. Concurrent saves preserve the highest marks per slot. The encounter runs locally and the server checks record format and ownership. Progress is self-reported and suitable for solo play. There is no trading, paid progression or competitive ranking.
 
 ## Night Shift
 
@@ -224,6 +232,7 @@ Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause t
 | Duck or slide while running | Hold C | Press and hold R3 | Hold Duck |
 | Jump | Left Shift | RB | Tap Jump |
 | Fire once or continuously | Click or hold | Tap or hold RT | Tap or hold Fire |
+| Switch between paired primaries | 3 or mouse wheel | D-pad left | Spare gun |
 | Switch between Noon and your primary | V, or 1 for primary and 2 for Noon | D-pad right | Noon or the stored pattern |
 | Toggle Prism | E | X | Prism |
 | Toggle Bank | Q | LT | Bank |
@@ -231,6 +240,7 @@ Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause t
 | Arm or cancel Triptych | X | L3 | Triptych / Zenith |
 | Spend the meter on Zenith before setting a shot | X then V | L3 then D-pad right | Triptych / Zenith, then Zenith |
 | Open or close Vault | G | View / Select | Vault or Back |
+| Pair or unpair a primary in the Vault | 3 | LT | Pair or Unpair |
 | Inspect and equip | Arrows / Enter | D-pad / A | Slot / Equip |
 | Turn the model in the Vault | R | Y | Tap the model |
 | Try gear from the title screen Vault | V | LB | Try |
@@ -293,7 +303,11 @@ Replays store the visible movement, including the short settling motion after th
 
 When a primary runs dry, `SupportHand.luau` closes the fingers around its dial. Each frame has its own reach, turn and sound. A double click follows Spindle, a single chime marks Meridian, Vesper plays two notes together and Eclipse vents air. The final sound follows the dial's progress, so an instant refill interrupts it.
 
-The sidearm in `Noon.luau` uses a separate one-handed pose, a moving shutter, a rotating dial and three lights tied to the reserve. The detailed shell has 6,156 triangles. A switch takes 20 hand ticks, seven to lower the old frame and thirteen to raise the new one. The client keeps a single stowed model outside the scene for the next swap.
+The sidearm in `Noon.luau` uses a separate one-handed pose, a moving shutter, a rotating dial and three lights tied to the reserve. The detailed shell has 6,156 triangles. A switch takes 20 hand ticks, seven to lower the old frame and thirteen to raise the new one. The client keeps one stowed model outside the scene. A paired loadout can keep two, including Noon, unless reduced detail is active.
+
+`Holster.luau` stores the two primary states. A switch takes 22–32 hand ticks depending on the incoming frame. The outgoing glove opens as the case drops, and the second grip comes up from the left. The lens opens through the crossover. The camera settles and spent cells keep falling past the handoff. Fractional hand time smooths the pose on fast displays without changing the firing deadline.
+
+Vault frames show their grade in the metal beside the cell count. Look for one pair of blue inlays on Rare, two violet pairs on Epic or three gold pairs on Solar. The same six pieces carry the light from a discharge across the panel. The Vault, results screen, replay and live gun all use the same finish.
 
 `Zenith.luau` builds a six-light ring and a second glove on first use. The turn takes 144 hand ticks (1.2 seconds), plus the draw if Noon was stowed. The ring, grip, sound and ammo readout follow the same three stops. Focusing folds the rays under the sight. The first-person motion leaves the simulated direction unchanged.
 
@@ -347,7 +361,11 @@ The normal suite compares 24 reticle predictions with actual contacts and checks
 
 The client checks the seven sight patterns and the return to center, both joins in a long red trail and motion near a wall and bench at 120 Hz. It compares the same break in continuous play and silent seeks, including reduced effects and fallback geometry.
 
-For the paired loadout test, run `luau tests/shift.luau -a paired`. It starts each room with Noon, switches back to it at full charge and checks the reserve, gates, rewards and chapter transitions over 100 clears.
+Run `luau tests/pair.luau` for all 30 primary orders, the 5–240 Hz timing checks, shots arriving out of order, upgrades and replay poses. The save tests load the 29- and 35-character layouts. Only paired records add a three-character suffix. The packaged client checks a real reward, controller and touch switching, a wheel gesture, retry, pause, trial gear and cloud merges.
+
+Run `luau tests/shift.luau -a duet` for a 100-room run with Origin and the last gate reward. It changes the partner in the Vault and switches guns after precision finishes.
+
+For the Noon loadout test, run `luau tests/shift.luau -a paired`. It starts each room with Noon, switches back to it at full charge and checks the reserve, gates, rewards and chapter transitions over 100 clears.
 
 Run `luau tests/shift.luau -a endurance` for a longer test. It plays until successful rooms total at least 61 minutes on the simulation clock, checking routes, retries, perks and chapter codes along the way. Shot totals cover successful rooms only. This measures continuity. Human playtime will vary.
 

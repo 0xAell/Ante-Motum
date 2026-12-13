@@ -10,6 +10,42 @@ local ivory = rgb(228,231,217)
 local gold, mint = rgb(255,164,55),rgb(101,255,207)
 local Viewmodel = {}
 
+-- Recut the six side notches on Vault frames as three metal inlays on
+-- either side of the counter. The number of lit pairs carries the grade
+-- even in grayscale. All six stay outside the digits and the lens.
+local finishes={
+	{metal=rgb(131,167,186),light=rgb(144,224,255)},
+	{metal=rgb(170,136,198),light=rgb(223,182,255)},
+	{metal=rgb(230,157,57),light=rgb(255,211,96)},
+}
+local function engraving(s,body,add)
+	local rays={}
+	local panel=s.counter or CFrame.identity
+	for i=1,3 do
+		local x,y=.075+.014*(i-1),-.182-.01*(i-1)
+		local pair={}
+		for side=-1,1,2 do
+			local cf=panel*C(side*x,y,.127+.005*i)*A(-.09,0,-side*(.24+.23*i))
+			pair[side]=add(body,"Inlay "..i,V(.009,.082-.012*i,.014),cf,slate)
+		end
+		rays[i]=pair
+	end
+	local last
+	return function(rank,heat,energy,sweep,collect)
+		local finish=finishes[rank]
+		local wave=math.max(heat,energy*(1-sweep),collect)
+		if last==rank and wave==0 then return end
+		last=if wave==0 then rank else nil
+		for i,pair in rays do
+			local lit=i<=rank
+			local flash=math.max(heat,energy*math.max(0,1-math.abs(sweep*4-i)),collect*math.max(0,1-math.abs(collect*5-i)))
+			local color=if lit then finish.light:Lerp(ivory,math.min(1,flash)) else slate
+			local material=if lit then Enum.Material.Neon else Enum.Material.SmoothPlastic
+			for _,p in pair do p.Color,p.Material=color,material end
+		end
+	end
+end
+
 local patterns = {
 	[0]="1111110", "0110000", "1101101", "1111001", "0110011",
 	"1011011", "1011111", "1110000", "1111111", "1111011",
@@ -348,6 +384,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 	end
 	local counterFace=bone()
 	local show=digits(counterFace,add)
+	local inlay=if id>0 then engraving(s,body,add) else nil
 	local tip=lamp(case,"Pulse core",V(.04,.158,.158),C(0,-.315,-1.125*s.length)*A(0,math.pi/2,0))
 	tip.Shape=Enum.PartType.Cylinder
 	local halo=lamp(case,"Arc light",V(.027,.249,.249),C(0,-.315,-.991*s.length)*A(0,math.pi/2,0))
@@ -371,8 +408,10 @@ function Viewmodel.new(id,bone,add,bind,place)
 		casings[side]=add(leaf,"Enamel",V(.052,.099,.539),C(),s.paint,"WedgePart")
 		add(leaf,"Underline",V(.057,.041,.562),C(0,-.05,0),black)
 		lamp(leaf,"Light seam",V(.015,.014,.462),C(side*.026,-.035,.015))
-		for j=1,3 do
-			add(leaf,"Score",V(.01,.042,.015),C(side*.027,-.037,.132+j*.033)*A(-.36,0,0),s.trim)
+		if id==0 then
+			for j=1,3 do
+				add(leaf,"Score",V(.01,.042,.015),C(side*.027,-.037,.132+j*.033)*A(-.36,0,0),s.trim)
+			end
 		end
 		add(wing,"Foil",V(.039,.13,.457),C(),ivory,"WedgePart")
 		lamp(wing,"Overprint",V(.043,.017,.432),C(0,-.06,0))
@@ -430,7 +469,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 	local feed=if id==0 then Origin.attach(rig.shell~=nil,bone,add,place) else nil
 	local gear=if rig.shell then mechanism(id,s,bone,add,place) else nil
 	local r,cycle=response[id],cycles[id]
-	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged,counter,charge,discharge)
+	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged,counter,charge,discharge,grade)
 		local bank,fan = mode=="bank",mode=="prism"
 		charged=charged and (mode=="pulse" or fan)
 		local endless=discharge and discharge.chorus==true or false
@@ -468,14 +507,25 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local hue=discharge and discharge.hue or s.glow
 		local energy=if discharge then discharge.energy or 0 else 0
 		local sweep=if discharge then discharge.sweep or 0 else 0
-		if returning or self.residue~=energy or self.heat~=heat or self.hue~=hue then
+		local rank=if inlay then math.max(1,grade or 1) else 0
+		local changeGrade=self.rank~=rank
+		if changeGrade then
+			self.rank=rank
+			local metal=if rank>1 then finishes[rank].metal else s.trim
+			self.edge=metal
+			self.coat=if rank>1 then s.paint:Lerp(metal,.49) else s.paint
+			self.back=if rank>1 then metal:Lerp(black,.27) else slate
+			disk.Color=metal
+		end
+		if inlay then inlay(rank,heat,energy,sweep,collect) end
+		if changeGrade or returning or self.residue~=energy or self.heat~=heat or self.hue~=hue then
 			self.residue=energy
 			local hot=hue:Lerp(ivory,.52)
 			for j=1,3 do
 				local vent=vents[j]
 				local forward=math.min(1,heat+energy*1.35*(1-ease(sweep,(j-1)*.22,.44+j*.18)))
 				local caught=math.max(0,1-math.abs(collect*6-5+j)*.96)
-				vent.Color=s.trim:Lerp(hot,forward):Lerp(gold,caught)
+				vent.Color=self.edge:Lerp(hot,forward):Lerp(gold,caught)
 				vent.Material=if math.max(forward,caught)>.25 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 				if not rails[j] then continue end
 				local u=math.clamp(1-math.abs(sweep*4-j),0,1)
@@ -486,7 +536,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 				rails[j].Material,rails[j+3].Material=finish,finish
 			end
 		end
-		if returning or self.glass~=tint or self.heat~=heat or self.hue~=hue then
+		if changeGrade or returning or self.glass~=tint or self.heat~=heat or self.hue~=hue then
 			self.heat,self.hue=heat,hue
 			if crescent then crescent(tint,heat,hue) end
 			local light=hue:Lerp(ivory,.36)
@@ -500,8 +550,8 @@ function Viewmodel.new(id,bone,add,bind,place)
 				local prism=if i<5 then s.glass:Lerp(s.glow,.25*edge^2) else s.glass
 				p.Color=prism:Lerp(light,math.min(1,reflection*1.39)):Lerp(gold,glint)
 			end
-			for _,piece in casings do piece.Color=s.paint:Lerp(light,.53*heat) end
-			carriage.Color=slate:Lerp(hue,heat*.42)
+			for _,piece in casings do piece.Color=self.coat:Lerp(light,.53*heat) end
+			carriage.Color=self.back:Lerp(hue,heat*.42)
 			if self.glass~=tint then
 				for _,p in glyph do p.Transparency=ease(tint,.02,.48) end
 				self.glass=tint

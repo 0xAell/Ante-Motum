@@ -30,6 +30,8 @@ return function(gui,camera,session,tick,V2)
 	end
 	local sim,vault = session.sim,session.vault
 	local recent,age,original = vault.recent,vault.age,camera.ViewportSize
+	local other=sim.partner
+	sim.partner={item=vault:get(1),ammo=7,refill=0}
 	local _,actor = next(sim.enemies)
 	local armor,stored,fan = actor.armor,sim.overprint,sim.corona
 	local originalChimes,originalCantor,originalChord = sim.chimes,actor.cantor,sim.chord
@@ -55,6 +57,7 @@ return function(gui,camera,session,tick,V2)
 	sim.phase,sim.exitTime,actor.armor,sim.overprint,sim.corona = "play",nil,armor,stored,fan
 	sim.chimes,actor.cantor,sim.chord = originalChimes,originalCantor,originalChord
 	vault.recent,vault.age,camera.ViewportSize = recent,age,original
+	sim.partner=other
 	tick()
 	print("Touch controls, awards, Cantor, chimes, Curator and exit layout fit six viewports from 568x320 to 1024x768")
 end

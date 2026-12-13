@@ -25,9 +25,12 @@ function Lens.magnification(sim): number
 	local primary=optics[if sim.item then sim.item.frame else 0].power
 	local noon=sim.weapon=="noon"
 	local current=if noon then optics[5].power else primary
-	if sim.draw and sim.draw>0 then
-		local previous=if noon then primary else optics[5].power
-		current+=(previous-current)*ease(sim.draw)
+	local draw=sim.handDraw or sim.draw or 0
+	if draw>0 then
+		local previous=if sim.exchange then optics[sim.exchange.frame].power elseif noon then primary else optics[5].power
+		current+=(previous-current)*ease(draw)
+		-- Let the field open as the two grips pass below the camera.
+		if sim.exchange then current-=.52*(current-1)*math.sin(math.pi*draw)^2 end
 	end
 	return 1+(current-1)*ease(u)
 end

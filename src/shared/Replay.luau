@@ -54,6 +54,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	self.idle += math.max(0, dt * (1 - sim.clock))
 	-- Preserve the route through a stationary turn, even if it ends at its starting angle.
 	local turn = if prev then math.sqrt(angleDelta(prev.yaw, yaw)^2 + (prev.pitch - pitch)^2) else 0
+	local draw=sim.handDraw or sim.draw
 	local winding = prev and prev.winding ~= sim.winding
 	local settled = prev and ((sim.crouch ~= prev.crouch and (sim.crouch == 0 or sim.crouch == 1))
 		or (prev.vy > 0 and sim.vy == 0))
@@ -66,13 +67,13 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		-- before a fresh turn so planning time stays out of playback.
 		follow = math.min(1/30,elapsed + self.idle)
 	end
-	if prev and not settled and not winding and follow==0 and prev.draw == sim.draw and prev.reload == reload
+	if prev and not settled and not winding and follow==0 and prev.draw == draw and prev.reload == reload
 		and prev.zoom == sim.zoom and prev.item == sim.item and #events == 0 and elapsed < interval and turn < 0.105 then return end
 
 	-- Give a fast turn enough screen time even when the player was running.
 	-- This changes only playback, never the original aim or the scored time.
 	local pause = if #events > 0 then math.min(self.idle, 0.085) else 0
-	local duration = math.max(elapsed + pause, turn / 8, follow, if prev and (winding or prev.zoom ~= sim.zoom or prev.reload ~= reload or prev.draw ~= sim.draw) then dt else 0)
+	local duration = math.max(elapsed + pause, turn / 8, follow, if prev and (winding or prev.zoom ~= sim.zoom or prev.reload ~= reload or prev.draw ~= draw) then dt else 0)
 	local cut = false
 	for _, e in events do
 		if e.kind == "fold" then cut = true end
@@ -91,12 +92,12 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
 		overprint = sim.overprint, corona = sim.corona, bestFan = sim.bestFan, constellation = sim.constellation,
 		counterReady = sim.counterReady, zoom = sim.zoom, item = sim.item, reload = reload,
-		solar = sim.solar, draw = sim.draw, stowed = sim.stowed,
+		solar = sim.solar, draw = draw, stowed = sim.stowed, exchange = sim.exchange, paired = sim.partner~=nil,
 		zenith = sim.zenith, winding = sim.winding,
 		chord = sim.chord, chimes = if sim.chimes and next(sim.chimes) then table.clone(sim.chimes) else nil,
 		signal=sim.signal, surges=if sim.surges and next(sim.surges) then table.clone(sim.surges) else nil,
 		suns = if sim.suns and next(sim.suns) then table.clone(sim.suns) else nil,
-		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge, crowns = sim.crowns,
+		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge, crowns = sim.crowns, duets = sim.duets,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
 		exitTime = sim.exitTime, sealed = sim.sealed, anchor = sim.anchor, cut = cut,
 		enemies = copyActors(sim.enemies, nil, "enemies"), shots = copyActors(sim.shots, nil, "shots"),
@@ -149,15 +150,16 @@ local function highlight(self, paths, event, time, slot, opening)
 		table.insert(self.takes, take)
 	end
 	if event.gun == "sunburst" then take.sunburst=true end
+	if event.duet then take.duet=true end
 	if event.crown then take.crowns=(take.crowns or 0)+1 end
 	if event.series and take.hits[1] and take.hits[1].shotId~=event.shotId then take.series=true end
 	if event.fan and take.hits[1] and take.hits[1].shotId~=event.shotId then
 		take.fan, take.corona = true, event.corona
 	end
 	table.insert(take.hits, event)
-	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire, counter = event.counter, fan = event.fan, crown = event.crown})
+	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire, counter = event.counter, fan = event.fan, crown = event.crown, duet=event.duet})
 	take.finish = endOfHit(self,slot,time,event)
-	take.rank = #take.hits * 10 + (if take.crowns then 7 elseif event.counter then 6 elseif take.fan or take.series then 5 elseif event.banked then 4 elseif event.returned then 3
+	take.rank = #take.hits * 10 + (if take.duet then 8 elseif take.crowns then 7 elseif event.counter then 6 elseif take.fan or take.series then 5 elseif event.banked then 4 elseif event.returned then 3
 		elseif event.line then 2 elseif event.crossfire then 1 else 0)
 	if not self.feature or take.rank >= self.feature.rank then self.feature = take end
 end
@@ -185,12 +187,13 @@ function Replay:begin(window)
 				if not window then highlight(self, paths, event, time, slot,openings[event.series]) end
 				local prior = self.marks[#self.marks]
 				if not prior or time - prior.time > 0.115 then
-					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line, counter = event.counter, fan = event.fan, crown = event.crown})
+					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line, counter = event.counter, fan = event.fan, crown = event.crown, duet=event.duet})
 				elseif event.kind == "dead" then
 					prior.time, prior.kind, prior.crossfire = time, event.kind, nil
 				else
 					if event.fan then prior.fan = event.fan end
 					if event.crown then prior.crown=true end
+					if event.duet then prior.duet=true end
 					if event.line then prior.line = event.line end
 					if event.counter or event.kind == "dodge" then prior.counter = true end
 				end

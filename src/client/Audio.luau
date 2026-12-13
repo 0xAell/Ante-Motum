@@ -181,6 +181,27 @@ function Audio:stride(eye,right,index,gait,carry,frame)
 	end
 end
 
+-- The case crosses the lower edge at 39%. Center the second contact
+-- on the palm closing. Shorter draws compress the sounds with the pose.
+function Audio:exchange(position, frame, ticks)
+	self.dial=nil
+	local r=registers[frame]
+	local t=ticks/120
+	self:note("cloth",position,.49+.39*r.speed,.23,t*.75,-.32)
+	self:note("latch",position,1.53*r.weight,.21,.073,-.45,t*.18,.012)
+	self:note("knock",position,.82+.41*r.speed,.32,.11,-.38,t*.69)
+	self:note("click",position,.73*r.key,.28,.076,-.21,t*.81,.008)
+	self:note("ring",position,r.key,.115,.118,-.07,t*.87)
+end
+
+-- Resolve the two signature pitches in the order the hits landed.
+function Audio:duet(position,first,second)
+	local a,b=registers[first].key,registers[second].key
+	self:note("glass",position,a*.69,.37,.26,-.13,.046)
+	self:note("tone",position,b*.62,.43,.35,.08,.115)
+	self:note("ring",position,math.sqrt(a*b),.38,.41,.19,.168)
+end
+
 function Audio:focus(position, enter, frame)
 	-- Match the weight of the lift to the voice of the equipped frame.
 	local weight = registers[frame].weight / registers[0].weight

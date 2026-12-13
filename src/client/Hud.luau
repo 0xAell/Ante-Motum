@@ -166,6 +166,7 @@ local function showFilm(self, size, device, run)
 		elseif run.feature.series then detail = string.format("CADENCE  ×%d", #run.feature.hits)
 		elseif run.feature.fan then detail = string.format("%s  ×%d", if run.feature.corona then "CORONA" else "PRISM", #run.feature.hits)
 		elseif #run.feature.hits > 1 then detail = string.format("%d IN LINE", #run.feature.hits)
+		elseif run.feature.duet then detail = "DUET"
 		elseif run.feature.crowns then detail = "CROWN"
 		elseif run.feature.counter then detail = "COUNTER" end
 	end
@@ -186,7 +187,7 @@ local function showFilm(self, size, device, run)
 		table.clear(self.cuts)
 		local previous, stack = -math.huge, 0
 		for _, cut in marks do
-			local color = if cut.crown then amber elseif cut.fan then orchid elseif cut.counter or cut.kind == "dodge" or cut.kind=="signal" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
+			local color = if cut.duet then mint elseif cut.crown then amber elseif cut.fan then orchid elseif cut.counter or cut.kind == "dodge" or cut.kind=="signal" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
 				elseif cut.kind == "clash" or cut.kind == "return" or cut.kind == "fold" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
 			local fraction = (cut.time - start) / length
@@ -650,7 +651,9 @@ local function showMenu(self, size, run, device)
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
 		self.first.Text, self.second.Text = "ROOM", "CLEAR"
-		local report = if (run.sim.crowns or 0)>0 then string.format("%d shots   /   %d streak   /   %d %s",
+		local report = if (run.sim.duets or 0)>0 then string.format("%d shots   /   %d swaps   /   %d %s",
+			run.sim.shotsFired,run.sim.switches,run.sim.duets,if run.sim.duets==1 then "duet" else "duets")
+			elseif (run.sim.crowns or 0)>0 then string.format("%d shots   /   %d streak   /   %d %s",
 			run.sim.shotsFired,run.sim.precision.best,run.sim.crowns,if run.sim.crowns==1 then "crown" else "crowns")
 			elseif (run.sim.triads or 0)>0 then string.format("%d shots   /   %d streak   /   %d %s",
 			run.sim.shotsFired,run.sim.precision.best,run.sim.triads,if run.sim.triads==1 then "triad" else "triads")
@@ -979,12 +982,14 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 			elseif charged then effect .. "   READY" else key .. "   /   " .. effect
 		if self.fanTimer then self.fanTimer=math.max(0,self.fanTimer-dt) end
 		if self.crownTimer then self.crownTimer=math.max(0,self.crownTimer-dt) end
+		if self.duetTimer then self.duetTimer=math.max(0,self.duetTimer-dt) end
 		if self.beat then
 			self.beatTime-=dt
 			if self.beatTime<=0 then self.beat=nil end
 		end
 		for _,e in events or {} do
-			if e.kind=="reset" then self.fanTimer,self.crownTimer=nil,nil end
+			if e.kind=="reset" then self.fanTimer,self.crownTimer,self.duetTimer=nil,nil,nil end
+			if e.kind=="duet" then self.duetTimer=.695 end
 			if e.crown then self.crownTimer=.59 end
 			if e.kind=="fire" and e.beat then self.beat,self.beatTime=e.beat,1/15 end
 			if e.kind=="reset" or e.kind=="swap" or e.kind=="pattern" then self.beat=nil end
@@ -999,8 +1004,12 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		local lined = contact=="crown" and not counter and not sim.marks and (sim.draw or 0)==0 and (sim.reload or 0)==0
 		local triple = (praise and self.rays==3 and self.allGold) or (spread and lined and self.edgeGems==2)
 		local crown = triple or not (praise or spread or count>=2 or line>=2) and (lined or (self.crownTimer or 0)>0)
-		self.beacon.Visible = crown or praise or spread or count >= 2 or line >= 2
-		if crown then
+		local duet = (self.duetTimer or 0)>0 and not (spread or triple or count>=2 or lined)
+		self.beacon.Visible = duet or crown or praise or spread or count >= 2 or line >= 2
+		if duet then
+			self.aligned.Text=string.format("DUET ×%d",sim.duets)
+			self.aligned.TextColor3,self.beacon.BackgroundColor3=ink,mint
+		elseif crown then
 			local scored=(self.crownTimer or 0)>0
 			self.aligned.Text=if triple then "3 CROWNS" elseif scored then string.format("CROWN ×%d",sim.crowns) else "CROWN"
 			self.aligned.TextColor3=if scored then ink else amber

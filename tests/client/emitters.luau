@@ -108,6 +108,17 @@ local function response(workspace,scripts,loadModule,shell)
 	end
 	model:launch({frame=0,id=19,gun="prism"},shell.style(0))
 	model:render(C.identity,C.new(0,0,-1),true)
+	model:advance(1/20)
+	local shoulder=model:camera(0)
+	local spent=model.slots[model.index]
+	assert(shoulder~=C.identity and spent.time>0)
+	model.handoff=.39
+	model:seat()
+	assert(not model.handoff and model.offset==0 and model.heat==0)
+	assert(model:camera(0)==shoulder and spent.time>0)
+	model.handoff=.39
+	model:launch({frame=2,id=20,gun="pulse"},shell.style(2))
+	assert(not model.handoff and model.frame==2 and model.heat==1 and model.energy>0)
 	model:reset()
 	assert(model.velocity==0 and model.spin==0 and model:camera(1)==C.identity and model.age==1 and model.energy==0 and not model.settled)
 	assert(#parent:GetDescendants()==count)
@@ -338,6 +349,23 @@ return function(workspace, scripts, loadModule, geometry)
 			assert(n == 2 and strips == 14)
 			assert(lit == (if ammo == 8 then 13 elseif ammo == 7 then 9 else 12))
 			return sum / n
+		end
+		if id>0 then
+			local lens=pose(1,7)
+			local metal=model["Flux dial"].Color
+			for _,rank in {2,3,1} do
+				rig.grade=rank
+				assert(pose(1,7)==lens and #model:GetChildren()==#parts)
+				local lit=0
+				for _,p in parts do
+					if p.Name:match("^Inlay %d$") and p.Material==roblox.Enum.Material.Neon then lit+=1 end
+				end
+				assert(lit==2*rank and (model["Flux dial"].Color==metal)==(rank==1))
+				local exhibit=art.exhibit(workspace,{frame=id,capacity=7,grade=rank})
+				assert(exhibit["Flux dial"].Color==model["Flux dial"].Color)
+				exhibit:Destroy()
+			end
+			rig.grade=nil
 		end
 		if id==6 then
 			local keys,measures={},{}
