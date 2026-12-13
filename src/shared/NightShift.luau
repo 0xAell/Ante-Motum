@@ -99,6 +99,13 @@ local function encode(chapter, ticket, plate)
 	return string.format("%09d%d", n, checkDigit(n))
 end
 
+-- A filed employee can be revisited from the title. This fills the
+-- normal keypad, with a fresh score and no earned stamps in the chapter.
+function Shift.revisit(id:number)
+	assert(id>=1 and id<=Card.size)
+	return encode(id,{index=6,seed=845,rule="relay"},if id==1 then 0 else 1)
+end
+
 function Shift.load(code)
 	if #code ~= 10 or not string.match(code, "^%d+$") then return nil end
 	local n = tonumber(string.sub(code, 1, 9))
@@ -132,7 +139,7 @@ end
 function Shift.new(seed)
 	local ticket = {index = 6, seed = seed % 4096, rule = "relay", risk = false}
 	return setmetatable({
-		number = 1, score = 0, seals = 0, chapterSeals = 0, peak = 1, clears = 0, losses = 0,
+		number = 1, score = 0, seals = 0, chapterSeals = 0, punches = 0, peak = 1, clears = 0, losses = 0,
 		ticket = ticket, plate = 0, code = encode(1, ticket, 0),
 		seen = {}, gear = nil,
 	}, Shift)
@@ -300,6 +307,7 @@ function Shift:build(levels)
 	level.job=Card.job(self.number,ticket)
 	level.case=Card.file(self:chapterNumber())
 	level.floor=floor
+	level.punches=self.punches
 	level.notice=level.case.notes[floor] or ("CLOCK OUT   /   "..level.case.name)
 	if ticket.rule == "glass" then
 		for _, side in {-1, 1} do
@@ -387,6 +395,7 @@ function Shift:bank(sim)
 	if sim.sealed then
 		self.seals += 1
 		self.chapterSeals += 1
+		self.punches=Card.punch(self.punches,(self.number-1)%Shift.chapter+1)
 	end
 	self.peak = math.max(self.peak, self.high)
 	self.clears += 1
@@ -412,7 +421,7 @@ function Shift:advance()
 	assert(self.done and self.next)
 	if self.options then
 		table.clear(self.seen)
-		self.chapterSeals = 0
+		self.chapterSeals, self.punches = 0, 0
 		self.code, self.plate = self:nextCode(), self.options[self.choice]
 		self.options, self.choice, self.gear = nil, nil, nil
 	else

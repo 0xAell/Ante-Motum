@@ -1,5 +1,6 @@
 -- Owns the transition between a live take, its playback and the next room.
 local Retake = if script then require(script.Parent:WaitForChild("Retake")) else require("./Retake")
+local Card = if script then require(script.Parent:WaitForChild("Timecard")) else require("./Timecard")
 local Director = {}
 Director.__index = Director
 
@@ -18,6 +19,7 @@ local function outfit(self)
 	local level = table.clone(self.level)
 	local shift = self.shift
 	level.item, level.partner = vault:current(), vault:second()
+	level.pass = if shift then vault:pass() else nil
 	level.offers = vault:offers(level, self.index, shift and shift.ticket.seed)
 	level.curator = shift and shift.number % self.night.chapter == 0
 	self.level = level
@@ -57,13 +59,37 @@ local function loadRoom(self, index, mode, level)
 	setMode(self, mode)
 end
 
+local function fileAction(self,v,action)
+	local id=v.file
+	if action=="vault" or action=="menu" then
+		v.open,v.file=false,nil
+	elseif action=="watch" or action=="cards" then
+		v.file=nil
+	elseif action=="left" or action=="fold" then
+		v.file=(id-2)%Card.size+1
+	elseif action=="right" or action=="night" then
+		v.file=id%Card.size+1
+	elseif action=="start" or action=="load" or action=="equip" or action=="primary" then
+		if v:pin(if v.pinned==id then 0 else id) then v.open,v.file=false,nil end
+	elseif (action=="retry" or action=="revisit") and self.mode=="title" and self.night and v.cards[id] then
+		v.open,v.file=false,nil
+		self.codeInput,self.digit,self.invalid=self.night.revisit(id),0,false
+	else
+		local number=tonumber(action:match("^file:([1-8])$") or action:match("^([1-8])$"))
+		if number then v.file=number end
+	end
+end
+
 -- An overlay can be opened over a live take. It consumes the whole frame
 -- even if the last input closes it, so a menu click cannot also shoot.
 local function inventory(self, actions)
 	local v = self.vault
 	if not v or self.codeInput or self.mode == "replay" or self.mode == "turn" or self.mode == "clear" or self.mode == "rewind" then return false end
 	if not v.open then
-		if not table.find(actions, "vault") then return false end
+		local receipt=self.mode=="results" and self.shift and v.receipt
+		local openFile=receipt and (table.find(actions,"night") or table.find(actions,"cards"))
+		if not openFile and not table.find(actions,"vault") then return false end
+		v.file=if openFile then receipt.id else nil
 		if self.mode=="results" and self.sim.paid then
 			v:inspectPrize("vault")
 		else
@@ -74,7 +100,13 @@ local function inventory(self, actions)
 		return true
 	end
 	for _, action in actions do
-		if action == "vault" or action == "menu" then
+		if v.file then
+			fileAction(self,v,action)
+			if not v.open then break end
+		elseif (action=="watch" or action=="cards") and self.night then
+			v.file=if v.pinned~=0 then v.pinned elseif v.receipt then v.receipt.id
+				elseif self.level.case then self.level.case.id else 1
+		elseif action == "vault" or action == "menu" then
 			v.open = false
 			break
 		elseif action == "rotate" or action == "retry" then
@@ -120,6 +152,7 @@ local function start(self, index)
 	if index == self.index then
 		if self.vault and self.level.volley then
 			self.level.item,self.level.partner=self.vault:current(),self.vault:second()
+			self.level.pass=if self.shift then self.vault:pass() else nil
 		end
 		self.sim:reset()
 		self.tape = self.replay.new()

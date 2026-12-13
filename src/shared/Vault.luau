@@ -1,5 +1,6 @@
 -- The room always starts with both guns. Their IDs are also the existing
 -- frame IDs used by shots, optics, recordings and the first-person art.
+local Card = if script then require(script.Parent:WaitForChild("Timecard")) else require("./Timecard")
 local Vault = {}
 Vault.__index = Vault
 Vault.ids = {0,2}
@@ -30,7 +31,7 @@ end
 function Vault.new(seed)
 	return setmetatable({
 		seed=seed%2147483646+1, marks={[0]=0,[2]=0}, selected=0,
-		cursor=0, open=false, clears=0, revision=0, status="SESSION",
+		cards={}, pinned=0, cursor=0, open=false, clears=0, revision=0, status="SESSION",
 	},Vault)
 end
 
@@ -59,6 +60,40 @@ function Vault:equip(id)
 		self.revision+=1
 	end
 	return true
+end
+
+-- Changing a pin never alters a running encounter, its tape or a Retake.
+-- A zero mask is an owned card. A missing key is an empty file.
+function Vault:pin(id:number):boolean
+	if id~=0 and self.cards[id]==nil then return false end
+	if self.pinned~=id then
+		self.pinned=id
+		self.revision+=1
+	end
+	return true
+end
+
+function Vault:pass()
+	local mask=self.cards[self.pinned]
+	if not mask then return nil end
+	return {id=self.pinned,uses=if mask==Card.full then 2 else 1}
+end
+
+function Vault:collected():number
+	local count=0
+	for _ in self.cards do count+=1 end
+	return count
+end
+
+local function clockOut(self,sim)
+	local level=sim.level
+	if not level.case or level.floor~=Card.length then return nil end
+	local id=level.case.id
+	local before=self.cards[id]
+	local punches=if sim.sealed then Card.punch(level.punches,level.floor) else level.punches
+	local mask=bit32.bor(before or 0,punches)
+	self.cards[id]=mask
+	return {id=id,prior=before,mask=mask,earned=punches}
 end
 
 -- A gate awards one to three marks. A bonus always advances the other
@@ -109,6 +144,7 @@ function Vault:bank(sim)
 	local door=offers and offers.doors[sim.exitChoice]
 	if not door then return nil end
 	sim.paid=true
+	self.receipt=clockOut(self,sim)
 	self.clears+=1
 	local drops={gain(self,door.id,door.grade)}
 	if Vault.bonus(sim) then
@@ -130,8 +166,7 @@ function Vault:inspectPrize(action: string): ()
 	end
 end
 
--- Keep the exact pre-mastery profile on migrated records. A new save
--- uses just an opening ID and two five-digit totals after the version.
+-- Preserve the exact pre-mastery profile as a suffix on migrated records.
 local function oldFrame(id:number):number
 	if id==0 or id>24 then return 0 end
 	return if id%2==0 then 2 else 0
@@ -157,24 +192,59 @@ local function legacy(s:string):boolean
 		and (partner==nil or (owns(partner) and frame(partner)~=frame(selected)))
 end
 
+-- D2 stays byte-for-byte stable until the first clock-out. D3 adds
+-- one pin and eight two-digit fields. 00 means missing, 01..32
+-- encode masks 0..31, so a card with no punches still survives a save.
+local function prefix(s)
+	return if s:sub(1,2)=="D3" then 14+Card.size*2 else 13
+end
+
 function Vault.valid(s)
-	if type(s)~="string" then return false end
-	if s:sub(1,2)~="D2" then return legacy(s) end
-	return s:sub(1,13):match("^D2[02]%d%d%d%d%d%d%d%d%d%d$")~=nil
-		and (#s==13 or (#s<=51 and legacy(s:sub(14))))
+	if type(s)~="string" or #s>14+Card.size*2+38 then return false end
+	local tag=s:sub(1,2)
+	if tag~="D2" and tag~="D3" then return legacy(s) end
+	if not s:sub(3,13):match("^[02]%d%d%d%d%d%d%d%d%d%d$") then return false end
+	local stop=prefix(s)
+	if #s~=stop and not legacy(s:sub(stop+1)) then return false end
+	if tag=="D2" then return true end
+	if #s<stop or not s:sub(14,stop):match("^%d+$") then return false end
+	local pin=tonumber(s:sub(14,14))
+	if pin>Card.size then return false end
+	for i=1,Card.size do
+		local n=tonumber(s:sub(13+i*2,14+i*2))
+		if n>Card.full+1 or (pin==i and n==0) then return false end
+	end
+	return true
 end
 
 function Vault:pack()
-	return string.format("D2%d%05d%05d",self.selected,self.marks[0],self.marks[2])..(self.legacy or "")
+	local head=string.format("%d%05d%05d",self.selected,self.marks[0],self.marks[2])
+	if not next(self.cards) then return "D2"..head..(self.legacy or "") end
+	local chunks={"D3",head,tostring(self.pinned)}
+	for i=1,Card.size do
+		table.insert(chunks,string.format("%02d",(self.cards[i] or -1)+1))
+	end
+	return table.concat(chunks)..(self.legacy or "")
 end
 
 function Vault:merge(s,useSelection)
 	if not Vault.valid(s) then return false end
+	-- Cloud merges also invalidate the open drawer, without queueing another save.
+	self.records=(self.records or 0)+1
 	local selected, marks
-	if s:sub(1,2)=="D2" then
+	local tag=s:sub(1,2)
+	if tag=="D2" or tag=="D3" then
 		selected=tonumber(s:sub(3,3))
 		marks={[0]=tonumber(s:sub(4,8)),[2]=tonumber(s:sub(9,13))}
-		if #s>13 and not self.legacy then self.legacy=s:sub(14) end
+		if tag=="D3" then
+			for i=1,Card.size do
+				local packed=tonumber(s:sub(13+i*2,14+i*2))
+				if packed>0 then self.cards[i]=bit32.bor(self.cards[i] or 0,packed-1) end
+			end
+			if useSelection then self.pinned=tonumber(s:sub(14,14)) end
+		end
+		local stop=prefix(s)
+		if #s>stop and not self.legacy then self.legacy=s:sub(stop+1) end
 	else
 		self.legacy=self.legacy or s
 		selected=oldFrame(tonumber(s:sub(1,2)))

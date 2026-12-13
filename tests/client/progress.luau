@@ -81,6 +81,9 @@ return function(place, signal, scripts, loadModule)
 	local other=Vault.new(1)
 	assert(other:merge(original,true))
 	other.marks[0]=36
+	other.cards[1],other.cards[8]=5,0
+	vault.cards[1]=26
+	assert(vault:pin(1))
 	saved["v1/19"]=other:pack()
 	vault.marks[2]=3
 	vault:equip(0)
@@ -90,6 +93,7 @@ return function(place, signal, scripts, loadModule)
 	assert(vault.status=="SAVING")
 	assert(coroutine.resume(worker,1))
 	assert(updates==1 and vault.status=="CLOUD" and vault.marks[0]==36)
+	assert(vault.pinned==1 and vault:pass().uses==2 and vault.cards[8]==0)
 	assert(vault.marks[2]==3 and saved["v1/19"]==vault:pack())
 	vault.marks[2]=12
 	vault:equip(0)
@@ -99,6 +103,7 @@ return function(place, signal, scripts, loadModule)
 	assert(updates==3 and saved["v1/19"]==vault:pack())
 	local reopened=Vault.new(1)
 	assert(reopened:merge(saved["v1/19"],true) and reopened.legacy==original)
+	assert(reopened.pinned==1 and reopened.cards[1]==31 and reopened.cards[8]==0)
 	assert(reopened.selected==0 and reopened:current().grade==3 and reopened:second().grade==2)
 	profile:destroy()
 	saved["v1/21"]="unknown-version"

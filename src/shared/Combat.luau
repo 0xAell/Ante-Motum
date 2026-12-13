@@ -312,6 +312,8 @@ function Combat:reset()
 	local gear = self.level.gear
 	self.gateShot=nil
 	self.focusCurve,self.focusRate,self.handFocus=nil,nil,nil
+	self.passLeft = if self.level.pass then self.level.pass.uses else 0
+	self.passWave = 0
 	self.charge = (if gear and gear.power then 1 else 0) + (if self.level.plate==6 then 2 else 0)
 	self.triptychs, self.marks, self.noonFinishes = 0, nil, 0
 	self.solar, self.draw, self.stowed, self.sunKills = 2, 0, nil, 0
@@ -744,7 +746,7 @@ local function damage(self, enemy, shot): ()
 	end
 	event(self, "armor", shot.x, shot.y, shot.z, {
 		id = enemy.id, dx = shot.dx, dy = shot.dy, dz = shot.dz,
-		crown=shot.crown, haloPose=shot.haloPose,
+		crown=shot.crown, haloPose=shot.haloPose, gun=shot.gun, shotId=shot.id,
 		damage = power, critical = critical, broken = broken or lost, hostile = shot.hostile, cantor = enemy.cantor,
 	})
 end
@@ -1470,6 +1472,38 @@ local function stepHands(self, dt: number): ()
 	end
 end
 
+-- Read only this fixed tick's contacts. A held input can advance several
+-- ticks per render. A fan or piercing shot still spends at most one use.
+local function usePass(self,first)
+	local id=self.level.pass.id
+	local perk=Card.file(id).pass
+	for i=first,#self.events do
+		local hit=self.events[i]
+		if not Card.matches(id,hit) then continue end
+		if perk.effect=="prime" then
+			if self.overprint then return end
+			prime(self)
+		elseif perk.effect=="corona" then
+			if self.corona then return end
+			self.corona=true
+		elseif perk.effect=="sun" then
+			if not hit.shotId or self.suns[hit.shotId] then continue end
+			sunburst(self,{id=hit.shotId,x=hit.x,z=hit.z},hit)
+		elseif perk.effect=="power" then
+			if self.charge>=4 then return end
+			charge(self,4)
+		elseif perk.effect=="fold" then
+			self.folds+=1
+		else
+			continue
+		end
+		self.passLeft-=1
+		self.passWave=self.wave
+		event(self,"timecard",self.x,self.eye,self.z,{id=id,left=self.passLeft})
+		return
+	end
+end
+
 function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: boolean?): ()
 	if self.phase == "dead" or self.phase == "won" then return end
 	local speed = stance(self, dt, ix, iz, low)
@@ -1494,6 +1528,7 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 	self.x, self.z = x, z
 	local worldDt = dt * self.clock
 	if worldDt > 0 then
+		local first=#self.events+1
 		self.worldTime += worldDt
 		stepHeight(self, worldDt)
 		if self.waveDelay then
@@ -1514,6 +1549,7 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 		stepShots(self, worldDt)
 		if self.phase == "dead" then return end
 		stepDrops(self, worldDt)
+		if self.passLeft>0 and self.passWave~=self.wave and first<=#self.events then usePass(self,first) end
 		if self.level.job then Card.stamp(self,event) end
 	end
 	if self.gateShot then

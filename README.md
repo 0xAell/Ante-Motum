@@ -90,7 +90,7 @@ Clearing a room awards the exit gate's displayed primary **1–3 mastery marks**
 
 > [!NOTE]
 > **Monotonic Save Records (`Vault.luau` & `Session.server.luau`)**
-> Studio and unpublished places store progress per session. Published experiences persist starter selection and mastery totals in a private per-player [Roblox DataStore](https://create.roblox.com/docs/cloud-services/data-stores) using a compact 13-character `D2` record. Failed reads preserve existing data, concurrent sessions merge monotonically by keeping the highest mark count per weapon, and legacy 29/35/38-character collection records migrate automatically without losing prior grades.
+> Studio and unpublished places keep progress for the current session. A published experience saves your starter, mastery, timecards and pin in a private [Roblox DataStore](https://create.roblox.com/docs/cloud-services/data-stores). The first clock-out upgrades the 13-character `D2` prefix to `D3` with one pin and eight two-digit stamp fields. Earlier collection records stay intact as a suffix. Concurrent saves keep the higher mastery total for each gun and combine stamps by floor. Failed reads leave stored data untouched.
 
 ---
 
@@ -187,6 +187,29 @@ The live optical sight evaluates current geometry—penetrating intact glass pan
 
 **Three stamps in one chapter** unlock a third perk choice. A gold star marks it on the results screen. The rare option rotates between starting each floor with Overprint, two Power segments or Corona. The two standard choices draw from extra Folds, longer chains, extra cells and restoration on kills. Choose one with the arrows and press **Next Shift**.
 
+#### The files in Personnel
+
+Clocking someone out earns their card, even if you missed every stamp. Press **N** on the results screen to see it, or open **Gear → Timecards** with **G** then **V**. Pin one card. Its perk applies when you start or retry a Night Shift floor. Changing it during a fight leaves that attempt and its Retake intact.
+
+![Mara’s clock-out, her filed card, and Last Bus activating on the next shift](docs/timecards.jpg)
+
+*Offline preview from the packaged place. Mara earned stamps on floors one, two and four. Her card now follows you into Ivo’s shift.*
+
+| Employee | Card | What triggers it | What you gain |
+| --- | --- | --- | --- |
+| Mara Vale | Last Bus | Precision finish | Overprint |
+| Ivo Chen | Return Ticket | Bank finish | Corona |
+| Rina Okafor | Birthday Wish | Crown hit with either primary | Sunburst |
+| Tom Rios | Spare Key | Halo break | One Fold |
+| Emi Tan | Second Cup | Interception | Full Power |
+| Nia Reed | Double Feature | Duet | Sunburst |
+| Lev Ivic | Extra Time | Close Call | Corona |
+| Ada Pike | Two Signatures | Two finishes with one Prism fan | Overprint |
+
+The small tab beside your score shows the file number and remaining uses. Each card works **once per floor**. Clock out again with a stamp on a missing floor to fill that space permanently. All five spaces turn the card **gold**, giving you two uses per floor, at most one in each wave. If Overprint, Corona or full Power is already available, you keep the use.
+
+To return to a file, open Timecards from the title, select an issued card and press **R**. Check the code before loading. **Back** keeps your current run. **Load** replaces it with a fresh score at the start of that employee’s shift in Payroll. Your collection stays with you.
+
 ### Arena Directory
 
 | Arena | Architectural Space | Signature Tactical Opening |
@@ -234,6 +257,10 @@ The live optical sight evaluates current geometry—penetrating intact glass pan
 | Select room or chapter perk | `Left` / `Right Arrows` | `D-pad Left` / `Right` | Tap arrows |
 | Enter room, skip replay, or continue | `Left Click` | `RT` | Tap |
 | Open / close Loadout (`Vault`) | `G` | `View / Select` | `Gear` / `Back` |
+| Open a card at clock-out | `N` | `D-pad Up` | Card beside the clock |
+| Open Timecards from Gear | `V` | `LB` | `Timecards` |
+| Select / pin or unpin | `1–8` or arrows / `Enter` | `D-pad` / `A` | File number / `Pin` or `Unpin` |
+| Revisit a filed shift from the title | `R` then `Enter` | `Y` then `LB` | `Revisit` then `Load` |
 | Choose starter / Rotate 3D preview | `Arrows` + `Enter` / `R` | `D-pad` + `A` / `Y` | `Gun` + `Start with` / Tap model |
 | Inspect weapon while time is stopped | `T` | `D-pad Up` | Tap ammo count |
 | Toggle Minimal / Full HUD | `H` | `X` in Gear | `HUD` in Gear |
@@ -326,9 +353,9 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 | --- | --- |
 | `default.project.json` | Rojo project tree mapping `ReplicatedStorage.AnteMotum`, `ServerScriptService.Session`, and `StarterPlayerScripts.AnteMotum`. |
 | `src/shared/` | Pure simulation & rules (`Combat`, `Navigation`, `Gate`, `Levels`, `NightShift`, `Timecard`, `Director`, `Trace`, `Crossing`, `Flight`, `Handling`, `Holster`, `Lens`, `Replay`, `Retake`, `Vault`, `Meter`). |
-| `src/client/` | `Office` and `Furnishings` build the tower. `Express` and `Lift` animate the shuttle and lift. The client also handles meshes, first-person motion, `GateLight` targets, HUD, replay cameras and spatial audio. |
+| `src/client/` | `Archive` draws the eight personnel files. `Office` and `Furnishings` build the tower. `Express` and `Lift` animate the shuttle and lift. The client also handles meshes, first-person motion, `GateLight` targets, HUD, replay cameras and spatial audio. |
 | `src/server/` | `Session.server.luau` — characterless solo setup and coalesced, monotonic `DataStoreService` persistence. |
-| `tests/` | `39` deterministic Luau simulation suites (`5–240 Hz`), `19` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
+| `tests/` | `40` deterministic Luau simulation suites (`5–240 Hz`), `20` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
 | `tools/` | `check.py` reproducible SHA-256-pinned build/test harness, plus `sentinel.py` and `ornaments.py` offline Blender bakers. |
 
 ---
@@ -339,16 +366,18 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 
 1. **Pinned Toolchain Fetch:** Downloads and SHA-256-verifies **Luau `0.749`**, **Rojo `7.7.1`**, and **Lune `0.11.2`** (or uses local `LUAU_BIN_DIR`, `ROJO`, and `LUNE` environment overrides for offline builds).
 2. **Bytecode Compilation & Static Analysis:** Compiles all Luau sources and tests with `luau-compile` and runs `luau-analyze` across shared simulation modules and test suites.
-3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `39` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
-4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`61` scripts).
-5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`19` client test files) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
+3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `40` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
+4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`62` scripts).
+5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`20` client test files) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
+
+`tests/archive.luau` exercises all eight card perks at 20, 30, 60, 144 and 240 Hz. It checks the one-use limit per wave, replay state, save migration and concurrent stamps. `tests/client/archive.luau` runs a five-floor route through the packaged client and reopens it through the keypad.
 
 `tests/timecard.luau` checks the documented route, 720 generated floors, walking routes to both exits, the promised stamp challenges and all three rare perks. The Night Shift pilots in `tests/shift.luau` complete the run without jumping.
 
 ### Targeted Test Commands
 
 ```sh
-# Full build, static analysis, 58 test files, and dist/Ante-Motum.rbxl packaging
+# Full build, static analysis, 60 test files, and dist/Ante-Motum.rbxl packaging
 python3 tools/check.py
 
 # Run the packaged-place Lune client integration suite standalone

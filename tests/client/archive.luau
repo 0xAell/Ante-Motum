@@ -1,0 +1,90 @@
+-- Run a complete shift through the packaged controls. Use all three
+-- input devices in the same drawer, including a narrow touch screen.
+return function(session,camera,V2,key,device,keys,hud,tap,press,switch,tick,keyboardFrame,pilot)
+	local original=camera.ViewportSize
+	camera.ViewportSize=V2.new(1280,720)
+	local function send(k,d)
+		switch(d or device.Keyboard)
+		press(k)
+		tick()
+	end
+	local v=session.vault
+	send(key.M)
+	send(key.G)
+	send(key.V)
+	assert(v.file and hud("Personnel").Visible and not hud("Loadout").Visible)
+	send(key.Eight)
+	assert(v.file==8 and hud("Pin card").Text:find("LOCKED"))
+	send(key.Return)
+	assert(v.open and v.pinned==0)
+	send(key.DPadRight,device.Gamepad1)
+	assert(v.file==1 and hud("Benefit").Text=="LAST BUS")
+	send(key.ButtonB,device.Gamepad1)
+	assert(not v.open and not v.file)
+	send(key.V)
+	for digit in ("0001522509"):gmatch(".") do tap(digit) end
+	tap("load")
+	for i,door in {1,2,1,2,1} do
+		assert(session.level.floor==i)
+		for attempt=0,18 do
+			if session.mode=="dead" then send(key.R) end
+			for n=0,1450 do
+				if session.mode~="play" then break end
+				keyboardFrame(pilot(session,n,60,attempt*.45,door))
+			end
+			table.clear(keys)
+			keyboardFrame(0,0,session.yaw,{},false)
+			if session.mode=="turn" or session.mode=="clear" then break end
+			if session.mode=="play" then send(key.R) end
+		end
+		if i<5 then
+			assert(session.mode=="turn" and not v.receipt)
+			tick(15)
+		else
+			assert(session.mode=="clear" and v.receipt.id==1)
+			tick(30)
+			tap("skip")
+			tick(36)
+		end
+	end
+	assert(session.mode=="results" and hud("File reward").Visible and hud("File reward").Text:find("LAST BUS"))
+	send(key.N)
+	assert(v.file==1 and hud("Personnel").Visible and hud("Stamped").Text:find("/ 5"))
+	local stamp=v.cards[1]
+	assert(stamp~=nil)
+	switch(device.Touch)
+	camera.ViewportSize=V2.new(390,844)
+	tick(20)
+	assert(hud("Drawer").Position.Y.Offset>hud("Stock").Size.Y.Offset)
+	for id=8,1,-1 do
+		tap("file:"..id)
+		assert(v.file==id and #hud("Label"):GetChildren()>0)
+	end
+	tap("Pin card")
+	assert(not v.open and session.mode=="results" and v.pinned==1 and hud("File reward").Text:find("PINNED"))
+	send(key.Space)
+	assert(session.level.case.id==2 and session.level.pass.id==1 and session.sim.passLeft>=1)
+	assert(hud("Pinned card").Visible and hud("Pinned card").Text=="01 x"..session.sim.passLeft)
+	local frozen=session.sim.worldTime
+	send(key.ButtonSelect,device.Gamepad1)
+	send(key.ButtonL1,device.Gamepad1)
+	assert(v.file==1 and hud("Pin card").Text:find("UNPIN"))
+	send(key.ButtonA,device.Gamepad1)
+	assert(v.pinned==0 and not v.open and session.level.pass.id==1 and session.sim.worldTime==frozen)
+	send(key.M)
+	local saved=session.savedShift
+	switch(device.Touch)
+	tap("vault")
+	tap("cards")
+	tap("file:1")
+	assert(hud("revisit").Visible)
+	tap("revisit")
+	assert(session.codeInput=="0001522509" and session.savedShift==saved)
+	tap("load")
+	assert(not hud("Pinned card").Visible)
+	assert(session.level.case.id==1 and not session.level.pass and session.shift.score==0 and v.cards[1]==stamp)
+	camera.ViewportSize=original
+	switch(device.Keyboard)
+	tick()
+	print("Personnel | five floors, clock-out, all eight tabs, portrait, gamepad, pin, unpin and confirmed revisit")
+end

@@ -106,6 +106,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		suns = if sim.suns and next(sim.suns) then table.clone(sim.suns) else nil,
 		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge, crowns = sim.crowns, duets = sim.duets,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
+		passLeft = sim.passLeft, passWave = sim.passWave,
 		exitTime = sim.exitTime, gateShot = sim.gateShot, sealed = sim.sealed, anchor = sim.anchor, cut = cut,
 		enemies = copyActors(sim.enemies, nil, "enemies"), shots = copyActors(sim.shots, nil, "shots"),
 		drops = copyActors(sim.drops, prev and prev.drops, "drops"),

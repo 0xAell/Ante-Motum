@@ -927,6 +927,10 @@ local function process(self, event, time)
 		self.audio:note("ring", position, 2.95, 0.21, 0.115, -0.35)
 	elseif kind == "spent" then
 		self.audio:note("grit", position, 1.92, 0.24, 0.13, -0.56)
+	elseif kind == "timecard" then
+		self.audio:note("click",position,1.71,.36,.09,.18)
+		self.audio:note("ring",position,1.88,.3,.24,.12,.042)
+		self.audio:note("ring",position,2.82,.25,.32,.14,.118)
 	elseif kind == "seal" then
 		burst(self, position, Vector3.yAxis, amber, 0.88, 0.13, ivory)
 		if event.stamped then

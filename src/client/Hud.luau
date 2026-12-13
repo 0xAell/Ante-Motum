@@ -92,6 +92,8 @@ local function menu(self, gui, enqueue)
 	self.style = action(typeArea, enqueue, "style", 280, -1, 124, 36, cyan, 13)
 	self.style.TextColor3 = ink
 	self.first = label(typeArea, "FirstLine", -5, 38, 417, 100, 100, display, stock)
+	self.receipt = action(typeArea,enqueue,"cards",240,55,164,66,mint,14)
+	self.receipt.Name,self.receipt.TextColor3,self.receipt.Visible="File reward",ink,false
 	self.second = label(typeArea, "SecondLine", -5, 138, 423, 100, 100, display, stock)
 	self.description = label(typeArea, "Prompt", 0, 251, 409, 52, 20, Enum.Font.GothamMedium, stock)
 	self.description.TextWrapped = true
@@ -308,6 +310,9 @@ local function nightHud(self, gui, enqueue)
 	local score = box(gui, "Night score", ink, at(20, 64), at(190, 50), 0.09)
 	self.score = score
 	self.total = label(score, "Total", 10, 1, 175, 25, 16, mono, stock)
+	self.pin = label(score, "Pinned card", 130, 4, 53, 19, 14, mono, ink)
+	self.pin.TextXAlignment=Enum.TextXAlignment.Center
+	self.pin.BackgroundTransparency=0
 	self.chain = label(score, "Chain", 10, 24, 174, 22, 13, mono, cyan)
 	self.fuse = box(score, "Time left", cyan, at(0, 47), at(190, 3))
 	self.fold = action(gui, enqueue, "fold", 0, 0, 126, 40, ink, 14)
@@ -354,6 +359,12 @@ local function showNight(self, size, run, device)
 		elseif self.wide then at(36,70) elseif not run.fullHud and self.minimal then at(14,58)
 		else UDim2.new(0,20,1,-71)
 	self.total.Text = string.format("%07d  PTS", shift.score + shift.points)
+	local pass=run.level.pass
+	self.pin.Visible=pass~=nil
+	if pass then
+		self.pin.Text=string.format("%02d x%d",pass.id,sim.passLeft)
+		self.pin.BackgroundColor3=if sim.passLeft==0 then muted elseif pass.uses==2 then brass else mint
+	end
 	self.chain.TextColor3, self.fuse.BackgroundColor3 = color, color
 	self.chain.Text = if life > 0 then string.format("x%d   %s  +%d", shift.multiplier, shift.last, shift.lastGain)
 		else string.upper(run.level.contract) .. (if shift.ticket.risk then "   /   2X" else "")
@@ -646,6 +657,16 @@ local function showMenu(self, size, run, device)
 		self.load.Text = loadKey .. (if run.codeInput == "" then "GET DAILY CODE" else "LOAD")
 	end
 	local choosing = run.shift ~= nil and run.mode == "results"
+	local receipt=if choosing and run.vault then run.vault.receipt else nil
+	self.receipt.Visible=receipt~=nil
+	if receipt then
+		local prefix=if device=="gamepad" then "↑   " elseif device=="touch" then "" else "N   "
+		local gold=receipt.mask==Card.full
+		local state=if run.vault.pinned==receipt.id then "PINNED" elseif gold then "GOLD CARD"
+			elseif receipt.prior==nil then "NEW CARD" else "VIEW CARD"
+		self.receipt.Text=prefix..state.."\n"..Card.file(receipt.id).pass.title
+		self.receipt.BackgroundColor3=if gold then brass else mint
+	end
 	self.left.Visible, self.right.Visible = title or choosing, title or choosing
 	self.back.Visible = not title
 	self.watch.Visible = not title
@@ -695,7 +716,7 @@ local function showMenu(self, size, run, device)
 		local shift = run.shift
 		self.edition.Text = "NEXT CODE    " .. (shift:nextCode() or "–")
 		local file=Card.file(shift:chapterNumber())
-		self.first.TextSize, self.second.TextSize = 83, 23
+		self.first.TextSize, self.second.TextSize = if receipt then 73 else 83, 23
 		self.first.Text = "18:00"
 		self.second.Text = string.format("CHOOSE A PERK    %d / %d", shift.choice, #shift.options)
 		self.description.Text = file.home..string.format("\n%d/5 stamps    %d pts    Next  /  %s",shift.chapterSeals,shift.score,shift.next.title)
@@ -1013,14 +1034,29 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		else string.format("%s    /    %d OF %d", string.upper(self.level.title), sim.wave, #self.level.waves)
 	if run.shift and self.card then
 		local large=size.X>=900 and size.Y>=540
+		if not active or self.passLevel~=run.level or run.age<(self.issuedAge or 0) then
+			self.passUntil=nil
+			self.passLevel=run.level
+		end
+		self.issuedAge=run.age
+		for _,event in events or {} do
+			if event.kind=="timecard" and active then
+				self.passUntil=run.age+1.45
+				local pass=Card.file(event.id).pass
+				self.passName=string.upper(pass.title.."   /   "..pass.grant)
+			end
+		end
+		local used=self.passUntil and run.age<self.passUntil and sim.phase~="exit"
 		self.card.Visible=large
-		self.card.Text=if sim.phase=="exit" then run.level.notice
+		self.card.BackgroundColor3=if used then brass else office
+		self.card.TextColor3=if used then ink else stock
+		self.card.Text=if used then self.passName elseif sim.phase=="exit" then run.level.notice
 			else string.format("%s   /   FLOOR %d OF 5",run.level.case.name,run.level.floor)
 		if large then self.strip.Position=UDim2.new(.5,-114,0,24) end
 		local count=run.shift.chapterSeals+(if sim.sealed and not run.shift.done then 1 else 0)
 		local job=run.level.job
 		local exit=sim.phase=="exit"
-		local punches=not sim.arrivals and not exit
+		local punches=not sim.arrivals and not exit and not (used and not large)
 		self.caption.Size=at(if punches then 172 else 228,29)
 		self.caption.TextSize=if punches then 13 else 14
 		self.caption.TextColor3=if punches and sim.sealed then mint else stock
@@ -1032,6 +1068,8 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 			self.caption.Text = if sim.gateShot and sim.gateShot.power then "+1 POWER NEXT FLOOR"
 				elseif not large then run.level.notice
 				elseif count>=3 then "RARE PERK UNLOCKED" else string.format("STAMPS   %d / 3",count)
+		elseif used and not large then
+			self.caption.Text,self.caption.TextColor3=self.passName,brass
 		elseif punches then
 			self.caption.Text=if sim.sealed then "STAMPED   +1 FOLD"
 				else string.format("%s   %d/%d",job.label,Card.count(job,sim),job.target)

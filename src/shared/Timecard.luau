@@ -19,6 +19,56 @@ local roster={
 	{name="ADA PIKE",desk="000",prop="card",home="Ada holds the lift for you.",notes={
 		"YOUR OWN SIGNATURE","YOUR NAME ON HER CARD","TWO PEOPLE CLOCKED IN","ONE MORE PLACE IN THE LIFT"}},
 }
+-- Slots in the published profile are permanent. Keep the desk order stable.
+-- An employee's card is issued at clock-out, even on a zero-stamp run.
+local passes={
+	{title="LAST BUS",action="Precision finish",grant="Overprint",effect="prime",
+		description="A precision finish primes your next Pulse to pierce a line of figures."},
+	{title="RETURN TICKET",action="Bank finish",grant="Corona",effect="corona",
+		description="Finish a figure with a rebound to charge all three rays of your next Prism."},
+	{title="BIRTHDAY WISH",action="Crown",grant="Sunburst",effect="sun",
+		description="Break the diamond above a mask with either primary to release a Sunburst."},
+	{title="SPARE KEY",action="Halo break",grant="+1 Fold",effect="fold",
+		description="Crack the outer ring of a halo to earn another return to your mark."},
+	{title="SECOND CUP",action="Interception",grant="Full Power",effect="power",
+		description="Shoot down an incoming round to fill the remaining Power segments."},
+	{title="DOUBLE FEATURE",action="Duet",grant="Sunburst",effect="sun",
+		description="Chain a precision finish with each primary across one switch to release a Sunburst."},
+	{title="EXTRA TIME",action="Close Call",grant="Corona",effect="corona",
+		description="Dodge at the gold brackets to charge your next Prism alongside your countershot."},
+	{title="TWO SIGNATURES",action="Two in one fan",grant="Overprint",effect="prime",
+		description="Finish two figures with one Prism fan to prime your next Pulse to pierce."},
+}
+Card.size=#roster
+Card.full=bit32.lshift(1,Card.length)-1
+for id,file in roster do
+	file.id=id
+	file.pass=passes[id]
+end
+
+function Card.punch(mask:number,floor:number):number
+	return bit32.bor(mask,bit32.lshift(1,floor-1))
+end
+
+function Card.has(mask:number,floor:number):boolean
+	return bit32.btest(mask,bit32.lshift(1,floor-1))
+end
+
+function Card.matches(id:number,e):boolean
+	if e.hostile or e.crossfire then return false end
+	if id==1 then return e.kind=="kill" and e.critical==true end
+	if id==2 then return e.kind=="kill" and e.banked==true end
+	if id==3 then
+		return (e.kind=="kill" or e.kind=="armor") and e.crown==true
+			and (e.gun=="pulse" or e.gun=="prism" or e.gun=="bank")
+	end
+	if id==4 then return e.kind=="halo" end
+	if id==5 then return e.kind=="clash" end
+	if id==6 then return e.kind=="kill" and e.duet==true end
+	if id==7 then return e.kind=="dodge" end
+	return id==8 and e.kind=="fan" and #e.points>=2
+end
+
 function Card.file(chapter:number)
 	return roster[1+(chapter-1)%#roster]
 end

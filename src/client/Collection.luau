@@ -1,5 +1,7 @@
 -- Private collection, award banners, armor telemetry and floating damage.
 -- The inventory itself is built lazily and only redrawn on a change.
+local Archive = require(script.Parent:WaitForChild("Archive"))
+local Card = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Timecard"))
 local Art = require(script.Parent:WaitForChild("Art"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
@@ -78,7 +80,7 @@ local function build(self)
 	self.frameAction.TextWrapped=true
 	self.stats=text(canvas,"Statistics",0,400,548,32,18,faint)
 	block(canvas,"Rule",0,452,548,1,line)
-	self.guide=text(canvas,"Controls",0,463,548,41,16,paper)
+	self.files=button(canvas,self.send,"cards",0,460,548,48,"",mint,slate,16)
 	local plate=block(canvas,"Order",582,0,378,508)
 	self.plate=plate
 	text(plate,"Heading",0,0,198,38,16,faint,"START WITH")
@@ -107,9 +109,10 @@ local function redraw(self,v,size,device)
 	self.scale.Scale=math.min(1.56,(size.X-30)/w,(size.Y-44)/h)
 	self.status.Text=v.status
 	local pad,touch=device=="gamepad",device=="touch"
-	self.guide.Text=if touch then "Tap ammo to inspect. Tap the other gun to switch."
-		elseif pad then "←   Switch      →   Noon      ↑   Inspect"
-		else "1 / 2   Select     V   Noon     T   Inspect"
+	local key=if touch then "" elseif pad then "LB    " else "V    "
+	local pinned=if v.pinned~=0 then "   /   "..Card.file(v.pinned).pass.title else ""
+	self.files.Text=key..string.format("TIMECARDS   %02d / %02d",v:collected(),Card.size)..pinned
+	self.files.TextColor3=if v.pinned~=0 and v.cards[v.pinned]==Card.full then gold else mint
 	self.rotate.Text=if touch then "TAP TO TURN" elseif pad then "Y   ROTATE" else "R   ROTATE"
 	for i,id in v.ids do
 		local p,item=self.slot[id],v:get(id)
@@ -654,13 +657,19 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 	end
 	if reward then self.open.Visible=false end
 	if self.reward then self.reward.area.Visible=reward end
-	if visible then
-		if not self.veil then build(self) end
+	if visible and not self.veil then build(self) end
+	if self.canvas then self.canvas.Visible=visible==true and not v.file end
+	if self.archive and not (visible and v.file) then self.archive.root.Visible=false end
+	if visible and v.file then
+		if not self.archive then self.archive=Archive.new(self.veil,self.send,block,text,button) end
+		self.archive:update(v,run,size,device)
+	elseif visible then
 		local key = if touch then "" elseif device=="gamepad" then "X   " else "H   "
 		self.hudSwitch.Text = key .. (if run.fullHud then "HUD   /   FULL" else "HUD   /   MINIMAL")
 		showcase(self,v,run)
 		if not self.veil.Visible or self.lastSlot~=v.cursor or self.lastVersion~=v.revision
-			or size~=self.size or self.device~=device or self.saved~=v.status then
+			or size~=self.size or self.device~=device or self.saved~=v.status or self.records~=v.records then
+			self.records = v.records
 			redraw(self,v,size,device)
 			self.lastSlot,self.lastVersion,self.size,self.device,self.saved = v.cursor,v.revision,size,device,v.status
 		end

@@ -2003,6 +2003,8 @@ end
 require("./gates")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,gui,signalFor,
 	loadModule(scripts.Presentation),function(delta) mouse=delta end,pilot,keyboardFrame)
 
+require("./archive")(session,camera,V2,key,device,keys,hud,tap,press,switch,tick,keyboardFrame,pilot)
+
 local loadedShells = 0
 local shells = loadModule(scripts.EmitterShell)
 for id = 0, 6 do
