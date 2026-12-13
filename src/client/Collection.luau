@@ -40,11 +40,11 @@ local function text(parent, name, x, y, w, h, size, color, str, align, font)
 	return p
 end
 
-local function button(parent, send, name, x, y, w, h, str, color, bg, size)
+local function button(parent, send, name, x, y, w, h, str, color, bg, size, action)
 	local p = piece(parent,"TextButton",name,x,y,w,h,bg)
 	p.Font, p.TextSize, p.TextColor3, p.Text = bold, size or 14, color, str
 	p.Selectable = false
-	p.Activated:Connect(function() send(name) end)
+	p.Activated:Connect(function() send(action or name) end)
 	return p
 end
 
@@ -222,6 +222,97 @@ local function redraw(self, v, size, device)
 	self.equip.TextColor3 = if locked then paper else ink
 end
 
+local function exhibit(self,stage,item)
+	if Sentinel.decorated then Shell.request(item.frame) end
+	local shell = Shell.get(item.frame)
+	if not self.exhibit or self.shown ~= item or self.shell ~= shell or self.exhibit.Parent ~= stage then
+		if self.exhibit then self.exhibit:Destroy() end
+		self.exhibit = Art.exhibit(stage,item)
+		self.shown,self.shell = item,shell
+	end
+end
+
+-- A paid clear gets one full-size inspection. Reuse the catalogue's
+-- exhibit slot so opening the Vault never leaves a second rig behind.
+local frost,steel=rgb(220,227,229),rgb(75,89,99)
+local function buildReward(self)
+	local area=block(self.gui,"Rewards",0,0,548,530)
+	area.AnchorPoint,area.Position=center,UDim2.new(.742,0,.5,20)
+	local scale=Instance.new("UIScale")
+	scale.Parent=area
+	local tabs={}
+	for i=1,2 do
+		local tab=button(area,self.send,"drop"..i,276*(i-1),0,264,62,"",ink,frost)
+		local bar=block(tab,"Track",0,0,4,62,slate)
+		local source=text(tab,"Source",18,5,226,21,15,steel)
+		local name=text(tab,"Roll",18,25,240,31,17,ink,nil,left,bold)
+		tabs[i]={tab=tab,bar=bar,source=source,name=name}
+	end
+	local stage=piece(area,"ViewportFrame","Prize",0,79,540,222,frost)
+	stage.Ambient=rgb(144,155,176)
+	stage.LightColor=rgb(255,240,208)
+	stage.LightDirection=Vector3.new(.67,-.74,-.44)
+	local camera=Instance.new("Camera")
+	camera.Name,camera.FieldOfView,camera.Parent="Reveal",22,stage
+	stage.CurrentCamera=camera
+	for i=0,20 do
+		local h=if i%5==0 then 9 else 4
+		block(area,"Tick",i*27,303-h,if i%5==0 then 2 else 1,h,steel)
+	end
+	local rank=block(area,"Rank",0,331,119,30,ink)
+	local badge=text(rank,"Tier",0,0,119,30,16,paper,nil,mid,bold)
+	local note=text(area,"Status",138,331,238,30,17,steel)
+	local marks={}
+	for i=1,7 do marks[i]=block(area,"Mark",423+i*15,339,9,15,steel,18) end
+	local name=text(area,"Weapon",0,363,343,70,57,ink,nil,left,heavy)
+	local trait=text(area,"Trait",351,380,188,42,23,ink,nil,right,bold)
+	local effect=text(area,"Effect",2,432,544,32,18,ink)
+	local view=button(area,self.send,"inspectPrize",0,482,262,48,"",paper,ink,16,"vault")
+	local nextDrop=button(area,self.send,"cyclePrize",276,482,264,48,"",ink,rgb(198,208,213),16,"throw")
+	self.reward={area=area,scale=scale,tabs=tabs,stage=stage,camera=camera,rank=rank,badge=badge,
+		note=note,marks=marks,name=name,trait=trait,effect=effect,view=view,nextDrop=nextDrop}
+end
+
+local function reveal(self,v,run,size,device)
+	if not self.reward then buildReward(self) end
+	local ui=self.reward
+	ui.area.Visible=true
+	ui.scale.Scale=math.min(1.6,size.X*.437/548,(size.Y-96)/530)
+	local item=v.recent[v.prize]
+	if ui.item~=item or ui.device~=device or self.shown~=item then
+		ui.item,ui.changed,ui.device=item,run.age,device
+		for i,p in ui.tabs do
+			local drop=v.recent[i]
+			p.tab.Visible=drop~=nil
+			if drop then
+				local focus=i==v.prize
+				local count=drop.crowns or 0
+				p.source.Text=if i==1 then "GATE" elseif count>0 then "CROWN  ×"..count else "BONUS"
+				p.name.Text=drop.name.."   /   "..drop.trait
+				p.source.TextColor3=if focus then (if count>0 then gold else colors[drop.grade]) else steel
+				p.name.TextColor3=if focus then paper else slate
+				p.tab.BackgroundColor3=if focus then ink else frost
+				p.bar.BackgroundColor3=if focus then colors[drop.grade] else steel
+			end
+		end
+		ui.badge.Text,ui.badge.TextColor3=v.grades[item.grade],colors[item.grade]
+		ui.note.Text=item.note.."    /    "..item.marks.." OF 7"
+		for i,bar in ui.marks do bar.BackgroundColor3=if i<=item.marks then ink else rgb(171,184,190) end
+		ui.name.Text,ui.trait.Text,ui.effect.Text=item.name,item.trait,item.detail
+		ui.nextDrop.Visible=#v.recent==2
+		local pad,touch=device=="gamepad",device=="touch"
+		ui.view.Text=(if touch then "" elseif pad then "VIEW   " else "G   ").."OPEN IN VAULT"
+		ui.nextDrop.Text=(if touch then "" elseif pad then "LT   " else "Q   ").."OTHER DROP"
+	end
+	exhibit(self,ui.stage,item)
+	local t=math.max(0,run.age-ui.changed)
+	local enter=math.max(0,1-t/.72)^3
+	local a=.19+.19*math.sin(t*.94)-.82*enter
+	local eye=Vector3.new(-math.cos(a),.18-.12*math.sin(a),math.sin(a))
+	local point=Vector3.new(0,-.394,-.02)
+	ui.camera.CFrame=CFrame.lookAt(point+eye*(3.85+enter*.85),point)*CFrame.Angles(0,0,.09)
+end
+
 -- Move just the viewport camera. Hold still at each stop so an idle
 -- catalogue never has to move or reskin individual parts.
 local function showcase(self,v,run)
@@ -231,13 +322,7 @@ local function showcase(self,v,run)
 		item = v:get(v.cursor)
 		self.selection = item
 	end
-	if Sentinel.decorated then Shell.request(item.frame) end
-	local shell = Shell.get(item.frame)
-	if not self.exhibit or self.shown ~= item or self.shell ~= shell then
-		if self.exhibit then self.exhibit:Destroy() end
-		self.exhibit = Art.exhibit(self.stage,item)
-		self.shown,self.shell = item,shell
-	end
+	exhibit(self,self.stage,item)
 	if self.step ~= step then
 		self.from,self.target = self.angle or .32,.32-step*math.pi*.5
 		self.step,self.turn = step,now
@@ -344,8 +429,8 @@ local function project(self,sim,camera,device,active,replay)
 	end
 end
 
-function Collection.new(gui, send)
-	local self = setmetatable({gui=gui,send=send,alerts={},numbers={},placed={},index=0},Collection)
+function Collection.new(gui, send, page)
+	local self = setmetatable({gui=gui,page=page,send=send,alerts={},numbers={},placed={},index=0},Collection)
 	ability(self,gui,send)
 	self.open = button(gui,send,"vault",0,0,132,36,"VAULT",paper,ink,13)
 	self.open.AnchorPoint = Vector2.new(1,0)
@@ -604,6 +689,13 @@ function Collection:update(sim,camera,device,run,dt,events)
 		self.open.Size = at(if touch and play then 74 elseif thin then 103 else 135,36)
 		self.open.Text = if touch then "VAULT" elseif device=="gamepad" then "VIEW   VAULT" else "G    VAULT"
 	end
+	local reward=run.mode=="results" and not visible and v and run.sim.paid==true and v.prize~=nil and size.X>=830 and size.Y>=480 and size.X>=size.Y
+	if self.page then
+		self.page.BackgroundTransparency=if reward then 0 else 1
+		if reward then self.page.BackgroundColor3=frost end
+	end
+	if reward then self.open.Visible=false end
+	if self.reward then self.reward.area.Visible=reward end
 	if visible then
 		if not self.veil then build(self,v) end
 		self.trial.Visible = run.mode=="title" and run.practice[run.index]~=nil
@@ -613,6 +705,9 @@ function Collection:update(sim,camera,device,run,dt,events)
 			redraw(self,v,size,device)
 			self.lastSlot,self.lastVersion,self.size,self.device,self.saved = v.cursor,v.revision,size,device,v.status
 		end
+	elseif reward then
+		reveal(self,v,run,size,device)
+		self.step,self.angle,self.turn=nil,nil,nil
 	elseif self.exhibit then
 		self.exhibit:Destroy()
 		self.exhibit,self.shown,self.shell = nil,nil,nil
@@ -630,8 +725,10 @@ function Collection:update(sim,camera,device,run,dt,events)
 	end
 	if self.wingMeter then self.wingMeter.Visible=false end
 	if self.chordAge then self.chordAge+=dt end
+	if self.crownAge then self.crownAge+=dt end
 	for _,e in events do
-		if e.kind=="reset" then self.chordAge=nil end
+		if e.kind=="reset" then self.chordAge,self.crownAge=nil,nil end
+		if e.crown and live then self.crownAge=0 end
 		if e.kind=="chime" then self.chordAge=0 end
 	end
 	local singer=curator and curator.cantor
@@ -658,19 +755,24 @@ function Collection:update(sim,camera,device,run,dt,events)
 		end
 	end
 	local offers = run.level.offers
-	self.offer.Visible = live and offers ~= nil and not (compact and size.X<640) and not curator and not chord and (sim.phase == "exit" or (not thin and not run.shift and sim.worldTime<1.1 and (sim.zoom or 0)<.16 and sim.kills == 0))
+	local notice = self.crownAge and self.crownAge<1.42 and not thin and size.Y>=500
+	local opening = not thin and not run.shift and sim.worldTime<1.1 and (sim.zoom or 0)<.16 and sim.kills==0
+	self.offer.Visible = live and offers ~= nil and not (compact and size.X<640) and not curator and not chord
+		and (sim.phase=="exit" or opening or notice==true)
 	if self.offer.Visible then
 		local item = offers.doors[1]
 		local bonus = v.bonus(sim)
 		self.offer.Position = UDim2.new(.5,0,0,top)
 		local reward = v.grades[v.bonusGrade(sim)].." BONUS"
-		self.offer.Text = if sim.bestFan==3 then "THREE RAYS   /   "..reward
+		self.offer.Text = if (sim.crowns or 0)>0 then reward.."   /   ON CLEAR"
+			elseif sim.bestFan==3 then "THREE RAYS   /   "..reward
 			elseif complete then "CHORUS   /   "..reward
 			elseif run.shift then (if bonus then "SECOND DROP   /   SECURED" else "WALK THROUGH A GATE FOR GEAR")
 			else "DROP  /  "..item.name.."  "..item.trait.."  "..(if bonus then "+ BONUS" else v.grades[item.grade])
-		self.offer.TextColor3 = if bonus then mint elseif run.shift then paper else colors[item.grade]
+		self.offer.TextColor3 = if (sim.crowns or 0)>0 then colors[v.bonusGrade(sim)]
+			elseif bonus then mint elseif run.shift then paper else colors[item.grade]
 	end
-	local show = not run.trial and v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")
+	local show = not reward and not run.trial and v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")
 	for i,p in self.alerts do
 		local item = show and v.recent[i]
 		if compact and item then
@@ -691,8 +793,9 @@ function Collection:update(sim,camera,device,run,dt,events)
 			end
 			local tint = colors[item.grade]
 			p.title.Text = item.name.."   "..item.trait
-			p.note.Text = item.note.."    /    "..v.grades[item.grade].."   "..item.marks.."/7"
-			p.rail.BackgroundColor3,p.outer.BackgroundColor3,p.note.TextColor3 = tint,tint,tint
+			local source = if (item.crowns or 0)>0 then "CROWN ×"..item.crowns else item.note
+			p.note.Text = source.."    /    "..v.grades[item.grade].."   "..item.marks.."/7"
+			p.rail.BackgroundColor3,p.outer.BackgroundColor3,p.note.TextColor3 = tint,if (item.crowns or 0)>0 then gold else tint,tint
 		end
 	end
 	feedback(self,camera,dt,events,live)

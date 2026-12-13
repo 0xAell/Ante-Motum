@@ -47,6 +47,16 @@ local function response(workspace,scripts,loadModule,shell)
 			table.insert(samples,{model.offset,model.roll,cf.X,cf.Y,cf.LookVector.Z,pitch,yaw,model.age})
 		end
 		step(3.2)
+		assert(model:collectCell() and model.collect==1)
+		step(3.25)
+		assert(not model:collectCell())
+		compare(model.collect,1-.05/.32)
+		model:advance(0)
+		compare(model.collect,1-.05/.32)
+		step(3.4)
+		compare(model.collect,.375)
+		step(3.53)
+		assert(model.collect==0 and model.energy==0)
 		assert(model.offset==0 and model.roll==0 and model.heat==0 and model:camera(0)==C.identity)
 		for _,slot in model.slots do assert(slot.core.Transparency==1) end
 		return samples
@@ -453,6 +463,21 @@ return function(workspace, scripts, loadModule, geometry)
 		assert(vent(1,0,0)==3)
 		assert(vent(.54,.63,0)<3)
 		assert(vent(0,0,0)==0 and model["Pulse plate"].CFrame==plate)
+		-- Reflected gold crosses the lower edge, the counter and then
+		-- the hub, without shifting the glass or adding a reserve light.
+		local function collect(value)
+			local d={age=1,heat=0,collect=value}
+			rig:pose(C.identity,"pulse",0,0,0,0,false,1,0,7,true,1,0,0,false,0,d)
+		end
+		collect(0)
+		local lensColor,hubColor,center=model.Glass.Color,model.Flux.Color,rig:muzzle()
+		collect(.5)
+		assert(model.Glass.Color~=lensColor and model.Flux.Color==hubColor)
+		collect(.16)
+		assert(model.Glass.Color==lensColor and model.Flux.Color~=hubColor)
+		assert(model["Reservoir 1"].Material~=roblox.Enum.Material.Neon and rig:muzzle()==center)
+		collect(0)
+		assert(model.Flux.Color==hubColor)
 		local dial = model["Flux dial"].Position
 		pose(1, 0, .5)
 		assert(model.Ring.Material == roblox.Enum.Material.SmoothPlastic)
@@ -566,6 +591,10 @@ return function(workspace, scripts, loadModule, geometry)
 				end
 				local rest=model.Pointer.CFrame
 				local low=rig:muzzle()
+				local crest=model.Crest.Color
+				rig:pose(C.identity,"noon",0,0,0,0,false,width,0,n,false,1,0,0,false,0,{heat=0,collect=.82})
+				assert(model.Crest.Color~=crest and model.Pointer.CFrame==rest)
+				for i=1,3 do assert((model["Sun "..i].Material==roblox.Enum.Material.Neon)==(i<=n)) end
 				rig:pose(C.identity,"noon",.91,0,0,0,false,width,0,n,false,1,0,.36,false,0,{heat=.7})
 				assert(rig:muzzle().Y>low.Y+.05 and model.Pointer.CFrame~=rest)
 				rig:pose(C.identity,"noon",0,0,0,0,false,width,0,n,false,1,0,0,false,0)

@@ -16,13 +16,17 @@ Click **Enter** to start a room with a full emitter. Tap or hold fire with any p
 
 Read the silhouettes as you move. Three cyan-banded fins warn of a Prism spread. The jackal ears mark a runner. The smooth mask with a single slit marks a regular shooter. A figure that runs out of rounds changes to the jackal as it starts to close in.
 
-A gold halo absorbs one hit. A **rebounded** shot bypasses it and returns two cells on a kill. A direct shot in Bank mode still has to break the halo.
+A gold halo absorbs one ordinary hit. A **rebounded** shot bypasses it and returns two cells on a kill. A direct body hit in Bank mode still has to break the halo.
+
+**Try a Crown shot.** Start Counterproof, hold focus and raise the dot above the first mask until it reads **CROWN**. Hit the small diamond inside the halo. The gold rim splits outward, the red mask breaks below it and one cell returns to the primary, up to capacity. The rim itself is decorative. A Crown deals 300 damage. A piercing Overprint deals 600 against an ordinary figure and 300 against armor.
+
+A short chord and a sweep of gold across the glass confirm the hit. On Noon, the crest lights up while the three reserve lights continue to show the actual count. The light travels on the hand clock, so you can hold the pieces in midair and still see it reach the dial.
 
 The starting Origin shares eight cells across all three patterns. An empty emitter refills in 0.58 seconds. Leave a partial charge alone for 0.74 seconds and it fills too, even while the room is frozen. Shoot an incoming red projectile to refill immediately.
 
 On wide screens, each edge of the diamond beside the ammo counter lights up for one consecutive hit. The compact HUD uses four bars beside the pattern name. Every fourth hit refills the emitter and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
 
-**Read the dot.** Red means the center ray meets a figure. Gold means a precision hit. Cyan means a halo would block the hit. Glass lets the ray through. Solid cover stops it. The sight reads the current pose, so targets can still move out of the way once the room starts running.
+**Read the dot.** Red means the center ray meets a figure. Gold means a precision hit. Cyan means a halo would block the hit. White with **CROWN** means the ray meets the diamond. Glass lets the ray through. Solid cover stops it. The sight reads the current pose, so targets can still move out of the way once the room starts running.
 
 **Try all seven sights.** Hold focus on the first figure in Counterproof with Origin. Tap **V** to see the halo cue change to gold as Noon comes up over the mask. In the Vault, select **Spindle + Tempo** and choose **Trial** for continuous fire. Try Meridian for the long round sight, Vesper for the wide violet one, Eclipse for the tall glass and Cadence for the open blue forks. Trials do not spend gear or award drops.
 
@@ -41,6 +45,7 @@ Two finishes on different rays of **one Prism fan** store a Corona. The cuffs an
 1. Press **E** for Prism. Leave the sight down so the fan stays wide. The two outer diamonds should find the exposed figures and the center should read cyan. When you see **2 IN FAN**, tap once. Hold **Space** to let the shots reach the figures.
 2. The outer figures break and the center loses its halo. The crescents on the entrance blocks turn violet. Press **E** to return to Pulse and finish the center. Keep advancing time until the next wave arrives.
 3. Switch back to Prism. Hold focus to line up the three gold halos from the doorway. With another frame, walk up to the center plinth to get the same angle. Tap when the sight says **3 IN FAN**. Stop to hold the three violet trails above the glass. Advance time again to see them pierce the formation.
+4. For a harder shot with Vesper, repeat from the doorway. On the second wave, lift the center dot until the sight reads **3 CROWNS**. Tap once and advance time. Each ray can break its own diamond. The three hits share one chord.
 
 The sight counts distinct exposed figures in their current poses. A moving target, armor or a red shot can change the outcome. The first finish on each ray adds one point to the constellation. Two rays secure a bonus drop outside trials. Three raise its grade by one, up to Solar. Chorus stacks with this upgrade. Night Shift pays 180 base points on the second ray and another 360 on the third.
 
@@ -116,7 +121,11 @@ The two digits below the glass show the cells left. A higher click and amber num
 
 Outside trials, each completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
 
-**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, collecting the gold seal, finishing two figures on different rays of one Prism, sweeping two figures with one signal, hitting all three chimes, or landing a Triad. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
+**Earn a second drop** by breaking a Crown, landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, collecting the gold seal, finishing two figures on different rays of one Prism, sweeping two figures with one signal, hitting all three chimes, or landing a Triad. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
+
+Every two Crowns in the same room raise the bonus by one grade. A Rare bonus reaches Epic at two and Solar at four. This stacks with the three-ray and Chorus bonuses up to Solar. The upgrade applies to tracked drops too. Walk through the gate to collect the rewards. Trials pay nothing.
+
+On wide results screens, the latest drop appears in 3D. **Q**, **LT** or **Other Drop** switches between rewards. **G**, **View** or **Open in Vault** opens the selected roll. Equipping it is a separate choice. Small screens keep the compact reward cards. A gold diamond and the Crown count identify a bonus earned with a Crown.
 
 | Frame | Base Pulse rate | Cells | Specialty |
 | --- | ---: | ---: | --- |
@@ -157,7 +166,7 @@ Each chapter takes you through five different rooms drawn from eight spaces. Whi
 
 The Cantor arrives in wave two of the third room in each chapter. Taking the amber door into room two or four adds another encounter there. Each Cantor is worth 350 points. The first two chimes pay 125 each, and completing Chorus pays 400 before multipliers.
 
-Chain kills within 1.65 seconds on the room clock to build a multiplier up to **×5**. Breaking halos, intercepting red shots and collecting seals will also keep it alive. You can stop and look around without losing the chain. Points and seals count once you cross the threshold. A retry restores the same opening and keeps your previous rooms banked.
+Chain kills within 1.65 seconds on the room clock to build a multiplier up to **×5**. A Crown on a regular figure or an armor hit starts at **325 points** before the multiplier. Finishing a Cantor or Curator keeps its own award. Breaking halos, intercepting red shots and collecting seals will also keep it alive. You can stop and look around without losing the chain. Points and seals count once you cross the threshold. A retry restores the same opening and keeps your previous rooms banked.
 
 Collect the spinning gold hourglass before the last figure breaks for an extra Fold. It counts as one seal. **Three seals in five rooms** unlock a third perk choice. Every fifth room has four waves and a skippable replay. The Curator guards the final wave with six orbiting facets and 600 armor. The crown stops an Overprint for 300 damage. At half armor it breaks, the remaining facets drop to the shoulders and the Curator switches to five-ray fans. A second Overprint can carry through. Pick a perk for the next chapter with the arrows. Available perks include two Folds per room, a 2.8-second chain window, four additional energy cells and one cell back per shooting kill.
 
@@ -185,7 +194,7 @@ A hit ends the attempt. Restart immediately or choose **Last Hit** to see the la
 
 During playback, jump between the diamonds on the timeline. White marks show hits, amber marks show Close Calls, countershots, crossfire, rebounds and halo breaks, and blue marks show returns, Folds and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
 
-Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The shot with the most finishes wins. Sunburst ties every figure caught in the wave to the original hit and frames them together from above when space permits. Prism and Cadence group all finishes from one trigger press into a single view. A Cadence replay starts before the first pulse, even when its hit arrives last. Violet diamonds stack vertically for simultaneous hits. Countershots, multi-ray finishes, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
+Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The shot with the most finishes wins. Sunburst ties every figure caught in the wave to the original hit and frames them together from above when space permits. Prism and Cadence group all finishes from one trigger press into a single view. A Cadence replay starts before the first pulse, even when its hit arrives last. Violet diamonds stack vertically for simultaneous hits. Crown shots, countershots, multi-ray or burst finishes, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
 
 Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause to inspect the point of impact. Choose **Full** to return to first person and restart the complete replay. Browsing shots leaves the room time, score and awards alone.
 
@@ -326,7 +335,7 @@ Download **Ante-Motum** from a successful [Build and test run](https://github.co
 
 For a headless build run `python3 tools/check.py` from the repository root. It checks the pinned downloads, compiles the scripts, analyzes shared code, runs the combat and campaign tests and verifies the scripts inside the place.
 
-The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all seven rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
+The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all seven rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Another run clears Counterproof with two Crowns, replays the best shot and checks both drops across six window sizes. A Totality trial tests three Crowns from one focused fan. Rendering, sound quality and performance still need a Roblox playtest.
 
 `tests/corona.luau` takes the two formations from the doorway and the plinth at 20–240 Hz. It checks independent charges, one bonus per clear, the grade cap and the difference between multiple rays and several finishes on one ray. The packaged client test follows the Vesper trial through its second fan, checks both replay orientations and retries with the same collection.
 

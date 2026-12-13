@@ -161,10 +161,12 @@ local function showFilm(self, size, device, run)
 		if run.feature ~= tape.feature then
 			title = string.format("SHOT %02d / %02d", run.feature.index, #tape.takes)
 		end
-		if run.feature.sunburst then detail = string.format("SUNBURST  ×%d", #run.feature.hits)
+		if (run.feature.crowns or 0)>=2 then detail = string.format("CROWN  ×%d",run.feature.crowns)
+		elseif run.feature.sunburst then detail = string.format("SUNBURST  ×%d", #run.feature.hits)
 		elseif run.feature.series then detail = string.format("CADENCE  ×%d", #run.feature.hits)
 		elseif run.feature.fan then detail = string.format("%s  ×%d", if run.feature.corona then "CORONA" else "PRISM", #run.feature.hits)
 		elseif #run.feature.hits > 1 then detail = string.format("%d IN LINE", #run.feature.hits)
+		elseif run.feature.crowns then detail = "CROWN"
 		elseif run.feature.counter then detail = "COUNTER" end
 	end
 	self.filmTitle.Text = if size.X < 485 then title else title .. "   /   " .. detail
@@ -184,7 +186,7 @@ local function showFilm(self, size, device, run)
 		table.clear(self.cuts)
 		local previous, stack = -math.huge, 0
 		for _, cut in marks do
-			local color = if cut.fan then orchid elseif cut.counter or cut.kind == "dodge" or cut.kind=="signal" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
+			local color = if cut.crown then amber elseif cut.fan then orchid elseif cut.counter or cut.kind == "dodge" or cut.kind=="signal" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
 				elseif cut.kind == "clash" or cut.kind == "return" or cut.kind == "fold" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
 			local fraction = (cut.time - start) / length
@@ -506,7 +508,7 @@ function Hud.new(level, guiParent, enqueue)
 	film(self, gui, enqueue)
 	sights(self, gui)
 	menu(self, gui, enqueue)
-	self.collection = Collection.new(gui, enqueue)
+	self.collection = Collection.new(gui, enqueue, self.page)
 	return self
 end
 
@@ -648,7 +650,9 @@ local function showMenu(self, size, run, device)
 		local detail = if run.sim.crossfires > 0 then string.format("%d CROSSFIRE", run.sim.crossfires) else serial
 		self.edition.Text = string.upper(run.level.title) .. "    /    " .. detail
 		self.first.Text, self.second.Text = "ROOM", "CLEAR"
-		local report = if (run.sim.triads or 0)>0 then string.format("%d shots   /   %d streak   /   %d %s",
+		local report = if (run.sim.crowns or 0)>0 then string.format("%d shots   /   %d streak   /   %d %s",
+			run.sim.shotsFired,run.sim.precision.best,run.sim.crowns,if run.sim.crowns==1 then "crown" else "crowns")
+			elseif (run.sim.triads or 0)>0 then string.format("%d shots   /   %d streak   /   %d %s",
 			run.sim.shotsFired,run.sim.precision.best,run.sim.triads,if run.sim.triads==1 then "triad" else "triads")
 			elseif run.sim.bestFan>=2 then string.format("%d shots   /   %d streak   /   %d rays",
 			run.sim.shotsFired, run.sim.precision.best, run.sim.bestFan)
@@ -812,7 +816,7 @@ local function focusRing(self,sim,size,ready,contact)
 	local zoom=sim.zoom or 0
 	self.orbit.Visible = not ready and not sim.marks
 	local bright = if sim.overprint and sim.weapon=="pulse" then mint elseif sim.weapon=="bank" then amber else stock
-	local lock=if contact=="precision" then amber elseif contact=="halo" then cyan elseif contact then vermilion else nil
+	local lock=if contact=="crown" then stock elseif contact=="precision" then amber elseif contact=="halo" then cyan elseif contact then vermilion else nil
 	if lock then
 		bright=lock
 		self.reticle.BackgroundColor3=ink
@@ -903,7 +907,7 @@ function Hud:align(camera,dir,sim,aim,counter,targetId)
 		self.aimX,self.aimY=x,y
 		self.sight.Position=UDim2.new(.5,x,.5,y)
 	end
-	self.alignedRays=self.optic:fan(sim,aim,camera,scale,x,y,counter,targetId)
+	self.alignedRays,self.edgeGems=self.optic:fan(sim,aim,camera,scale,x,y,counter,targetId)
 end
 
 function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events, contact)
@@ -974,21 +978,34 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.ready.Text = if fan then "CORONA   READY" elseif showFan then prismKey .. "   /   CORONA"
 			elseif charged then effect .. "   READY" else key .. "   /   " .. effect
 		if self.fanTimer then self.fanTimer=math.max(0,self.fanTimer-dt) end
+		if self.crownTimer then self.crownTimer=math.max(0,self.crownTimer-dt) end
 		if self.beat then
 			self.beatTime-=dt
 			if self.beatTime<=0 then self.beat=nil end
 		end
 		for _,e in events or {} do
-			if e.kind=="reset" then self.fanTimer=nil end
+			if e.kind=="reset" then self.fanTimer,self.crownTimer=nil,nil end
+			if e.crown then self.crownTimer=.59 end
 			if e.kind=="fire" and e.beat then self.beat,self.beatTime=e.beat,1/15 end
 			if e.kind=="reset" or e.kind=="swap" or e.kind=="pattern" then self.beat=nil end
-			if e.kind=="fan" then self.fanTimer,self.rays=.65,#e.points end
+			if e.kind=="fan" then
+				self.fanTimer,self.rays=.65,#e.points
+				self.allGold=self.rays==3 and e.points[1].crown and e.points[2].crown and e.points[3].crown
+			end
 			if e.kind=="triad" then self.fanTimer,self.rays=.75,nil end
 		end
 		local praise = (self.fanTimer or 0)>0 and count<2
 		local spread = (self.alignedRays or 0)>=2 and not praise
-		self.beacon.Visible = praise or spread or count >= 2 or line >= 2
-		if self.beacon.Visible then
+		local lined = contact=="crown" and not counter and not sim.marks and (sim.draw or 0)==0 and (sim.reload or 0)==0
+		local triple = (praise and self.rays==3 and self.allGold) or (spread and lined and self.edgeGems==2)
+		local crown = triple or not (praise or spread or count>=2 or line>=2) and (lined or (self.crownTimer or 0)>0)
+		self.beacon.Visible = crown or praise or spread or count >= 2 or line >= 2
+		if crown then
+			local scored=(self.crownTimer or 0)>0
+			self.aligned.Text=if triple then "3 CROWNS" elseif scored then string.format("CROWN ×%d",sim.crowns) else "CROWN"
+			self.aligned.TextColor3=if scored then ink else amber
+			self.beacon.BackgroundColor3=if scored then amber else ink
+		elseif self.beacon.Visible then
 			self.aligned.Text = if praise then (if self.rays then string.format("%d RAYS",self.rays) else "TRIAD")
 				elseif spread then string.format("%d IN FAN",self.alignedRays)
 				elseif count >= 2 then string.format("%d IN LINE", count) else string.format("%d HITS", line)

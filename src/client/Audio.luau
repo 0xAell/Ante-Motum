@@ -339,6 +339,15 @@ end
 
 -- Start with a broad crackle, then separate the small falling pieces in space and time.
 -- The pool owns the delayed notes so none can spill into the next attempt.
+-- A short strike with a rising fifth and octave. Keep the notes on
+-- separate voices from the break itself so the tail stays audible.
+function Audio:crown(position)
+	self:note("strike",position,2.21,.37,.109,-.71)
+	self:note("tone",position,1.44,.50,.24,-.08,.009)
+	self:note("ring",position,2.16,.52,.34,.09,.046)
+	self:note("tone",position,2.88,.41,.39,.16,.098)
+end
+
 function Audio:fracture(position, pane)
 	local scale = if pane then 1 else 0.78
 	self:note("grit", position, if pane then 1.38 else 2.34, .67*scale, .29, -.93)

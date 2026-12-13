@@ -553,6 +553,72 @@ do
 	print("Projected turn at 20–240 Hz and a mobile flash with fixed trail origin verified")
 end
 do
+	-- Use the center of the actual diamond in the live scene. A mask or
+	-- rim displaced from the shared hit volume should break this test.
+	switch(device.Keyboard)
+	press(key.Space) tick(6)
+	local s=session.sim
+	local gem
+	for _,v in workspace.AnteMotumScene:GetChildren() do
+		if v.Name=="Impression" and v.Crown.Position.Y>0 then gem=v.Crown.Position break end
+	end
+	assert(gem and math.abs(gem.Y-4.68)<.001)
+	local pitch=math.atan2(gem.Y-s.eye,s.z-gem.Z)
+	mouse=V2.new(math.atan2(gem.X-s.x,s.z-gem.Z)/.0027,-pitch/.0027)
+	tick(11)
+	assert(hud("Aligned").Text=="CROWN" and hud("Line").Visible)
+	switch(device.MouseButton1) press(nil) tick()
+	input.InputEnded:fire({UserInputType=device.MouseButton1}) tick(14)
+	assert(s.crowns==1 and s.clock==0 and s.ammo==s.capacity)
+	assert(hud("Aligned").Text=="CROWN ×1" and hud("Drop preview").Text:find("ON CLEAR"))
+	local tape=session.tape
+	tape:begin()
+	local take=assert(tape.feature)
+	assert(take.crowns==1)
+	tape:begin(0)
+	local frame,events=tape:sample(0)
+	local reset=events[1]
+	assert(reset.kind=="reset" and #events==1 and frame.crowns==1)
+	local hit=reset.debris[1]
+	assert(hit.crown and hit.haloPose)
+	local angle=loadModule(scripts.Angle)
+	for _,aspect in {16/9,390/844} do
+		local plan=assert(angle.plan(s,take,aspect))
+		for i=0,60 do
+			local view,fov=angle.sample(plan,tape.duration*i/60)
+			for _,y in {.19,3.5,gem.Y+.28} do
+				local p=view:PointToObjectSpace(V3.new(gem.X,y,gem.Z))
+				local scale=-p.Z*math.tan(math.rad(fov*.5))
+				assert(math.abs(p.Y)<scale*.8 and math.abs(p.X)<scale*aspect)
+			end
+		end
+	end
+	local crown=loadModule(scripts.Crown)
+	local folder=roblox.Instance.new("Folder")
+	local debris=loadModule(scripts.Fragments).new(s.level,folder)
+	local function pose()
+		crown.release(debris,hit)
+		debris:render(hit.time+.04,true)
+		assert(#debris.active==12 and debris.count<=24)
+		return debris.active[1].part.CFrame
+	end
+	local held=pose()
+	debris:render(hit.time+.04,true)
+	assert(debris.active[1].part.CFrame==held)
+	debris:render(hit.time+.1,true)
+	assert(debris.active[1].part.CFrame~=held)
+	debris:reset()
+	debris.limit=184
+	assert(pose()==held and #folder:GetChildren()==17)
+	debris:render(hit.time+1.14,true)
+	assert(#debris.active==0)
+	debris:destroy()
+	folder:Destroy()
+	switch(device.Keyboard)
+	press(key.M) tick(2)
+	print("Visible Crown, cell return, silent seek, both debris budgets and two camera aspects verified")
+end
+do
 	-- Warm swaps reuse both rigs. A stopped room must retain the exact
 	-- ring, even when an equipment panel interrupts the draw animation.
 	switch(device.Keyboard)
@@ -1549,6 +1615,24 @@ do
 	tick(4)
 	assert(sim.bestFan==0 and not sim.corona and moon.Color==initial)
 	assert(not scene:FindFirstChild("Sunlight"))
+	-- Repeat from the doorway, this time bringing the three suspended
+	-- crystals into the focused fan instead of aiming through the masks.
+	press(key.E) tick(9)
+	fire() tick(20) flow(13)
+	press(key.E) tick(12)
+	fire() tick(11) flow(35) tick(6)
+	assert(sim.wave==2 and sim.corona)
+	press(key.E) tick(12)
+	mouse=V2.new(0,-math.atan2(4.68-sim.eye,sim.z+7.5)/.0027)
+	tick()
+	switch(device.MouseButton2) press(nil) tick(16)
+	assert(hud("Aligned").Text=="3 CROWNS")
+	fire() tick(19) flow(26)
+	input.InputEnded:fire({UserInputType=device.MouseButton2})
+	tick(5)
+	assert(sim.crowns==3 and sim.bestFan==3 and sim.kills==6 and hud("Aligned").Text=="3 CROWNS")
+	session.tape:begin()
+	assert(session.tape.feature.fan and session.tape.feature.crowns==3)
 	press(key.G)
 	tick()
 	assert(session.mode=="title" and session.vault.open and session.vault:pack()==before)
@@ -1709,13 +1793,17 @@ for _ = 1, 320 do
 	if session.mode == "results" then break end
 end
 assert(session.mode == "results" and session.sim.worldTime == savedTime and session.best[6] == savedTime)
+assert(session.sim.paid and session.vault.recent[1])
+assert(hud("Rewards").Visible and hud("cyclePrize").Visible==(#session.vault.recent==2))
 tap("primary")
 assert(session.mode=="play" and session.level.scene=="express")
+assert(not gui.AnteMotumHUD:FindFirstChild("Rewards") or not hud("Rewards").Visible)
 tap("menu")
 tap("right")
 switch(device.Keyboard)
 assert(session.mode == "title" and not session.classic and session.index == 1)
 print("Skyline lift, three-hit Overprint, Best Shot camera, pause, full replay and touch playback verified")
+require("./rewards")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,function(delta) mouse=delta end)
 -- The packed place receives the same ten key presses a player would use.
 assert(hud("night").Visible and hud("Ticket").Visible)
 switch(device.Keyboard)

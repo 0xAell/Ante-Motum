@@ -4,6 +4,7 @@ local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Discharge = require(script.Parent:WaitForChild("Discharge"))
 local Shoulder = require(script.Parent:WaitForChild("Shoulder"))
 local Foreground = require(script.Parent:WaitForChild("Foreground"))
+local Crown = require(script.Parent:WaitForChild("Crown"))
 local Cantor = require(script.Parent:WaitForChild("Cantor"))
 local Sunburst = require(script.Parent:WaitForChild("Sunburst"))
 local Art = require(script.Parent:WaitForChild("Art"))
@@ -264,6 +265,13 @@ local function shatter(self, event)
 	local direction = Vector3.new(event.dx, event.dy, event.dz)
 	local basis = look(center, direction)
 	wake(self, event, basis)
+	if event.crown then
+		-- The gold pieces come from the orbit. Red fragments start at
+		-- the mask, even when an overhead shot catches the very top.
+		center=rig.joints.Head.frame.Position
+		event=table.clone(event)
+		event.x,event.y,event.z=center.X,center.Y,center.Z
+	end
 	-- Local randomness makes a replay jump independent of earlier breaks.
 	local rng = Random.new(3151 + event.id * 97)
 	local power = if event.line then 1.38 elseif event.returned then 1.32 elseif event.melee then 1.13 else 1
@@ -743,6 +751,7 @@ local function process(self, event, time)
 			for _, prior in event.debris do
 				self.sparks:contact(prior,time)
 				self.debris.born = prior.time
+				if prior.haloPose then Crown.release(self.debris,prior) end
 				if prior.kind == "kill" then shatter(self, prior)
 				elseif prior.kind == "glass" then breakGlass(self, prior)
 				elseif prior.kind == "shed" or prior.kind == "chime" then Cantor.breakApart(self.debris,prior)
@@ -752,7 +761,12 @@ local function process(self, event, time)
 		return
 	end
 	self.sparks:contact(event,time)
+	if event.haloPose then Crown.release(self.debris,event) end
 	local position = Vector3.new(event.x, event.y, event.z)
+	if event.crown and self.discharge and self.discharge:collectCell() then
+		self.audio:crown(position)
+		self.stop=math.max(self.stop,.047)
+	end
 	if kind == "fire" then
 		if self.discharge and not event.hostile and event.gun~="triptych" then
 			-- Recoil is needed to pose the arms. Wait for that pose to
@@ -950,7 +964,7 @@ local function process(self, event, time)
 			self.hit, self.stop = 0.15, math.max(self.stop, if self.level.volley and not event.banked then 0.022 else 0.035)
 			self.coolHit = event.returned == true or event.banked == true or event.line ~= nil
 			self.flash = math.max(self.flash, 0.10)
-			if event.critical then
+			if event.critical and not event.crown then
 				self.audio:note("tone", position, 2.53, .43, .17, .24, .008)
 				impact(self, event, {scarlet, glass[2], glass[3]}, 5)
 			end
@@ -1043,7 +1057,7 @@ local function syncScene(self, sim)
 			or actor.recoil ~= enemy.recoil or actor.aimPitch ~= enemy.aimPitch then
 			actor.rig:pose(x, z, yaw, stride, enemy.windup, enemy.stagger, enemy.gun,
 				enemy.recoil, enemy.aimPitch, motion, false, shuffle, enemy.halo, nil, nil, if enemy.cantor then nil else enemy.armor,
-				sim.renderTime or sim.worldTime, enemy.ringTime, enemy.ringSide)
+				sim.renderTime or sim.worldTime, enemy.ringTime, enemy.ringSide, enemy.cantor)
 			local joints = actor.rig.joints
 			self.world.shadow(id, joints.FootL.frame, joints.FootR.frame)
 			actor.armor = enemy.armor
@@ -1397,7 +1411,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if self.handWind~=winding or self.handZenith~=sim.zenith or front~=self.handWorld or trimChanged or unfolding or hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
 		or self.lift ~= self.handLift or self.handChord ~= sim.chord or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or primed ~= self.primed
-		or self.discharge and (self.handHeat ~= self.discharge.heat or self.handEnergy ~= self.discharge.energy)
+		or self.discharge and (self.handHeat ~= self.discharge.heat or self.handEnergy ~= self.discharge.energy or self.handCollect ~= self.discharge.collect)
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
 			ammo, primed, focus, reload, self.twist, sim.counterReady and held=="pulse", sim.charge, self.discharge,
@@ -1410,6 +1424,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.handChord,self.handWorld=sim.chord,front
 		self.handHeat=self.discharge and self.discharge.heat
 		self.handEnergy=self.discharge and self.discharge.energy
+		self.handCollect=self.discharge and self.discharge.collect
 		self.handCharge=sim.charge
 		self.handTwist,self.handCounter=self.twist,sim.counterReady
 		self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil

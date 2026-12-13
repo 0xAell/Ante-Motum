@@ -191,7 +191,7 @@ local function volley(wave, phase, rule, number)
 end
 
 local prompts = {
-	"Hold fire. Hit glowing halos twice.",
+	"Hit twice or break the gem in the halo.",
 	"Shoot a red shot to refill your energy.",
 	"Dodge at the gold brackets to arm a countershot.",
 	"Use Bank to rebound around the ring.",
@@ -315,7 +315,7 @@ function Shift:build(levels)
 	return level
 end
 
-local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65,
+local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65, CROWN = 325,
 	FAN = 180, TRIAD = 225, CORONA = 360, CHIME = 125, CHORUS = 400, CANTOR = 350, SWEEP = 225, SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
 	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200, COUNTER = 275 }
 function Shift:resetRoom()
@@ -329,6 +329,7 @@ local function kind(e)
 		if e.crossfire then return "CROSS" end
 		if e.cantor then return "CANTOR" end
 		if e.curator then return "SHATTER" end
+		if e.crown then return "CROWN" end
 		if e.counter then return "COUNTER" end
 		if e.line then return "OVERPRINT" end
 		if e.banked then return "BANK" end
@@ -339,6 +340,7 @@ local function kind(e)
 		if e.critical then return "PRECISION" end
 		if e.gun == "prism" then return "PRISM" end
 		return if e.gun then "PULSE" else "BREAK"
+	elseif e.kind=="armor" and e.crown then return "CROWN"
 	elseif e.kind=="triad" then return "TRIAD"
 	elseif e.kind=="fan" then return if #e.points==3 then "CORONA" else "FAN"
 	elseif e.kind == "chime" then return if e.count==3 then "CHORUS" else "CHIME"

@@ -78,14 +78,23 @@ function Discharge:reset()
 	self.decay,self.frequency=25,30
 	self.pitch,self.pitchSpeed,self.yaw,self.yawSpeed=0,0,0,0
 	self.rate=shoulders[0]
-	self.heat,self.hue,self.age=0,nil,1
+	self.heat,self.hue,self.age,self.collect=0,nil,1,0
 	self.frame,self.energy,self.settled,self.sweep=nil,0,false,0
 	self.winding,self.zenith=0,nil
 	self.keys=nil
 	for _,slot in self.slots do hide(slot) end
 end
 
+-- One returning flash and one chord for near-simultaneous hits,
+-- including a whole Prism fan. The trailing light can outlast recoil.
+function Discharge:collectCell()
+	if self.collect>.72 then return false end
+	self.collect=1
+	return true
+end
+
 function Discharge:advance(dt)
+	if self.collect>0 then self.collect=math.max(0,self.collect-dt/.32) end
 	local previous=self.age
 	self.age=math.min(1,self.age+dt)
 	if self.keys then

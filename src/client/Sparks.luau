@@ -94,6 +94,20 @@ function Sparks:contact(event, time)
 	local kind = event.kind
 	if not reactions[kind] or event.melee or time-event.time>.29 then return end
 	if kind=="impact" and (event.surface~="room" or event.hostile) then return end
+	if event.crown then
+		-- A descending fan connects the burst in the air to the mask.
+		-- Keep the core short enough to clear the next sight picture.
+		local ring=event.haloPose
+		local start=V(ring.x,ring.y,ring.z)
+		local across=V(math.cos(ring.yaw),0,math.sin(ring.yaw))
+		local strength=ring.y-3.69
+		local count=if self.budget==reduced then 1 else 2
+		for i=-count,count do
+			local v=across*(i*4.2)-Vector3.yAxis*((34-math.abs(i)*3)*strength)
+			add(self,start,v,event.time-.029,.055,if i==0 then .051 else .027,
+				if i==0 then .031 else .019,if i==0 then cream elseif math.abs(i)==1 then yellow else copper,false)
+		end
+	end
 	local wall = kind=="impact" or kind=="bank"
 	local normal = if wall then V(event.nx,event.ny,event.nz) else -V(event.dx,event.dy,event.dz)
 	if normal.Magnitude<.5 then return end

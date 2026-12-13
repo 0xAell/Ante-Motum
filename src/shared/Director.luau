@@ -68,6 +68,7 @@ local function inventory(self, actions)
 	if not v or self.codeInput or self.mode == "replay" or self.mode == "turn" or self.mode == "clear" then return false end
 	if not v.open then
 		if not table.find(actions, "vault") then return false end
+		if self.mode == "results" and self.sim.paid then v:inspectPrize("vault") end
 		v.open, self.inspectStep = true, 0
 		self.pending = false
 		return true
@@ -276,7 +277,9 @@ local function navigate(self, action)
 	elseif mode == "dead" and action == "watch" then
 		playBack(self)
 	elseif mode == "results" then
-		if self.shift and (action == "left" or action == "right") then
+		if self.vault and self.sim.paid and (action == "drop1" or action == "drop2" or action == "throw") then
+			self.vault:inspectPrize(action)
+		elseif self.shift and (action == "left" or action == "right") then
 			local step = if action == "left" then -1 else 1
 			self.shift.choice = (self.shift.choice - 1 + step) % #self.shift.options + 1
 		elseif action == "grab" or action == "highlight" then

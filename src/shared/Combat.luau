@@ -20,7 +20,7 @@ local WIND = 144
 local SPEED = 15
 local EYES = 3.35
 local LOW_EYES = 1.55
-local CROWN = 0.42
+local HEADROOM = 0.42
 local GRAVITY = 40
 local APEX = 17^2 / (2 * GRAVITY)
 local WALK_LOW = 6
@@ -60,7 +60,7 @@ local function playerAt(self, shot, vx, vy, vz, fraction, from)
 	local eye, feet = self.eye - self.previousEye, self.feet - self.previousFeet
 	return bodyAt(shot.x, shot.y, shot.z, vx - dx * fraction, vy, vz - dz * fraction,
 		self.previousX + dx * from, self.previousZ + dz * from,
-		BODY, self.previousEye + eye * from + CROWN, eye * fraction,
+		BODY, self.previousEye + eye * from + HEADROOM, eye * fraction,
 		self.previousFeet + feet * from + 0.15, feet * fraction)
 end
 
@@ -394,7 +394,7 @@ function Combat:reset()
 	self.refill, self.refillLength, self.sustained = 0, 0, false
 	self.capacity = 8
 	if self.level.volley then self:equip(self.level.item, true) end
-	self.halos, self.banks, self.direct, self.refills = 0, 0, 0, 0
+	self.halos, self.banks, self.direct, self.refills, self.crowns = 0, 0, 0, 0, 0
 	self.precision = {waiting = {}, first = 1, streak = 0, best = 0, landed = 0, flash = 0}
 	self.overprint = self.level.volley == true and self.level.scene == "skyline"
 	self.prints, self.longestLine = 0, 0
@@ -521,18 +521,31 @@ end
 -- A fan has three physical flights, even if one of them pierces
 -- several figures. Only the first finish on each ray can earn a point.
 -- A contact list travels with the event, never the mutable shot group.
-local function fanFinish(self, shot)
+type FanPoint = {x:number,y:number,z:number,crown:boolean?}
+local function fanFinish(self, shot): ()
 	local group = shot.group
 	if not group or not group.fan or group.scored[shot.id] then return end
 	group.scored[shot.id] = true
-	local points = group.points
-	table.insert(points, {x=shot.x, y=shot.y, z=shot.z})
+	local points:{FanPoint} = group.points
+	table.insert(points, {x=shot.x, y=shot.y, z=shot.z, crown=shot.crown})
 	self.bestFan = math.max(self.bestFan, #points)
 	if #points < 2 then return end
 	if #points == 2 and not shot.corona then self.corona = true end
 	local arc = {points=table.clone(points), fan=group.fan, corona=shot.corona}
 	event(self, "fan", shot.x, shot.y, shot.z, arc)
 	self.constellation = arc
+end
+
+-- Keep the original orbit with the impact, even if the actor is
+-- immediately removed. Replay cuts do not require the live rig.
+type Ring = {x:number,y:number,z:number,yaw:number}
+local function haloPose(e:{x:number,z:number,lastX:number?,lastZ:number?,yaw:number,armor:number?},fraction:number?): Ring
+	local x,z=e.x,e.z
+	if fraction and e.lastX and e.lastZ then
+		x=e.lastX+(x-e.lastX)*fraction
+		z=e.lastZ+(z-e.lastZ)*fraction
+	end
+	return {x=x,y=Trace.crownHeight(e.armor~=nil),z=z,yaw=e.yaw}
 end
 
 local function kill(self, e, source): ()
@@ -581,6 +594,7 @@ local function kill(self, e, source): ()
 		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
 		gun = source.gun, zenith=source.zenith, banked = source.banked, line = source.line, shotId = source.id, counter = source.counter,
 		fan = source.group and source.group.fan, corona = source.corona, series = source.series, beat=source.beat,
+		crown=source.crown, haloPose=source.haloPose or (if e.halo then haloPose(e) else nil),
 		critical = source.critical, damage = source.damage, curator = e.armor ~= nil and not e.cantor, cantor = e.cantor,
 		wake = if source.line then source.wake else nil,
 	})
@@ -729,6 +743,7 @@ end
 local function damage(self, enemy, shot): ()
 	local critical = not shot.hostile and shot.y >= PRECISION_Y
 	local power = if shot.hostile then 100 elseif shot.overprint then (if enemy.armor then 300 else 600)
+		elseif shot.crown then 300
 		elseif shot.gun == "noon" then (if critical then 300 else 150)
 		elseif shot.gun == "sunburst" or shot.gun == "signal" then 200
 		elseif shot.gun == "triptych" then (if critical then 300 else 200)
@@ -736,6 +751,11 @@ local function damage(self, enemy, shot): ()
 		elseif shot.banked then 175 else 100
 	if critical then self.criticals += 1 end
 	shot.critical, shot.damage = critical, power
+	if shot.crown then
+		enemy.halo=false
+		self.crowns+=1
+		restore(self,1)
+	end
 	if shot.gun == "noon" and (critical or (shot.zenith and shot.zenith%2==0)) then
 		sunburst(self,shot,enemy)
 	end
@@ -760,11 +780,13 @@ local function damage(self, enemy, shot): ()
 	local broken = not enemy.cantor and enemy.armor <= 300 and not enemy.enraged
 	if broken then
 		enemy.enraged, enemy.cooldown = true, 0.14
+		if enemy.halo then shot.haloPose=haloPose(enemy) end
 		enemy.halo = false
 		enemy.stagger, enemy.windup, enemy.lockYaw = .17, 0, nil
 	end
 	event(self, "armor", shot.x, shot.y, shot.z, {
 		id = enemy.id, dx = shot.dx, dy = shot.dy, dz = shot.dz,
+		crown=shot.crown, haloPose=shot.haloPose,
 		damage = power, critical = critical, broken = broken or lost, hostile = shot.hostile, cantor = enemy.cantor,
 	})
 end
@@ -970,7 +992,7 @@ local function clash(self, a: Shot, b: Shot, da: number, db: number, fraction: n
 		or solidAt(self.level, x, y, z, dx, dy, dz) < INF
 		or playerAt(self, b, bx, by, bz, fraction, from) < INF
 		or (self.surges and caught(self,b,bx,by,bz,from,fraction)<INF)
-		or (not a.overprint and firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, nil, nil, fraction, from) < INF)
+		or (not a.overprint and firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, nil, nil, fraction, from, self.level.volley) < INF)
 		or firstEnemy(self, b.x, b.y, b.z, bx, by, bz, INF, nil, b.enemyId, fraction, from) < INF then return end
 	if not a.overprint then
 		triggerLights(self,a,ax,ay,az,1,from,fraction)
@@ -1019,13 +1041,14 @@ end
 -- Removing the nearest figure exposes the next one, even inside one tick.
 local function pierce(self, s, vx: number, vy: number, vz: number, wall: number, span: number, from: number): ()
 	while true do
-		local t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, wall, nil, nil, span, from)
+		local t, enemy, crown = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, wall, nil, nil, span, from, self.level.volley)
 		if not enemy then return end
 		cutGlass(self, s.x, s.y, s.z, vx*t, vy*t, vz*t, 0)
 		settle(self, s, true)
 		s.line = (s.line or 0) + 1
 		self.longestLine = math.max(self.longestLine, s.line)
 		local hit = table.clone(s)
+		if crown then hit.crown,hit.haloPose=true,haloPose(enemy,from+span*t) end
 		hit.x, hit.y, hit.z = s.x + vx*t, s.y + vy*t, s.z + vz*t
 		local traveled = distance3(hit.x - s.ox, hit.y - s.oy, hit.z - s.oz)
 		hit.wake = math.clamp(traveled - (s.lastContact or 3.8), 0, 15)
@@ -1049,7 +1072,7 @@ end
 -- and body as the encounter so passing overhead or entering cover clears the alert.
 local function contactTime(self, x: number, y: number, z: number, dx: number, dy: number, dz: number, owner: number?): number?
 	local vx, vy, vz = dx * Combat.incomingSpeed, dy * Combat.incomingSpeed, dz * Combat.incomingSpeed
-	local t = bodyAt(x, y, z, vx, vy, vz, self.x, self.z, BODY, self.eye + CROWN, 0, self.feet + 0.15)
+	local t = bodyAt(x, y, z, vx, vy, vz, self.x, self.z, BODY, self.eye + HEADROOM, 0, self.feet + 0.15)
 	if t < INF and t < solidAt(self.level, x, y, z, vx, vy, vz)
 		and firstEnemy(self, x, y, z, vx, vy, vz, t, nil, owner) == t then return t end
 	return nil
@@ -1087,7 +1110,7 @@ local function passBy(self,s:Incoming,vx:number,vy:number,vz:number,step:number,
 	local u=along/squared
 	local at=from+span*u
 	local x,y,z=s.x+vx*u,s.y+vy*u,s.z+vz*u
-	local head=self.previousEye+CROWN+(self.eye-self.previousEye)*at
+	local head=self.previousEye+HEADROOM+(self.eye-self.previousEye)*at
 	local foot=self.previousFeet+.15+(self.feet-self.previousFeet)*at
 	local dx,dz=ox-rx*u,oz-rz*u
 	event(self,"whizz",x,y,z,{overhead=y>head,underfoot=y<foot})
@@ -1129,12 +1152,13 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 		local t, nx, ny, nz = solidAt(self.level, s.x, s.y, s.z, vx, vy, vz)
 		-- A returned round can strike its original owner. An incoming
 		-- round can hit any other figure before it reaches the player.
-		local player, enemy, captured
+		local player, enemy, captured, crown
 		if s.overprint then
 			pierce(self, s, vx, vy, vz, t, span, from)
 			if not self.shots[id] then continue end
 		else
-			t, enemy = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, t, nil, if s.hostile then s.enemyId else nil, span, from)
+			t, enemy, crown = firstEnemy(self, s.x, s.y, s.z, vx, vy, vz, t, nil, if s.hostile then s.enemyId else nil,
+				span, from, self.level.volley and not s.hostile)
 		end
 		if s.hostile then
 			local u = playerAt(self, s, vx, vy, vz, span, from)
@@ -1176,12 +1200,14 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 					surface = if enemy then "figure" elseif player then "player" else "room",
 					overprint = s.overprint,
 				})
-				if enemy and enemy.halo and not s.banked and not bypass(s.gun,s.frame,s.zenith,s.y) then
+				if enemy and enemy.halo and not crown and not s.banked and not bypass(s.gun,s.frame,s.zenith,s.y) then
 					enemy.halo, enemy.windup, enemy.lockYaw = false, 0, nil
 					enemy.stagger, enemy.cooldown = 0.21, 0.18
 					if not s.hostile then self.halos += 1 end
-					event(self, "halo", s.x, s.y, s.z, {id = enemy.id, hostile = s.hostile, dx = s.dx, dy = s.dy, dz = s.dz})
+					event(self, "halo", s.x, s.y, s.z, {id = enemy.id, hostile = s.hostile, dx = s.dx, dy = s.dy, dz = s.dz,
+						haloPose=haloPose(enemy,from+span*t)})
 				elseif enemy then
+					if crown then s.crown,s.haloPose=true,haloPose(enemy,from+span*t) end
 					damage(self, enemy, s)
 				end
 				if player then
@@ -1691,7 +1717,7 @@ function Combat:advance(dt: number, intent: Motion,
 	local ix, iz = intent.x or 0, intent.z or 0
 	local mag = length(ix, iz)
 	if mag > 1 then ix, iz = ix / mag, iz / mag end
-	local trigger = self.level.volley and held
+	local trigger:Aim? = if self.level.volley then held else nil
 	local startedNoon = self.weapon == "noon"
 	if not trigger then self.sustained = false end
 

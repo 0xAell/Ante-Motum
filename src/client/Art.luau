@@ -1,4 +1,5 @@
 -- Geometry and the retargeted Sentinel shells are bundled with the place.
+local Crown = require(script.Parent:WaitForChild("Crown"))
 local Gait = require(script.Parent:WaitForChild("Gait"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
@@ -270,11 +271,7 @@ function Art.enemy(parent, kind)
 	local root, bone, add, place, commit, bind = puppet(parent, "Impression", true)
 	local pelvis, chest, head, neck, weapon = bone(), bone(), bone(), bone(), bone()
 	local halo = bone()
-	for i = 1, 10 do
-		local cf = A(0, i * math.pi / 5, 0) * C(0, 0, -0.48)
-		local facet = add(halo, "Halo", V(0.268, 0.072, 0.092), cf, rgb(255, 172, 37))
-		facet.Material, facet.CastShadow = Enum.Material.Neon, false
-	end
+	Crown.attach(add,halo)
 	head.faces, chest.faces = headFaces, chestFaces
 	local arms, legs = {}, {}
 	local groups = { Pelvis = pelvis, Chest = chest, Head = head, Neck = neck }
@@ -373,7 +370,7 @@ function Art.enemy(parent, kind)
 	end
 	for name, group in groups do group.name = name end
 	local actor = { model = root, joints = groups }
-	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle, shield, displayTime, bearing, armor, worldTime, ringTime, ringSide)
+	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle, shield, displayTime, bearing, armor, worldTime, ringTime, ringSide, cantor)
 		shuffle = shuffle or 0
 		local running = gun == "fists"
 		local stridePhase = (stride / strideLength + .17) % 1
@@ -428,7 +425,7 @@ function Art.enemy(parent, kind)
 		local lean = A(-0.08 - forward * transfer + 0.023 * breath - 0.12 * tell
 			+ 0.16 * hit + 0.19 * flinch + 0.08 * kick + .39*response, twist + flinch * 0.19, roll)
 		local body = floor * C(sway, 1.94 + bob, 0) * lean * C(0, -1.94, 0)
-		place(halo, if shield then body * C(0, if mask then 4.54 else 4.36, 0) * A(0.28, stride * 0.2, 0) else C(0, -25, 0))
+		place(halo, if shield then Crown.pose(floor,armor~=nil or cantor==true) else C(0,-25,0))
 		place(pelvis, body * C(0, 1.93, 0))
 		place(chest, body * C(0, 2.76, 0))
 		place(neck, body * C(0, 3.32, -0.008))

@@ -173,15 +173,21 @@ function Noon.new(shell,bone,add,bind,place)
 		local settle=discharge and discharge.sweep or 0
 		local wind=discharge and discharge.winding or 0
 		if discharge and discharge.zenith then ammo=math.min(math.ceil(discharge.zenith/2),Zenith.pairs(wind)) end
-		if self.cells~=ammo or self.glow~=glow or self.energy~=energy then
+		local collect=discharge and discharge.collect or 0
+		if self.cells~=ammo or self.glow~=glow or self.energy~=energy or self.collect~=collect then
+			self.collect=collect
 			self.energy=energy
 			self.cells,self.glow=ammo,glow
 			for j,light in cells do
 				light.Color=if ammo>=j then heat:Lerp(ceramic,glow) else coal
 				light.Material=if ammo>=j then Enum.Material.Neon else Enum.Material.SmoothPlastic
 			end
-			spine.Color=heat:Lerp(flame,math.max(glow,energy*(1-settle)))
-			for _,bar in crest do bar.Color=if ammo==0 then coal else heat:Lerp(ceramic,glow) end
+			-- The primary receives the cell. Keep Noon's three reserve lights exact.
+			spine.Color=heat:Lerp(flame,math.max(glow,energy*(1-settle),1-math.abs(collect-.22)*5))
+			for j,bar in crest do
+				local lit=math.max(0,1-math.abs(collect-1+j*.18)*4.5)
+				bar.Color=(if ammo==0 then coal else heat:Lerp(ceramic,glow)):Lerp(flame,lit)
+			end
 			for _,p in trim do p.Color=ceramic:Lerp(flame,.68*math.max(glow,energy*(1-settle))) end
 		end
 		local base=Noon.style.carry

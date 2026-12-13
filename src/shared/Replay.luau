@@ -96,7 +96,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		chord = sim.chord, chimes = if sim.chimes and next(sim.chimes) then table.clone(sim.chimes) else nil,
 		signal=sim.signal, surges=if sim.surges and next(sim.surges) then table.clone(sim.surges) else nil,
 		suns = if sim.suns and next(sim.suns) then table.clone(sim.suns) else nil,
-		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge,
+		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge, crowns = sim.crowns,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
 		exitTime = sim.exitTime, sealed = sim.sealed, anchor = sim.anchor, cut = cut,
 		enemies = copyActors(sim.enemies, nil, "enemies"), shots = copyActors(sim.shots, nil, "shots"),
@@ -149,14 +149,15 @@ local function highlight(self, paths, event, time, slot, opening)
 		table.insert(self.takes, take)
 	end
 	if event.gun == "sunburst" then take.sunburst=true end
+	if event.crown then take.crowns=(take.crowns or 0)+1 end
 	if event.series and take.hits[1] and take.hits[1].shotId~=event.shotId then take.series=true end
 	if event.fan and take.hits[1] and take.hits[1].shotId~=event.shotId then
 		take.fan, take.corona = true, event.corona
 	end
 	table.insert(take.hits, event)
-	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire, counter = event.counter, fan = event.fan})
+	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire, counter = event.counter, fan = event.fan, crown = event.crown})
 	take.finish = endOfHit(self,slot,time,event)
-	take.rank = #take.hits * 10 + (if event.counter then 6 elseif take.fan or take.series then 5 elseif event.banked then 4 elseif event.returned then 3
+	take.rank = #take.hits * 10 + (if take.crowns then 7 elseif event.counter then 6 elseif take.fan or take.series then 5 elseif event.banked then 4 elseif event.returned then 3
 		elseif event.line then 2 elseif event.crossfire then 1 else 0)
 	if not self.feature or take.rank >= self.feature.rank then self.feature = take end
 end
@@ -180,15 +181,16 @@ function Replay:begin(window)
 		if time >= self.startTime then
 			for _, event in frame.events do
 				if event.kind=="fire" and event.beat==1 then openings[event.series]=time end
-				if not marked[event.kind] then continue end
+				if not marked[event.kind] and not event.crown then continue end
 				if not window then highlight(self, paths, event, time, slot,openings[event.series]) end
 				local prior = self.marks[#self.marks]
 				if not prior or time - prior.time > 0.115 then
-					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line, counter = event.counter, fan = event.fan})
+					table.insert(self.marks, {time = time, kind = event.kind, crossfire = event.crossfire, line = event.line, counter = event.counter, fan = event.fan, crown = event.crown})
 				elseif event.kind == "dead" then
 					prior.time, prior.kind, prior.crossfire = time, event.kind, nil
 				else
 					if event.fan then prior.fan = event.fan end
+					if event.crown then prior.crown=true end
 					if event.line then prior.line = event.line end
 					if event.counter or event.kind == "dodge" then prior.counter = true end
 				end
@@ -272,7 +274,7 @@ local function recentBreaks(self)
 	while true do
 		for _, event in self.frames[slot].events do
 			local lifetime = if event.kind == "kill" then 2.2 elseif event.kind == "glass" then 1.18
-				elseif event.kind == "shed" then 1.38 elseif event.kind == "chime" then .85
+				elseif event.haloPose then 1.12 elseif event.kind == "shed" then 1.38 elseif event.kind == "chime" then .85
 				elseif event.kind == "impact" and event.surface == "room" then 5
 				elseif event.kind=="signal" or event.kind=="catch" then .29
 				elseif event.kind == "armor" or event.kind == "bank" or event.kind == "halo" or event.kind == "clash" then .29 else 0

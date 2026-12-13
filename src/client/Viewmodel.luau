@@ -436,9 +436,14 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local endless=discharge and discharge.chorus==true or false
 		local color = if ammo==0 then rgb(253,88,28) elseif charged then (if fan then rgb(224,163,255) elseif counter then gold else mint)
 			elseif bank or endless then gold elseif fan then rgb(198,157,255) else s.glow
-		if self.tint~=color or self.amount~=ammo or self.endless~=endless then
+		local collect=discharge and discharge.collect or 0
+		local returning=self.collect~=collect
+		self.collect=collect
+		if self.tint~=color or self.amount~=ammo or self.endless~=endless or returning then
 			for _,strip in lights do strip.Color=color end
-			show(ammo,if ammo>0 and ammo<=2 then gold else color,endless)
+			local number=if ammo>0 and ammo<=2 then gold else color
+			local pulse=math.max(0,1-math.abs(collect-.39)*3)
+			show(ammo,number:Lerp(gold,pulse),endless)
 			self.tint,self.amount,self.endless=color,ammo,endless
 		end
 		if self.energy~=(charge or 0) then
@@ -463,14 +468,15 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local hue=discharge and discharge.hue or s.glow
 		local energy=if discharge then discharge.energy or 0 else 0
 		local sweep=if discharge then discharge.sweep or 0 else 0
-		if self.residue~=energy or self.heat~=heat or self.hue~=hue then
+		if returning or self.residue~=energy or self.heat~=heat or self.hue~=hue then
 			self.residue=energy
 			local hot=hue:Lerp(ivory,.52)
 			for j=1,3 do
 				local vent=vents[j]
 				local forward=math.min(1,heat+energy*1.35*(1-ease(sweep,(j-1)*.22,.44+j*.18)))
-				vent.Color=s.trim:Lerp(hot,forward)
-				vent.Material=if forward>.25 then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				local caught=math.max(0,1-math.abs(collect*6-5+j)*.96)
+				vent.Color=s.trim:Lerp(hot,forward):Lerp(gold,caught)
+				vent.Material=if math.max(forward,caught)>.25 then Enum.Material.Neon else Enum.Material.SmoothPlastic
 				if not rails[j] then continue end
 				local u=math.clamp(1-math.abs(sweep*4-j),0,1)
 				local back=math.min(1,(.35+u*1.7)*energy*(1-sweep)+heat*.4)
@@ -480,16 +486,19 @@ function Viewmodel.new(id,bone,add,bind,place)
 				rails[j].Material,rails[j+3].Material=finish,finish
 			end
 		end
-		if self.glass~=tint or self.heat~=heat or self.hue~=hue then
+		if returning or self.glass~=tint or self.heat~=heat or self.hue~=hue then
 			self.heat,self.hue=heat,hue
 			if crescent then crescent(tint,heat,hue) end
 			local light=hue:Lerp(ivory,.36)
 			for i,p in glass do
 				local edge=math.abs(i-5)/4
 				local reflection=heat*edge*edge*(if i<5 then 1 else .37)
-				p.Transparency=.52+.371*tint-.212*edge^2-.276*reflection
+				-- Gold runs from the top of the lens into the readout.
+				-- Leave the central three strips completely clear of this effect.
+				local glint=if math.abs(i-5)>1 then math.max(0,1-math.abs(collect*16-7-i)*.48)*edge else 0
+				p.Transparency=.52+.371*tint-.212*edge^2-.276*reflection-.22*glint
 				local prism=if i<5 then s.glass:Lerp(s.glow,.25*edge^2) else s.glass
-				p.Color=prism:Lerp(light,math.min(1,reflection*1.39))
+				p.Color=prism:Lerp(light,math.min(1,reflection*1.39)):Lerp(gold,glint)
 			end
 			for _,piece in casings do piece.Color=s.paint:Lerp(light,.53*heat) end
 			carriage.Color=slate:Lerp(hue,heat*.42)
@@ -529,7 +538,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local socket=if stem then stem(aim,.017*kick+.15*eject) else aim*center*C(0,0,.017*kick+.271*eject)
 		local dial=liftDial(camera,socket,cycle,width,progress,draw,id)
 		place(rotor,dial*A(0,0,spin+.5*kick))
-		if self.petalReload~=reload then
+		if self.petalReload~=reload or returning then
 			self.petalReload=reload
 			if reload>0 then
 				local fill=ease(progress,.27,.768)*6
@@ -540,8 +549,11 @@ function Viewmodel.new(id,bone,add,bind,place)
 				well.Color=black:Lerp(s.paint,.52*draw)
 			else
 				well.Color=black
-				for _,p in petals do p.Color=color end
-				hub.Color=color
+				for j,p in petals do
+					local caught=math.max(0,1-math.abs(collect-.085*math.abs(j-3)-.13)*8)
+					p.Color=color:Lerp(gold,caught)
+				end
+				hub.Color=color:Lerp(gold,math.max(0,1-math.abs(collect-.16)*6.25))
 			end
 		end
 		for side,leaf in leaves do

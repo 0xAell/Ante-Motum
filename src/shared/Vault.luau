@@ -134,12 +134,13 @@ function Vault:offers(level, index, seed)
 end
 
 function Vault.bonus(sim)
-	return (sim.triads or 0)>0 or (sim.bestFan or 0)>=2 or (sim.bestSweep or 0)>=2 or sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
+	return (sim.crowns or 0)>0 or (sim.triads or 0)>0 or (sim.bestFan or 0)>=2 or (sim.bestSweep or 0)>=2 or sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
 end
 
 -- Use the same grade for the exit sign and the item that is banked.
 function Vault.bonusGrade(sim)
 	local steps = (if sim.chord==3 then 1 else 0) + (if sim.bestFan==3 then 1 else 0)
+		+ math.floor((sim.crowns or 0)/2)
 	return math.min(3, sim.level.offers.bonus.grade + steps)
 end
 
@@ -187,7 +188,7 @@ function Vault:bank(sim)
 		local bonus = offers.bonus
 		-- The upgrade travels with the bonus, including a tracked drop.
 		-- Keep the original preview intact if a trial or retry follows.
-		local upgraded = sim.chord==3 or sim.bestFan==3
+		local upgraded = Vault.bonusGrade(sim)>bonus.grade
 		if upgraded then
 			bonus = Vault.item(bonus.id,if Vault.bonusGrade(sim)==2 then 3 else 7)
 		end
@@ -198,12 +199,25 @@ function Vault:bank(sim)
 				self.progress = 0
 			end
 		end
-		table.insert(drops, acquire(self, bonus, upgraded))
+		local found = acquire(self, bonus, upgraded)
+		found.crowns = sim.crowns or 0
+		table.insert(drops, found)
 	end
 	if self.marks[self.tracking] == 7 then self.tracking = 0 end
-	self.recent, self.cursor, self.age = drops, drops[1].id, 0
+	self.recent, self.cursor, self.age, self.prize = drops, drops[1].id, 0, #drops
 	self.revision += 1
 	return drops
+end
+
+-- Browsing a reward never equips it. Only the normal Vault confirmation
+-- can change the player's loadout for the next room.
+function Vault:inspectPrize(action: string): ()
+	if action == "vault" then
+		self.cursor = self.recent[self.prize].id
+	else
+		local index = if action == "throw" then 3 - self.prize elseif action == "drop1" then 1 else 2
+		if self.recent[index] then self.prize = index end
+	end
 end
 
 function Vault:equip(id)
