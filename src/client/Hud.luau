@@ -343,7 +343,7 @@ local function showNight(self, size, run, device)
 	local life = math.clamp(1 - (sim.worldTime - shift.chainTime) / shift.window, 0, 1)
 	local color = if shift.ticket.risk then amber else cyan
 	self.score.Position = if touch then at(12, if size.Y<366 then 58 elseif size.X < 480 then 50 elseif small then 92 else 68)
-		elseif self.wide then at(36,70) elseif not run.fullHud and self.minimal and sim.phase~="exit" then at(14,58)
+		elseif self.wide then at(36,70) elseif not run.fullHud and self.minimal then at(14,58)
 		else UDim2.new(0,20,1,-71)
 	self.total.Text = string.format("%07d  PTS", shift.score + shift.points)
 	self.chain.TextColor3, self.fuse.BackgroundColor3 = color, color
@@ -355,7 +355,7 @@ local function showNight(self, size, run, device)
 	self.fold.Text = key .. (fold or "") .. (if fold == "MARK" then "  " .. sim.folds else "")
 	self.fold.TextColor3 = if fold == "BLOCKED" then amber elseif fold == "LAND" then muted else cyan
 	self.fold.Position = if touch then UDim2.new(0,12,1,-166)
-		elseif self.wide then at(36,126) elseif not run.fullHud and self.minimal and sim.phase~="exit" then at(14,112)
+		elseif self.wide then at(36,126) elseif not run.fullHud and self.minimal then at(14,112)
 		else UDim2.new(0,20,1,-116)
 	if sim.phase ~= "exit" then return end
 	local landscape = touch and size.Y < 600
@@ -945,13 +945,13 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.surround(if visible then sim.zoom or 0 else 0,frame)
 	end
 	local quiet = active and self.minimal and not run.fullHud and not (run.vault and run.vault.open)
-	local corner = quiet and not touch and not sim.marks and wind==0 and sim.phase=="play"
+	local corner = quiet and not touch and not sim.marks and wind==0
 	if self.minimal then
 		self.minimal.base.Visible=corner==true
 		if active then self.minimal:step(sim,dt or 0,events or {}) end
 	end
 	self.sight.Visible = active and wind==0
-	self.strip.Visible = active and not corner
+	self.strip.Visible = active and (not corner or (run.shift~=nil and sim.phase=="exit"))
 	self.ammo.Visible = active and not corner and sim.weapon ~= "fists"
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
 	if self.count then
@@ -965,7 +965,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	if not active then return end
 	local narrow = size.X < 750
 	self.strip.Position = if touch and size.Y<366 then UDim2.new(.5,-150,0,18)
-		else UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow then 58 else 20)
+		else UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow and not corner then 58 else 20)
 	self.caption.Text = if sim.arrivals then string.format("NEXT    /    WAVE %02d", sim.wave + 1)
 		else string.format("%s    /    %d OF %d", string.upper(self.level.title), sim.wave, #self.level.waves)
 	if run.shift and not sim.arrivals then

@@ -719,6 +719,7 @@ function Collection:update(sim,camera,device,run,dt,events,corner)
 		and sim.worldTime<sim.leadUntil and sim.phase=="play" and not sim.marks
 		and not thin and size.Y>=500 and not sim.arrivals
 	self.offer.Visible = live and not (compact and size.X<640) and not curator and not chord
+		and not (corner and run.shift and thin)
 		and (not quiet or sim.phase=="exit" or (touch and lead==true))
 		and (lead==true or (offers~=nil and (sim.phase=="exit" or notice==true)))
 	if self.offer.Visible and lead then

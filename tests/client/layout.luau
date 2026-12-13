@@ -1,6 +1,6 @@
 -- Check the main interactive rectangles after layout, in virtual pixels.
 -- Exercise each transient layer on a frozen opening to exclude combat timing.
-return function(gui,camera,session,tick,V2)
+return function(gui,camera,session,tick,V2,switch,device)
 	local function rect(p)
 		local w,h = camera.ViewportSize.X,camera.ViewportSize.Y
 		local size,pos = p.Size,p.Position
@@ -9,10 +9,11 @@ return function(gui,camera,session,tick,V2)
 		local y = h*pos.Y.Scale+pos.Y.Offset-p.AnchorPoint.Y*dy
 		return x,y,x+dx,y+dy
 	end
-	local names = {"Equipment","Night score","Instruction","Move","Destination","Register","Curator","Wing meter","Drop preview","Award"}
+	local names = {"Minimal","Equipment","Night score","Instruction","Move","Destination","Register","Curator","Wing meter","Drop preview","Award"}
 	local function audit(step)
 		local objects = {}
 		for _,surface in {gui.AnteMotumHUD,gui.AnteMotumControls.TouchControls} do
+			if surface:IsA("GuiObject") and not surface.Visible then continue end
 			for _,p in surface:GetChildren() do
 				if p.Visible and (p:IsA("TextButton") or table.find(names,p.Name)) then table.insert(objects,p) end
 			end
@@ -54,6 +55,17 @@ return function(gui,camera,session,tick,V2)
 			audit(step)
 		end
 	end
+	-- Keep both gates, the seal count and the compact meter clear of
+	-- each other on either side of the desktop layout breakpoint.
+	switch(device.Keyboard)
+	for _,size in {V2.new(390,844),V2.new(568,320),V2.new(779,390),V2.new(780,390),V2.new(1366,768)} do
+		camera.ViewportSize=size
+		tick()
+		assert(gui.AnteMotumHUD.Minimal.Visible and gui.AnteMotumHUD.Register.Visible)
+		assert(not gui.AnteMotumHUD.Equipment.Visible)
+		audit("minimal exit")
+	end
+	switch(device.Touch)
 	sim.phase,sim.exitTime,actor.armor,sim.overprint,sim.corona = "play",nil,armor,stored,fan
 	sim.chimes,actor.cantor,sim.chord = originalChimes,originalCantor,originalChord
 	vault.recent,vault.age,camera.ViewportSize = recent,age,original

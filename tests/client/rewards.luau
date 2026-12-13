@@ -63,6 +63,8 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	click() tick(11) flow(12)
 	focus(false) tick(15)
 	assert(session.sim.kills==9 and session.sim.crowns==2)
+	assert(session.sim.phase=="exit" and hud("Minimal").Visible and not hud("Equipment").Visible)
+	assert(not hud("Reserve").Visible and hud("Drop preview").Visible and not hud("Register").Visible)
 	aim(3.4,-7,24,3.18)
 	keys[key.W]=true tick(98)
 	aim(0,-20.5,11,3.22)

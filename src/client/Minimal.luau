@@ -84,8 +84,12 @@ function Minimal:show(hud,sim,device,size,dt,ammo,capacity,chorus,streak,scored)
 	local pad = device=="gamepad"
 	local focused = (sim.zoom or 0)>.55
 	local margin = if hud.wide then 34 else 14
-	local narrow = focused or size.X<600
-	self.base.Position=UDim2.new(0,margin,1,-margin)
+	local exiting = sim.phase=="exit"
+	local narrow = exiting or focused or size.X<600
+	-- Keep the count available for a last interception. On narrow
+	-- Night Shift exits the two gate offers occupy the bottom row.
+	local aboveGates=exiting and hud.level.gates and size.X<780
+	self.base.Position=if aboveGates then UDim2.new(1,-163,1,-126) else UDim2.new(0,margin,1,-margin)
 	self.reserve.Visible=not narrow
 	local width=if narrow then 149 else 207
 	self.base.Size=at(width,44)
@@ -104,9 +108,9 @@ function Minimal:show(hud,sim,device,size,dt,ammo,capacity,chorus,streak,scored)
 
 	-- A single line can announce a result, a primed effect or a window
 	-- to switch. Leave advance planning (line or fan) beside the reticle.
-	local lead=sim.partner and sim.leadFrame and sim.switches<=sim.leadPass+1
+	local lead=not exiting and sim.partner and sim.leadFrame and sim.switches<=sim.leadPass+1
 		and sim.worldTime<sim.leadUntil and not sim.arrivals and sim.weapon~="noon"
-	local text = if scored then hud.aligned.Text
+	local text = if exiting then nil elseif scored then hud.aligned.Text
 		elseif hud.prime.Visible then hud.ready.Text
 		elseif lead then (if sim.leadFrame==sim.item.frame then "SWITCH   /   DUET" else "DUET   /   PRECISION")
 		elseif sim.arrivals then string.format("NEXT   /   WAVE %02d",sim.wave+1)
