@@ -7,7 +7,7 @@ local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 -- Initial speed, decay, oscillation and lateral response. The short return
 -- past neutral happens sooner on the faster frames.
 local responses = {
-	[0]={34,25,30,.50}, {29,33,43,.72}, {44,18,21,.53}, {39,24,30,.43}, {43,21,24,.32}, {51,14,16,.48},
+	[0]={34,25,30,.50}, {29,33,43,.72}, {44,18,21,.53}, {39,24,30,.43}, {43,21,24,.32}, {43,13,12.7,.48},
 }
 
 -- Analytic underdamped motion. Splitting a frame does not change either
@@ -66,6 +66,7 @@ function Discharge:reset()
 	self.index,self.offset,self.velocity,self.roll,self.spin=0,0,0,0,0
 	self.decay,self.frequency=25,30
 	self.heat,self.hue=0,nil
+	self.winding,self.zenith=0,nil
 	for _,slot in self.slots do hide(slot) end
 end
 
@@ -92,7 +93,8 @@ function Discharge:launch(event,style,hue)
 	local r=responses[event.frame or 0]
 	local force=if event.overprint then 54 elseif event.gun=="prism" then 50
 		elseif event.gun=="bank" then 44 else r[1]
-	local heavy=event.overprint or event.gun=="prism" or event.gun=="bank"
+	if event.zenith then force=if event.zenith%2==0 then 48 else 36 end
+	local heavy=event.zenith or event.overprint or event.gun=="prism" or event.gun=="bank"
 	self.decay,self.frequency=if heavy then 21 else r[2],if heavy then 26 else r[3]
 	-- The pulse itself is visible in this frame, even on a slow display.
 	local side=if event.id%2==0 then -.68 else 1
@@ -104,7 +106,7 @@ function Discharge:launch(event,style,hue)
 	local slot=self.slots[self.index]
 	hide(slot)
 	slot.time,slot.origin=0,nil
-	slot.light.Color=if event.counter or event.chorus then rgb(255,174,42) elseif event.overprint then rgb(121,255,215) else style.glow
+	slot.light.Color=if event.zenith and hue then hue elseif event.counter or event.chorus then rgb(255,174,42) elseif event.overprint then rgb(121,255,215) else style.glow
 	slot.shift=style.body*.51
 	local j=(event.id*17%29)/29
 	slot.drift=V(6.8+.9*j,1.65+j*1.39,.87+.5*j)

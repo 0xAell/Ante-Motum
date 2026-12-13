@@ -2,6 +2,8 @@
 local Gait = require(script.Parent:WaitForChild("Gait"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
+local SupportHand = require(script.Parent:WaitForChild("SupportHand"))
+local Zenith = require(script.Parent:WaitForChild("Zenith"))
 local Viewmodel = require(script.Parent:WaitForChild("Viewmodel"))
 local World = game:GetService("Workspace")
 
@@ -597,6 +599,11 @@ function Art.hands(parent, frame)
 		else
 			limb(add,forearm,"Sleeve",1.05,.33,.192,.235,plaster,concrete)
 		end
+		if emitter and side<0 then
+			local close=SupportHand.new(Shell.style(frame),emitter.shell~=nil,palm,bone,add,place)
+			arms[side]={forearm,palm,close}
+			continue
+		end
 		add(palm, "Cuff", V(0.213, 0.181, 0.147), C(0, -0.015, 0.17) * A(0.15, 0, 0), ink)
 		add(palm, "Ribbon", V(0.215, 0.187, 0.023), C(0, -0.021, 0.21) * A(0.15, 0, 0), if emitter then Shell.style(frame).trim else red)
 		add(palm, "Palm", V(0.24, 0.194, 0.267), C(), glove)
@@ -665,7 +672,7 @@ function Art.hands(parent, frame)
 				hand=camera*C(wrist)*A((if armed then -.10 else .32)+(if side==1 then pitch else 0),
 					side*(if armed then .14 else .38),side*(if armed then -.12 else -.68))
 			end
-			local elbow = if emitter and side<0 then V((.371-.55*focus)*width,-1.15,-.57)
+			local elbow = if emitter and side<0 then V(((.371-.55*focus)*(1-emitter.reach)-.76*emitter.reach)*width,-1.15,-.57)
 				else V(side*.67*width,-1.01+(if side==1 then kick*.05 else 0),-.15)
 			local arm = arms[side]
 			-- Forearms meet the cuff even at the end of a full extension.
@@ -673,12 +680,22 @@ function Art.hands(parent, frame)
 			local base = cuff + (elbow - cuff).Unit * (if emitter then 1.79 else 1.02)
 			place(arm[1], camera * segment(base, cuff))
 			place(arm[2], hand)
+			if arm[3] then arm[3](hand,emitter.reach,emitter.grasp) end
 		end
 		commit(nil,self.world)
+		if frame==5 and discharge and discharge.zenith then
+			if not self.dial then self.dial=Zenith.new(root,puppet) end
+			self.dial:pose(camera,emitter.hub,width,discharge,self.world,focus)
+		elseif self.dial then
+			self.dial:hide()
+		end
 		return if armed then held else nil
 	end
 	function rig:muzzle() return currentMuzzle.Position end
-	function rig:destroy() root:Destroy() end
+	function rig:destroy()
+		if self.dial then self.dial:destroy() end
+		root:Destroy()
+	end
 	return rig
 end
 

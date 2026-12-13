@@ -6,6 +6,7 @@ Combat.incomingSpeed = 31
 Combat.windupTime = { prism = 0.96, pistol = 0.68, fists = 0.48 }
 
 local STEP = 1 / 120
+local WIND = 144
 local SPEED = 15
 local EYES = 3.35
 local LOW_EYES = 1.55
@@ -422,6 +423,7 @@ function Combat:reset()
 	local gear = self.level.gear
 	self.charge, self.triptychs, self.marks = 0, 0, nil
 	self.solar, self.draw, self.stowed, self.sunKills = 2, 0, nil, 0
+	self.zenith, self.winding = nil, 0
 	self.suns, self.swept = {}, {}
 	self.chimes, self.chord, self.chimeOrigin = {}, 0, nil
 	self.zoom, self.aiming, self.criticals, self.paid = 0, false, 0, false
@@ -559,7 +561,7 @@ local function kill(self, e, source): ()
 			gainSun(self)
 		end
 		if source.counter then self.counters += 1 end
-		if source.gun ~= "triptych" then charge(self, if source.critical or source.banked then 2 else 1) end
+		if not source.zenith and source.gun ~= "triptych" then charge(self, if source.critical or source.banked then 2 else 1) end
 		if source.banked then
 			self.banks += 1
 			restore(self, 2)
@@ -581,7 +583,7 @@ local function kill(self, e, source): ()
 	event(self, "kill", source.x, source.y, source.z, {
 		id = e.id, dx = source.dx, dy = source.dy, dz = source.dz,
 		returned = source.returned, melee = source.melee, crossfire = source.hostile, pose = pose,
-		gun = source.gun, banked = source.banked, line = source.line, shotId = source.id, counter = source.counter,
+		gun = source.gun, zenith=source.zenith, banked = source.banked, line = source.line, shotId = source.id, counter = source.counter,
 		critical = source.critical, damage = source.damage, curator = e.armor ~= nil and not e.cantor, cantor = e.cantor,
 		wake = if source.line then source.wake else nil,
 	})
@@ -605,7 +607,7 @@ end
 local function sunburst(self, shot, enemy)
 	local sun = {
 		id=shot.id, x=shot.x, y=2.82, z=shot.z, birth=self.worldTime,
-		delay=.055, duration=.18, fade=.12, radius=11, rim={},
+		delay=.055, duration=.18, fade=.12, radius=11, rim={}, zenith=shot.zenith,
 	}
 	for i=1,36 do
 		local angle = i*math.pi/18
@@ -615,7 +617,7 @@ local function sunburst(self, shot, enemy)
 	end
 	self.suns[sun.id] = sun
 	self.swept[sun.id] = {[enemy.id]=true}
-	event(self,"sun",sun.x,sun.y,sun.z,{id=sun.id})
+	event(self,"sun",sun.x,sun.y,sun.z,{id=sun.id,zenith=shot.zenith})
 end
 
 type Chime = {x:number,y:number,z:number,ox:number,oy:number,oz:number,birth:number,tier:number,yaw:number}
@@ -711,7 +713,9 @@ local function damage(self, enemy, shot): ()
 		elseif shot.banked then 175 else 100
 	if critical then self.criticals += 1 end
 	shot.critical, shot.damage = critical, power
-	if shot.gun == "noon" and critical then sunburst(self,shot,enemy) end
+	if shot.gun == "noon" and (critical or (shot.zenith and shot.zenith%2==0)) then
+		sunburst(self,shot,enemy)
+	end
 	local lost = false
 	if enemy.cantor then
 		local before = math.ceil(enemy.armor/200)
@@ -772,7 +776,7 @@ local function stepSuns(self)
 			if solidAt(self.level,sun.x,sun.y,sun.z,dx,0,dz) < INF then continue end
 			cutGlass(self,sun.x,sun.y,sun.z,dx,0,dz,0)
 			local scale = 1/math.max(.001,distance)
-			damage(self,e,{id=key,x=e.x,y=sun.y,z=e.z,dx=dx*scale,dy=.19,dz=dz*scale,gun="sunburst"})
+			damage(self,e,{id=key,x=e.x,y=sun.y,z=e.z,dx=dx*scale,dy=.19,dz=dz*scale,gun="sunburst",zenith=sun.zenith})
 		end
 		if elapsed >= sun.duration then self.swept[key]=nil end
 	end
@@ -794,6 +798,7 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 	local overprint = not hostile and gun == "pulse" and self.overprint
 	local counter = overprint and self.counterReady
 	local chorus = not hostile and gun=="pulse" and self.chord==3
+	local zenith = if gun=="noon" and self.zenith and not hostile then 6-self.zenith else nil
 	if overprint then
 		self.counterReady = false
 		self.overprint = false
@@ -816,7 +821,7 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 		local sz = dz * math.cos(angle) + dx * math.sin(angle)
 		self.shots[id] = {id = id, x = x, y = y, z = z, ox = x, oy = y, oz = z,
 			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId, gun = gun, group = group, frame = frame, mod = item and item.mod,
-			overprint = overprint, counter = counter, chorus = chorus, volley = volley}
+			overprint = overprint, counter = counter, chorus = chorus, volley = volley, zenith = zenith}
 		-- Record the side walls once for the central ray. A replay uses
 		-- the recorded room reflections even with the camera facing away.
 		local left,right
@@ -829,8 +834,8 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 		event(self, "fire", x, y, z, {
 			left=left,right=right,
 			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun, frame = frame, focus = not hostile and self.zoom or 0,
-			chorus=if chorus then 1+self.shotsFired%3 else nil,
-			cells = if chorus then self.capacity elseif gun=="noon" then self.solar elseif group and i==0 then self.ammo else nil,
+			chorus=if chorus then 1+self.shotsFired%3 else nil, zenith=zenith,
+			cells = if chorus then self.capacity elseif gun=="noon" then self.zenith or self.solar elseif group and i==0 then self.ammo else nil,
 			cycle = if not chorus and gun~="noon" and group and i==0 and self.ammo==0 then self.refillLength else nil,
 			overprint = overprint, counter = counter,
 		})
@@ -914,7 +919,7 @@ end
 
 -- Solve relative motion over one step. At full speed opposing shots can
 -- pass through each other between two ticks even at 120 Hz.
-type Shot = { id: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, hostile: boolean, enemyId: number?, overprint: boolean? }
+type Shot = { id: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, hostile: boolean, enemyId: number?, overprint: boolean?, zenith:number? }
 type Contact = { a: Shot, b: Shot, t: number }
 local function meeting(a: Shot, b: Shot, outgoing: number, incoming: number): number?
 	local x, y, z = a.x - b.x, a.y - b.y, a.z - b.z
@@ -951,7 +956,7 @@ local function clash(self, a: Shot, b: Shot, da: number, db: number, fraction: n
 	cutGlass(self, b.x, b.y, b.z, bx, by, bz, 0)
 	self.shots[b.id] = nil
 	self.clashes += 1
-	if a.gun ~= "triptych" then charge(self,2) end
+	if not a.zenith and a.gun ~= "triptych" then charge(self,2) end
 	settle(self, a, true)
 	if patterns[a.gun] then gainSun(self) end
 	restore(self, self.capacity)
@@ -1136,7 +1141,8 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 					surface = if enemy then "figure" elseif player then "player" else "room",
 					overprint = s.overprint,
 				})
-				if enemy and enemy.halo and not s.banked and s.gun ~= "triptych" and not ((s.frame == 2 or s.gun == "noon") and s.y >= 3.47) then
+				if enemy and enemy.halo and not s.banked and s.gun ~= "triptych"
+					and not (s.zenith and s.zenith%2==0) and not ((s.frame == 2 or s.gun == "noon") and s.y >= 3.47) then
 					enemy.halo, enemy.windup, enemy.lockYaw = false, 0, nil
 					enemy.stagger, enemy.cooldown = 0.21, 0.18
 					if not s.hostile then self.halos += 1 end
@@ -1451,10 +1457,15 @@ end
 
 -- Both grips share a recovery deadline. Drawing cannot skip the tail of
 -- a heavy shot and the primary still recharges while it's stowed.
-local function swap(self, pattern)
+type Loadout = {
+	x:number,eye:number,z:number,events:{{[string]:unknown}},weapon:string,stowed:string?,sustained:boolean,
+	zenith:number?,solar:number,draw:number,winding:number,recovery:number,marks:{unknown}?,charge:number,
+}
+local function swap(self: Loadout, pattern: string?): boolean
 	if self.weapon == "noon" then
 		self.weapon,self.stowed = pattern or self.stowed or "pulse",nil
-	elseif self.solar>0 then
+		if self.zenith==0 then self.zenith=nil end
+	elseif self.zenith or self.solar>0 then
 		self.stowed,self.weapon = self.weapon,"noon"
 	else
 		return false
@@ -1466,13 +1477,32 @@ local function swap(self, pattern)
 	return true
 end
 
+-- Before setting the first Triptych direction, turn its light into
+-- three pairs on a separate dial. Noon keeps its ordinary reserve.
+local function wind(self: Loadout): boolean
+	if not self.marks or #self.marks>0 or self.zenith~=nil then return false end
+	self.marks,self.charge,self.sustained=nil,0,false
+	self.zenith,self.winding=6,1
+	if self.weapon~="noon" then swap(self) end
+	self.recovery=(WIND+self.draw*20)*STEP
+	event(self,"wind",self.x,self.eye,self.z,{stage=0})
+	return true
+end
+
 local function stepHands(self, dt: number): ()
 	if self.phase == "dead" or self.phase == "won" then return end
 	self.recovery = math.max(0, self.recovery - dt)
+	if self.winding>0 and self.draw==0 then
+		local left=math.round(self.winding*WIND)-1
+		self.winding=left/WIND
+		local stage=if left==119 then 1 elseif left==88 then 2 elseif left==69 then 3
+			elseif left==50 then 4 elseif left==29 then 5 elseif left==0 then 6 else nil
+		if stage then event(self,"wind",self.x,self.eye,self.z,{stage=stage}) end
+	end
 	self.draw = math.max(0,self.draw - dt/(20*STEP))
 	if self.draw<EPS then self.draw=0 end
-	if self.weapon=="noon" and self.solar==0 and self.recovery<=EPS then swap(self) end
-	self.zoom = math.clamp(self.zoom + (if self.aiming then dt / .15 else -dt / .12), 0, 1)
+	if self.weapon=="noon" and (self.zenith or self.solar)==0 and self.recovery<=EPS then swap(self) end
+	self.zoom = math.clamp(self.zoom + (if self.aiming and self.winding<=.125 then dt / .15 else -dt / .12), 0, 1)
 	self.precision.flash = math.max(0, self.precision.flash - dt)
 	if self.refill > 0 then
 		self.refill = math.max(0, self.refill - dt)
@@ -1556,6 +1586,12 @@ function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolea
 		-- accumulate while composing, including on a held trigger.
 		self.zoom = math.clamp(self.zoom + (if self.aiming then elapsed/.15 else -elapsed/.12),0,1)
 		return false
+	end
+	-- Winding consumes hand ticks, even on a stalled frame. The room
+	-- resumes only for the fraction beyond the last tick of the turn.
+	if self.winding>0 then
+		local pause=(self.winding*WIND+self.draw*20)*STEP-self.handRemainder
+		dt=math.clamp(elapsed-pause,0,dt)
 	end
 	local ix, iz = intent.x or 0, intent.z or 0
 	local mag = length(ix, iz)
@@ -1751,6 +1787,7 @@ function Combat:act(kind: string, dir: Aim?): boolean
 	end
 	if self.phase == "won" or self.phase == "dead" then return false end
 	if self.level.volley then
+		if self.winding>0 then return false end
 		if kind == "compose" then
 			if self.marks then
 				self.marks = nil
@@ -1763,6 +1800,7 @@ function Combat:act(kind: string, dir: Aim?): boolean
 			return true
 		end
 		if self.marks then
+			if kind=="noon" then return wind(self) end
 			if kind ~= "primary" or not dir then return false end
 			return compose(self,dir)
 		end
@@ -1809,7 +1847,7 @@ function Combat:act(kind: string, dir: Aim?): boolean
 	if self.level.volley then
 		local noon = self.weapon == "noon"
 		local chorus = self.chord==3 and self.weapon=="pulse"
-		if not chorus and (if noon then self.solar else self.ammo) == 0 then return false end
+		if not chorus and (if noon then self.zenith or self.solar else self.ammo) == 0 then return false end
 		if self.phase == "exit" then
 			local danger = false
 			for _, s in self.shots do
@@ -1822,9 +1860,15 @@ function Combat:act(kind: string, dir: Aim?): boolean
 		end
 		self.shotsFired += 1
 		if noon then
-			self.solar -= 1
-			self.recovery = 45 * STEP
-			release(self,34)
+			if self.zenith then
+				self.zenith -= 1
+				self.recovery = 24*STEP
+				release(self,22)
+			else
+				self.solar -= 1
+				self.recovery = 45*STEP
+				release(self,34)
+			end
 			fire(self,self.x,self.eye,self.z,dx,dy,dz,"noon",nil)
 			return true
 		end

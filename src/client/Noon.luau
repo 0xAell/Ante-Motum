@@ -1,6 +1,7 @@
 -- Noon uses an open sight and a three-step sun wheel. Its body is short
 -- enough for a single wrist to carry the weight. All coordinates are in
 -- the space of the gap between the two illuminated sight tips.
+local Zenith = require(script.Parent:WaitForChild("Zenith"))
 local Noon = {}
 local V,C,A,rgb = Vector3.new,CFrame.new,CFrame.Angles,Color3.fromRGB
 local ink,graphite,steel = rgb(15,18,29),rgb(37,39,57),rgb(79,80,103)
@@ -13,7 +14,7 @@ local disc = C(0,-.207,.086)
 local grip = C(0,-.282,.021)*A(1.197,0,0)
 
 Noon.style = {
-	name="Noon",paint=graphite,trim=edge,glow=flame,body=.312,eye=.979,
+	name="Noon",paint=graphite,trim=edge,glow=flame,body=.312,eye=1.194,
 	carry=V(.596,-.043+clear,-1.316),cant=.127,
 }
 
@@ -159,6 +160,8 @@ function Noon.new(shell,bone,add,bind,place)
 	local rig={frame=5,shell=shell.get(5),tip=tip}
 	function rig:pose(camera,_mode,focus,width,kick,roll,change,_reload,ammo,_primed,_counter,_charge,discharge)
 		local glow=if discharge then discharge.heat else 0
+		local wind=discharge and discharge.winding or 0
+		if discharge and discharge.zenith then ammo=math.min(math.ceil(discharge.zenith/2),Zenith.pairs(wind)) end
 		if self.cells~=ammo or self.glow~=glow then
 			self.cells,self.glow=ammo,glow
 			for j,light in cells do
@@ -173,13 +176,19 @@ function Noon.new(shell,bone,add,bind,place)
 		local pos=V(base.X*width*hip^1.68, (base.Y-.127*(1-width))*hip,
 			base.Z+( -Noon.style.eye-base.Z-.214*(1-width))*focus)
 		local lift=math.max(0,kick)
-		local mount=camera*C(pos+V(.038*roll*hip, kick*(.094*hip+.018)-.049*change, kick*(.087*hip+.079)))
-			*A(.063*hip+kick*(.262*hip+.083), .095*hip+.026*roll, .127*hip-.079*math.sin(focus*math.pi)+.068*roll-.09*change)
+		-- The rear sight arcs to the right. Pivot the long axis upward
+		-- and bring it back through the aiming line without steering the eye.
+		local drift=width*(.038*roll*hip+lift*(.024*hip+.129*focus))
+		local mount=camera*C(pos+V(drift,kick*(.117*hip-.005*focus)-.049*change,kick*(.166*hip+.111*focus)))
+			*A(.063*hip+kick*(.34*hip+.456*focus),.095*hip+.026*roll+.012*focus*lift,
+				.127*hip-.079*math.sin(focus*math.pi)+.068*roll+.17*focus*lift-.09*change)
+		if wind>0 then mount=Zenith.raise(camera,mount,width,wind) end
 		local cf=mount*C(0,-clear,0)
 		place(body,cf)
 		place(shutter,cf*C(0,0,-.25+.116*lift+.038*glow))
-		local turn=(ammo+glow-.21*lift)*math.pi*2/3
-		place(rotor,cf*disc*C(0,0,.099)*A(0,0,turn))
+		local turn=(ammo+glow-.21*lift)*math.pi*2/3-math.pi*4*wind
+		self.hub=cf*disc*C(0,0,.099)
+		place(rotor,self.hub*A(0,0,turn))
 		local right=cf*C(.029,-.463,.093)*A(-.28,.09,-.073)
 		local left=camera*C(-.42*width,-1.34,-.73)*A(-.76,-.33,-.69)
 		return mount,left,right

@@ -278,13 +278,17 @@ end
 local function project(self,sim,camera,device,active,replay)
 	local marking = sim.marks
 	local touch,size = device=="touch",camera.ViewportSize
-	self.swap.Visible = active and sim.phase=="play" and not marking
+	local option = marking and #marking==0 and sim.zenith==nil
+	local wind = sim.winding or 0
+	self.swap.Visible = active and sim.phase=="play" and wind==0 and (not marking or option) or false
 	if self.swap.Visible then
 		local noon = sim.weapon=="noon"
-		local label = if noon then string.upper(sim.stowed or "pulse") else "NOON "..sim.solar
+		local label = if option then "ZENITH" elseif noon then string.upper(sim.stowed or "pulse")
+			elseif sim.zenith then "ZEN "..sim.zenith else "NOON "..sim.solar
 		local prefix = if touch then "" elseif device=="gamepad" then "→  " else "V  "
 		self.swap.Text = prefix..label
-		self.swap.TextColor3 = if noon then sky elseif sim.solar>0 then gold else faint
+		self.swap.BackgroundColor3 = if option then sky else ink
+		self.swap.TextColor3 = if option then ink elseif noon or sim.zenith then sky elseif sim.solar>0 then gold else faint
 		self.swap.Size=if touch then at(63,39) elseif self.wide then at(90,28) else at(166,26)
 		self.swap.Position=if touch then UDim2.new(1,-13,1,-224)
 			elseif self.wide then UDim2.new(0,107,1,-102)
@@ -296,8 +300,9 @@ local function project(self,sim,camera,device,active,replay)
 		local ready = sim.charge == 4
 		local on = ready and not marking
 		self.ability.BackgroundColor3 = if on then gold else ink
-		self.ability.TextColor3 = if on then ink elseif marking then gold else faint
-		self.ability.Text = if marking then key.."CANCEL" elseif ready then key.."TRIPTYCH"
+		self.ability.TextColor3 = if wind>0 then sky elseif on then ink elseif marking then gold else faint
+		self.ability.Text = if wind>0 then "WINDING" elseif marking then key.."CANCEL"
+			elseif ready then key..(if sim.zenith then "TRIPTYCH" else "TRIPTYCH / ZENITH")
 			else "TRIPTYCH    "..sim.charge.." / 4"
 		local narrow = size.X<605 and size.Y>=600
 		local beside = size.Y<366 or (sim.overprint and size.Y<390 and size.X<750)
@@ -307,12 +312,16 @@ local function project(self,sim,camera,device,active,replay)
 			else UDim2.new(1,-21,1,if sim.overprint then -106 else -81)
 		self.ability.Size=at(166,if self.wide then 28 else 38)
 		for i,tick in self.bars do tick.Position=at((i-1)*42,if self.wide then 25 else 35) end
-		for i,tick in self.bars do tick.BackgroundColor3 = if sim.charge>=i then (if on then paper else gold) else line end
+		for i,tick in self.bars do
+			tick.BackgroundColor3 = if wind>0 then (if (1-wind)*4>=i-1 then sky else line)
+				elseif sim.charge>=i then (if on then paper else gold) else line
+		end
 	end
 	self.composition.Visible = (active or replay) and marking ~= nil
 	if not self.composition.Visible then return end
 	self.cue.Position = UDim2.new(.5,0,.5,math.min(if touch then 59 else 108,size.Y*.19))
-	self.cue.Text = "TAP FIRE    /    SET SHOT  "..(#marking+1).." OF 3"
+	self.cue.Text = if option then "FIRE   Triptych     /     "..(if touch then "TAP" elseif device=="gamepad" then "→" else "V").."   Zenith"
+		else "TAP FIRE    /    SET SHOT  "..(#marking+1).." OF 3"
 	local scale = .5*size.Y/math.tan(math.rad(camera.FieldOfView)*.5)
 	for i,p in self.points do
 		local d = marking[i]

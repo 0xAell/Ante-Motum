@@ -1,4 +1,5 @@
 local Collection = require(script.Parent:WaitForChild("Collection"))
+local Zenith = require(script.Parent:WaitForChild("Zenith"))
 local Hud = {}
 Hud.__index = Hud
 
@@ -828,7 +829,8 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.flash.BackgroundTransparency = 1 - flash
 	self.film.Visible = run.mode == "replay"
 	if self.film.Visible then showFilm(self, size, device, run) end
-	self.sight.Visible = active
+	local wind=sim.winding or 0
+	self.sight.Visible = active and wind==0
 	self.strip.Visible = active
 	self.ammo.Visible = active and sim.weapon ~= "fists"
 	self.danger.Visible, self.lesson.Visible, self.inbound.Visible = false, false, false
@@ -855,16 +857,20 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 			self.caption.Text = if seals >= 3 then "3 PERK CHOICES UNLOCKED" else string.format("SEALS   %d / 3", seals)
 		end
 	end
-	self.clock.Size = UDim2.new(if sim.marks then 0 else sim.clock, 0, 0, 2)
+	self.clock.Size = UDim2.new(if sim.marks or wind>0 then 0 else sim.clock, 0, 0, 2)
 	self.ammo.Position = if self.wide then UDim2.new(0,278,1,-35) else UDim2.new(1, if touch then -82 else -21, 1, if touch then -177 else -21)
 	self.weapon.Text = string.upper(sim.weapon)
 	if self.count then
 		local noon = sim.weapon == "noon"
 		local chorus = sim.chord==3 and sim.weapon=="pulse"
-		local ammo = if noon then sim.solar elseif chorus then sim.capacity else sim.ammo
-		local capacity = if noon then 3 else sim.capacity
+		local zenith = noon and sim.zenith~=nil
+		local ammo = if zenith then math.min(sim.zenith,2*Zenith.pairs(wind))
+			elseif noon then sim.solar elseif chorus then sim.capacity else sim.ammo
+		local capacity = if zenith then 6 elseif noon then 3 else sim.capacity
+		local radiant = zenith and ammo%2==1
+		if zenith then self.weapon.Text="ZENITH" end
 		local charged = sim.overprint and sim.weapon == "pulse"
-		local color = if noon or chorus or (sim.counterReady and charged) then amber elseif charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
+		local color = if radiant then cyan elseif noon or chorus or (sim.counterReady and charged) then amber elseif charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
 		self.prime.Visible = sim.overprint and not (noon and sim.stowed~="pulse")
 		self.prime.BackgroundColor3 = if sim.counterReady then amber elseif charged then mint else stock
 		local key = if noon then (if touch then "SWAP" elseif device=="gamepad" then "RIGHT" else "V")
@@ -887,16 +893,16 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 			self.tile.BackgroundColor3=if p.flash>0 then amber else color
 			for name,icon in self.patterns do icon.Visible=name==sim.weapon end
 			self.remaining.Text=if chorus then "∞" else string.format("%02d",ammo)
-			self.remaining.TextColor3=if chorus or ammo<=2 then amber else stock
+			self.remaining.TextColor3=if zenith then color elseif chorus or ammo<=2 then amber else stock
 			self.limit.Text=if chorus then "" else string.format("/%02d",capacity)
-			self.trait.Text=if noon then "SUNBURST" elseif chorus then "CHORUS" elseif p.flash>0 then "REFILL" elseif sim.item then
+			self.trait.Text=if zenith and not radiant then "PAIRED" elseif noon then "SUNBURST" elseif chorus then "CHORUS" elseif p.flash>0 then "REFILL" elseif sim.item then
 				(if sim.weapon=="pulse" and sim.item.frame~=0 then sim.item.trait else sim.item.name) else "ORIGIN"
 			self.trait.TextColor3=if p.flash>0 then amber else color
 		end
 		self.count.Text = if chorus then "MAX" elseif not noon and p.flash > 0 then "REFILL" else string.format("%02d/%02d", ammo, capacity)
 		self.charge.BackgroundColor3 = color
-		self.count.TextColor3 = if ammo<=2 then amber else color
-		self.charge.Size = UDim2.new(if not noon and not chorus and sim.refill > 0 then 1 - sim.refill / sim.refillLength else 0, 0, 0, 3)
+		self.count.TextColor3 = if not zenith and ammo<=2 then amber else color
+		self.charge.Size = UDim2.new(if wind>0 then 1-wind elseif not noon and not chorus and sim.refill > 0 then 1 - sim.refill / sim.refillLength else 0, 0, 0, 3)
 		if self.capacity ~= capacity then
 			self.capacity = capacity
 			local split = capacity>17
@@ -912,10 +918,11 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		if sim.item and sim.item.frame ~= 0 and sim.weapon == "pulse" then
 			self.weapon.Text = sim.item.name
 		end
-		if self.litCells~=ammo or self.litColor~=color then
-			self.litCells,self.litColor=ammo,color
+		if self.litCells~=ammo or self.litColor~=color or self.paired~=zenith then
+			self.litCells,self.litColor,self.paired=ammo,color,zenith
 			for i,pip in self.pips do
-				pip.BackgroundColor3 = if i<=ammo then color else Color3.fromRGB(71,78,84)
+				pip.BackgroundColor3 = if i>ammo then Color3.fromRGB(71,78,84)
+					elseif zenith then (if i%2==1 then cyan else amber) else color
 			end
 		end
 	else
@@ -978,7 +985,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 	if self.emptySun then self.emptySun=math.max(0,self.emptySun-dt) end
 	local hint = if opening and sim.clock == 0 and not sim.airborne then "DODGE FOR COUNTER"
-		elseif self.emptySun and self.emptySun>0 and sim.solar==0 then "PRECISION FOR NOON"
+		elseif self.emptySun and self.emptySun>0 and not sim.zenith and sim.solar==0 then "PRECISION FOR NOON"
 		else hintText(sim, device, target, counter, strike)
 	self.hint.Visible = hint ~= "" and not sim.marks
 	local lift = if counter then 0.145 else 0.235
@@ -993,7 +1000,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	local offset = if touch and not stacked then -45 else 0
 	local width = math.min(500, size.X - (if touch and not stacked then 350 else 32))
 	if run.shift and not touch and size.X >= 720 then width = math.min(width, size.X - 448) end
-	if sim.kills == 0 and (sim.zoom or 0) < .16 and not (run.vault and run.vault.age and run.vault.age < 3.85) and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
+	if not sim.marks and wind==0 and sim.kills == 0 and (sim.zoom or 0) < .16 and not (run.vault and run.vault.age and run.vault.age < 3.85) and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
 		self.lesson.Visible = true
 		local y = if stacked then -319 elseif run.shift and not touch and size.X < 720 then -126 else -26
 		self.lesson.Position = UDim2.new(0.5, offset, 1, y)

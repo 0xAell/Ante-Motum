@@ -74,6 +74,28 @@ local function reflections(workspace,scripts,loadModule)
 	local group=roblox.Instance.new("Folder")
 	group.Parent=workspace
 	local audio=loadModule(scripts.Audio).new(group)
+	-- Counter hits can interrupt a turn. No paid-back latch should
+	-- survive the refill, even when the hand clock was paused.
+	for frame=0,4 do
+		local s={ammo=0,refill=.79,weapon="pulse"}
+		audio:cycle(V.zero,1,frame)
+		audio:turn(s)
+		local click,knock=audio.cursor.click,audio.cursor.knock
+		s.refill=.41
+		audio:turn(s)
+		if frame==1 then assert(audio.cursor.click~=click) end
+		local hold=audio.cursor.ring
+		audio:turn(s)
+		assert(audio.cursor.ring==hold and audio.cursor.knock==knock)
+		s.ammo=5
+		audio:turn(s)
+		assert(not audio.dial and audio.cursor.knock==knock)
+		audio:cycle(V.zero,1,frame)
+		s.ammo,s.reload=0,.16
+		audio:turn(s)
+		assert(not audio.dial and audio.cursor.knock~=knock)
+	end
+	audio:reset()
 	local bank=audio.banks.reflection
 	local count=#group:GetDescendants()
 	assert(#bank==6)
@@ -220,6 +242,30 @@ return function(workspace, scripts, loadModule, geometry)
 		assert((model["Flux dial"].Position - dial).Magnitude > .1)
 		pose(1, 0, 1)
 		assert((model["Flux dial"].Position - dial).Magnitude < .0001)
+		local pad=model["Thumb tip"]
+		local function wind(progress,width)
+			rig:pose(C.identity,"pulse",0,0,0,0,false,width,0,0,false,0,1-progress,0)
+			local disk=model["Flux dial"].Position
+			local thumb=(pad.Position-disk).Magnitude
+			if progress==.5 then
+				assert(disk.Z<-.76 and disk.Z>-1.3 and math.abs(disk.X)<.19)
+				assert(thumb<.115 and pad.Position.Z>disk.Z,"loose thumb "..id)
+			end
+			return disk
+		end
+		for _,width in {.49,1} do
+			local start=wind(0,width)
+			local last=start
+			for t=1,60 do
+				local p=wind(t/60,width)
+				assert((last-p).Magnitude<.22,"dial jumped "..id)
+				last=p
+			end
+			assert((last-start).Magnitude<.0001)
+			local atHalf=wind(.5,width)
+			wind(.82,width)
+			assert(wind(.5,width)==atHalf)
+		end
 		assert(#model:GetChildren() == #parts)
 		rig:destroy()
 	end
@@ -248,6 +294,62 @@ return function(workspace, scripts, loadModule, geometry)
 			end
 		end
 		assert(#model:GetChildren()==count)
+		-- Frame the lift as a fraction of screen height at full focus.
+		-- The longer arc clears the center to the right and settles
+		-- before the next normal release. Each pair returns sooner.
+		local holder=roblox.Instance.new("Folder")
+		local response=loadModule(scripts.Discharge).new(holder)
+		for _,power in {0,1,2} do
+			response:reset()
+			response:launch({frame=5,id=1,gun="noon",zenith=if power>0 then power else nil},shell.style(5))
+			local delay=if power>0 then .033 else .055
+			response:advance(delay)
+			rig:pose(C.identity,"noon",response.offset,0,0,0,false,1,0,2,false,1,0,response.roll)
+			local bead=model.Bead.Position
+			local span=-bead.Z*2*math.tan(math.rad(27))
+			assert(bead.X>0 and bead.Y/span>(if power>0 then .07 else .17) and bead.Y/span<.24)
+			response:advance((if power>0 then .2 else .375)-delay)
+			assert(math.abs(response.offset)<.04)
+		end
+		holder:Destroy()
+		-- Exercise every hand tick, including a random access jump from
+		-- rest back into the middle of a wind as in the replay viewer.
+		local fx={heat=0,winding=0,zenith=6}
+		for _,width in {.44,1} do
+			local prev,glove,mid,rest
+			local function pose(w,n,focus)
+				fx.winding,fx.zenith=w,n
+				rig:pose(C.identity,"noon",0,0,0,0,false,width,0,n,false,focus,0,0,false,0,fx)
+				return model["Zenith dial"]
+			end
+			for i=144,0,-1 do
+				local dial=pose(i/144,6,0)
+				local lens=dial["Hour 1"].Position
+				if prev then assert((lens-prev).Magnitude<.054) end
+				prev=lens
+				if i==72 then
+					glove=model["Winding hand"]
+					mid=glove.Thumb.CFrame
+					assert((glove.Palm.Position-(dial["Hour 1"].Position+dial["Hour 4"].Position)*.5).Magnitude<.30)
+				end
+				if i==144 then rest=dial["Hour 6"].Color end
+				for j,limit in {88,69,50} do
+					assert((dial["Hour "..j*2].Color~=rest)==(i<=limit))
+					assert((model["Sun "..j].Material==roblox.Enum.Material.Neon)==(i<=limit))
+				end
+			end
+			assert(not glove.Parent and #model:GetChildren()==count+1)
+			for n=6,0,-1 do
+				local dial=pose(0,n,1)
+				assert(math.abs(rig:muzzle().X)<.0001 and math.abs(model.Bead.Position.Y+.009)<.0001)
+				for j=1,6 do assert((dial["Hour "..j].Color~=rest)==(j<=n)) end
+				for _,p in dial:GetChildren() do assert(p.Position.Y<-.025) end
+			end
+			local dial=pose(.5,6,0)
+			assert(glove.Parent==model and glove.Thumb.CFrame==mid)
+			rig:pose(C.identity,"noon",0,0,0,0,false,width,0,3,false,1,0,0,false,0)
+			assert(not glove.Parent and not dial.Parent and #model:GetChildren()==count)
+		end
 		rig:destroy()
 	end
 

@@ -62,11 +62,19 @@ Chorus takes Origin from 8 to 10 shots per second and Spindle from 12 to 15. The
 
 Completing the set also guarantees a bonus drop on clear and raises its grade from Rare to Epic or Epic to Solar. This applies to tracked drops too. Trials let you practice the whole sequence without awarding gear.
 
-### Triptych
+### Triptych and Zenith
 
-Four lights on the side of every frame show your stored energy. Each segment glows gold as it fills. At four they turn ivory. A direct finish fills one segment of the gold meter. A precision finish, a rebound finish or a midair interception fills two. At four, press **X**. The room freezes, even if you are sliding or a red shot is about to land. Look in three directions and tap Fire once at each. The third tap sends all three rays together. Press **X** again before the third tap to cancel for free.
+Four lights on the side of every frame show your stored energy. Each segment glows gold as it fills. At four they turn ivory. A direct finish fills one segment of the gold meter. A precision finish, a rebound finish or a midair interception fills two. At four, press **X**. The room freezes, even if you are sliding or a red shot is about to land.
+
+**Triptych** lets you set three shots in advance. Look in three directions and tap Fire once at each. The third tap sends all three rays together. Press **X** again before the third tap to cancel for free.
 
 You can commit all three to one target or split them. The markers record directions. Shots still meet cover, other projectiles and moving targets in flight. They bypass halos and cost no cells. Triptych cannot charge itself. You keep any stored Overprint.
+
+**Zenith** lets you keep aiming between shots. Press **V** after **X**, before marking the first direction. Both choices cost the same four lights. The room stays frozen while your left hand winds three pairs of lights into Noon. You can hold Fire during the turn to start shooting as soon as the dial seats.
+
+Fire once for gold, then again for blue. A gold shot needs a precision hit to trigger Sunburst. A blue shot passes through a halo and triggers Sunburst even on a body hit. Hold Fire for five shots per second or pause between shots to reposition. Zenith and its Sunbursts cannot refill the four lights. The ordinary Noon reserve stays intact, even if you started with zero. Swap away and back to finish the pairs in the same room. Spending the sixth light brings back your primary.
+
+**Try both rhythms in Counterproof.** Use Noon's opening Sunburst to catch the first two figures. Switch to Pulse and score a precision finish through the glass. Press **X**, then **V**. Send one gold shot to the right and a blue shot straight ahead. Let go to hang both in the air. Hold **Space** to release them together.
 
 ## Gear and the Vault
 
@@ -171,7 +179,8 @@ Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause t
 | Toggle Prism | E | X | Prism |
 | Toggle Bank | Q | LT | Bank |
 | Hold focus | Right mouse | LB | Aim |
-| Arm or cancel Triptych | X | L3 | Triptych |
+| Arm or cancel Triptych | X | L3 | Triptych / Zenith |
+| Spend the meter on Zenith before setting a shot | X then V | L3 then D-pad right | Triptych / Zenith, then Zenith |
 | Open or close Vault | G | View / Select | Vault or Back |
 | Inspect and equip | Arrows / Enter | D-pad / A | Slot / Equip |
 | Turn the model in the Vault | R | Y | Tap the model |
@@ -211,7 +220,11 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 `src/client/EmitterShell.luau` builds the five primary shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the moving plate, dial, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 8,860 to 10,776 triangles apiece. No external model or texture IDs are needed. The Vault poses a single copy of the selected frame without the gloves in a ViewportFrame. Only the camera moves during a turn. Closing the Vault releases that copy.
 
+When a primary runs dry, `SupportHand.luau` closes the fingers around its dial. Each frame has its own reach, turn and sound. A double click follows Spindle, a single chime marks Meridian, Vesper plays two notes together and Eclipse vents air. The final sound follows the dial's progress, so an instant refill interrupts it.
+
 The sixth model, `Noon.luau`, uses a separate one-handed pose, a moving shutter, a rotating dial and three lights tied to the reserve. The detailed shell has 6,156 triangles. A switch takes 20 hand ticks, seven to lower the old frame and thirteen to raise the new one. The client keeps a single stowed model outside the scene for the next swap.
+
+`Zenith.luau` builds a six-light ring and a second glove on first use. The turn takes 144 hand ticks (1.2 seconds), plus the draw if Noon was stowed. The ring, grip, sound and ammo readout follow the same three stops. Focusing folds the rays under the sight. The first-person motion leaves the simulated direction unchanged.
 
 When a wall or a figure gets too close, `Foreground.luau` moves the existing hands, light cells and fins into one transparent viewport under the HUD. Its camera follows the current view and field of view. A small margin keeps the model there through the sway of a step. In open space the layer switches off. The simulation still decides what each shot hits.
 
@@ -249,7 +262,7 @@ For a headless build run `python3 tools/check.py` from the repository root. It c
 
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all six rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
-The normal suite checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
+The normal suite checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, Zenith timing at 5–240 Hz, every tick of the winding animation, dial grip and interrupted recharge audio on five frames, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
 
 For the paired loadout test, run `luau tests/shift.luau -a paired`. It starts each room with Noon, switches back to it at full charge and checks the reserve, gates, rewards and chapter transitions over 100 clears.
 

@@ -435,6 +435,40 @@ do
 	local previous=sim.shotsFired
 	burst(8,3.61,8,15)
 	assert(sim.shotsFired==previous+3 and sim.ammo==sim.capacity and sim.kills>=2)
+	-- The same full meter can also drive the paired dial. Choose it
+	-- with a different input device and pause halfway through the turn.
+	assert(sim.charge==4)
+	switch(device.Keyboard)
+	press(key.X)
+	tick(2)
+	assert(hud("noon").Visible and hud("Compose").Text:find("Zenith"))
+	local frozen=sim.worldTime
+	switch(device.Gamepad1)
+	press(key.DPadRight)
+	tick(48)
+	local hands=scene["First person"]
+	local dial,glove=hands["Zenith dial"],hands["Winding hand"]
+	assert(sim.zenith==6 and sim.charge==0 and sim.worldTime==frozen)
+	assert(hud("Held").Text=="ZENITH" and hud("Remaining").Text=="04" and hud("Capacity").Text=="/06")
+	assert(hud("compose").Text=="WINDING" and not hud("noon").Visible)
+	local cameo,wind=dial["Hour 6"].CFrame,sim.winding
+	tap("vault")
+	tick(12)
+	assert(session.vault.open and sim.winding==wind and dial["Hour 6"].CFrame==cameo)
+	tap("vault")
+	tick(34)
+	assert(not glove.Parent and sim.winding==0 and sim.worldTime==frozen and hud("Remaining").Text=="06")
+	switch(device.Touch)
+	tap("noon")
+	tick(13)
+	assert(sim.weapon=="pulse" and hud("noon").Text=="ZEN 6")
+	tap("noon")
+	tick(13)
+	assert(sim.weapon=="noon" and hands["Zenith dial"]==dial and hud("Remaining").Text=="06")
+	burst(0,3.4,-15,1)
+	assert(sim.zenith==5 and hud("Trait").Text=="SUNBURST" and hud("Remaining").Text=="05")
+	assert(dial["Hour 6"].Color~=dial["Hour 4"].Color)
+	print("Zenith choice, controller activation, winding, vault pause, touch swap and pair display passed")
 	switch(device.Keyboard)
 	press(key.R)
 	tick(4)

@@ -303,7 +303,7 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 	-- Execute presses in order. A quick strike followed by a grab can disarm
 	-- and catch within one frame, even when the display stalls.
 	for _, action in actions do
-		if action == "noon" or (action == "2" and sim.weapon ~= "noon") or (action == "1" and sim.weapon == "noon") then
+		if action == "noon" or (action == "2" and (sim.marks or sim.weapon ~= "noon")) or (action == "1" and not sim.marks and sim.weapon == "noon") then
 			if self.level.volley and sim:act("noon") then self.pending, held = false, false end
 		elseif action == "compose" then
 			if sim:act("compose") then self.pending, held = false, false end
@@ -314,7 +314,7 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 		elseif action == "primary" then
 			if sim.marks then held = false end
 			self.pending = not sim:act(action, dir) and sim.recovery <= 0.105
-				and (not self.level.volley or (sim.chord==3 and sim.weapon=="pulse") or (if sim.weapon=="noon" then sim.solar else sim.ammo)>0)
+				and (not self.level.volley or (sim.chord==3 and sim.weapon=="pulse") or (if sim.weapon=="noon" then sim.zenith or sim.solar else sim.ammo)>0)
 		elseif action == "throw" or action == "grab" then
 			local choice = if not self.level.volley then action elseif action == "grab" then "prism" else "bank"
 			if sim:act(choice, dir) then self.pending = false end

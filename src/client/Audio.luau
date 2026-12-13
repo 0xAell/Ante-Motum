@@ -128,6 +128,31 @@ function Audio:reflections(position, direction, event)
 	end
 end
 
+-- Score the movement from actual hand ticks. A pause suspends each
+-- sound and a silent seek never schedules the rest of the phrase.
+function Audio:windingCue(position,stage)
+	if stage==0 then
+		self:note("cloth",position,.82,.32,.29,.32)
+		self:note("tone",position,.79,.26,.36,.49)
+	elseif stage==1 then
+		self:note("knock",position,1.26,.46,.16,-.42)
+		self:note("air",position,1.55,.27,.47,.93)
+		self:note("ring",position,1.35,.24,.26,.68)
+	elseif stage<=4 then
+		local k=({1.61,2.03,2.42})[stage-1]
+		self:note("click",position,k,.48,.092,-.36)
+		self:note("ring",position,k,.34,.31,-.035,.017)
+		self:note("tone",position,k*.5,.39,.32,-.026,.021)
+	elseif stage==5 then
+		self:note("knock",position,.7,.54,.23,-.26)
+		self:note("glass",position,2.06,.38,.28,-.81,.012)
+		self:note("air",position,2.35,.33,.31,-1.5,.01)
+	else
+		self:note("click",position,1.86,.36,.1,-.57)
+		self:note("ring",position,3.22,.25,.36,-.09,.021)
+	end
+end
+
 function Audio:focus(position, enter)
 	-- A short rustle changes register as the hands lift or lower.
 	self:note("cloth",position,if enter then 1.19 else .89,.14,.155,-.24)
@@ -170,12 +195,46 @@ function Audio:dodge(position, over, under)
 	self:note("tone",position,.87,.22,.18,.65,.083)
 end
 
-function Audio:cycle(position, duration)
-	-- The second accent coincides with the dial returning to its seat.
-	self:note("grit",position,1.97,.24,.13,-.81,duration*.13)
-	self:note("tone",position,.69,.28,duration*.48,1.01,duration*.19)
-	self:note("knock",position,1.35,.33,.105,-.48,duration*.78)
-	self:note("glass",position,3.18,.22,.11,-.50,duration*.83)
+-- Use the same position on the dial as the hand animation. An instant
+-- refill, a frozen hand or a replay cut cannot leave a delayed latch.
+function Audio:cycle(position,duration,frame)
+	self.dial={position=position,duration=duration,frame=frame or 0,progress=0}
+end
+
+function Audio:turn(sim)
+	local dial=self.dial
+	if not dial then return end
+	if sim.ammo~=0 or sim.chord==3 or sim.weapon=="noon" then self.dial=nil return end
+	local progress=1-(sim.reload or sim.refill/dial.duration)
+	local prev=dial.progress
+	if progress<=prev then return end
+	dial.progress=progress
+	local frame,p=dial.frame,dial.position
+	local r=registers[frame]
+	if prev<.13 and progress>=.13 then
+		self:note("grit",p,1.12+.41*r[1],.24,.13,-.81)
+		self:note("tone",p,.42+.23*r[2],.28,dial.duration*.48,.33*r[3])
+	end
+	if prev<.38 and progress>=.38 then
+		if frame==1 then
+			self:note("click",p,2.48,.24,.073,-.37)
+		elseif frame==2 then
+			self:note("ring",p,1.86,.28,.22,-.05)
+		elseif frame==3 then
+			self:note("ring",p,2.06,.22,.24,.17)
+			self:note("glass",p,3.09,.16,.22,.26)
+		elseif frame==4 then
+			self:note("air",p,1.42,.32,dial.duration*.43,1.34)
+		else
+			self:note("click",p,1.61,.21,.084,-.37)
+		end
+	end
+	if frame==1 and prev<.515 and progress>=.515 then self:note("click",p,3.16,.29,.061,-.48) end
+	if prev<.78 and progress>=.78 then self:note("knock",p,r[2]*1.14,.33,.105,-.48) end
+	if progress>=.83 then
+		self:note("glass",p,r[3]*1.05,.22,.11,-.50)
+		self.dial=nil
+	end
 end
 
 function Audio:award(position, grade, bonus)
@@ -294,6 +353,7 @@ function Audio:score(position, time, room, wave)
 end
 
 function Audio:reset()
+	self.dial=nil
 	self.beat = nil
 	table.clear(self.paused)
 	self.frozen = false

@@ -21,6 +21,7 @@ local scarlet = Color3.fromRGB(255, 53, 29)
 local ivory = Color3.fromRGB(255, 237, 197)
 local ice = Color3.fromRGB(112, 224, 255)
 local mint = Color3.fromRGB(80, 255, 201)
+local azur = Color3.fromRGB(64,224,255)
 local teal = Color3.fromRGB(7, 143, 128)
 local amber = Color3.fromRGB(255, 171, 54)
 local glass = {
@@ -448,10 +449,10 @@ local function streak(item, a, b, width, opacity)
 	item.Transparency = opacity
 end
 
--- Two thin paths turn around a countershot. Their phase comes from
+-- Two thin paths turn around countershots and paired Sunbursts. Phase comes from
 -- distance travelled, so a pause or a replay seek cannot wind them up.
--- Only countershots need these parts. Pool them separately from rounds.
-local function braid(self, shot, point, cf, distance)
+-- Pool the threads separately from ordinary rounds.
+local function braid(self, shot, point, cf, distance, zenith)
 	local threads=shot.threads
 	if not threads then
 		threads=table.remove(self.threadPool) or {root=Instance.new("Folder")}
@@ -471,7 +472,7 @@ local function braid(self, shot, point, cf, distance)
 				beam.Material=Enum.Material.Neon
 				threads[k]=beam
 			end
-			beam.Color=if side==0 then amber else mint
+			beam.Color=if side==0 then amber elseif zenith then azur else mint
 			local u=i/segments
 			local d=reach*u
 			local phase=d*1.06-distance*.29+side*math.pi
@@ -502,13 +503,13 @@ local function poseShot(self, shot, round, actual)
 	workspace:BulkMoveTo(shot.parts, shot.frames, Enum.BulkMoveMode.FireCFrameChanged)
 	local reach = if round.gun == "noon" then 12 elseif round.gun == "triptych" then 14 elseif round.overprint then 20 elseif round.hostile then 7.8 else 5.75
 	local a, b, c = point(0.21), point(reach * 0.33), point(reach * 0.68)
-	local color = if round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded or round.chorus then amber elseif round.hostile then scarlet elseif round.gun == "bank" then amber
+	local color = if round.zenith then azur elseif round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded or round.chorus then amber elseif round.hostile then scarlet elseif round.gun == "bank" then amber
 		elseif not round.hostile and round.frame then Shell.style(round.frame).glow
 		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
 	if round.overprint or round.gun == "triptych" or round.gun == "noon" then
-		if round.counter then braid(self,shot,point,cf,distance) end
-		local light = if round.overprint and not round.counter then mint else amber
+		if round.counter or (round.zenith and round.zenith%2==0) then braid(self,shot,point,cf,distance,round.zenith) end
+		local light = if round.zenith and round.zenith%2==0 then azur elseif round.overprint and not round.counter then mint else amber
 		shot.tip.Color, shot.trail.Color = light, light
 		streak(shot.trail, a, b, 0.138, 0.06)
 		streak(shot.tail, b, c, 0.092, 0.19)
@@ -648,7 +649,7 @@ local function fire(self, event)
 		return
 	end
 	if self.level.volley and not event.hostile then
-		local light = if event.counter or event.chorus or event.gun=="bank" then amber elseif event.overprint then mint
+		local light = if event.zenith and event.zenith%2==0 then azur elseif event.counter or event.chorus or event.gun=="bank" then amber elseif event.overprint then mint
 			else spectrum[event.frame or 0]
 		self.audio:reflections(position,direction,event)
 		if event.chorus then
@@ -657,7 +658,7 @@ local function fire(self, event)
 		end
 		self.discharge:launch(event,Shell.style(event.frame or 0),light)
 		self.sparks:launch(event,muzzle+direction*.09,direction,light)
-		if event.cycle then self.audio:cycle(position,event.cycle) end
+		if event.cycle then self.audio:cycle(position,event.cycle,event.frame) end
 	end
 	local split = event.gun == "prism"
 	local focus = event.focus or 0
@@ -672,7 +673,12 @@ local function fire(self, event)
 		return
 	end
 	if event.gun == "noon" then
-		burst(self,muzzle+direction*.21,direction,ivory,.87*scale,.069,spectrum[5],{span=1.12+.28*focus,id=event.id})
+		local sun=event.zenith and event.zenith%2==0
+		burst(self,muzzle+direction*.21,direction,ivory,(if sun then 1.14 else .87)*scale,.069,if sun then azur else spectrum[5],{span=1.12+.28*focus,id=event.id})
+		if event.zenith then
+			self.audio:note("tone",muzzle,1.09*2^(event.zenith/6),.36,.27,-.24,.018)
+			if sun then self.audio:note("air",muzzle,2.43,.34,.245,-1.48) end
+		end
 		self.audio:release(muzzle,5,false,focus>.6,event.id,event.cells)
 		return
 	end
@@ -717,6 +723,9 @@ local function process(self, event, time)
 	elseif kind == "compose" then
 		self.audio:note("glass",position,1.5*2^(event.index/4),.24,.22,.22)
 		self.audio:note("knock",position,2.27,.17,.07,-.65)
+	elseif kind == "wind" then
+		self.audio:windingCue(position,event.stage)
+		if event.stage==5 then self.flash=math.max(self.flash,.082) end
 	elseif kind == "cancel" then
 		self.audio:note("tone",position,1.73,.27,.2,-.84)
 	elseif kind == "triptych" then
@@ -1033,7 +1042,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local replaying = run.mode == "replay"
 	local elapsed = math.clamp(if replaying then run.playbackDelta else dt, 0, 0.25)
 	local speed = if replaying and dt > 0 then elapsed / dt else 1
-	self.audio:update(elapsed, if playing then (if sim.marks then 0 else sim.clock) elseif replaying then 1 else 0, speed)
+	self.audio:update(elapsed, if playing then (if sim.marks or (sim.winding or 0)>0 then 0 else sim.clock) elseif replaying then 1 else 0, speed)
 	self.punch = math.max(0, self.punch - elapsed * 5.9)
 	self.grab = math.max(0, self.grab - elapsed * 4.9)
 	self.hit = math.max(0, self.hit - elapsed)
@@ -1075,6 +1084,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.debris.born = event.time or renderTime
 		process(self, event, renderTime)
 	end
+	self.audio:turn(sim)
 	self.sparks:render(renderTime)
 	self.sunburst:update(sim.suns,renderTime,self.lean)
 	if self.discharge then
@@ -1109,7 +1119,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local dir = Vector3.new(math.sin(yaw) * horizontal, math.sin(pitch), -math.cos(yaw) * horizontal)
 	local aspect = camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
 	local handWidth = math.clamp(aspect, 0.49, 1)
-	local stride = if sim.slide > 0 or sim.airborne then 0 else math.clamp(sim.speed / 15, 0, 1)
+	local winding=sim.winding or 0
+	local stride = if winding>0 or sim.slide > 0 or sim.airborne then 0 else math.clamp(sim.speed / 15, 0, 1)
 	self.gait += (stride - self.gait) * (1 - math.exp(-elapsed * 14))
 	local air = if sim.airborne then math.min(1, sim.feet / 1.2) else 0
 	self.lift += (air - self.lift) * (1 - math.exp(-elapsed * 17))
@@ -1185,7 +1196,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	camera.Focus = view * CFrame.new(0, 0, -12)
 	if (playing or replaying) and elapsed > 0 then
 		self.audio:score(eye, sim.worldTime, run.index, sim.wave)
-		if not sim.marks and sim.slide <= 0 and not sim.airborne then self.walk += sim.speed * elapsed * 0.90 end
+		if not sim.marks and winding==0 and sim.slide <= 0 and not sim.airborne then self.walk += sim.speed * elapsed * 0.90 end
 		if math.floor(self.walk / math.pi) > self.stride then
 			self.stride = math.floor(self.walk / math.pi)
 			self.audio:note("knock", eye, 0.83 + (self.stride % 2) * 0.09, 0.12, 0.115, -0.21)
@@ -1237,8 +1248,12 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	end
 	local noon = held=="noon"
 	local chorus = held=="pulse" and sim.chord==3
-	if self.discharge then self.discharge.chorus=chorus end
-	local ammo = if noon then sim.solar elseif chorus then sim.capacity else sim.ammo
+	if self.discharge then
+		self.discharge.chorus=chorus
+		self.discharge.winding=winding
+		self.discharge.zenith=if noon then sim.zenith else nil
+	end
+	local ammo = if noon then sim.zenith or sim.solar elseif chorus then sim.capacity else sim.ammo
 	local reload = if noon or chorus then 0 else sim.reload or (if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0)
 	local design = if noon then 5 elseif self.level.volley then (if sim.item then sim.item.frame else 0) else nil
 	if design and Sentinel.decorated and not title then Shell.request(design) end
@@ -1272,7 +1287,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			front=self.handWorld
 		end
 	end
-	if front~=self.handWorld or trimChanged or unfolding or hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
+	if self.handWind~=winding or self.handZenith~=sim.zenith or front~=self.handWorld or trimChanged or unfolding or hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
 		or self.lift ~= self.handLift or self.handChord ~= sim.chord or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or sim.overprint ~= self.primed
 		or self.discharge and self.handHeat ~= self.discharge.heat
@@ -1283,6 +1298,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			local mount=if held=="pulse" then self.grip else nil
 			self.cantor:attune(mount,Shell.style(design),sim.chord,focus,self.kick,self.discharge.heat,front)
 		end
+		self.handWind,self.handZenith=winding,sim.zenith
 		self.handChord,self.handWorld=sim.chord,front
 		self.handHeat=self.discharge and self.discharge.heat
 		self.handCharge=sim.charge

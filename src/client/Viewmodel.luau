@@ -148,6 +148,27 @@ local response = {
 	{.182,.085,.055,.145},
 }
 
+-- Tilt, yaw, roll and side travel of the frame while the left hand
+-- catches the dial. Each dial follows its own arc in camera space.
+local cycles = {
+	[0]={pitch=.23,yaw=.15,roll=-.51,x=.22, hand=V(.055,-.147,-.995),bow=.126,turn=1},
+	{pitch=.12,yaw=.38,roll=-.73,x=.23, hand=V(.071,-.113,-.911),bow=.174,turn=-2},
+	{pitch=.37,yaw=.09,roll=-.32,x=.16, hand=V(.139,-.086,-1.086),bow=-.068,turn=1},
+	{pitch=.24,yaw=.23,roll=-.64,x=.19, hand=V(.017,-.137,-.917),bow=.217,turn=-1},
+	{pitch=.3,yaw=.31,roll=-.41,x=.22, hand=V(.08,-.026,-.975),bow=.096,turn=2},
+}
+
+local function liftDial(camera,socket,cycle,width,progress,draw)
+	if draw<=0 then return socket end
+	local t=ease(progress,.18,.83)
+	local bend=math.sin(math.pi*t)
+	local sweep=(t-.5)*.38*math.sign(cycle.turn)
+	local rail=cycle.hand
+	local hold=camera*C((rail.X+sweep)*width,rail.Y+bend*cycle.bow-.093,
+		rail.Z+.108*bend-.22*(1-width))*A(.25-.37*t,.24-.52*t,-sweep*2)
+	return socket:Lerp(hold,draw)
+end
+
 function Viewmodel.new(id,bone,add,bind,place)
 	if id==5 then return Noon.new(Shell,bone,add,bind,place) end
 	local s=Shell.style(id)
@@ -225,8 +246,17 @@ function Viewmodel.new(id,bone,add,bind,place)
 	disk.Shape=Enum.PartType.Cylinder
 	local well=add(rotor,"Well",V(.043,.138,.138),A(0,math.pi*.5,0),black)
 	well.Shape=Enum.PartType.Cylinder
+	local petals={}
 	for j=1,6 do
-		lamp(rotor,"Petal",V(.008,.027,.006),A(0,0,j*math.pi/3)*C(0,.052,.023))
+		local f=A(0,0,j*math.pi/3)
+		local bulb=lamp(rotor,"Petal",V(.011,.028,.006),f*C(0,.05,.023))
+		petals[j]=bulb
+		if Shell.get(id) then
+			local edge=f*A(0,0,math.pi/6)
+			add(rotor,"Flute",V(.022,.058,.046),edge*C(0,.062,0)*A(0,0,.26),s.paint)
+			add(rotor,"Pin",V(.009,.017,.048),edge*C(0,.076,0),s.trim)
+			add(rotor,"Index",V(.012,.011,.045),f*C(0,.079,0),ivory)
+		end
 	end
 	local hub=lamp(rotor,"Flux",V(.039,.039,.007),C(0,0,.024)*A(0,0,math.pi/4))
 	hub.Transparency=.15
@@ -241,7 +271,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 	end
 	local rig={frame=id,shell=Shell.get(id),tip=tip}
 	local gear=if rig.shell then mechanism(id,s,bone,add,place) else nil
-	local r=response[id]
+	local r,cycle=response[id],cycles[id]
 	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged,counter,charge,discharge)
 		local bank,fan = mode=="bank",mode=="prism"
 		charged=charged and mode=="pulse"
@@ -263,7 +293,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		-- The empty cell briefly leaves its seat, spins and locks back in.
 		local progress = 1-reload
 		local lift = ease(progress,.045,.31)*(1-ease(progress,.66,1))
-		local draw = ease(progress,.2,.51)*(1-ease(progress,.57,.8))
+		local draw = ease(progress,.218,.495)*(1-ease(progress,.545,.79))
 		local latch = math.sin(math.pi*ease(progress,.74,.94))
 		local settle = math.sin(focus*math.pi)
 		local zoom = focus * (1-lift)
@@ -296,10 +326,10 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local offset = V(shift.X*hip^1.80,shift.Y*hip,shift.Z+(-eye-shift.Z)*zoom^1.64)
 			+ V(-.008*settle*width, -.035*settle-.061*change, -.019*settle)
 			+ V(roll*(.029*hip+.004), kick*(r[2]*hip+r[3]*zoom), kick*r[4]*(1-.67*zoom))
-			+ V(.231*width*lift,-.049*lift-.019*latch,-.13*lift)
-		local pitch=.06*hip+kick*(r[1]*hip+r[3]*1.25*zoom)+.137*lift-.028*latch
-		local aim = camera*C(offset)*A(pitch,.105*hip+.094*lift+.034*roll*hip,
-			s.cant*hip-.121*settle-.56*lift-.105*change+roll*(.072*hip+.014))
+			+ V((cycle.x*lift-.12*draw)*width,-.049*lift-.026*latch+.081*draw,-.102*lift+.098*draw)
+		local pitch=.06*hip+kick*(r[1]*hip+r[3]*1.25*zoom)+cycle.pitch*lift+.1*draw-.045*latch
+		local aim = camera*C(offset)*A(pitch,.105*hip+cycle.yaw*lift-.105*draw+.034*roll*hip,
+			s.cant*hip-.121*settle+cycle.roll*lift+.24*draw-.105*change+roll*(.072*hip+.014))
 		place(body,aim)
 		place(counterFace,aim,if endless then loopPose else nil)
 		-- A shorter return on the insert makes the pulse read separately
@@ -308,8 +338,25 @@ function Viewmodel.new(id,bone,add,bind,place)
 		if gear then gear(aim,travel,heat,ammo,fan,charged) end
 		line.Transparency=.61*(1-travel)
 		place(plate,aim*C(0,-.184+.014*travel,.52+.119*travel+.147*draw))
-		local spin = ease(progress,.14,.84)*2*math.pi
-		place(rotor,aim*center*C(0,0,.196*draw+.017*kick)*A(0,0,spin+.5*kick))
+		local spin=ease(progress,.15,.83)*2*math.pi*cycle.turn
+		local socket=aim*center*C(0,0,.017*kick)
+		local dial=liftDial(camera,socket,cycle,width,progress,draw)
+		place(rotor,dial*A(0,0,spin+.5*kick))
+		if self.petalReload~=reload then
+			self.petalReload=reload
+			if reload>0 then
+				local fill=ease(progress,.27,.768)*6
+				for j,p in petals do
+					p.Color=if j<=fill then s.glow elseif j<=fill+1 then ivory else slate
+				end
+				hub.Color=gold:Lerp(s.glow,fill/6)
+				well.Color=black:Lerp(s.paint,.52*draw)
+			else
+				well.Color=black
+				for _,p in petals do p.Color=color end
+				hub.Color=color
+			end
+		end
 		for side,leaf in leaves do
 			local open=if fan then .111 elseif bank then .06 else 0
 			place(leaf,aim*C(side*(.132+open+.045*lift),-.26+.014*kick,-.47*s.length+.081*kick)
@@ -319,9 +366,14 @@ function Viewmodel.new(id,bone,add,bind,place)
 		-- A support palm follows the front guard. During recharge it crosses
 		-- to the moving dial and follows the last few degrees of the latch.
 		local rest=C(-.112,-.433,-.551*s.length)*A(.21,.02,-.32)
-		local catch=C(-s.body*.59-.111-.19*draw,-.375,.18)*A(.14,-.72,-.33+.28*draw)
-		local reach = ease(progress,.02,.4)*(1-ease(progress,.72,.99))
-		local left=aim*rest:Lerp(catch,reach)
+		local left=aim*rest
+		self.reach,self.grasp=0,0
+		if reload>0 then
+			self.reach=ease(progress,.018,.275)*(1-ease(progress,.758,.987))
+			self.grasp=ease(progress,.182,.342)*(1-ease(progress,.694,.838))
+			local catch=dial*C(-.051,-.143,-.038)*A(1.46,-.14,-.13)
+			left=left:Lerp(catch,self.reach)
+		end
 		local right=aim*C(.063,-.485,.298)*A(-.25,.1,-.19)
 		return aim,left,right
 	end

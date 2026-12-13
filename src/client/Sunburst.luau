@@ -38,6 +38,9 @@ local function ring(self,sun,time,lean)
 	local strength=(1-fade)^2
 	local center=V(sun.x,sun.y,sun.z)
 	local radius=.045*split+.955*t
+	local charged=sun.zenith and sun.zenith%2==0
+	local rimColor=if charged then rgb(69,224,255) else gold
+	local jet=if charged then rgb(78,108,255) else amber
 	local span=if lean then 2 else 1
 	local rim=sun.rim
 	-- The long spokes are separated by fine breaks. Break up the lower
@@ -54,20 +57,20 @@ local function ring(self,sun,time,lean)
 			local reach=center+V(q.x,0,q.z)*head
 			local length=if minor then .62 else .93
 			stroke(self,edge,edge:Lerp(reach,length),if lead then .045 else .023,
-				if minor then white else gold,strength*(.88-.23*t))
+				if minor then white else rimColor,strength*(.88-.23*t))
 		end
 		local tail=math.max(0,(radius-.034-.06*h)*sun.radius)
 		if head<=tail then continue end
 		local inner=center+ray*tail
 		if minor or not lean then
-			stroke(self,inner,edge,if lead then .053 else .019,if minor then gold else amber,strength*.86)
+			stroke(self,inner,edge,if lead then .053 else .019,if minor then rimColor else jet,strength*.86)
 		end
 		if lead or (not lean and minor) then
 			local slope=V(p.x,.52+h*1.5,p.z)
 			local a=inner+V(0,.04+.12*h,0)
 			local b=inner+slope*(.12+.28*h)*split
 			stroke(self,a,b,.025,white,.89*strength)
-			stroke(self,a,inner+V(-p.z,0,p.x)*.29,.018,amber,.79*strength)
+			stroke(self,a,inner+V(-p.z,0,p.x)*.29,.018,jet,.79*strength)
 		end
 	end
 	-- Hot flecks fly off in short ballistic arcs behind the leading edge.
