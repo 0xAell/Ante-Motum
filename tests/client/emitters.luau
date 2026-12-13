@@ -49,7 +49,7 @@ local function response(workspace,scripts,loadModule,shell)
 		for _,slot in model.slots do assert(slot.core.Transparency==1) end
 		return samples
 	end
-	for id=0,4 do
+	for id=0,5 do
 		local expected=sequence(id,240)
 		for _,hz in {20,30,60,144} do
 			local result=sequence(id,hz)
@@ -67,7 +67,7 @@ local function response(workspace,scripts,loadModule,shell)
 		for _,part in slot.parts do assert(part.Transparency==1 and not part.CanQuery) end
 	end
 	parent:Destroy()
-	print("Five pulse responses, 27-shot overlaps, frozen cells, pause and reset agree at 20–240 Hz")
+	print("Six discharge responses, 27-shot overlaps, frozen cells, pause and reset agree at 20–240 Hz")
 end
 
 return function(workspace, scripts, loadModule, geometry)
@@ -169,12 +169,42 @@ return function(workspace, scripts, loadModule, geometry)
 		rig:destroy()
 	end
 
+	local function noon()
+		local rig=art.hands(workspace,5)
+		local model=rig.model
+		local count=#model:GetChildren()
+		assert(count<145 and model:FindFirstChild("Vambrace"))
+		for _,width in {.44,1} do
+			for n=0,3 do
+				local mount=rig:pose(C.identity,"noon",0,0,0,0,false,width,0,n,false,1,0,0,false,0)
+				assert(math.abs(mount.X)<.0001 and math.abs(mount.Y)<.0001)
+				assert(math.abs(model.Bead.Position.Y+.009)<.0001)
+				assert(math.abs(model.Ivory.Position.Y)<.002 and model.Gnomon.Position.Y<-.23)
+				assert(math.abs(rig:muzzle().X)<.0001 and rig:muzzle().Z < -1.91)
+				for i=1,3 do
+					assert((model["Sun "..i].Material==roblox.Enum.Material.Neon)==(i<=n))
+				end
+				local rest=model.Pointer.CFrame
+				local low=rig:muzzle()
+				rig:pose(C.identity,"noon",.91,0,0,0,false,width,0,n,false,1,0,.36,false,0,{heat=.7})
+				assert(rig:muzzle().Y>low.Y+.05 and model.Pointer.CFrame~=rest)
+				rig:pose(C.identity,"noon",0,0,0,0,false,width,0,n,false,1,0,0,false,0)
+				assert(model.Pointer.CFrame==rest)
+			end
+		end
+		assert(#model:GetChildren()==count)
+		rig:destroy()
+	end
+
 	geometry.limit = 0
 	for id=0,4 do
 		shell.request(id)
 		assert(not shell.get(id))
 		exercise(id)
 	end
+	shell.request(5)
+	assert(not shell.get(5))
+	noon()
 	shell.clear()
 	geometry.limit = nil
 	geometry.pauseAt = geometry.builds + 1
@@ -193,8 +223,11 @@ return function(workspace, scripts, loadModule, geometry)
 		shell.request(id)
 		assert(record == shell.get(id))
 	end
-	assert(geometry.builds == start + 5 and geometry.live == 5)
+	shell.request(5)
+	assert(shell.get(5) and shell.get(5).faces<8000)
+	noon()
+	assert(geometry.builds == start + 6 and geometry.live == 6)
 	shell.clear()
 	assert(geometry.live == 0)
-	print("Five emitter shells and solid fallback align in both aspect ratios, count down and recover without rebaking")
+	print("Five primary models, Noon and their solid fallbacks align in both aspect ratios, count down and recover without rebaking")
 end

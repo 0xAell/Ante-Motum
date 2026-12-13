@@ -7,7 +7,7 @@ local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 -- Initial speed, decay, oscillation and lateral response. The short return
 -- past neutral happens sooner on the faster frames.
 local responses = {
-	[0]={34,25,30,.50}, {29,33,43,.72}, {44,18,21,.53}, {39,24,30,.43}, {43,21,24,.32},
+	[0]={34,25,30,.50}, {29,33,43,.72}, {44,18,21,.53}, {39,24,30,.43}, {43,21,24,.32}, {51,14,16,.48},
 }
 
 -- Analytic underdamped motion. Splitting a frame does not change either

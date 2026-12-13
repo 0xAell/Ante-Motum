@@ -22,6 +22,14 @@ The starting Origin shares eight cells across all three patterns. An empty emitt
 
 On wide screens, each edge of the diamond beside the ammo counter lights up for one consecutive hit. The compact HUD uses four bars beside the pattern name. Every fourth hit refills the emitter and earns a Night Shift bonus. Breaking a halo or intercepting a shot counts. Each fan earns at most one hit. A miss breaks the streak. Shots count in firing order, even if a long rebound lands late.
 
+### Noon
+
+Every Pulse loadout carries **Noon**, a second frame with a gold clock face and three illuminated sockets. Press **V** to draw it without advancing the room. You start each room with two charges. Finish a figure with a precision hit or a rebound from your primary, or intercept a red shot with it, to earn another. The limit is three.
+
+**Try this in Counterproof.** Draw Noon and aim just above the middle of the first red mask. Tap once. A precision hit passes through the halo and deals 300 damage. Stop to hold the expanding gold ring in midair. Turn left and hold **Space** to see it catch the second figure. This **Sunburst** breaks glass and deals 200 damage once to each other figure it reaches within 11 studs. Solid cover blocks the wave. Each Sunburst finish returns two primary cells and starts at 240 points in Night Shift.
+
+Press **V** again to return to your previous pattern. Your primary recharges while stowed and keeps any Overprint or countershot. Spend the last charge and it comes back automatically. Release and press fire again to start shooting.
+
 ### Overprint
 
 Intercept a red shot or land four consecutive hits to store one Overprint. The next Pulse fires it for one cell. Hold fire to spend it immediately, or release the trigger and look for a better angle. You can keep the charge while using Prism or Bank. Select that pattern again to return to Pulse.
@@ -58,7 +66,7 @@ The two digits below the glass show the cells left. A higher click and amber num
 
 Outside trials, each completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
 
-**Earn a second drop** by landing two precision hits, finishing a figure with a rebound or a countershot, or collecting the gold seal. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
+**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, or collecting the gold seal. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
 
 | Frame | Base Pulse rate | Cells | Specialty |
 | --- | ---: | ---: | --- |
@@ -114,7 +122,7 @@ A hit ends the attempt. Restart immediately or choose **Last Hit** to see the la
 
 During playback, jump between the diamonds on the timeline. White marks show hits, amber marks show Close Calls, countershots, crossfire, rebounds and halo breaks, and blue marks show returns, Folds and midair interceptions. Each jump starts just before contact. Pause to inspect the scene or switch to quarter speed. **Auto** restores the camera slowdown at the end of Last Hit.
 
-Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The longest line wins. Countershots, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
+Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The shot with the most finishes wins. Sunburst ties every figure caught in the wave to the original hit and frames them together from above when space permits. Countershots, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
 
 Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause to inspect the point of impact. Choose **Full** to return to first person and restart the complete replay. Browsing shots leaves the room time, score and awards alone.
 
@@ -143,6 +151,7 @@ Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause t
 | Duck or slide while running | Hold C | Press and hold R3 | Hold Duck |
 | Jump | Left Shift | RB | Tap Jump |
 | Fire once or continuously | Click or hold | Tap or hold RT | Tap or hold Fire |
+| Switch between Noon and your primary | V, or 1 for primary and 2 for Noon | D-pad right | Noon or the stored pattern |
 | Toggle Prism | E | X | Prism |
 | Toggle Bank | Q | LT | Bank |
 | Hold focus | Right mouse | LB | Aim |
@@ -184,7 +193,11 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 ### First-person models
 
-`src/client/EmitterShell.luau` builds the five original shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the moving plate, dial, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 8,860 to 10,776 triangles apiece. No external model or texture IDs are needed. The Vault poses a single copy of the selected frame without the gloves in a ViewportFrame. Only the camera moves during a turn. Closing the Vault releases that copy.
+`src/client/EmitterShell.luau` builds the five primary shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the moving plate, dial, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 8,860 to 10,776 triangles apiece. No external model or texture IDs are needed. The Vault poses a single copy of the selected frame without the gloves in a ViewportFrame. Only the camera moves during a turn. Closing the Vault releases that copy.
+
+The sixth model, `Noon.luau`, uses a separate one-handed pose, a moving shutter, a rotating dial and three lights tied to the reserve. The detailed shell has 6,156 triangles. A switch takes 20 hand ticks, seven to lower the old frame and thirteen to raise the new one. The client keeps a single stowed model outside the scene for the next swap.
+
+`Sunburst.luau` uses the recorded impact time and 36 distances to nearby walls to reconstruct the wave. All active waves share up to 108 pieces, or 42 in light mode. Pausing holds the same pose. Seeking restores it without replaying damage.
 
 In the detailed models, Spindle's vents open on a burst, Meridian's second hand counts down the cells, Vesper's vanes open wider in Prism and Eclipse lifts its orange fins when charged. Each has its own travel at the shoulder and through the glass.
 
@@ -214,7 +227,11 @@ For a headless build run `python3 tools/check.py` from the repository root. It c
 
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all six rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
-The normal suite checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, sights and charge lights on all five models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone. Run `luau tests/shift.luau -a endurance` for a longer test. It plays until successful rooms total at least 61 minutes on the simulation clock, checking routes, retries, perks and chapter codes along the way. Shot totals cover successful rooms only. This measures continuity. Human playtime will vary.
+The normal suite checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, frozen waves and armor at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
+
+For the paired loadout test, run `luau tests/shift.luau -a paired`. It starts each room with Noon, switches back to it at full charge and checks the reserve, gates, rewards and chapter transitions over 100 clears.
+
+Run `luau tests/shift.luau -a endurance` for a longer test. It plays until successful rooms total at least 61 minutes on the simulation clock, checking routes, retries, perks and chapter codes along the way. Shot totals cover successful rooms only. This measures continuity. Human playtime will vary.
 
 For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and its compiler and analyzer. Set `ROJO` and `LUNE` to the Rojo 7.7.1 and Lune 0.11.2 executables. To repeat the client test alone, run `lune run tests/client/smoke.luau`.
 

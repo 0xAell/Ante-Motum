@@ -146,6 +146,7 @@ local function bank(hz)
 		if sim.kills == 1 then break end
 	end
 	assert(sim.banks == 1 and sim.direct == 1 and sim.halos == 0 and sim.ammo == sim.capacity)
+	assert(sim.solar == 3)
 	tape:begin()
 	local bounces, breaks = 0, 0
 	repeat

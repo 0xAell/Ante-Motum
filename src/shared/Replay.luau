@@ -53,12 +53,12 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	local settled = prev and ((sim.crouch ~= prev.crouch and (sim.crouch == 0 or sim.crouch == 1))
 		or (prev.vy > 0 and sim.vy == 0))
 	local reload = if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0
-	if prev and not settled and prev.reload == reload and prev.zoom == sim.zoom and prev.item == sim.item and #events == 0 and elapsed < 1 / 60 - 1e-6 and turn < 0.105 then return end
+	if prev and not settled and prev.draw == sim.draw and prev.reload == reload and prev.zoom == sim.zoom and prev.item == sim.item and #events == 0 and elapsed < 1 / 60 - 1e-6 and turn < 0.105 then return end
 
 	-- Give a fast turn enough screen time even when the player was running.
 	-- This changes only playback, never the original aim or the scored time.
 	local pause = if #events > 0 then math.min(self.idle, 0.085) else 0
-	local duration = math.max(elapsed + pause, turn / 8, if prev and (prev.zoom ~= sim.zoom or prev.reload ~= reload) then dt else 0)
+	local duration = math.max(elapsed + pause, turn / 8, if prev and (prev.zoom ~= sim.zoom or prev.reload ~= reload or prev.draw ~= sim.draw) then dt else 0)
 	local cut = false
 	for _, e in events do
 		if e.kind == "fold" then cut = true end
@@ -75,6 +75,8 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
 		overprint = sim.overprint, counterReady = sim.counterReady, zoom = sim.zoom, item = sim.item, reload = reload,
+		solar = sim.solar, draw = sim.draw, stowed = sim.stowed,
+		suns = if sim.suns and next(sim.suns) then table.clone(sim.suns) else nil,
 		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
 		exitTime = sim.exitTime, sealed = sim.sealed, anchor = sim.anchor, cut = cut,
@@ -109,6 +111,7 @@ local function highlight(self, paths, event, time)
 		take.counter = event.counter
 		table.insert(self.takes, take)
 	end
+	if event.gun == "sunburst" then take.sunburst=true end
 	table.insert(take.hits, event)
 	table.insert(take.marks, {time = time, kind = event.kind, line = event.line, crossfire = event.crossfire, counter = event.counter})
 	take.finish = math.min(time + 0.50, self.duration)
@@ -267,6 +270,7 @@ function Replay:sample(dt)
 	frame.vy = interpolate(a.vy, b.vy, t)
 	frame.slide = interpolate(a.slide, b.slide, t)
 	frame.reload = if b.reload <= a.reload then interpolate(a.reload, b.reload, t) else a.reload
+	if a.draw and b.draw and b.draw <= a.draw then frame.draw = interpolate(a.draw,b.draw,t) end
 	frame.zoom = interpolate(a.zoom or 0, b.zoom or 0, t)
 	frame.vx, frame.vz = interpolate(a.vx, b.vx, t), interpolate(a.vz, b.vz, t)
 	frame.speed = interpolate(a.speed, b.speed, t)

@@ -1,5 +1,6 @@
 -- Drive multiple chapters via the same inputs as a player. Optional endurance:
 -- luau tests/shift.luau -a endurance
+-- luau tests/shift.luau -a paired
 local Combat = require("../src/shared/Combat")
 local Levels = require("../src/shared/Levels")
 local Night = require("../src/shared/NightShift")
@@ -9,14 +10,31 @@ local pilot = require("./support/Pilot")
 local Vault = require("../src/shared/Vault")
 
 local marathon = ... == "endurance"
+local paired = ... == "paired"
+local heavy,bursts,refills = 0,0,0
 local hz = 60
 local run = Director.new(Levels, Combat, Replay, Night, 845)
 local vault = Vault.new(845)
 run:attachVault(vault)
 local function input(dt, x, z, yaw, actions, held)
 	local a, b = math.sin(yaw), math.cos(yaw)
-	local _, events = run:step(dt, dt, x*b + z*a, -x*a + z*b, yaw-run.yaw, 0, false, actions, false, held)
-	for _, e in events do assert(e.kind ~= "throw" and e.kind ~= "punch" and e.kind ~= "grab") end
+	-- Aim high with either frame. Leave the existing body-height
+	-- route untouched when testing primary-only endurance.
+	local pitch = 0
+	if paired and held then
+		local range = math.huge
+		local sim = run.sim
+		for _, e in sim.enemies do
+			range = math.min(range,math.sqrt((e.x-sim.x)^2+(e.z-sim.z)^2))
+		end
+		pitch = math.atan2(.29,math.max(2,range))
+	end
+	local _, events = run:step(dt, dt, x*b + z*a, -x*a + z*b, yaw-run.yaw, run.pitch-pitch, false, actions, false, held)
+	for _, e in events do
+		if e.kind=="fire" and e.gun=="noon" then heavy+=1 end
+		if e.kind=="solar" then refills+=1 end
+		assert(e.kind ~= "throw" and e.kind ~= "punch" and e.kind ~= "grab")
+	end
 end
 local function tap(k)
 	input(0, 0, 0, 0, {k})
@@ -27,7 +45,7 @@ local total, kills, attempts, pages = 0, 0, 0, 0
 local shots, direct, halos, clashes, armed, enemies = 0, 0, 0, 0, 0, 0
 local rules, visited = {}, {}
 local shift = run.shift
-while pages < #doors or (marathon and total < 3660) do
+while pages < (if paired then 100 else #doors) or (marathon and total < 3660) do
 	local page = pages + 1
 	local door = doors[pages % #doors + 1]
 	assert(shift.number == page and run.mode == "play" and not visited[run.index])
@@ -41,8 +59,13 @@ while pages < #doors or (marathon and total < 3660) do
 		assert(shift.score == bank and not shift.done and shift.points == 0 and shift.ticket == ticket)
 		assert(run.level.volley and run.sim.weapon == "pulse" and run.sim.ammo == run.sim.capacity)
 		attempts += 1
+		if paired then tap("noon") end
 		for frame = 1, 30 * hz do
+			if paired and run.sim.phase=="play" and run.sim.solar==3 and run.sim.weapon~="noon" and run.sim.draw==0 then
+				tap("noon")
+			end
 			input(1/hz, pilot(run, frame, hz, curve, door))
+			if paired then assert(run.sim.solar>=0 and run.sim.solar<=3) end
 			if run.mode ~= "play" then break end
 		end
 		if run.mode ~= "turn" and run.mode ~= "clear" then continue end
@@ -56,6 +79,7 @@ while pages < #doors or (marathon and total < 3660) do
 		assert(room.paid and vault.clears == page and vault.marks[earned.id] >= earned.marks)
 		assert(door ~= 2 or earned.grade >= 2)
 		assert(page % 5 ~= 0 or (room.level.curator and earned.grade == 3))
+		bursts += room.sunKills
 		kills += room.kills
 		shots += room.shotsFired
 		direct += room.direct
@@ -101,6 +125,10 @@ while pages < #doors or (marathon and total < 3660) do
 		page, run.level.title, run.level.contract, run.sim.x, run.sim.z))
 	pages += 1
 	if marathon and pages % 50 == 0 then print("Clears", pages, "world seconds", total) end
+end
+if paired then
+	assert(heavy>=pages*2 and bursts>0 and refills>0)
+	print("Noon shots and charges across all attempts",heavy,refills,"Sunburst finishes on clears",bursts)
 end
 for _, rule in {"relay", "glass", "rush", "swift", "dry", "split"} do assert(rules[rule]) end
 assert(armed > enemies * 0.8 and direct >= kills * 0.8 and halos > 0 and shots > kills and clashes > 0)

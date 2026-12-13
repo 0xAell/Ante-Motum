@@ -1,5 +1,6 @@
 -- First-person art for the five light emitters. Everything moves from the
 -- glass center, so a new silhouette can't change the direction of a shot.
+local Noon = require(script.Parent:WaitForChild("Noon"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local black, slate = rgb(12,18,26),rgb(47,61,72)
@@ -122,6 +123,7 @@ local response = {
 }
 
 function Viewmodel.new(id,bone,add,bind,place)
+	if id==5 then return Noon.new(Shell,bone,add,bind,place) end
 	local s=Shell.style(id)
 	local body,rotor,plate=bone(),bone(),bone()
 	Shell.attach(id,body,add,bind)

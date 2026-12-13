@@ -74,7 +74,7 @@ end
 -- and a slightly longer jet alternates between the two sides of the frame.
 function Sparks:launch(event, origin, direction, tint)
 	local x,y = basis(direction)
-	local wide = event.gun=="prism" or event.overprint
+	local wide = event.gun=="prism" or event.gun=="noon" or event.overprint
 	local n = if self.budget == reduced then 2 elseif wide then 6 else 4
 	local rng = Random.new(4321 + event.id*179)
 	for i=1,n do

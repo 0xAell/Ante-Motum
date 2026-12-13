@@ -95,6 +95,7 @@ local registers = {
 	{1.23, .78, 1.83, .19},
 	{1.76, 1.04, 2.42, .14},
 	{1.38, .86, 2.07, .17},
+	{1.016, .68, 1.61, .265},
 }
 
 function Audio:focus(position, enter)
@@ -118,7 +119,11 @@ function Audio:release(position, frame, bank, focused, id, cells)
 	end
 	self:note("glass", position, 1.8+r[2], if focused then .115 else .085, .054, -.72, r[4]*.49)
 	self:note("air", position, 2.57, if frame == 1 then .064 else .098, r[4] * 1.46, -1.24, .029)
-	if frame == 2 or frame == 4 then
+	if frame == 5 then
+		self:note("grit",position,1.84,.32,.112,-.58,.014)
+		self:note("tone",position,.78,.31,.265,-.535,.036)
+		self:note("knock",position,1.76,.21,.092,-.4,.124)
+	elseif frame == 2 or frame == 4 then
 		self:note("grit", position, 1.38, .176, .076, -.46, .055)
 	elseif frame == 3 then
 		self:note("tone", position, tail * .75, .17, .12, .14, .032)

@@ -50,7 +50,7 @@ return function(workspace, scripts, loadModule)
 	local camera=workspace.CurrentCamera
 	local viewport,old=camera.ViewportSize,camera.CFrame
 	camera.CFrame=C.identity
-	local sim={charge=0,enemies={},phase="play",zoom=0,worldTime=1.4}
+	local sim={charge=0,solar=2,weapon="pulse",enemies={},phase="play",zoom=0,worldTime=1.4}
 	local run={mode="play",level={volley=true}}
 	for _,size in {roblox.Vector2.new(390,844),roblox.Vector2.new(568,320),roblox.Vector2.new(1280,720)} do
 		camera.ViewportSize=size
@@ -76,5 +76,31 @@ return function(workspace, scripts, loadModule)
 	end
 	camera.ViewportSize,camera.CFrame=viewport,old
 	screen:Destroy()
-	print("Ballistic spark contacts, pause, seek, reduced budget and simultaneous readouts verified")
+	-- Capture a suspended wave, let it expire, then seek straight back.
+	local wave=loadModule(scripts.Sunburst).new(workspace)
+	local sun={id=1,birth=0,x=0,z=-4,y=2.82,delay=.055,duration=.18,fade=.12,radius=11,rim={}}
+	for i=1,36 do
+		sun.rim[i]={x=math.cos(i*math.pi/18),z=math.sin(i*math.pi/18),limit=if i==18 then .23 else 1}
+	end
+	wave:update({sun},.177,false)
+	assert(#wave.pieces>60 and #wave.pool<=108)
+	local poses={}
+	for i,p in wave.pieces do
+		poses[i]=p.CFrame
+		assert(math.abs(p.CFrame.UpVector.Magnitude-1)<1e-4)
+	end
+	wave:update({sun},.177,false)
+	for i,f in poses do assert(wave.pieces[i].CFrame==f) end
+	wave:update({sun},.25,false)
+	assert(wave.pieces[1].CFrame~=poses[1])
+	wave:update(nil,.42,false)
+	for _,p in wave.pool do assert(not p.Parent) end
+	wave:update({sun},.177,false)
+	assert(#wave.pieces==#poses)
+	for i,f in poses do assert(wave.pieces[i].CFrame==f) end
+	wave:update({sun,sun},.17,true)
+	assert(#wave.pieces>0 and #wave.pieces<=42)
+	wave:destroy()
+	assert(#wave.pool==0)
+	print("Spark contacts, Sunburst, pause, seek, reduced budget and simultaneous readouts verified")
 end

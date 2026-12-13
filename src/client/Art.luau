@@ -517,6 +517,32 @@ function Art.exhibit(parent, item)
 	return root
 end
 
+-- The right cuff is exposed in the one-handed pose. Layer small plates
+-- around the sleeve rather than following the camera with a flat panel.
+local function gauntlet(add,forearm,palm)
+	local ochre,ivory,indigo=rgb(189,116,49),rgb(239,231,196),rgb(35,39,64)
+	for j=-2,2 do
+		local angle=j*.72
+		local p=A(0,angle,0)*C(0,-.637,.144)*A(.105,0,0)
+		local coat=if j==0 then ivory elseif math.abs(j)==1 then indigo else ink
+		add(forearm,"Vambrace",V(.094,.229,.025),p,coat)
+		add(forearm,"Inset",V(.074,.198,.017),p*C(0,0,.01),black)
+		add(forearm,"Pinstripe",V(.035,.168,.008),p*C(0,0,.021),ochre)
+		add(forearm,"Tip",V(.041,.035,.009),p*C(0,-.071,.023),ivory)
+	end
+	local root=C(0,-.015,.185)*A(.15,0,0)
+	for j=-1,1 do
+		local cuff=root*C(.068*j,.091,0)*A(-.29,0,-j*.53)
+		add(palm,"Guard",V(.063,.048,.155),cuff,indigo)
+		add(palm,"Clasp",V(.053,.011,.083),cuff*C(0,.026,-.016),steel)
+		add(palm,"Clasp",V(.045,.016,.019),cuff*C(0,.029,.033),ochre)
+	end
+	local thumb=C(-.113,.025,.047)*A(-.48,.25,-.27)
+	add(palm,"Thumb guard",V(.092,.111,.167),thumb,indigo)
+	add(palm,"Knuckle guard",V(.087,.071,.103),thumb*C(-.014,.027,-.068)*A(-.39,0,0),steel)
+	add(palm,"Joint",V(.018,.066,.091),thumb*C(-.044,-.008,.023),ochre)
+end
+
 function Art.hands(parent, frame)
 	local root,bone,add,place,commit,bind = puppet(parent,"First person",false)
 	local emitter,weapon,fan,muzzle,prismTip
@@ -530,6 +556,7 @@ function Art.hands(parent, frame)
 	local arms, bands = {}, {}
 	local glove = rgb(48, 55, 64)
 	for _, side in ipairs({ -1, 1 }) do
+		if frame==5 and side<0 then continue end
 		local forearm, palm = bone(), bone()
 		if emitter then
 			local armor=Shell.style(frame)
@@ -573,6 +600,7 @@ function Art.hands(parent, frame)
 		end
 		add(palm, "Thumb", V(0.088, 0.119, 0.181),
 			C(-side * 0.115, -0.009, -0.05) * A(-0.35, side * 0.27, 0), black)
+		if frame==5 then gauntlet(add,forearm,palm) end
 		arms[side] = { forearm, palm }
 	end
 	local rig = {model=root,frame=frame,template=emitter and emitter.shell}
@@ -606,6 +634,7 @@ function Art.hands(parent, frame)
 			currentMuzzle=if equipped=="prism" then prismTip else muzzle
 		end
 		for _,side in {-1,1} do
+			if not arms[side] then continue end
 			local hand
 			if emitter then
 				hand=if side<0 then left else right

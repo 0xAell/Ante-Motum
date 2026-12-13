@@ -99,7 +99,7 @@ function Vault:offers(level, index, seed)
 end
 
 function Vault.bonus(sim)
-	return sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0
+	return sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
 end
 
 -- A duplicate contributes at least one mark. Upgrades happen at 3 and 7.

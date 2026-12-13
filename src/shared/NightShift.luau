@@ -275,7 +275,7 @@ function Shift:build(levels)
 end
 
 local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65,
-	TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
+	SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
 	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200, COUNTER = 275 }
 function Shift:resetRoom()
 	self.window = if self.plate == 2 then 2.8 else Shift.window
@@ -291,6 +291,8 @@ local function kind(e)
 		if e.line then return "OVERPRINT" end
 		if e.banked then return "BANK" end
 		if e.gun == "triptych" then return "TRIPTYCH" end
+		if e.gun == "sunburst" then return "SUNBURST" end
+		if e.gun == "noon" then return if e.critical then "PRECISION" else "NOON" end
 		if e.critical then return "PRECISION" end
 		if e.gun == "prism" then return "PRISM" end
 		return if e.gun then "PULSE" else "BREAK"
@@ -342,7 +344,7 @@ function Shift:bank(sim)
 			table.insert(self.options, table.remove(pool, roll(#pool)))
 		end
 	end
-	self.gear = if sim.weapon then {gun = sim.weapon} else nil
+	self.gear = if sim.weapon then {gun = sim.stowed or sim.weapon} else nil
 end
 
 function Shift:advance()

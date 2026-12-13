@@ -306,6 +306,80 @@ do
 	assert(not gui:FindFirstChild("Exhibit",true))
 	print("Vault camera, locked gear, touch, keyboard and gamepad trials preserve the original loadout")
 end
+do
+	-- Warm swaps reuse both rigs. A stopped room must retain the exact
+	-- ring, even when an equipment panel interrupts the draw animation.
+	switch(device.Keyboard)
+	press(key.Space)
+	tick(9)
+	local sim = session.sim
+	local scene = workspace.AnteMotumScene
+	local original=scene["First person"]
+	assert(hud("noon").Visible and sim.solar==2)
+	press(key.V)
+	tick(1)
+	assert(sim.weapon=="noon" and sim.draw>0 and scene["First person"]==original)
+	tick(14)
+	local now=scene["First person"]
+	assert(now~=original)
+	assert(hud("Remaining").Text=="02" and hud("Capacity").Text=="/03")
+	assert(now["Sun 2"].Material==Enum.Material.Neon and now["Sun 3"].Material~=Enum.Material.Neon)
+	assert(sim.draw==0 and sim.worldTime==0 and sim.shotsFired==0)
+	switch(device.Gamepad1)
+	press(key.DPadRight)
+	tick(13)
+	assert(sim.weapon=="pulse" and scene["First person"]==original)
+	switch(device.Touch)
+	camera.ViewportSize=V2.new(390,844)
+	tick()
+	tap("noon")
+	tick(12)
+	assert(scene["First person"]==now and hud("Cells").Text=="02/03")
+	camera.ViewportSize=V2.new(1366,768)
+	switch(device.Keyboard)
+	mouse=V2.new(0,-.061/.0027)
+	tick()
+	switch(device.MouseButton1)
+	press(nil)
+	tick()
+	input.InputEnded:fire({UserInputType=device.MouseButton1})
+	tick(49)
+	assert(sim.kills==1 and sim.criticals==1 and sim.clock==0 and sim.solar==1)
+	local sunlight=assert(scene:FindFirstChild("Sunlight"))
+	local pose=sunlight.CFrame
+	local t=sim.worldTime
+	tick(13)
+	signalFor(hud("vault")):fire()
+	tick(7)
+	tap("vault")
+	assert(sunlight.CFrame==pose and sim.worldTime==t and sim.kills==1)
+	assert(now["Sun 2"].Material~=Enum.Material.Neon and now["Sun 1"].Material==Enum.Material.Neon)
+	keys[key.Space]=true
+	tick(28)
+	keys[key.Space]=nil
+	assert(sim.kills==2 and sim.sunKills==1 and not scene:FindFirstChild("Sunlight"))
+	switch(device.Keyboard)
+	press(key.One)
+	tick(12)
+	assert(sim.weapon=="pulse" and scene["First person"]==original and sim.ammo==8)
+	press(key.Two)
+	tick(12)
+	assert(sim.weapon=="noon")
+	switch(device.MouseButton1)
+	press(nil)
+	tick(54)
+	-- Continuing to hold through auto-return must not waste a primary shot.
+	assert(sim.weapon=="pulse" and sim.shotsFired==2 and sim.solar==0 and sim.ammo==8)
+	input.InputEnded:fire({UserInputType=device.MouseButton1})
+	switch(device.Keyboard)
+	press(key.V)
+	tick()
+	assert(sim.weapon=="pulse" and hud("Binding").Text=="PRECISION FOR NOON")
+	press(key.M)
+	tick()
+	assert(session.mode=="title" and session.sim.solar==2)
+	print("Noon, return on empty, warm swaps, frozen shock front and mobile charge display verified")
+end
 -- Pulse is the default. Only a press made after entering may latch fire.
 assert(session.level.volley and hud("style").Text:find("PULSE"))
 switch(device.MouseButton1)
@@ -1333,7 +1407,7 @@ end
 
 local loadedShells = 0
 local shells = loadModule(scripts.EmitterShell)
-for id = 0, 4 do
+for id = 0, 5 do
 	if shells.get(id) then loadedShells += 1 end
 end
 assert(loadedShells > 0)

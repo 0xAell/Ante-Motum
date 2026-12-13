@@ -146,6 +146,8 @@ function Controls.new(guiParent, onAction)
 			self.aimHold = input
 		elseif self.captured and self.volley and input.KeyCode == Enum.KeyCode.ButtonL3 then
 			onAction("compose")
+		elseif self.captured and self.volley and (input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.DPadRight) then
+			onAction("noon")
 		elseif self.inVault and (input.KeyCode == Enum.KeyCode.Up or input.KeyCode == Enum.KeyCode.Down) then
 			onAction(if input.KeyCode == Enum.KeyCode.Up then "night" else "fold")
 		elseif buttons[input.KeyCode] then

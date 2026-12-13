@@ -420,6 +420,8 @@ function Combat:reset()
 	self.weapon, self.ammo, self.recovery = "fists", 0, 0
 	local gear = self.level.gear
 	self.charge, self.triptychs, self.marks = 0, 0, nil
+	self.solar, self.draw, self.stowed, self.sunKills = 2, 0, nil, 0
+	self.suns, self.swept = {}, {}
 	self.zoom, self.aiming, self.criticals, self.paid = 0, false, 0, false
 	self.refill, self.refillLength, self.sustained = 0, 0, false
 	self.capacity = 8
@@ -528,6 +530,12 @@ local function charge(self, points: number): ()
 	end
 end
 
+local function gainSun(self)
+	if not self.level.volley or self.solar >= 3 then return end
+	self.solar += 1
+	event(self,"solar",self.x,self.eye,self.z,{cells=self.solar})
+end
+
 local function kill(self, e, source): ()
 	-- A slow display can miss the entire final pose between renders.
 	-- Capture it before removing the held item so playback sees the same break.
@@ -542,6 +550,12 @@ local function kill(self, e, source): ()
 		self.crossfires += 1
 	elseif source.gun then
 		self.direct += 1
+		if source.gun == "sunburst" then
+			self.sunKills += 1
+			restore(self,2)
+		elseif patterns[source.gun] and (source.critical or source.banked) then
+			gainSun(self)
+		end
 		if source.counter then self.counters += 1 end
 		if source.gun ~= "triptych" then charge(self, if source.critical or source.banked then 2 else 1) end
 		if source.banked then
@@ -583,16 +597,38 @@ local function kill(self, e, source): ()
 	end
 end
 
+-- A critical Noon hit releases a single expanding front on the room
+-- clock. Store the limits with the shot so a replay can sample any phase
+-- of the wave without rerunning collisions or relying on the live room.
+local function sunburst(self, shot, enemy)
+	local sun = {
+		id=shot.id, x=shot.x, y=2.82, z=shot.z, birth=self.worldTime,
+		delay=.055, duration=.18, fade=.12, radius=11, rim={},
+	}
+	for i=1,36 do
+		local angle = i*math.pi/18
+		local dx,dz = math.cos(angle),math.sin(angle)
+		local t = solidAt(self.level,sun.x,sun.y,sun.z,dx*sun.radius,0,dz*sun.radius)
+		sun.rim[i] = {x=dx,z=dz,limit=math.min(1,t)}
+	end
+	self.suns[sun.id] = sun
+	self.swept[sun.id] = {[enemy.id]=true}
+	event(self,"sun",sun.x,sun.y,sun.z,{id=sun.id})
+end
+
 -- A Curator guards the last room of a chapter. Every ray retires
 -- independently even when a Prism fan meets the same armored figure.
 local function damage(self, enemy, shot): ()
 	local critical = not shot.hostile and shot.y >= 3.47
 	local power = if shot.hostile then 100 elseif shot.overprint then (if enemy.armor then 300 else 600)
+		elseif shot.gun == "noon" then (if critical then 300 else 150)
+		elseif shot.gun == "sunburst" then 200
 		elseif shot.gun == "triptych" then (if critical then 300 else 200)
 		elseif critical then (if shot.frame == 2 then 300 else 200)
 		elseif shot.banked then 175 else 100
 	if critical then self.criticals += 1 end
 	shot.critical, shot.damage = critical, power
+	if shot.gun == "noon" and critical then sunburst(self,shot,enemy) end
 	if not enemy.armor or enemy.armor <= power then
 		kill(self, enemy, shot)
 		return
@@ -608,6 +644,42 @@ local function damage(self, enemy, shot): ()
 		id = enemy.id, dx = shot.dx, dy = shot.dy, dz = shot.dz,
 		damage = power, critical = critical, broken = broken, hostile = shot.hostile,
 	})
+end
+
+local function stepSuns(self)
+	for key,sun in self.suns do
+		local elapsed = self.worldTime-sun.birth-sun.delay
+		if elapsed >= sun.duration+sun.fade then
+			self.suns[key],self.swept[key] = nil,nil
+			continue
+		end
+		local seen = self.swept[key]
+		if elapsed < 0 or not seen then continue end
+		local radius = sun.radius*math.min(1,elapsed/sun.duration)
+		-- Glass is cut at the first reachable edge even in an empty aisle.
+		for _,pane in self.panes do
+			if pane.h < sun.y then continue end
+			local dx = math.clamp(sun.x,pane.x-pane.w*.5,pane.x+pane.w*.5)-sun.x
+			local dz = math.clamp(sun.z,pane.z-pane.d*.5,pane.z+pane.d*.5)-sun.z
+			if dx*dx+dz*dz <= radius*radius and solidAt(self.level,sun.x,sun.y,sun.z,dx,0,dz)==INF then
+				cutGlass(self,sun.x,sun.y,sun.z,dx,0,dz,.001)
+			end
+		end
+		for id,e in self.enemies do
+			if seen[id] then continue end
+			local dx,dz = e.x-sun.x,e.z-sun.z
+			local distance = length(dx,dz)
+			if distance > radius then continue end
+			-- A wave blocked at first contact cannot hit that same
+			-- figure from behind when it later steps out of cover.
+			seen[id] = true
+			if solidAt(self.level,sun.x,sun.y,sun.z,dx,0,dz) < INF then continue end
+			cutGlass(self,sun.x,sun.y,sun.z,dx,0,dz,0)
+			local scale = 1/math.max(.001,distance)
+			damage(self,e,{id=key,x=e.x,y=sun.y,z=e.z,dx=dx*scale,dy=.19,dz=dz*scale,gun="sunburst"})
+		end
+		if elapsed >= sun.duration then self.swept[key]=nil end
+	end
 end
 
 local function die(self, cause, source)
@@ -632,8 +704,8 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 	end
 	local emitter = if enemyId then self.enemies[enemyId] else nil
 	local spread = if emitter and emitter.enraged then 2 elseif gun == "prism" then 1 else 0
-	local item = if hostile then nil else self.item
-	local frame = if item then item.frame else 0
+	local item = if hostile or gun == "noon" then nil else self.item
+	local frame = if gun == "noon" then 5 elseif item then item.frame else 0
 	local volley = if hostile and self.level.volley then {spent=false} else nil
 	local group
 	if self.level.volley and not hostile then
@@ -650,8 +722,8 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 			overprint = overprint, counter = counter, volley = volley}
 		event(self, "fire", x, y, z, {
 			id = id, hostile = hostile, enemyId = enemyId, dx = sx, dy = dy, dz = sz, side = i ~= 0, gun = gun, frame = frame, focus = not hostile and self.zoom or 0,
-			cells = if group and i==0 then self.ammo else nil,
-			cycle = if group and i==0 and self.ammo==0 then self.refillLength else nil,
+			cells = if gun=="noon" then self.solar elseif group and i==0 then self.ammo else nil,
+			cycle = if gun~="noon" and group and i==0 and self.ammo==0 then self.refillLength else nil,
 			overprint = overprint, counter = counter,
 		})
 	end
@@ -772,6 +844,7 @@ local function clash(self, a: Shot, b: Shot, da: number, db: number, fraction: n
 	self.clashes += 1
 	if a.gun ~= "triptych" then charge(self,2) end
 	settle(self, a, true)
+	if patterns[a.gun] then gainSun(self) end
 	restore(self, self.capacity)
 	prime(self)
 	event(self, "clash", x + dx / 2, y + dy / 2, z + dz / 2, {dx = a.dx, dy = a.dy, dz = a.dz})
@@ -952,7 +1025,7 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 					surface = if enemy then "figure" elseif player then "player" else "room",
 					overprint = s.overprint,
 				})
-				if enemy and enemy.halo and not s.banked and s.gun ~= "triptych" and not (s.frame == 2 and s.y >= 3.47) then
+				if enemy and enemy.halo and not s.banked and s.gun ~= "triptych" and not ((s.frame == 2 or s.gun == "noon") and s.y >= 3.47) then
 					enemy.halo, enemy.windup, enemy.lockYaw = false, 0, nil
 					enemy.stagger, enemy.cooldown = 0.21, 0.18
 					if not s.hostile then self.halos += 1 end
@@ -1265,9 +1338,29 @@ local function stepHeight(self, dt)
 	self.feet = y
 end
 
+-- Both grips share a recovery deadline. Drawing cannot skip the tail of
+-- a heavy shot and the primary still recharges while it's stowed.
+local function swap(self, pattern)
+	if self.weapon == "noon" then
+		self.weapon,self.stowed = pattern or self.stowed or "pulse",nil
+	elseif self.solar>0 then
+		self.stowed,self.weapon = self.weapon,"noon"
+	else
+		return false
+	end
+	self.draw = 1
+	self.sustained = false
+	self.recovery = math.max(self.recovery,20*STEP)
+	event(self,"swap",self.x,self.eye,self.z,{gun=self.weapon})
+	return true
+end
+
 local function stepHands(self, dt: number): ()
 	if self.phase == "dead" or self.phase == "won" then return end
 	self.recovery = math.max(0, self.recovery - dt)
+	self.draw = math.max(0,self.draw - dt/(20*STEP))
+	if self.draw<EPS then self.draw=0 end
+	if self.weapon=="noon" and self.solar==0 and self.recovery<=EPS then swap(self) end
 	self.zoom = math.clamp(self.zoom + (if self.aiming then dt / .15 else -dt / .12), 0, 1)
 	self.precision.flash = math.max(0, self.precision.flash - dt)
 	if self.refill > 0 then
@@ -1321,6 +1414,7 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 			stepEnemy(self, e, worldDt)
 			if self.phase == "dead" then return end
 		end
+		if next(self.suns) then stepSuns(self) end
 		stepShots(self, worldDt)
 		if self.phase == "dead" then return end
 		stepDrops(self, worldDt)
@@ -1356,6 +1450,7 @@ function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolea
 	local mag = length(ix, iz)
 	if mag > 1 then ix, iz = ix / mag, iz / mag end
 	local trigger = self.level.volley and held
+	local startedNoon = self.weapon == "noon"
 	if not trigger then self.sustained = false end
 
 	-- The pause occupies the start of a frame. Interleave deadlines so a
@@ -1367,6 +1462,9 @@ function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolea
 		local room = roomAt <= handsAt + EPS and roomAt <= elapsed + EPS
 		if hands then
 			stepHands(self, STEP)
+			if startedNoon and self.weapon ~= "noon" then
+				queued,trigger = nil,nil
+			end
 			handsAt += STEP
 		end
 		if room then
@@ -1548,7 +1646,7 @@ function Combat:act(kind: string, dir: Aim?): boolean
 				event(self,"cancel",self.x,self.eye,self.z)
 				return true
 			end
-			if self.charge < 4 or self.phase ~= "play" then return false end
+			if self.draw > 0 or self.charge < 4 or self.phase ~= "play" then return false end
 			self.marks, self.sustained = {}, false
 			event(self,"compose",self.x,self.eye,self.z,{index=0})
 			return true
@@ -1557,7 +1655,15 @@ function Combat:act(kind: string, dir: Aim?): boolean
 			if kind ~= "primary" or not dir then return false end
 			return compose(self,dir)
 		end
+		if kind == "noon" then
+			if self.draw>0 then return false end
+			if swap(self) then return true end
+			event(self,"emptySun",self.x,self.eye,self.z)
+			return false
+		end
 		if kind == "bank" or kind == "prism" then
+			if self.draw>0 then return false end
+			if self.weapon == "noon" then return swap(self,kind) end
 			self.weapon = if self.weapon == kind then "pulse" else kind
 			event(self, "pattern", self.x, self.eye, self.z, {gun = self.weapon})
 			return true
@@ -1590,7 +1696,8 @@ function Combat:act(kind: string, dir: Aim?): boolean
 	end
 	if kind ~= "primary" or self.recovery > EPS then return false end
 	if self.level.volley then
-		if self.ammo == 0 then return false end
+		local noon = self.weapon == "noon"
+		if (if noon then self.solar else self.ammo) == 0 then return false end
 		if self.phase == "exit" then
 			local danger = false
 			for _, s in self.shots do
@@ -1601,8 +1708,15 @@ function Combat:act(kind: string, dir: Aim?): boolean
 			end
 			if not danger then return false end
 		end
-		local pattern = patterns[self.weapon]
 		self.shotsFired += 1
+		if noon then
+			self.solar -= 1
+			self.recovery = 45 * STEP
+			release(self,34)
+			fire(self,self.x,self.eye,self.z,dx,dy,dz,"noon",nil)
+			return true
+		end
+		local pattern = patterns[self.weapon]
 		self.ammo -= 1
 		local item = self.item
 		self.refillLength = if self.ammo == 0 then .58 else .74

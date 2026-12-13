@@ -2,6 +2,7 @@ local Room = require(script.Parent:WaitForChild("Room"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Discharge = require(script.Parent:WaitForChild("Discharge"))
+local Sunburst = require(script.Parent:WaitForChild("Sunburst"))
 local Art = require(script.Parent:WaitForChild("Art"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Fragments = require(script.Parent:WaitForChild("Fragments"))
@@ -131,6 +132,7 @@ local function reset(self)
 	removeActors(self)
 	self.debris:reset()
 	self.sparks:reset()
+	self.sunburst:update(nil,0,false)
 	self.world.resetShadows()
 	for _, flare in self.flares do retireFlare(self, flare) end
 	self.fx:ClearAllChildren()
@@ -176,6 +178,7 @@ function Presentation.new(level, guiParent, enqueue)
 	if level.volley then self.discharge = Discharge.new(folder) end
 	self.debris = Fragments.new(level, fx, self.audio)
 	self.sparks = Sparks.new(level,folder)
+	self.sunburst = Sunburst.new(folder)
 	self.audio.skyline = level.scene == "skyline"
 	reset(self)
 	return self
@@ -490,13 +493,13 @@ local function poseShot(self, shot, round, actual)
 	local cf = look(point(0), dir)
 	for i, offset in shot.offsets do shot.frames[i] = cf * offset end
 	workspace:BulkMoveTo(shot.parts, shot.frames, Enum.BulkMoveMode.FireCFrameChanged)
-	local reach = if round.gun == "triptych" then 14 elseif round.overprint then 20 elseif round.hostile then 7.8 else 5.75
+	local reach = if round.gun == "noon" then 12 elseif round.gun == "triptych" then 14 elseif round.overprint then 20 elseif round.hostile then 7.8 else 5.75
 	local a, b, c = point(0.21), point(reach * 0.33), point(reach * 0.68)
 	local color = if round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded then amber elseif round.hostile then scarlet elseif round.gun == "bank" then amber
 		elseif not round.hostile and round.frame then Shell.style(round.frame).glow
 		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
-	if round.overprint or round.gun == "triptych" then
+	if round.overprint or round.gun == "triptych" or round.gun == "noon" then
 		if round.counter then braid(self,shot,point,cf,distance) end
 		local light = if round.overprint and not round.counter then mint else amber
 		shot.tip.Color, shot.trail.Color = light, light
@@ -620,7 +623,7 @@ local function collide(self, event, position)
 	self.audio:note("ring", position, 3.6, 0.31, 0.11, -0.7, 0.049)
 end
 
-local spectrum = {[0]=Color3.fromRGB(255,166,92), mint, amber, Color3.fromRGB(189,145,255), Color3.fromRGB(255,121,68)}
+local spectrum = {[0]=Color3.fromRGB(255,166,92), mint, amber, Color3.fromRGB(189,145,255), Color3.fromRGB(255,121,68), Color3.fromRGB(255,150,25)}
 local function fire(self, event)
 	local direction = Vector3.new(event.dx, event.dy, event.dz)
 	local position = Vector3.new(event.x, event.y, event.z)
@@ -654,6 +657,11 @@ local function fire(self, event)
 		self.audio:note("crack", muzzle, 1.38, 0.70, 0.17, -0.46)
 		self.audio:note("air", muzzle, 2.30, 0.31, 0.26, -1.4)
 		self.audio:note("ring", muzzle, 3.31, 0.26, 0.21, -0.55, 0.029)
+		return
+	end
+	if event.gun == "noon" then
+		burst(self,muzzle+direction*.21,direction,ivory,.87*scale,.069,spectrum[5],{span=1.12+.28*focus,id=event.id})
+		self.audio:release(muzzle,5,false,focus>.6,event.id,event.cells)
 		return
 	end
 	local edge = if event.hostile then scarlet elseif split or event.gun == "pulse" then spectrum[event.frame] or ice else amber
@@ -707,6 +715,20 @@ local function process(self, event, time)
 		self.audio:note("tone",position,.91,.37,.44,-.18,.122)
 		self.audio:note("knock",position,.64,.26,.29,-.25,.133)
 		for i=1,3 do self.audio:note("ring",position,1.65 * 2^(i/4),.28,.25,-.6,i*.029) end
+	elseif kind == "swap" then
+		self.discharge:reset()
+		local noon = event.gun == "noon"
+		if noon and Sentinel.decorated then Shell.request(5) end
+		self.audio:note("cloth",position,if noon then 1.31 else 1.07,.21,.152,-.23)
+		self.audio:note("knock",position,if noon then 1.54 else 1.82,.25,.092,-.19,.076)
+		self.audio:note("click",position,if noon then 2.31 else 1.69,.26,.077,-.31,.126)
+	elseif kind == "solar" then
+		self.audio:note("ring",position,2.02+.27*event.cells,.18,.149,.15,.08)
+	elseif kind == "sun" then
+		self.audio:note("crack",position,.85,.64,.29,-.36)
+		self.audio:note("air",position,2.3,.26,.39,-1.38)
+		self.audio:note("tone",position,.52,.31,.36,.93,.029)
+		self.audio:note("ring",position,2.11,.21,.26,-.23,.103)
 	elseif kind == "pattern" then
 		self.grab = 0.6
 		self.audio:note("ring", position, if event.gun == "bank" then 1.4 elseif event.gun == "prism" then 2 else 2.6, 0.18, 0.13, -0.26)
@@ -1021,6 +1043,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		process(self, event, renderTime)
 	end
 	self.sparks:render(renderTime)
+	self.sunburst:update(sim.suns,renderTime,self.lean)
 	if self.discharge then
 		self.kick,self.twist=self.discharge.offset,self.discharge.roll
 	end
@@ -1159,27 +1182,57 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	-- A little residual motion inside the focused window lets the frame
 	-- settle after a turn. Its movement is separate from the centered dot.
 	local hands = gripView * sway:Lerp(CFrame.identity, focus * .87)
-	local reload = sim.reload or (if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0)
-	local design = if self.level.volley then (if sim.item then sim.item.frame else 0) else nil
+	-- The first seven hand ticks lower the old grip. Exchange rigs under
+	-- the bottom edge, then use the other thirteen ticks to lift and settle.
+	local draw = sim.draw or 0
+	if draw>.65 then
+		held = if sim.weapon=="noon" then sim.stowed or "pulse" else "noon"
+		local lower = (1-draw)/.35
+		local t = lower*lower
+		hands *= CFrame.new(.124*t,-1.22*t,.15*t)*CFrame.Angles(-.57*t,.16*t,-.36*lower)
+	elseif draw>0 then
+		local rise = draw/.65
+		local tuck = rise*rise
+		local crest = math.sin(math.pi*rise)
+		hands *= CFrame.new(.163*tuck,-1.22*tuck+.087*crest,.18*tuck)*CFrame.Angles(-.43*tuck+.057*crest,.2*tuck,-.47*rise)
+	end
+	local noon = held=="noon"
+	local ammo = if noon then sim.solar else sim.ammo
+	local reload = if noon then 0 else sim.reload or (if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0)
+	local design = if noon then 5 elseif self.level.volley then (if sim.item then sim.item.frame else 0) else nil
 	if design and Sentinel.decorated and not title then Shell.request(design) end
 	if self.hands.frame ~= design or (design and self.hands.template ~= Shell.get(design)) then
-		self.hands:destroy()
-		self.hands = Art.hands(self.folder,design)
+		-- Keep one stowed rig outside Workspace for a warm swap.
+		local old, spare = self.hands, self.spare
+		self.spare = nil
+		if spare and spare.frame == design and spare.template == Shell.get(design) then
+			self.hands = spare
+			spare.model.Parent = self.folder
+		else
+			if spare then spare:destroy() end
+			self.hands = Art.hands(self.folder,design)
+		end
+		if (old.frame == 5) ~= noon then
+			old.model.Parent = nil
+			self.spare = old
+		else
+			old:destroy()
+		end
 		self.handFrame = nil
 	end
 	if hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
-		or self.lift ~= self.handLift or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or sim.ammo ~= self.handAmmo or sim.overprint ~= self.primed
+		or self.lift ~= self.handLift or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or sim.overprint ~= self.primed
 		or self.discharge and self.handHeat ~= self.discharge.heat
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
-			sim.ammo, sim.overprint, focus, reload, self.twist, sim.counterReady, sim.charge, self.discharge)
+			ammo, sim.overprint, focus, reload, self.twist, sim.counterReady, sim.charge, self.discharge)
 		self.handHeat=self.discharge and self.discharge.heat
 		self.handCharge=sim.charge
 		self.handTwist,self.handCounter=self.twist,sim.counterReady
 		self.muzzleLocal = if held ~= "fists" then gripView:PointToObjectSpace(self.hands:muzzle()) else nil
 		self.handFrame,self.held,self.handKick,self.lastPunch,self.lastGrab=hands,held,self.kick,punch,grab
-		self.poseTime,self.handWidth,self.handLift,self.handAmmo,self.primed=renderTime,handWidth,self.lift,sim.ammo,sim.overprint
+		self.poseTime,self.handWidth,self.handLift,self.handAmmo,self.primed=renderTime,handWidth,self.lift,ammo,sim.overprint
 		self.handFocus,self.heldItem,self.handReload=focus,sim.item,reload
 	end
 	if self.discharge then
@@ -1208,6 +1261,8 @@ function Presentation:destroy()
 		for _, flare in pool do flare.part:Destroy() end
 	end
 	self.sparks:destroy()
+	self.sunburst:destroy()
+	if self.spare then self.spare:destroy() end
 	self.debris:destroy()
 	self.hands:destroy()
 	self.world:destroy()

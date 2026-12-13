@@ -55,13 +55,29 @@ function Angle.plan(sim, take, aspect)
 	local hits = take.hits
 	local first, last = frame(hits[1]), frame(hits[#hits])
 	local center = (first + last) * 0.5
+	if take.sunburst then
+		-- A burst can reach in any direction. Fit its entire footprint and
+		-- aim across its longest chord, regardless of contact order.
+		local low,high = first,first
+		local longest = (first-last).Magnitude
+		for i,hit in hits do
+			local p = frame(hit)
+			low,high = low:Min(p),high:Max(p)
+			for j=1,i-1 do
+				local q = frame(hits[j])
+				local d = (p-q).Magnitude
+				if d>longest then first,last,longest=q,p,d end
+			end
+		end
+		center = (low+high)*.5
+	end
 	local axis = last - first
 	local length = axis.Magnitude
 	if length < 0.05 then axis = V(hits[1].dx, 0, hits[1].dz) end
 	axis = if axis.Magnitude < 0.05 then -Vector3.zAxis else axis.Unit
 	local side = axis:Cross(up)
 	local track = math.clamp(length * 0.126, 1.15, 2.67)
-	local lead = math.min(0.66, length * 0.046)
+	local lead = if take.sunburst then 0 else math.min(0.66, length * 0.046)
 	local best, bestCost = nil, math.huge
 	local function try(radius, alpha, height, pan)
 		local normal = side * math.cos(alpha) + axis * math.sin(alpha)
@@ -71,7 +87,7 @@ function Angle.plan(sim, take, aspect)
 		if not inside(sim.level, a) or not inside(sim.level, mid) or not inside(sim.level, b)
 			or not sim:clearView(a, b) then return end
 		local cost = math.abs(math.sin(alpha) + 0.21) * (if length > 1 then 7 else 3)
-			+ math.abs(height - 0.72) * 0.47 + (if pan == 0 then 5 else 0)
+			+ math.abs(height - (if take.sunburst then 4 else .72)) * (if take.sunburst then 2.8 else .47) + (if pan == 0 then 5 else 0)
 		local tangent, separation = 0, math.huge
 		for _, delta in {-0.5, 0, 0.5} do
 			local eye = mid + walk * delta

@@ -158,7 +158,8 @@ local function showFilm(self, size, device, run)
 		if run.feature ~= tape.feature then
 			title = string.format("SHOT %02d / %02d", run.feature.index, #tape.takes)
 		end
-		if #run.feature.hits > 1 then detail = string.format("%d IN LINE", #run.feature.hits)
+		if run.feature.sunburst then detail = string.format("SUNBURST  ×%d", #run.feature.hits)
+		elseif #run.feature.hits > 1 then detail = string.format("%d IN LINE", #run.feature.hits)
 		elseif run.feature.counter then detail = "COUNTER" end
 	end
 	self.filmTitle.Text = if size.X < 485 then title else title .. "   /   " .. detail
@@ -357,10 +358,16 @@ local function instrument(self)
 	mark(face,"Rim",ink,0,0,54,54,45)
 	self.tile=mark(face,"Tile",cyan,0,0,42,42,45)
 	self.patterns={}
-	for _,name in {"pulse","prism","bank"} do
+	for _,name in {"pulse","prism","bank","noon"} do
 		local glyph=box(face,name,ink,at(0,0),at(0,0),1)
 		self.patterns[name]=glyph
-		if name=="bank" then
+		if name=="noon" then
+			mark(glyph,"Star",ink,0,0,13,13,45)
+			for j=0,7 do
+				local a=j*math.pi/4
+				mark(glyph,"Spoke",ink,math.cos(a)*12,math.sin(a)*12,6,2.5,j*45)
+			end
+		elseif name=="bank" then
 			mark(glyph,"In",ink,-5,0,4,19,-37)
 			mark(glyph,"Out",ink,5,0,4,19,37)
 			mark(glyph,"Plane",ink,0,10,20,2)
@@ -662,13 +669,13 @@ local function hintText(sim, device, target, counter, strike)
 		if sim.clock == 0 then
 			local hanging = false
 			for _, shot in sim.shots do
-				if shot.overprint then hanging = true break end
+				if shot.overprint or shot.gun=="noon" then hanging = true break end
 			end
-			if hanging or sim.arrivals then
+			if hanging or sim.arrivals or (sim.suns and next(sim.suns)) then
 				return if touch then "HOLD FLOW TO ADVANCE" elseif gamepad then "HOLD A TO ADVANCE" else "HOLD SPACE TO ADVANCE"
 			end
 		end
-		if sim.ammo == 0 then return "RECHARGING" end
+		if sim.weapon~="noon" and sim.ammo == 0 then return "RECHARGING" end
 		return ""
 	end
 	if strike and strike.gun ~= "fists" then
@@ -690,6 +697,9 @@ end
 
 local function tutorial(run, device, count)
 	if run.level.volley then
+		if run.sim.weapon=="noon" then
+			return "Noon precision hits release a sunburst.\nStop to freeze the wave. Move to let it spread."
+		end
 		if run.level.scene == "skyline" and run.sim.overprint and run.sim.weapon == "pulse" then
 			if count >= 2 then
 				local flow = if device == "touch" then "Flow" elseif device == "gamepad" then "A" else "Space"
@@ -846,11 +856,15 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.ammo.Position = if self.wide then UDim2.new(0,278,1,-35) else UDim2.new(1, if touch then -82 else -21, 1, if touch then -177 else -21)
 	self.weapon.Text = string.upper(sim.weapon)
 	if self.count then
+		local noon = sim.weapon == "noon"
+		local ammo = if noon then sim.solar else sim.ammo
+		local capacity = if noon then 3 else sim.capacity
 		local charged = sim.overprint and sim.weapon == "pulse"
-		local color = if sim.counterReady and charged then amber elseif charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
-		self.prime.Visible = sim.overprint
+		local color = if noon or (sim.counterReady and charged) then amber elseif charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
+		self.prime.Visible = sim.overprint and not (noon and sim.stowed~="pulse")
 		self.prime.BackgroundColor3 = if sim.counterReady then amber elseif charged then mint else stock
-		local key = if sim.weapon == "prism" then (if touch then "PRISM" elseif device == "gamepad" then "X" else "E")
+		local key = if noon then (if touch then "SWAP" elseif device=="gamepad" then "RIGHT" else "V")
+			elseif sim.weapon == "prism" then (if touch then "PRISM" elseif device == "gamepad" then "X" else "E")
 			else (if touch then "BANK" elseif device == "gamepad" then "LT" else "Q")
 		local effect = if sim.counterReady then "COUNTER" else "OVERPRINT"
 		self.ready.Text = if charged then effect .. "   READY" else key .. "   /   " .. effect
@@ -868,24 +882,24 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		if self.wide then
 			self.tile.BackgroundColor3=if p.flash>0 then amber else color
 			for name,icon in self.patterns do icon.Visible=name==sim.weapon end
-			self.remaining.Text=string.format("%02d",sim.ammo)
-			self.remaining.TextColor3=if sim.ammo<=2 then amber else stock
-			self.limit.Text=string.format("/%02d",sim.capacity)
-			self.trait.Text=if p.flash>0 then "REFILL" elseif sim.item then
+			self.remaining.Text=string.format("%02d",ammo)
+			self.remaining.TextColor3=if ammo<=2 then amber else stock
+			self.limit.Text=string.format("/%02d",capacity)
+			self.trait.Text=if noon then "SUNBURST" elseif p.flash>0 then "REFILL" elseif sim.item then
 				(if sim.weapon=="pulse" and sim.item.frame~=0 then sim.item.trait else sim.item.name) else "ORIGIN"
 			self.trait.TextColor3=if p.flash>0 then amber else color
 		end
-		self.count.Text = if p.flash > 0 then "REFILL" else string.format("%02d/%02d", sim.ammo, sim.capacity)
+		self.count.Text = if not noon and p.flash > 0 then "REFILL" else string.format("%02d/%02d", ammo, capacity)
 		self.charge.BackgroundColor3 = color
-		self.count.TextColor3 = if sim.ammo<=2 then amber else color
-		self.charge.Size = UDim2.new(if sim.refill > 0 then 1 - sim.refill / sim.refillLength else 0, 0, 0, 3)
-		if self.capacity ~= sim.capacity then
-			self.capacity = sim.capacity
-			local split = sim.capacity>17
-			local columns = if split then math.ceil(sim.capacity/2) else sim.capacity
+		self.count.TextColor3 = if ammo<=2 then amber else color
+		self.charge.Size = UDim2.new(if not noon and sim.refill > 0 then 1 - sim.refill / sim.refillLength else 0, 0, 0, 3)
+		if self.capacity ~= capacity then
+			self.capacity = capacity
+			local split = capacity>17
+			local columns = if split then math.ceil(capacity/2) else capacity
 			local span = 144/columns
 			for i,pip in self.pips do
-				pip.Visible = i<=sim.capacity
+				pip.Visible = i<=capacity
 				local y=if not split then 36 elseif i<=columns then 40 else 32
 				pip.Position = at(11+((i-1)%columns+.5)*span,y+(if self.wide then 10 else 0))
 				pip.Size = at(span-3,if split then 6 else 12)
@@ -894,10 +908,10 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		if sim.item and sim.item.frame ~= 0 and sim.weapon == "pulse" then
 			self.weapon.Text = sim.item.name
 		end
-		if self.litCells~=sim.ammo or self.litColor~=color then
-			self.litCells,self.litColor=sim.ammo,color
+		if self.litCells~=ammo or self.litColor~=color then
+			self.litCells,self.litColor=ammo,color
 			for i,pip in self.pips do
-				pip.BackgroundColor3 = if i<=sim.ammo then color else Color3.fromRGB(71,78,84)
+				pip.BackgroundColor3 = if i<=ammo then color else Color3.fromRGB(71,78,84)
 			end
 		end
 	else
@@ -954,7 +968,13 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		self.danger.Position = UDim2.new(0.5, aimDirection.X * radius, 0.5, aimDirection.Y * radius)
 		self.danger.Rotation = math.deg(math.atan2(aimDirection.X, -aimDirection.Y))
 	end
+	for _,e in events or {} do
+		if e.kind=="emptySun" then self.emptySun=1.6 end
+		if e.kind=="solar" or e.kind=="reset" then self.emptySun=nil end
+	end
+	if self.emptySun then self.emptySun=math.max(0,self.emptySun-dt) end
 	local hint = if opening and sim.clock == 0 and not sim.airborne then "DODGE FOR COUNTER"
+		elseif self.emptySun and self.emptySun>0 and sim.solar==0 then "PRECISION FOR NOON"
 		else hintText(sim, device, target, counter, strike)
 	self.hint.Visible = hint ~= "" and not sim.marks
 	local lift = if counter then 0.145 else 0.235

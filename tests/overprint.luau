@@ -26,6 +26,7 @@ for _, hz in {5, 20, 30, 60, 144, 240} do
 	assert(sim:act("primary", ahead))
 	S.run(sim, 0.2, idle, hz)
 	assert(sim.overprint and sim.clashes == 1 and sim.ammo == 8 and not next(sim.shots))
+	assert(sim.solar == 3)
 	assert(sim:lineCount(ahead) == 3 and sim:lineCount({x = 1, y = 0, z = 0}) == 0)
 	assert(sim:act("bank") and sim:lineCount(ahead) == 0)
 	assert(sim:act("prism") and sim:act("primary", {x = 1, y = 0, z = 0}))

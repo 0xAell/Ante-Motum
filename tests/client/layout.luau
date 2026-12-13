@@ -31,14 +31,15 @@ return function(gui,camera,session,tick,V2)
 	local sim,vault = session.sim,session.vault
 	local recent,age,original = vault.recent,vault.age,camera.ViewportSize
 	local _,actor = next(sim.enemies)
-	local armor = actor.armor
+	local armor,stored = actor.armor,sim.overprint
 	local items = {vault:get(1),vault:get(2)}
 	for _,d in items do d.note,d.grade="NEW",2 end
 	for _,size in {V2.new(390,844),V2.new(844,390),V2.new(1024,768),V2.new(360,780),V2.new(667,375),V2.new(568,320)} do
 		camera.ViewportSize = size
-		for _,step in {"play","boss","award","second","exit"} do
+		for _,step in {"play","charged","boss","award","second","exit"} do
 			sim.phase = if step=="exit" then "exit" else "play"
 			sim.exitTime = if step=="exit" then 0 else nil
+			sim.overprint = step=="charged" or step=="boss"
 			actor.armor = if step=="boss" then 600 else nil
 			vault.recent = items
 			vault.age = if step=="award" then 1 elseif step=="second" then 2.3 else 6
@@ -46,7 +47,7 @@ return function(gui,camera,session,tick,V2)
 			audit(step)
 		end
 	end
-	sim.phase,sim.exitTime,actor.armor = "play",nil,armor
+	sim.phase,sim.exitTime,actor.armor,sim.overprint = "play",nil,armor,stored
 	vault.recent,vault.age,camera.ViewportSize = recent,age,original
 	tick()
 	print("Touch controls, two awards, Curator and exit layout fit six viewports from 568x320 to 1024x768")

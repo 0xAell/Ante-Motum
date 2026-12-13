@@ -43,14 +43,14 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	local move, look, flow, low = controls:sample(dt, playing, run.level.volley)
 	if not focused then table.clear(actions) end
 	local oldLevel = run.level
-	local composing = run.sim.marks
+	local composing, noon = run.sim.marks, run.sim.weapon == "noon"
 	local frozen = vault.open or table.find(actions, "vault") ~= nil
 	local frame, events = run:step(dt, view:simulationDelta(if frozen then 0 else dt), move.X, move.Y, look.X, look.Y, flow,
 		actions, low, controls.trigger ~= nil, controls.aimHold ~= nil)
 	profile:sync()
 	controls.inVault = vault.open
 	table.clear(actions)
-	if composing or run.sim.marks or not playing or run.mode ~= "play" or run.age == 0 and run.sim.worldTime == 0 then controls.trigger = nil end
+	if noon ~= (run.sim.weapon=="noon") or composing or run.sim.marks or not playing or run.mode ~= "play" or run.age == 0 and run.sim.worldTime == 0 then controls.trigger = nil end
 	-- Input can arrive between frames. Hand it to the new screen immediately.
 	if playing ~= (run.mode == "play" and not vault.open) then controls:setActive(not playing) end
 	if oldLevel ~= run.level then

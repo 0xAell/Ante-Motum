@@ -249,6 +249,8 @@ local function showcase(self,v,run)
 end
 
 local function ability(self,gui,send)
+	self.swap = button(gui,send,"noon",0,0,93,28,"",gold,ink,12)
+	self.swap.AnchorPoint = Vector2.new(1,1)
 	self.ability = button(gui,send,"compose",0,0,166,38,"",faint,ink,13)
 	self.ability.AnchorPoint = Vector2.new(1,1)
 	self.bars, self.points = {}, {}
@@ -276,6 +278,18 @@ end
 local function project(self,sim,camera,device,active,replay)
 	local marking = sim.marks
 	local touch,size = device=="touch",camera.ViewportSize
+	self.swap.Visible = active and sim.phase=="play" and not marking
+	if self.swap.Visible then
+		local noon = sim.weapon=="noon"
+		local label = if noon then string.upper(sim.stowed or "pulse") else "NOON "..sim.solar
+		local prefix = if touch then "" elseif device=="gamepad" then "→  " else "V  "
+		self.swap.Text = prefix..label
+		self.swap.TextColor3 = if noon then sky elseif sim.solar>0 then gold else faint
+		self.swap.Size=if touch then at(63,39) elseif self.wide then at(90,28) else at(166,26)
+		self.swap.Position=if touch then UDim2.new(1,-13,1,-224)
+			elseif self.wide then UDim2.new(0,107,1,-102)
+			else UDim2.new(1,-21,1,if sim.overprint then -148 else -123)
+	end
 	self.ability.Visible = active and sim.phase == "play"
 	local key = if touch then "" elseif device=="gamepad" then "L3   " else "X   "
 	if self.ability.Visible then
@@ -286,8 +300,9 @@ local function project(self,sim,camera,device,active,replay)
 		self.ability.Text = if marking then key.."CANCEL" elseif ready then key.."TRIPTYCH"
 			else "TRIPTYCH    "..sim.charge.." / 4"
 		local narrow = size.X<605 and size.Y>=600
-		self.ability.Position = if touch and size.Y<366 then UDim2.new(0,178,1,-172)
-			elseif touch then UDim2.new(1,if narrow then -82 else -15,1,if narrow then -264 else -235)
+		local beside = size.Y<366 or (sim.overprint and size.Y<390 and size.X<750)
+		self.ability.Position = if touch and beside then UDim2.new(0,178,1,-172)
+			elseif touch then UDim2.new(1,-82,1,if narrow or sim.overprint then -264 else -235)
 			elseif self.wide then UDim2.new(0,278,1,if sim.overprint then -127 else -102)
 			else UDim2.new(1,-21,1,if sim.overprint then -106 else -81)
 		self.ability.Size=at(166,if self.wide then 28 else 38)

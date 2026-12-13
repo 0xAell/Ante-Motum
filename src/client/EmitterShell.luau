@@ -1,11 +1,13 @@
 -- The origin of each shell is the middle of its glass. All five share the
 -- same animated attachments. A low-cost solid version works without mesh APIs.
 local AssetService = game:GetService("AssetService")
+local Noon = require(script.Parent:WaitForChild("Noon"))
 local Shell = {}
 local V, C, A, rgb = Vector3.new, CFrame.new, CFrame.Angles, Color3.fromRGB
 local soot, carbon, iron = rgb(15,20,28), rgb(33,43,55), rgb(67,78,87)
 local nickel, brass, pearl = rgb(144,159,166),rgb(217,157,68),rgb(229,226,201)
 local profiles = {
+	[5]=Noon.style,
 	-- Shape, tint and framing are authored together. The apparent size of
 	-- the window depends on both its dimensions and distance to the eye.
 	[0]={name="Origin", paint=rgb(46,64,74), trim=rgb(186,56,67), glow=rgb(112,255,198),
@@ -154,27 +156,6 @@ local function sculpt(mesh, id, owner)
 		slab(cf*C(0,0,.004),r*.57,r*.57,.004,soot,0,0,6)
 	end
 
-	-- Continuous hollow bezel with a dark inner wall and a bright inner lip.
-	local function outline(cut,z)
-		local r={}
-		for i=1,36 do r[i]=vertex(lens(s,i*math.pi/18,cut,z)) end
-		return r
-	end
-	local first=outline(.006,-.091)
-	local row=first
-	for _,section in {
-		{0,-.082,nickel},{0,-.067,s.paint},{.002,-.063,soot},{.002,.037,carbon},
-		{0,.043,iron},{0,.052,s.paint},{.008,.063,s.trim},{.019,.063,carbon},
-		{.023,.059,soot},{.023,.051,s.trim},{.025,.049,brass},{.025,-.08,soot},
-		{.021,-.091,iron}
-	} do
-		local nextRing=outline(section[1],section[2])
-		join(row,nextRing,section[3])
-		row=nextRing
-	end
-	join(row,first,carbon)
-
-	local w,len = s.body,s.length
 	-- Flat, faceted ribbons along the upper edges catch grazing light
 	-- even in rooms that have very little directional contrast.
 	local function rail(cf,sections)
@@ -202,6 +183,53 @@ local function sculpt(mesh, id, owner)
 		end
 		cap(prev,false,sections[#sections][4])
 	end
+	local function finish()
+		local center=(low+high)*.5
+		local handles={}
+		for i,v in verts do
+			step(i)
+			handles[i]=mesh:AddVertex(v-center)
+		end
+		local normals={}
+		for i,face in faces do
+			step(i)
+			local a,b,c,tint=face[1],face[2],face[3],face[4]
+			local dir=(verts[b]-verts[a]):Cross(verts[c]-verts[a]).Unit
+			local n=normals[dir] or mesh:AddNormal(dir)
+			normals[dir]=n
+			local t=colors[tint] or mesh:AddColor(tint,1)
+			colors[tint]=t
+			local f=mesh:AddTriangle(handles[a],handles[b],handles[c])
+			mesh:SetFaceNormals(f,{n,n,n})
+			mesh:SetFaceColors(f,{t,t,t})
+		end
+		return C(center),high-low,#faces
+	end
+	if id==5 then
+		Noon.sculpt(slab,rail,rivet)
+		return finish()
+	end
+	-- Continuous hollow bezel with a dark inner wall and a bright inner lip.
+	local function outline(cut,z)
+		local r={}
+		for i=1,36 do r[i]=vertex(lens(s,i*math.pi/18,cut,z)) end
+		return r
+	end
+	local first=outline(.006,-.091)
+	local row=first
+	for _,section in {
+		{0,-.082,nickel},{0,-.067,s.paint},{.002,-.063,soot},{.002,.037,carbon},
+		{0,.043,iron},{0,.052,s.paint},{.008,.063,s.trim},{.019,.063,carbon},
+		{.023,.059,soot},{.023,.051,s.trim},{.025,.049,brass},{.025,-.08,soot},
+		{.021,-.091,iron}
+	} do
+		local nextRing=outline(section[1],section[2])
+		join(row,nextRing,section[3])
+		row=nextRing
+	end
+	join(row,first,carbon)
+
+	local w,len = s.body,s.length
 	slab(C(0,-.33,.043),w,.172,1.16,soot,.047,.014)
 	rail(C(0,-.321,.01),{
 		{.22,w*.86,.147,soot},{.32,w*.95,.193,carbon},{.73,w*.92,.226,s.paint},
@@ -490,26 +518,7 @@ local function sculpt(mesh, id, owner)
 		slab(dial*C(.01,0,.048)*A(0,0,.41),.042,.007,.005,s.trim,.002,0)
 	end
 
-	local center=(low+high)*.5
-	local handles={}
-	for i,v in verts do
-		step(i)
-		handles[i]=mesh:AddVertex(v-center)
-	end
-	local normals={}
-	for i,face in faces do
-		step(i)
-		local a,b,c,tint=face[1],face[2],face[3],face[4]
-		local dir=(verts[b]-verts[a]):Cross(verts[c]-verts[a]).Unit
-		local n=normals[dir] or mesh:AddNormal(dir)
-		normals[dir]=n
-		local t=colors[tint] or mesh:AddColor(tint,1)
-		colors[tint]=t
-		local f=mesh:AddTriangle(handles[a],handles[b],handles[c])
-		mesh:SetFaceNormals(f,{n,n,n})
-		mesh:SetFaceColors(f,{t,t,t})
-	end
-	return C(center),high-low,#faces
+	return finish()
 end
 
 local function release(record)
@@ -563,6 +572,10 @@ function Shell.attach(id, group, add, bind)
 	local record=Shell.get(id)
 	if record then
 		bind(group,record.part:Clone(),record.offset)
+		return
+	end
+	if id==5 then
+		Noon.solid(group,add)
 		return
 	end
 	local s=profiles[id]
