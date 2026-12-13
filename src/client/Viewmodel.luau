@@ -384,7 +384,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 	end
 	local counterFace=bone()
 	local show=digits(counterFace,add)
-	local inlay=if id>0 then engraving(s,body,add) else nil
+	local inlay=engraving(s,body,add)
 	local tip=lamp(case,"Pulse core",V(.04,.158,.158),C(0,-.315,-1.125*s.length)*A(0,math.pi/2,0))
 	tip.Shape=Enum.PartType.Cylinder
 	local halo=lamp(case,"Arc light",V(.027,.249,.249),C(0,-.315,-.991*s.length)*A(0,math.pi/2,0))
@@ -408,11 +408,6 @@ function Viewmodel.new(id,bone,add,bind,place)
 		casings[side]=add(leaf,"Enamel",V(.052,.099,.539),C(),s.paint,"WedgePart")
 		add(leaf,"Underline",V(.057,.041,.562),C(0,-.05,0),black)
 		lamp(leaf,"Light seam",V(.015,.014,.462),C(side*.026,-.035,.015))
-		if id==0 then
-			for j=1,3 do
-				add(leaf,"Score",V(.01,.042,.015),C(side*.027,-.037,.132+j*.033)*A(-.36,0,0),s.trim)
-			end
-		end
 		add(wing,"Foil",V(.039,.13,.457),C(),ivory,"WedgePart")
 		lamp(wing,"Overprint",V(.043,.017,.432),C(0,-.06,0))
 		lamp(case,"Channel",V(.011,.012,.336),C(side*.613*s.body,-.281,.053))
@@ -507,7 +502,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local hue=discharge and discharge.hue or s.glow
 		local energy=if discharge then discharge.energy or 0 else 0
 		local sweep=if discharge then discharge.sweep or 0 else 0
-		local rank=if inlay then math.max(1,grade or 1) else 0
+		local rank=math.max(1,grade or 1)
 		local changeGrade=self.rank~=rank
 		if changeGrade then
 			self.rank=rank
@@ -517,7 +512,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 			self.back=if rank>1 then metal:Lerp(black,.27) else slate
 			disk.Color=metal
 		end
-		if inlay then inlay(rank,heat,energy,sweep,collect) end
+		inlay(rank,heat,energy,sweep,collect)
 		if changeGrade or returning or self.residue~=energy or self.heat~=heat or self.hue~=hue then
 			self.residue=energy
 			local hot=hue:Lerp(ivory,.52)

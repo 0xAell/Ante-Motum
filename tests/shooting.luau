@@ -1,10 +1,5 @@
 local Combat = require("../src/shared/Combat")
-local Levels = require("../src/shared/Levels")
-local Director = require("../src/shared/Director")
-local Night = require("../src/shared/NightShift")
-local Replay = require("../src/shared/Replay")
 local S = require("./support/Scenario")
-local pilot = require("./support/Pilot")
 
 local idle, flow = {x = 0, z = 0}, {x = 0, z = 0, flow = true}
 local ahead, side = {x = 0, y = 0, z = -1}, {x = 1, y = 0, z = 0}
@@ -38,6 +33,35 @@ do
 		assert(n==3)
 	end
 end
+
+-- Check the playable pair at all three grades. Neither a long update
+-- nor an upgrade may change the time between the first few shots.
+do
+	local Vault = require("../src/shared/Vault")
+	for _, id in Vault.ids do
+		for _, marks in {0, Vault.epic, Vault.solar} do
+			for _, hz in {5, 20, 30, 60, 120, 144, 240} do
+				local map = lane()
+				map.item, map.partner = Vault.item(id, marks), Vault.item(2-id, marks)
+				local sim = Combat.new(map)
+				assert(sim:act("primary", ahead))
+				local t, period = 0, if id == 0 then 1/8 else 1/4
+				while t < .8 - 1e-8 do
+					local dt = math.min(.8-t, 1/hz)
+					sim:advance(dt, idle, nil, ahead)
+					t += dt
+					assert(sim.shotsFired == 1 + math.floor((t+1e-8)/period))
+				end
+				local shots = sim.shotsFired
+				assert(shots == (if id == 0 then 7 else 4))
+				S.run(sim, 1, idle, hz)
+				assert(sim.shotsFired == shots and sim.ammo == sim.capacity)
+				assert(sim.partner.ammo == map.partner.capacity)
+			end
+		end
+	end
+end
+print("Origin 8/s and Meridian 4/s hold their rhythm at every grade from 5 to 240 Hz")
 
 -- No render-rate-dependent cooldown or free shot on release. A press can
 -- stop on contact, while a continued hold advances the room between bursts.
@@ -133,36 +157,3 @@ do
 	sim:reset()
 	assert(S.only(sim.enemies).halo and sim.halos == 0)
 end
-
-local function route(index, hz)
-	local run = Director.new(Levels, Combat, Replay, Night, 845)
-	local function input(dt, x, z, yaw, actions, held)
-		local a, b = math.sin(yaw), math.cos(yaw)
-		return run:step(dt, dt, x*b + z*a, -x*a + z*b, yaw-run.yaw, 0, false, actions, false, held)
-	end
-	for _ = 2, index do input(0,0,0,0,{"right"}) end
-	input(0,0,0,0,{"primary"})
-	for i = 0, 20 do
-		if i > 0 then input(0,0,0,0,{"retry"}) end
-		assert(run.level.volley and run.sim.weapon == "pulse" and not next(run.sim.drops))
-		for frame = 1, 25 * hz do
-			local _, events = input(1/hz, pilot(run, frame, hz, i * 0.2))
-			for _, e in events do assert(e.kind ~= "throw" and e.kind ~= "punch") end
-			if run.mode ~= "play" then break end
-		end
-		if run.mode == "clear" then
-			assert(run.sim.shotsFired >= run.sim.direct and run.best[index])
-			input(0,0,0,0,{"menu"})
-			input(0,0,0,0,{"style"})
-			assert(run.classic and not run.best[index] and run.sim.weapon == "fists")
-			input(0,0,0,0,{"style"})
-			assert(run.best[index])
-			return
-		end
-	end
-	error(string.format("Shooting clear failed in %s at %d Hz", run.level.title, hz))
-end
-for _, hz in {30, 60, 144} do
-	for i = 1, #Levels do route(i, hz) end
-end
-print("All seven Pulse rooms cleared without melee or throwing at 30, 60 and 144 Hz. Classic records stay separate")

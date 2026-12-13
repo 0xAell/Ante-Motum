@@ -5,7 +5,7 @@ local Controls = {}
 Controls.__index = Controls
 
 local buttons = {
-	[Enum.KeyCode.P] = "meter", [Enum.KeyCode.T] = "track", [Enum.KeyCode.X] = "compose", [Enum.KeyCode.G] = "vault", [Enum.KeyCode.ButtonSelect] = "vault",
+	[Enum.KeyCode.P] = "meter", [Enum.KeyCode.X] = "compose", [Enum.KeyCode.G] = "vault", [Enum.KeyCode.ButtonSelect] = "vault",
 	[Enum.KeyCode.E] = "grab", [Enum.KeyCode.Q] = "throw", [Enum.KeyCode.R] = "retry",
 	[Enum.KeyCode.ButtonR2] = "primary", [Enum.KeyCode.ButtonX] = "grab",
 	[Enum.KeyCode.ButtonL2] = "throw", [Enum.KeyCode.ButtonY] = "retry",

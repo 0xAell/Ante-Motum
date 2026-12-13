@@ -61,7 +61,7 @@ function Lens.sample(self: SightInput, dt: number, past: number): number
 end
 
 function Lens.fanAngle(frame: number, zoom: number): number
-	return if frame==3 then .145-.093*zoom else .145
+	return if frame==2 or frame==3 then .145-.093*zoom else .145
 end
 
 function Lens.splay(x: number, z: number, angle: number): (number,number)

@@ -349,11 +349,11 @@ local function showNight(self, size, run, device)
 		panel.item.Visible, panel.rarity.Visible = loot ~= nil, loot ~= nil
 		if loot then
 			local tint = if loot.grade == 1 then cyan elseif loot.grade == 2 then Color3.fromRGB(208,159,255) else amber
-			panel.item.Text = loot.name .. "  " .. loot.trait
+			panel.item.Text = loot.name
 			panel.item.TextSize = math.clamp(math.floor(width / 14), 10, 14)
 			panel.item.Size, panel.rarity.Size = at(width,22), at(width,21)
 			panel.rarity.TextColor3 = tint
-			panel.rarity.Text = run.vault.grades[loot.grade] .. (if run.vault.marks[loot.id]==0 then "   /   NEW" else "")
+			panel.rarity.Text = "+"..loot.grade..(if loot.grade==1 then " MARK" else " MARKS")
 		end
 		panel.title.Size, panel.rule.Size = at(width, 23), at(width, 24)
 		panel.title.TextSize = if width < 192 then 13 else 16
@@ -608,7 +608,7 @@ local function showMenu(self, size, run, device)
 	self.ticket.Visible = self.night.Visible
 	self.ticket.Text = if gamepad then "LB CODE" elseif device == "touch" then "CODE" else "V CODE"
 	self.description.Position = at(0, if choosing then 199 elseif self.night.Visible then 222 else 251)
-	self.back.Text = (if gamepad then "B    " else "") .. (if run.trial then "VAULT" else "ROOMS")
+	self.back.Text = (if gamepad then "B    " else "") .. "ROOMS"
 	local watchKey = if gamepad then "LB  " elseif device == "touch" then "" else "V  "
 	self.watch.Text = watchKey .. (if dead then "LAST HIT" else "REPLAY")
 	self.first.TextSize, self.second.TextSize = 96, 90
@@ -664,14 +664,8 @@ local function showMenu(self, size, run, device)
 			elseif run.level.volley then string.format("%d shots    /    %d streak    /    %d banks",
 			run.sim.shotsFired, run.sim.precision.best, run.sim.banks)
 			else string.format("%d shattered   /   %d returned   /   %d blocked", run.sim.kills, run.sim.returns, run.sim.clashes)
-		if run.trial then
-			self.edition.Text = run.trial.name .. "   /   " .. run.trial.trait
-			self.description.Text = string.format("%.2fs    /    Trial complete\n%s", run.sim.worldTime, report)
-			self.enter.Text = trigger .. "BACK TO VAULT"
-		else
-			self.description.Text = string.format("%.2fs    /    Best %.2fs\n%s", run.sim.worldTime, run.best[run.index], report)
-			self.enter.Text = trigger .. (if run.index == #run.levels then "FINISH" else "NEXT ROOM")
-		end
+		self.description.Text = string.format("%.2fs    /    Best %.2fs\n%s", run.sim.worldTime, run.best[run.index], report)
+		self.enter.Text = trigger .. (if run.index == #run.levels then "FINISH" else "NEXT ROOM")
 	end
 end
 
@@ -761,7 +755,7 @@ local function tutorial(run, device, count)
 					if s.weapon=="prism" then return prism.."  Pulse   /   Keep Corona in reserve.\nFinish the center figure." end
 					return "Finish the center figure.\nSave Corona for the next three."
 				end
-				local place = if s.item and s.item.frame==3 then "Hold Aim from the doorway." else "Move up to the low plinth."
+				local place = if s.item and s.item.frame==2 then "Hold Aim from the doorway." else "Move up to the low plinth."
 				return place.."\n"..(if s.weapon=="prism" then "Fire when the sight reads 3 IN FAN." else prism.."  Prism   /   Line up three figures.")
 			end
 			if s.weapon=="prism" then
@@ -771,7 +765,7 @@ local function tutorial(run, device, count)
 		end
 		if run.level.scene=="express" then
 			local flow=if device=="touch" then "Flow" elseif device=="gamepad" then "A" else "Space"
-			return "Hit gold. Hold "..flow.." to move the light.\nSweep two for Overprint"..(if run.trial then "." else " and a bonus drop.")
+			return "Hit gold. Hold "..flow.." to move the light.\nSweep two for Overprint".." and a bonus mark."
 		end
 		if run.level.cantor==1 and run.sim.kills==0 then
 			return "Break the wings. Shoot the gold chimes.\nGet all three for endless Pulse."
@@ -787,9 +781,9 @@ local function tutorial(run, device, count)
 			local side = if run.level.mirror then "left" else "right"
 			return "Step " .. side .. " and aim at the nearest figure.\nLine up all three for Overprint."
 		end
-		local keys = if device == "gamepad" then "RT Fire   /   LB Aim   /   X Prism   /   LT Bank"
-			elseif device == "touch" then "Hold Fire or Aim. Tap Prism or Bank."
-			else "Click Fire   /   RMB Aim   /   E Prism   /   Q Bank"
+		local keys = if device == "gamepad" then "RT Fire   /   LB Aim   /   D-pad left Switch"
+			elseif device == "touch" then "Hold Fire or Aim. Tap the other gun to switch."
+			else "Hold click to fire   /   RMB Aim   /   Wheel Switch"
 		if not run.shift then return run.level.prompt .. "\n" .. keys end
 		if run.shift.number == 1 then
 			local fold = if device == "touch" then "Mark" elseif device == "gamepad" then "D-pad down" else "F"
@@ -946,9 +940,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		else UDim2.new(0.5, -114, 0, if narrow and touch and size.X < 480 then 104 elseif narrow then 58 else 20)
 	self.caption.Text = if sim.arrivals then string.format("NEXT    /    WAVE %02d", sim.wave + 1)
 		else string.format("%s    /    %d OF %d", string.upper(self.level.title), sim.wave, #self.level.waves)
-	if run.trial and not sim.arrivals then
-		self.caption.Text = string.format("TRIAL   %s   %d/%d", run.trial.name, sim.wave, #self.level.waves)
-	elseif run.shift and not sim.arrivals then
+	if run.shift and not sim.arrivals then
 		self.caption.Text = string.format("%02d   %s   %d/%d", run.shift.number, string.upper(self.level.title), sim.wave, #self.level.waves)
 		if sim.phase == "exit" then
 			local seals = run.shift.chapterSeals + (if sim.sealed then 1 else 0)
@@ -1033,7 +1025,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 			self.remaining.TextColor3=if zenith then color elseif chorus or ammo<=2 then amber else stock
 			self.limit.Text=if chorus then "" else string.format("/%02d",capacity)
 			self.trait.Text=if zenith and not radiant then "PAIRED" elseif noon then "SUNBURST" elseif chorus then "CHORUS" elseif p.flash>0 then "REFILL" elseif sim.item then
-				(if sim.weapon=="pulse" and sim.item.frame~=0 then sim.item.trait else sim.item.name) else "ORIGIN"
+				(if sim.weapon=="pulse" then sim.item.trait else sim.item.name) else "ORIGIN"
 			self.trait.TextColor3=if p.flash>0 then amber else color
 		end
 		self.count.Text = if chorus then "MAX" elseif not noon and p.flash > 0 then "REFILL" else string.format("%02d/%02d", ammo, capacity)
@@ -1052,7 +1044,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 				pip.Size = at(span-3,if split then 6 else 12)
 			end
 		end
-		if sim.item and sim.item.frame ~= 0 and sim.weapon == "pulse" then
+		if sim.item and sim.weapon == "pulse" then
 			self.weapon.Text = sim.item.name
 		end
 		if self.litCells~=ammo or self.litColor~=color or self.paired~=zenith then

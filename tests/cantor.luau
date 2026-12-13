@@ -1,3 +1,4 @@
+local sample=require("./support/Frames")
 local Combat=require("../src/shared/Combat")
 local Replay=require("../src/shared/Replay")
 local Levels=require("../src/shared/Levels")
@@ -102,7 +103,7 @@ end
 for _,hz in {5,30,60,144,240} do
 	for _,id in {0,1,2,3,4,13,14,15,16} do
 		local room=S.level()
-		room.volley,room.item=true,Vault.item(id,1)
+		room.volley,room.item=true,sample(id,1)
 		room.waves={{{x=-28,z=-37,gun="pistol"}}}
 		local sim=Combat.new(room)
 		S.only(sim.enemies).cooldown=20
@@ -155,23 +156,21 @@ end
 do
 	local sim=arena()
 	local vault=Vault.new(92)
-	local base=Vault.item(6,1)
-	sim.level.offers={doors={Vault.item(4,1)},bonus=base}
-	assert(vault:track(7))
-	vault.progress=2
+	local base={grade=1}
+	sim.level.offers={doors={{id=0,grade=1}},bonus=base}
+	vault.marks[2]=10
 	sim.phase,sim.exitChoice,sim.chord="won",1,2
 	assert(not Vault.bonus(sim))
 	sim.chord=3
 	assert(Vault.bonus(sim))
 	local drops=vault:bank(sim)
-	assert(drops and #drops==2 and drops[2].id==7 and drops[2].grade==2 and vault.progress==0)
-	assert(not vault:bank(sim) and base.grade==1 and base.marks==1)
-	-- At mastery the same upgrade goes to the next owned pairing.
-	vault.marks[6],vault.marks[10]=7,1
+	assert(drops and #drops==2 and drops[2].id==2 and drops[2].gain==2 and drops[2].grade==2)
+	assert(not vault:bank(sim) and base.grade==1 and vault.marks[2]==12)
+	vault.marks[2]=36
 	sim.paid=false
-	sim.level.offers.bonus=Vault.item(6,3)
+	sim.level.offers.bonus={grade=2}
 	local overflow=vault:bank(sim)
-	assert(overflow and overflow[2].id==10 and overflow[2].grade==3 and vault.marks[10]==7)
+	assert(overflow and overflow[2].id==2 and overflow[2].grade==3 and vault.marks[2]==39)
 	local shift=Night.new(845)
 	shift:resetRoom()
 	shift:record({{kind="kill",cantor=true,time=.1},{kind="chime",count=1,time=.2},

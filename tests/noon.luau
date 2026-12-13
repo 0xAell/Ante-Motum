@@ -1,3 +1,4 @@
+local sample=require("./support/Frames")
 local Combat=require("../src/shared/Combat")
 local Vault=require("../src/shared/Vault")
 local Night=require("../src/shared/NightShift")
@@ -17,7 +18,7 @@ local function arena()
 		{x=-7,z=-6,gun="pistol"},
 		{x=0,z=-24,gun="pistol"},
 	}}
-	map.item=Vault.item(13,1)
+	map.item=sample(13,1)
 	return Combat.new(map)
 end
 
@@ -61,7 +62,7 @@ for _,hz in {5,20,30,60,120,144,240} do
 	local tape=Replay.new()
 	tape:record(sim,0,0,1,events)
 	assert(sim:act("noon") and sim.weapon=="bank")
-	sim:equip(Vault.item(2,1),false)
+	sim:equip(sample(2,1),false)
 	S.run(sim,1,still,hz)
 	assert(sim.kills==1 and S.only(sim.suns)==sun and sim.solar==1 and sim.ammo==9)
 	S.run(sim,.4,flow,hz)

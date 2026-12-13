@@ -262,12 +262,12 @@ tap("left")
 do
 	local vault, before = session.vault, session.vault:pack()
 	tap("vault")
-	assert(hud("Orbit").Parent == hud("Display") and hud("trial").Visible)
+	assert(hud("Orbit").Parent==hud("Display") and not gui:FindFirstChild("trial",true))
+	assert(not gui:FindFirstChild("slot:1",true) and not gui:FindFirstChild("pair",true))
 	tap("slot:2")
 	local exhibit, orbit = hud("Exhibit"), hud("Orbit")
 	local original = orbit.CFrame
-	assert(hud("equip").Text=="LOCKED" and #exhibit:GetChildren()>60)
-	tap("equip")
+	assert(hud("equip").Text=="START WITH MERIDIAN" and #exhibit:GetChildren()>60)
 	assert(vault.open and session.mode=="title")
 	local shell = assert(exhibit:FindFirstChildWhichIsA("MeshPart"))
 	local points = {}
@@ -292,19 +292,20 @@ do
 		switch(kind)
 		camera.ViewportSize = if kind==device.Touch then V2.new(390,844) else V2.new(1366,768)
 		tick()
-		if kind==device.Touch then tap("trial") elseif kind==device.Keyboard then press(key.V) else press(key.ButtonL1) end
+		if kind==device.Touch then tap("equip") elseif kind==device.Keyboard then press(key.Return) else press(key.ButtonA) end
 		tick(2)
-		assert(session.trial and session.trial.id==2 and session.sim.ammo==9 and not session.level.offers)
+		assert(not vault.open and session.sim.item.id==2 and session.sim.partner.item.id==0)
 		assert(not gui:FindFirstChild("Exhibit",true))
 		switch(device.Keyboard)
 		press(key.G)
 		tick()
-		assert(session.mode=="title" and vault.open and vault.cursor==2 and vault:pack()==before)
+		assert(session.mode=="title" and vault.open and vault.cursor==2)
 	end
 	tap("slot:0")
-	tap("vault")
+	tap("equip")
+	assert(vault:pack()==before and session.sim.item.id==0)
 	assert(not gui:FindFirstChild("Exhibit",true))
-	print("Vault camera, locked gear, touch, keyboard and gamepad trials preserve the original loadout")
+	print("Two openers, gear preview, touch, keyboard and gamepad selection verified")
 end
 do
 	-- Sight profiles are HUD projections. Move the housing, leave the
@@ -313,14 +314,11 @@ do
 	local forms={}
 	local frames={[0]=12,7,13,9,11,9,10}
 	local power={[0]=1.52,1.43,2.59,1.56,1.78,1.70,1.88}
-	for id=0,6 do
+	for _,id in {0,2,5} do
 		switch(device.Keyboard)
-		if id==0 or id==5 then press(key.Space)
-		else
-			tap("vault")
-			tap("slot:"..(if id==6 then 25 else id))
-			tap("trial")
-		end
+		press(key.Space)
+		tick()
+		if id==2 then press(key.Two) end
 		tick(19)
 		if id==5 then press(key.V) tick(21) end
 		switch(device.MouseButton2)
@@ -379,30 +377,12 @@ do
 			assert(yaw==session.yaw and pitch==session.pitch)
 			return pos.Y.Offset
 		end
-		local function pulsePair(beat)
-			local index,lit=0,0
-			for _,p in projection:GetChildren() do
-				if p.Name=="Index" then
-					index+=1
-					if p.BackgroundTransparency==0 then
-						assert(math.ceil(index/2)==beat)
-						lit+=1
-					end
-				end
-			end
-			assert(lit==(if beat then 2 else 0))
-		end
-		if id==6 then pulsePair(1) end
 		local peak=0
 		for i=1,32 do
 			tick()
 			peak=math.max(peak,checkProjection())
-			if id==6 then
-				if i==4 then pulsePair(2) elseif i==8 then pulsePair(3) elseif i==14 then pulsePair(nil) end
-			end
 		end
 		assert(peak>0 and peak<22 and checkProjection()==0)
-		if id==6 then assert(session.sim.shotsFired==3 and session.sim.ammo==17 and not session.sim.burst) end
 		local now=session.sim.worldTime
 		tick(3)
 		assert(session.sim.worldTime==now and light.Position==center)
@@ -411,7 +391,7 @@ do
 		tick(11)
 		assert(session.sim.zoom==0 and math.abs(camera.FieldOfView-76)<.0001)
 		assert(not projection.Visible and not field.Visible and title.Visible)
-		if id==3 then
+		if id==2 then
 			switch(device.Keyboard)
 			press(key.E)
 			tick()
@@ -447,39 +427,11 @@ do
 			camera.ViewportSize=restore
 			tick()
 			assert(not hud("Left ray").Visible and not hud("Right ray").Visible)
-		elseif id==6 then
-			-- One tap in Counterproof. The release happens before the turn.
-			-- The last pulse must still follow the mouse to the second mask.
-			local old=session.vault:pack()
-			switch(device.Keyboard)
-			press(key.R)
-			tick(18)
-			local s=session.sim
-			local function turn(dx,dz)
-				local pitch=math.atan2(3.7-s.eye,math.sqrt(dx*dx+dz*dz))
-				mouse=V2.new((math.atan2(dx,dz)-session.yaw)/.0027,(session.pitch-pitch)/.0027)
-			end
-			turn(0,5.2)
-			tick()
-			switch(device.MouseButton1)
-			press(nil)
-			tick()
-			input.InputEnded:fire({UserInputType=device.MouseButton1})
-			tick(3)
-			assert(s.shotsFired==2 and s.burst)
-			turn(-9.1,6.6)
-			tick(6)
-			keys[key.Space]=true
-			tick(15)
-			keys[key.Space]=nil
-			assert(s.shotsFired==3 and s.ammo==17 and s.kills==2 and s.triads==1)
-			assert(s.overprint and hud("Aligned").Text=="TRIAD" and session.vault:pack()==old)
 		end
 		switch(device.Keyboard)
 		press(key.M) tick(2)
-		if session.vault.open then tap("slot:0") tap("vault") end
 	end
-	print("Seven measured zoom curves, projected sights, clear center, post-shot travel and frozen return verified")
+	print("Origin, Meridian and Noon sights, clear center, projected recoil and frozen return verified")
 end
 do
 	-- Measure the glass on the packed rig after an identical mouse sweep.
@@ -674,7 +626,7 @@ do
 	press(key.One)
 	tick(12)
 	assert(sim.weapon=="pulse" and scene["First person"]==original and sim.ammo==8)
-	press(key.Two)
+	press(key.V)
 	tick(12)
 	assert(sim.weapon=="noon")
 	switch(device.MouseButton1)
@@ -800,19 +752,16 @@ tick()
 local frozen = workspace.AnteMotumScene.Impression.Head.CFrame
 tick(11)
 assert(workspace.AnteMotumScene.Impression.Head.CFrame == frozen)
-assert(session.sim.shotsFired == 0 and hud("Held").Text == "PULSE")
+assert(session.sim.shotsFired==0 and hud("Held").Text=="ORIGIN")
 do
-	-- Fit the largest stored roll plus the extra four Night Shift cells.
-	-- The main counter and both rows are driven by the real combat state.
+	-- Fit Solar Origin and the four extra Night Shift cells.
 	local sim, v = session.sim, session.vault
-	local mark,selected,plate,revision=v.marks[1],v.selected,sim.level.plate,v.revision
-	v.marks[1]=7
-	assert(v:equip(1))
+	local mark,plate=v.marks[0],sim.level.plate
+	v.marks[0]=36
 	sim.level.plate=3
-	session:applyItem()
-	sim:equip(v:current(),true)
+	sim:equip(v:current(),true,v:second())
 	tick(2)
-	assert(sim.ammo==34 and hud("Cells").Text=="34/34")
+	assert(sim.ammo==13 and hud("Cells").Text=="13/13")
 	local rows={}
 	for _,part in gui.AnteMotumHUD:GetDescendants() do
 		if part.Name=="Cell" and part.Visible then
@@ -821,19 +770,17 @@ do
 			assert(part.Position.X.Offset>10 and part.Position.X.Offset<156)
 		end
 	end
-	assert(rows[42]==17 and rows[50]==17)
-	assert(hud("Remaining").Text=="34" and hud("Capacity").Text=="/34")
-	assert(hud("Drop preview").Text:find("DROP"))
+	assert(rows[46]==13)
+	assert(hud("Remaining").Text=="13" and hud("Capacity").Text=="/13")
+	assert(not hud("Drop preview").Visible)
 	switch(device.Touch)
 	tick()
 	assert(hud("Cells").Visible and not hud("Remaining").Visible)
 	switch(device.MouseButton1)
 	tick()
 	assert(not hud("Cells").Visible and hud("Remaining").Visible)
-	v.marks[1],sim.level.plate=mark,plate
-	assert(v:equip(selected))
-	v.revision=revision
-	session:applyItem()
+	v.marks[0],sim.level.plate=mark,plate
+	sim:equip(v:current(),true,v:second())
 	tick()
 end
 press(nil)
@@ -1523,13 +1470,11 @@ do
 	print("Whiteout | first shot, suspended front, passing train, rail reset and Overprint verified")
 end
 do
-	-- Spread, switch to Pulse and spend the stored charge with the
-	-- tighter Vesper sight. A live trial may not write to the Vault.
+	-- Meridian narrows the fan while focused. Use the live switch.
 	local before=session.vault:pack()
 	for _=1,3 do tap("left") end
-	tap("vault")
-	tap("slot:7")
-	tap("trial")
+	tap("primary")
+	tap("switch") tick(18)
 	local sim=session.sim
 	local scene=workspace.AnteMotumScene
 	local moon=assert(scene.Totality:FindFirstChild("Crescent"))
@@ -1617,6 +1562,8 @@ do
 	assert(not scene:FindFirstChild("Sunlight"))
 	-- Repeat from the doorway, this time bringing the three suspended
 	-- crystals into the focused fan instead of aiming through the masks.
+	tap("switch") tick(18)
+	assert(sim.item.frame==2)
 	press(key.E) tick(9)
 	fire() tick(20) flow(13)
 	press(key.E) tick(12)
@@ -1633,11 +1580,9 @@ do
 	assert(sim.crowns==3 and sim.bestFan==3 and sim.kills==6 and hud("Aligned").Text=="3 CROWNS")
 	session.tape:begin()
 	assert(session.tape.feature.fan and session.tape.feature.crowns==3)
-	press(key.G)
+	press(key.M)
 	tick()
-	assert(session.mode=="title" and session.vault.open and session.vault:pack()==before)
-	tap("slot:0")
-	tap("vault")
+	assert(session.mode=="title" and session.vault:pack()==before)
 	for _=1,3 do tap("right") end
 	print("Totality | two exposed rays, retained Corona, three halos and both replay formats passed")
 end
@@ -1907,7 +1852,7 @@ do
 	assert(not hud("Performance").Visible)
 	local vault=session.vault
 	local found=vault.recent[1]
-	assert(found.grade>=2 and vault.marks[found.id]>=3 and vault.status=="SESSION")
+	assert(found.gain>=2 and vault.marks[found.id]>=found.gain and vault.status=="SESSION")
 	local sim=session.sim
 	local frozen=sim.worldTime
 	switch(device.MouseButton2)
@@ -1922,24 +1867,22 @@ do
 	press(key.G)
 	tick()
 	assert(hud("Vault").Visible and not gui.AnteMotumControls.TouchControls.Visible and vault.open)
-	assert(input.MouseIconEnabled and vault.cursor==found.id)
+	assert(input.MouseIconEnabled and vault.cursor==vault.selected)
 	tap("slot:0")
 	switch(device.Gamepad1)
 	press(key.DPadRight)
 	tick()
-	assert(vault.cursor==1)
-	press(key.ButtonX)
-	tick()
-	assert(vault.tracking==1)
+	assert(vault.cursor==2 and not gui:FindFirstChild("track",true))
 	switch(device.Touch)
 	camera.ViewportSize=V2.new(390,844)
 	tick()
-	assert(hud("Blueprint").Position.Y.Offset>500)
+	assert(hud("Order").Position.Y.Offset>500)
 	tap("slot:"..found.id)
-	assert(hud("Frame action").Visible and hud("Frame action").Text==found.ability)
+	assert(hud("Gun description").Visible and hud("Gun description").Text==found.ability)
+	local activeFrame=sim.item.id
 	tap("equip")
-	assert(hud("compose").Visible and hud("compose").Text:find("TRIPTYCH"))
-	assert(sim.item.id==found.id and not vault.open and sim.ammo==sim.capacity and sim.shotsFired==0)
+	assert(hud("compose").Visible and hud("compose").Text:find("POWER"))
+	assert(vault.selected==found.id and sim.item.id==activeFrame and not vault.open and sim.ammo==sim.capacity and sim.shotsFired==0)
 	assert(gui.AnteMotumControls.TouchControls.Visible and sim.worldTime==frozen)
 	local fingers=gui.AnteMotumControls.TouchControls
 	local aim = {UserInputType=device.Touch}
@@ -2005,7 +1948,7 @@ do
 	input.WindowFocused:fire()
 	tick(12)
 	assert(sim.zoom==0 and not glow.Visible)
-	print("Earned gate drop, portrait collection, focus on all devices, aim release, charged fire and pause input verified")
+	print("Gate marks, portrait loadout, focus on all devices, aim release, charged fire and pause input verified")
 end
 
 local loadedShells = 0

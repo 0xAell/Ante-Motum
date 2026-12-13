@@ -1,7 +1,7 @@
+local sample=require("./support/Frames")
 -- The sight reports only the first visible contact at the current pose.
 -- Check its prediction against the actual unassisted shot in a static lane.
 local Combat=require("../src/shared/Combat")
-local Vault=require("../src/shared/Vault")
 local S=require("./support/Scenario")
 local still,flow={x=0,z=0},{x=0,z=0,flow=true}
 
@@ -16,7 +16,7 @@ local function encounter(frame,shield,blocked)
 		assert(s:act("noon"))
 		S.run(s,.3,still)
 	else
-		s:equip(Vault.item(frame,0),true)
+		s:equip(sample(frame,0),true)
 	end
 	s:drainEvents()
 	return s

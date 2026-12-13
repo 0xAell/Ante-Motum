@@ -1,0 +1,55 @@
+local Vault = require("../src/shared/Vault")
+local Night = require("../src/shared/NightShift")
+local Director = require("../src/shared/Director")
+local Levels = require("../src/shared/Levels")
+local Combat = require("../src/shared/Combat")
+local Replay = require("../src/shared/Replay")
+
+local run = Director.new(Levels, Combat, Replay, Night, 845)
+local vault = Vault.new(845)
+run:attachVault(vault)
+local function step(...)
+	run:step(1/60, 1/60, 0, 0, 0, 0, false, {...})
+end
+
+assert(vault.selected==0 and run.sim.item.frame==0 and run.sim.partner.item.frame==2)
+local blank=vault:pack()
+for _,id in {1,3,7,24,30} do
+	step("vault")
+	step("slot:"..id,"trial","pair","track","watch")
+	assert(vault.open and vault.cursor==0 and vault:pack()==blank and run.mode=="title")
+	step("vault")
+end
+step("vault")
+step("right","equip")
+assert(not vault.open and vault.selected==2 and run.sim.item.frame==2)
+step("night")
+local shift=run.shift
+assert(run.sim.item.frame==2 and run.sim.partner.item.frame==0)
+step("primary")
+step("1")
+local s=run.sim
+local initial=s.draw
+assert(s.item.frame==0 and s.switches==1 and initial>0)
+local ammo,now,offers=s.partner.ammo,s.worldTime,run.level.offers
+step("vault")
+step("1","equip","primary")
+assert(not vault.open and vault.selected==0 and s.draw==initial and ammo==s.partner.ammo)
+assert(s.worldTime==now and s.shotsFired==1)
+for _=1,18 do step() end
+assert(s.draw==0)
+step("2")
+assert(s.item.frame==2 and s.switches==2)
+step("retry")
+assert(run.level.offers==offers and s.item.frame==0 and s.switches==0)
+step("menu")
+assert(run.savedShift==shift)
+step("style")
+step("start")
+assert(run.classic and not run.sim.partner and not run.level.offers)
+step("menu")
+step("style")
+step("night")
+assert(run.shift==shift and s~=run.sim and run.level.offers.doors[2].id==offers.doors[2].id)
+assert(vault:pack()==blank and not vault.recent and vault.clears==0)
+print("Favorites, unavailable legacy actions, retry, mid-swap pause, Classic and saved Shift verified")

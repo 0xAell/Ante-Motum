@@ -1,3 +1,4 @@
+local sample=require("./support/Frames")
 -- The suspended gem must be a real contact. Its cue is not aim assist.
 local Combat=require("../src/shared/Combat")
 local Trace=require("../src/shared/Trace")
@@ -39,7 +40,7 @@ for _,hz in {5,20,30,60,144,240} do
 			assert(s:act("noon"))
 			S.run(s,.2,still,hz)
 		else
-			s:equip(Vault.item(if id==6 then 25 else id,1),true)
+			s:equip(sample(if id==6 then 25 else id,1),true)
 		end
 		local dir=aim(s,0,height,11)
 		assert(contact(s,dir)=="crown" and not contact(s,aim(s,.34,height,11)))
@@ -192,7 +193,7 @@ for count=0,6 do
 	for _,grade in {1,2} do
 		local v=Vault.new(181)
 		local s=Combat.new(lane(10))
-		local plan={doors={Vault.item(2,1)},bonus=Vault.item(3,if grade==2 then 3 else 1)}
+		local plan={doors={{id=2,grade=1}},bonus={grade=grade}}
 		s.level.offers=plan
 		s.crowns=count
 		s.exitChoice=1
@@ -201,8 +202,8 @@ for count=0,6 do
 		local loot=v:bank(s)
 		assert(#loot==(if count==0 then 1 else 2))
 		if loot[2] then
-			assert(loot[2].grade==math.min(3,grade+math.floor(count/2)))
-			assert(loot[2].grade==Vault.bonusGrade(s))
+			assert(loot[2].gain==math.min(3,grade+math.floor(count/2)))
+			assert(loot[2].gain==Vault.bonusGrade(s))
 			assert(loot[2].crowns==count and not loot[1].crowns and not v:get(loot[2].id).crowns)
 		end
 		assert(plan.bonus.grade==grade and not v:bank(s))

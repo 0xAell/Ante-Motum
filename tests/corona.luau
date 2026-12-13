@@ -1,3 +1,4 @@
+local sample=require("./support/Frames")
 local Combat = require("../src/shared/Combat")
 local Night = require("../src/shared/NightShift")
 local Levels = require("../src/shared/Levels")
@@ -11,7 +12,7 @@ local ahead = {x=0,y=0,z=-1}
 -- the center in Pulse, then meet the second formation as it arrives.
 local function opening(hz, id)
 	local room = Night.practice(Levels[4],4)
-	room.item = Vault.item(id,1)
+	room.item = sample(id,1)
 	local sim = Combat.new(room)
 	local tape = Replay.new()
 	local scored = {}
@@ -42,8 +43,8 @@ local function opening(hz, id)
 	step(.2,still)
 	assert(sim.wave==1)
 	-- Walking right up to the altar gives the other frames an
-	-- angle on the same three masks that a focused Vesper can take.
-	if id==3 then
+	-- angle on the same three masks that a focused Meridian can take.
+	if id==2 or id==3 then
 		step(.5,flow)
 	else
 		step(1.2,{x=0,z=-1})
@@ -70,7 +71,7 @@ local function opening(hz, id)
 	end
 	assert(n==3)
 	step(.4,still)
-	if id==3 then
+	if id==2 or id==3 then
 		assert(sim.clock==0 and sim.kills==3 and sim.bestFan==2)
 	end
 	step(.35,flow)
@@ -191,27 +192,25 @@ assert(Levels[4].waves[1][2].x==-14.4 and #Levels[4].waves[2]==4)
 
 -- Across every grade and both upgrade sources the exit text, tracked
 -- rolls and banked grade agree. A trial can't pay and a replay can't pay twice.
-for _,marks in {1,3,7} do
+for _,marks in {1,2,3} do
 	for fan=1,3 do
 		for _,chord in {0,3} do
 			local sim=rows(false)
 			local vault=Vault.new(3)
 			sim.phase,sim.exitChoice,sim.bestFan,sim.chord="won",1,fan,chord
 			assert(not vault:bank(sim))
-			assert(vault:track(3))
-			vault.progress=2
-			local bonus=Vault.item(2,marks)
-			sim.level.offers={doors={Vault.item(1,1)},bonus=bonus}
+			local bonus={grade=marks}
+			sim.level.offers={doors={{id=0,grade=1}},bonus=bonus}
 			local grade=math.min(3,bonus.grade+(if chord==3 then 1 else 0)+(if fan==3 then 1 else 0))
 			assert(Vault.bonusGrade(sim)==grade)
 			local drops=vault:bank(sim)
 			if fan==1 and chord==0 then
-				assert(#drops==1 and vault.progress==2)
+				assert(#drops==1 and vault.marks[2]==0)
 			else
-				assert(#drops==2 and drops[2].id==3 and drops[2].grade==grade and vault.progress==0)
+				assert(#drops==2 and drops[2].id==2 and drops[2].gain==grade and vault.marks[2]==grade)
 			end
-			assert(not vault:bank(sim) and vault.clears==1 and sim.level.offers.bonus.marks==marks)
+			assert(not vault:bank(sim) and vault.clears==1 and sim.level.offers.bonus.grade==marks)
 		end
 	end
 end
-print("Multi-ray score, independent charges, cover, single flights, tracking and capped double upgrades passed")
+print("Multi-ray score, independent charges, cover, single flights, mastery and capped double upgrades passed")

@@ -1,14 +1,14 @@
+local sample=require("./support/Frames")
 -- Hit pauses are fractional lengths of real time. A held Pulse and a
 -- sight lift keep the same beat while all room actors wait.
 local Combat = require("../src/shared/Combat")
-local Vault = require("../src/shared/Vault")
 local S = require("./support/Scenario")
 local ahead = {x=0, y=0, z=-1}
 local flow = {x=0,z=0,flow=true}
 
 local function lane(id)
 	local level = S.level()
-	level.volley, level.item = true, Vault.item(id or 13,1)
+	level.volley, level.item = true, sample(id or 13,1)
 	level.waves = {{{x=-32,z=31,gun="pistol"}}}
 	return Combat.new(level)
 end

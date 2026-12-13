@@ -29,26 +29,20 @@ function Director:attachVault(vault)
 end
 
 function Director:applyItem()
-	if self.level.volley and not self.trial then
+	if self.level.volley then
 		self.level.item, self.level.partner = self.vault:current(), self.vault:second()
-		if self.mode == "play" or self.mode == "title" then
-			self.sim:equip(self.level.item, self.mode == "title" or self.sim.shotsFired == 0, self.level.partner)
+		-- A favorite takes effect on the next start. Opening the overlay
+		-- or finishing a cloud load cannot replace a moving grip.
+		if self.mode == "title" then
+			self.sim:equip(self.level.item,true,self.level.partner)
 		end
 	end
 end
 
 local function loadRoom(self, index, mode, level)
 	self.index = index
-	if self.trial then
-		self.level = table.clone(self.practice[index])
-		self.level.item, self.level.offers = self.trial, nil
-		local other=self.vault:current()
-		if other.frame==self.trial.frame then other=self.vault:second() end
-		self.level.partner=other
-	else
-		self.level = level or (if self.classic then self.levels[index] else self.practice[index])
-		outfit(self)
-	end
+	self.level = level or (if self.classic then self.levels[index] else self.practice[index])
+	outfit(self)
 	self.sim = self.combat.new(self.level)
 	self.tape = self.replay.new()
 	self.yaw, self.pitch = self.level.spawn.yaw, 0
@@ -60,18 +54,14 @@ end
 -- even if the last input closes it, so a menu click cannot also shoot.
 local function inventory(self, actions)
 	local v = self.vault
-	if self.trial then
-		local finish = self.mode == "results" and (table.find(actions,"start") or table.find(actions,"primary"))
-		if not finish and not table.find(actions,"vault") and not table.find(actions,"menu") then return false end
-		v.open, v.cursor = true, self.trial.id
-		self.trial, self.attempts, self.priorAttempts = nil, self.priorAttempts, nil
-		loadRoom(self, self.index, "title")
-		return true
-	end
 	if not v or self.codeInput or self.mode == "replay" or self.mode == "turn" or self.mode == "clear" then return false end
 	if not v.open then
 		if not table.find(actions, "vault") then return false end
-		if self.mode == "results" and self.sim.paid then v:inspectPrize("vault") end
+		if self.mode=="results" and self.sim.paid then
+			v:inspectPrize("vault")
+		else
+			v.cursor=v.selected
+		end
 		v.open, self.inspectStep = true, 0
 		self.pending = false
 		return true
@@ -82,29 +72,15 @@ local function inventory(self, actions)
 			break
 		elseif action == "rotate" or action == "retry" then
 			self.inspectStep += 1
-		elseif (action == "trial" or action == "watch") and self.mode == "title" and self.practice[self.index] then
-			-- Trial copies are never equipped, rolled for rewards or saved.
-			self.trial = v.item(v.cursor, math.max(1, v.marks[v.cursor] or 0))
-			self.priorAttempts, self.attempts = self.attempts, 1
-			v.open = false
-			loadRoom(self, self.index, "play")
-			break
-		elseif action == "left" or action == "right" or action == "night" or action == "fold" then
-			v:move(if action=="left" then -1 elseif action=="right" then 1 else 0,
-				if action=="night" then -1 elseif action=="fold" then 1 else 0)
-		elseif string.sub(action, 1, 5) == "slot:" then
-			local slot = tonumber(string.sub(action, 6))
-			if slot and slot % 1 == 0 and slot >= 0 and slot <= v.count then v.cursor = slot end
-		elseif action=="3" or action=="pair" or action=="throw" then
-			if v:pair(v.cursor) then self:applyItem() end
-		elseif action == "track" or action == "grab" then
-			v:track(v.cursor)
+		elseif action=="left" or action=="right" or action=="night" or action=="fold" then
+			v:move()
+		elseif action=="slot:0" or action=="1" then
+			v.cursor=0
+		elseif action=="slot:2" or action=="2" then
+			v.cursor=2
 		elseif action == "start" or action == "load" or action == "equip" or action == "primary" then
-			local changed=v.cursor~=v.selected
 			if v:equip(v.cursor) then
-				-- Confirming the saved order during a draw must leave the
-				-- active grip, its stored pattern and a pending Duet intact.
-				if changed or self.mode~="play" then self:applyItem() end
+				self:applyItem()
 				v.open = false
 				break
 			end
@@ -135,7 +111,7 @@ end
 local function start(self, index)
 	if self.shift then self.shift:resetRoom() end
 	if index == self.index then
-		if self.vault and self.level.volley and not self.trial then
+		if self.vault and self.level.volley then
 			self.level.item,self.level.partner=self.vault:current(),self.vault:second()
 		end
 		self.sim:reset()
@@ -316,9 +292,13 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 	-- Execute presses in order. A quick strike followed by a grab can disarm
 	-- and catch within one frame, even when the display stalls.
 	for _, action in actions do
-		if action=="3" or action=="switch" then
+		if (action=="1" or action=="2") and self.level.volley and sim.item and not sim.marks then
+			local target=if action=="1" then 0 else 2
+			local draw=if sim.item.frame~=target then "switch" elseif sim.weapon=="noon" then "noon" else nil
+			if draw and sim:act(draw) then self.pending,held=false,false end
+		elseif action=="3" or action=="switch" then
 			if self.level.volley and sim:act("switch") then self.pending,held=false,false end
-		elseif action == "noon" or (action == "2" and (sim.marks or sim.weapon ~= "noon")) or (action == "1" and not sim.marks and sim.weapon == "noon") then
+		elseif action == "noon" or (action=="2" and sim.marks) then
 			if self.level.volley and sim:act("noon") then self.pending, held = false, false end
 		elseif action == "compose" then
 			if sim:act("compose") then self.pending, held = false, false end
@@ -347,9 +327,7 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 			self.shift:bank(sim)
 			setMode(self, if self.shift.number % self.night.chapter == 0 then "clear" else "turn")
 		else
-			if not self.trial then
-				self.best[self.index] = math.min(self.best[self.index] or math.huge, sim.worldTime)
-			end
+			self.best[self.index] = math.min(self.best[self.index] or math.huge, sim.worldTime)
 			setMode(self, "clear")
 		end
 	elseif sim.phase == "dead" then
@@ -362,11 +340,6 @@ end
 function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low, held, aim)
 	if inventory(self, actions) then
 		self.catalogueTime = (self.catalogueTime or 0) + dt
-		if self.mode == "play" and self.trial then
-			local events = self.sim:drainEvents()
-			self.tape:record(self.sim, self.yaw, self.pitch, 0, events)
-			return self.sim, events
-		end
 		return self.sim, {}
 	end
 	if self.vault and self.vault.age and self.mode ~= "replay" then self.vault.age += dt end

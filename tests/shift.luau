@@ -13,7 +13,7 @@ local Vault = require("../src/shared/Vault")
 local marathon = ... == "endurance"
 local paired = ... == "paired"
 local duet = ... == "duet"
-local switches, combos, seen = 0,0,{}
+local switches, combos = 0,0
 local heavy,bursts,refills = 0,0,0
 local hz = 60
 local run = Director.new(Levels, Combat, Replay, Night, 845)
@@ -55,18 +55,7 @@ while pages < (if paired or duet then 100 else #doors) or (marathon and total < 
 	visited[run.index] = true
 	rules[shift.ticket.rule] = true
 	assert(run.level.gates[1].index ~= run.level.gates[2].index)
-	if duet and pages>0 then
-		-- Stay on Origin and take the actual drop through the next gate.
-		-- Only change the saved partner through the inventory controls.
-		local id=vault.recent[1].id
-		if vault.partner~=id then
-			tap("vault")
-			tap("slot:"..id)
-			tap("pair")
-			tap("vault")
-		end
-		assert(vault.partner==id and run.sim.partner.item.id==id and run.sim.item.id==0)
-	end
+	assert(run.sim.item.id==0 and run.sim.partner.item.id==2)
 	local success, bank, ticket = false, shift.score, shift.ticket
 	for i = 0, 31 do
 		local curve = i * 0.2
@@ -95,16 +84,14 @@ while pages < (if paired or duet then 100 else #doors) or (marathon and total < 
 			page, door, run.sim.exitChoice, run.sim.x, run.sim.z, run.sim.worldTime - run.sim.exitTime))
 		assert(shift.score == bank + shift.points and shift.score > bank)
 		local room, nextIndex = run.sim, run.level.gates[door].index
-		if duet and pages>0 then
-			local id=assert(vault.partner)
-			seen[vault:get(id).frame]=true
+		if duet then
 			assert(room.partner and room.duets<=room.switches)
 			switches+=room.switches
 			combos+=room.duets
-			if room.duets>0 then assert(vault.recent[2].duets==room.duets and vault.recent[2].grade>=2) end
+			if room.duets>0 then assert(vault.recent[2].duets==room.duets and vault.recent[2].gain>=2) end
 		end
 		local earned = room.level.offers.doors[door]
-		assert(room.paid and vault.clears == page and vault.marks[earned.id] >= earned.marks)
+		assert(room.paid and vault.clears == page and vault.recent[1].id==earned.id and vault.recent[1].gain==earned.grade)
 		assert(door ~= 2 or earned.grade >= 2)
 		assert(page % 5 ~= 0 or (room.level.curator and earned.grade == 3))
 		bursts += room.sunKills
@@ -159,9 +146,9 @@ if paired then
 	print("Noon shots and charges across all attempts",heavy,refills,"Sunburst finishes on clears",bursts)
 end
 if duet then
-	for _,id in {1,2,3,4,6} do assert(seen[id]) end
+	assert(vault.marks[0]>=Vault.solar and vault.marks[2]>=Vault.solar)
 	assert(combos>0 and switches>pages)
-	print("All five earned frames with Origin on clears",switches,"switches",combos,"Duets")
+	print("Origin and Meridian on clears",switches,"switches",combos,"Duets")
 end
 for _, rule in {"relay", "glass", "rush", "swift", "dry", "split"} do assert(rules[rule]) end
 assert(armed > enemies * 0.8 and direct >= kills * 0.8 and halos > 0 and shots > kills and clashes > 0)

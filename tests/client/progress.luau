@@ -66,42 +66,40 @@ return function(place, signal, scripts, loadModule)
 	local Profile = boot(scripts.Profile)
 	local vault=Vault.new(1)
 	local calls=0
-	local initial=Vault.new(1)
-	initial.marks[6]=1
-	initial:equip(6)
-	-- Load the 24-slot record that predates Cadence.
-	saved["v1/19"]=initial:pack():sub(1,29)
-	local profile = Profile.new(vault,function() calls+=1 end)
+	-- Upgrade a real 24-slot record. A second device raises the first
+	-- track while the owner earns a mark and changes the starting gun.
+	local original="06000"..string.rep("0",5).."1"..string.rep("0",18)
+	saved["v1/19"]=original
+	local profile=Profile.new(vault,function() calls+=1 end)
 	timeout()
-	assert(calls==1 and vault.status=="CLOUD" and vault.selected==6)
-	remote:FireServer("save",{})
-	remote:FireServer("save",Vault.new(1):pack().."P00")
-	remote:FireServer("save",string.rep("7",29))
-	remote:FireServer("save",string.rep("0",300))
+	assert(calls==1 and vault.status=="CLOUD" and vault.selected==2 and vault.marks[2]==1)
+	for _,bad in {{},string.rep("7",29),string.rep("0",300),"D21"..string.rep("0",10)} do
+		remote:FireServer("save",bad)
+	end
 	assert(coroutine.resume(worker,1))
 	assert(updates==0)
-	-- Concurrent progress on a second device survives the delayed write.
-	initial.marks[6]=7
-	saved["v1/19"]=initial:pack()
-	vault.marks[30]=3
-	vault:track(15)
+	local other=Vault.new(1)
+	assert(other:merge(original,true))
+	other.marks[0]=36
+	saved["v1/19"]=other:pack()
+	vault.marks[2]=3
+	vault:equip(0)
 	profile:sync()
-	vault:track(7)
+	vault:equip(2)
 	profile:sync()
 	assert(vault.status=="SAVING")
 	assert(coroutine.resume(worker,1))
-	assert(updates==1 and vault.status=="CLOUD" and vault.marks[6]==7 and vault.tracking==7)
-	assert(#saved["v1/19"]==35 and vault.marks[30]==3 and saved["v1/19"]==vault:pack())
-	vault.marks[11]=3
-	vault:equip(11)
-	assert(vault:pair(30))
+	assert(updates==1 and vault.status=="CLOUD" and vault.marks[0]==36)
+	assert(vault.marks[2]==3 and saved["v1/19"]==vault:pack())
+	vault.marks[2]=12
+	vault:equip(0)
 	profile:sync()
 	miss=1
 	players.PlayerRemoving:fire(player)
 	assert(updates==3 and saved["v1/19"]==vault:pack())
 	local reopened=Vault.new(1)
-	assert(#saved["v1/19"]==38 and reopened:merge(saved["v1/19"],true))
-	assert(reopened.selected==11 and reopened.partner==30 and reopened.marks[6]==7)
+	assert(reopened:merge(saved["v1/19"],true) and reopened.legacy==original)
+	assert(reopened.selected==0 and reopened:current().grade==3 and reopened:second().grade==2)
 	profile:destroy()
 	saved["v1/21"]="unknown-version"
 	for _,p in {b,c} do
@@ -110,7 +108,7 @@ return function(place, signal, scripts, loadModule)
 		local offline=Profile.new(session,function() error("Unexpected load") end)
 		timeout()
 		assert(session.status=="SESSION")
-		session:track(9)
+		session:equip(2)
 		offline:sync()
 		remote:FireServer("save",session:pack())
 		assert(coroutine.resume(worker,1))

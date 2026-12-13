@@ -1,9 +1,9 @@
+local fixture=require("./support/Frames")
 -- The lens and trigger follow the hand clock even when a shot stops
 -- time. Check projected size rather than interpolating angles in degrees.
 local Combat = require("../src/shared/Combat")
 local Director = require("../src/shared/Director")
 local Replay = require("../src/shared/Replay")
-local Vault = require("../src/shared/Vault")
 local S = require("./support/Scenario")
 local still={x=0,z=0}
 local ahead={x=0,y=0,z=-1}
@@ -11,7 +11,7 @@ local function lane(id, rank)
 	local level=S.level()
 	level.volley=true
 	level.waves={{{x=-31,z=33,gun="pistol"}}}
-	level.item=Vault.item(id,rank or 1)
+	level.item=fixture(id,rank or 1)
 	return level
 end
 
@@ -96,7 +96,7 @@ end
 
 -- The field opens for the dial turn and is back on the sight at
 -- the first possible shot, including the fastest Solar Reflux items.
-for id=0,Vault.count do
+for id=0,30 do
 	for _,rank in {1,7} do
 		local sim=Combat.new(lane(id,rank))
 		sim.aiming=true

@@ -1,3 +1,4 @@
+local sample=require("./support/Frames")
 -- Cadence follows the hand clock even while the encounter is stopped.
 local Combat = require("../src/shared/Combat")
 local Vault = require("../src/shared/Vault")
@@ -9,7 +10,7 @@ local ahead = {x=0,y=0,z=-1}
 local idle = {x=0,z=0}
 local function lane(id, targets)
 	local level=S.level()
-	level.item=Vault.item(id,1)
+	level.item=sample(id,1)
 	level.volley=true
 	level.waves={targets or {{x=-40,z=35,gun="pistol"}}}
 	return Combat.new(level)
@@ -101,7 +102,7 @@ for _,action in {"noon","bank","prism","compose","equip","retry"} do
 	sim.charge=4
 	assert(sim:act("primary",ahead))
 	frozen(sim,5)
-	if action=="equip" then sim:equip(Vault.item(1,1),false) else assert(sim:act(action)) end
+	if action=="equip" then sim:equip(sample(1,1),false) else assert(sim:act(action)) end
 	frozen(sim,25)
 	assert(not sim.burst and sim.shotsFired==(if action=="retry" then 0 else 1))
 end

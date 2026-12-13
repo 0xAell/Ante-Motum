@@ -31,12 +31,12 @@ return function(gui,camera,session,tick,V2)
 	local sim,vault = session.sim,session.vault
 	local recent,age,original = vault.recent,vault.age,camera.ViewportSize
 	local other=sim.partner
-	sim.partner={item=vault:get(1),ammo=7,refill=0}
+	sim.partner={item=vault:get(2),ammo=7,refill=0}
 	local _,actor = next(sim.enemies)
 	local armor,stored,fan = actor.armor,sim.overprint,sim.corona
 	local originalChimes,originalCantor,originalChord = sim.chimes,actor.cantor,sim.chord
-	local items = {vault:get(1),vault:get(2)}
-	for _,d in items do d.note,d.grade="NEW",2 end
+	local items = {vault:get(0),vault:get(2)}
+	for _,d in items do d.note,d.grade,d.gain="MASTERY",2,2 end
 	for _,size in {V2.new(390,844),V2.new(844,390),V2.new(1024,768),V2.new(360,780),V2.new(667,375),V2.new(568,320)} do
 		camera.ViewportSize = size
 		for _,step in {"play","charged","corona","boss","cantor","chime","award","second","exit"} do

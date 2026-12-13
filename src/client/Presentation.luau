@@ -1223,7 +1223,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if drops and not replaying and self.award ~= drops and run.vault.age < .36 then
 		self.award = drops
 		-- The next room owns the chime so the transition cannot cut it off.
-		if run.mode ~= "turn" then self.audio:award(eye, drops[1].grade, drops[2] ~= nil) end
+		if run.mode ~= "turn" then self.audio:award(eye, drops[1].gain, drops[2] ~= nil) end
 	end
 	local horizontal = math.cos(pitch)
 	local dir = Vector3.new(math.sin(yaw) * horizontal, math.sin(pitch), -math.cos(yaw) * horizontal)

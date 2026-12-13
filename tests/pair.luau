@@ -1,3 +1,4 @@
+local sample=require("./support/Frames")
 -- Exercise an actual second grip, its saved opening order and timing.
 local Combat=require("../src/shared/Combat")
 local Vault=require("../src/shared/Vault")
@@ -11,41 +12,11 @@ local high={x=0,y=1,z=-1}
 local function arena(a,b)
 	local m=S.level()
 	m.volley=true
-	m.item=Vault.item(a,1)
-	if b then m.partner=Vault.item(b,1) end
+	m.item=sample(a,1)
+	if b then m.partner=sample(b,1) end
 	m.waves={{{x=-4,z=-8,gun="pistol"},{x=4,z=-8,gun="pistol"},{x=0,z=-36,gun="prism"}}}
-	m.offers={doors={Vault.item(1,1)},bonus=Vault.item(4,1)}
+	m.offers={doors={{id=0,grade=1}},bonus={grade=1}}
 	return Combat.new(m)
-end
-
--- 31 opening items. Never assign the same frame twice, even with
--- different traits. Old records gain no partner until one is chosen.
-do
-	local v,copy=Vault.new(4),Vault.new(5)
-	local fresh=v:pack()
-	assert(not v:pair(2) and not v:pair(0) and not v:pair(-1))
-	for _,suffix in {"P00","P01","P31","P-1","P1","P0x","000","P01P02"} do
-		assert(not copy:merge(fresh..suffix,true))
-	end
-	for i=1,v.count do v.marks[i]=1+i%7 end
-	for i=0,v.count do
-		assert(v:equip(i))
-		for j=0,v.count do
-			local different=Vault.location(i)~=Vault.location(j)
-			assert(v:pair(j)==different)
-			if not different then
-				assert(not Vault.valid(v:pack()..string.format("P%02d",j)))
-				continue
-			end
-			local record=v:pack()
-			assert(#record==38 and copy:merge(record,true))
-			assert(copy:pack()==record and copy:current().id==i and copy:second().id==j)
-			assert(copy:equip(j) and copy:second().id==i and copy.selected==j)
-			assert(copy:merge(fresh,false) and copy.partner==i)
-			assert(copy:merge(fresh,true) and not copy.partner)
-			assert(v:pair(j) and not v.partner and #v:pack()==35)
-		end
-	end
 end
 
 -- The old roll and the incoming roll have independent recharge clocks.
@@ -134,7 +105,7 @@ do
 	local nextItem=s.item
 	s:equip(s.partner.item,false,s.item)
 	assert(s.ammo==old and s.partner.item==nextItem)
-	s:equip(s.item,false,Vault.item(3,1))
+	s:equip(s.item,false,sample(3,1))
 	assert(s.partner.ammo==0 and s.partner.refill>0 and s.ammo==old)
 	S.run(s,1,still)
 	assert(s.partner.ammo==s.partner.capacity)
@@ -190,11 +161,10 @@ for _,expire in {false,true} do
 	assert(midway.paired and midway.exchange.item.frame==0 and midway.item.frame==2)
 	S.close(midway.draw,draw.draw-15.5/32)
 	local v=Vault.new(42)
-	v:track(3)
-	v.progress=2
+	v.marks[2]=10
 	s.phase,s.exitChoice="won",1
 	local reward=assert(v:bank(s))
-	assert(reward[2].id==3 and reward[2].duets==1 and reward[2].grade==2 and not v:bank(s))
+	assert(reward[2].id==2 and reward[2].duets==1 and reward[2].grade==2 and not v:bank(s))
 	s:reset()
 	assert(draw.exchange.frame==0 and s.duets==0 and not s.leadFrame)
 end
@@ -214,4 +184,4 @@ do
 	assert(s.kills==2 and s.duets==1 and s.overprint)
 end
 
-print("30 primary orders, saved pairs, frozen switches, late returns, Duet, reward and seek timing passed at 5–240 Hz")
+print("30 timing fixtures, fixed pair, frozen switches, late returns, Duet, reward and seek timing passed at 5–240 Hz")

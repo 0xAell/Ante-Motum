@@ -1,10 +1,5 @@
 local Vault = require("../src/shared/Vault")
-local Night = require("../src/shared/NightShift")
-local Director = require("../src/shared/Director")
-local Levels = require("../src/shared/Levels")
-local Combat = require("../src/shared/Combat")
 local Meter = require("../src/shared/Meter")
-local Replay = require("../src/shared/Replay")
 do
 	local m=Meter.new()
 	m:toggle()
@@ -24,121 +19,81 @@ do
 	assert(not m.visible)
 end
 
--- No amount of opening, inspecting, retrying or visiting a replay
--- creates gear. A completed exit can pay out exactly once.
-local function win(v, loot, bonus)
-	local s = {phase="play", exitChoice=1, sealed=bonus, banks=0, criticals=0,
-		level={offers={doors={loot},bonus=Vault.item(24,1)}}}
+local function grant(v,id,xp,duet)
+	local s={phase="play",exitChoice=1,duets=duet and 1 or 0,banks=0,criticals=0,
+		level={offers={doors={{id=id,grade=xp}},bonus={grade=1}}}}
 	assert(not v:bank(s))
-	s.phase = "won"
-	local drops = v:bank(s)
-	local packed, revision = v:pack(), v.revision
-	assert(not v:bank(s) and packed == v:pack() and revision == v.revision)
+	s.phase="won"
+	local drops=v:bank(s)
+	local packed,revision=v:pack(),v.revision
+	assert(not v:bank(s) and packed==v:pack() and revision==v.revision)
 	return drops
 end
 do
-	local v=Vault.new(14)
-	local old="24022"..string.rep("123456",4)
-	assert(v:merge(old,true) and v.selected==24 and v.tracking==2 and v.progress==2)
-	assert(v:pack()==old.."000000" and not Vault.valid("25000"..old:sub(6)))
-	assert(not Vault.valid("00250"..old:sub(6)))
-	v.cursor=0
-	for row=1,6 do
-		for column=1,5 do
-			v:move(1,0)
-			local id=v.cursor
-			assert(id==(if column==5 then row+24 else (row-1)*4+column))
+	local v=Vault.new(92)
+	assert(v:current().id==0 and v:second().id==2 and #v:pack()==13)
+	assert(not v:equip(1) and not v:equip(3) and not v:equip(30))
+	for _,id in Vault.ids do
+		assert(v:equip(id) and v:current().id==id and v:second().id==2-id)
+		local fresh=v:get(id)
+		assert(fresh.grade==1)
+		for total=1,40 do
+			local check=grant(v,id,1,false)
 			local item=v:get(id)
-			assert(item.mod==row and item.frame==(if column==5 then 6 else column))
-			v:move(0,1)
-			assert(v.cursor==(if row==6 then 0 else Vault.slot(column,row+1)))
-			v:move(0,-1)
-			assert(v.cursor==id)
+			assert(#check==1 and check[1].marks==total and check[1].gain==1)
+			assert(item.capacity==fresh.capacity+(if total>=12 then 1 else 0))
+			assert(item.refill==fresh.refill*(if total>=36 then .82 else 1))
+			assert((check[1].note=="UPGRADED")==(total==12 or total==36))
 		end
 	end
-	v:move(1,0)
-	assert(v.cursor==0)
-	v:move(-1,0)
-	assert(v.cursor==30)
-	win(v,Vault.item(25,1),false)
-	win(v,Vault.item(30,7),false)
-	assert(win(v,Vault.item(30,1),false)[1].id==25 and v.marks[25]==2)
-	assert(v:equip(30) and v:merge(old,false) and v.marks[30]==7 and v.selected==30)
-end
-do
-	local v = Vault.new(92)
-	assert(not v:equip(1) and not v:equip(31) and not v:track(0))
-	assert(v:track(12) and not v:track(31))
-	local rare = Vault.item(1,1)
-	assert(win(v,rare,true)[1].note=="NEW")
-	assert(win(v,rare,false)[1].note=="+1 MARK" and v.progress==1)
-	assert(win(v,rare,true)[1].note=="UPGRADED" and v:get(1).capacity==30)
-	assert(v:owned()==2 and v:get(1).grade==2 and v.tracking==12 and v.progress==2)
-	local prior = v:pack()
-	assert(#prior==35 and Vault.valid(prior))
-	local copy = Vault.new(0)
-	assert(copy:merge(prior,true) and copy:pack()==prior and copy.tracking==12 and copy.progress==2)
-	local earned = win(v,rare,true)
-	assert(earned[2].id==12 and v.progress==0 and v:equip(12))
-	assert(v:merge(prior,false) and v:current().id==12 and v.marks[1]==4)
-	assert(copy:merge(v:pack(),true) and copy:pack()==v:pack())
-	assert(not Vault.valid(nil) and not Vault.valid({}))
-	for _,s in {"", "x", prior.."1", prior:sub(2), "15"..prior:sub(3), "00310"..prior:sub(6),
-		"00003"..prior:sub(6), string.rep("9",29), string.rep("0",28).."8", string.rep("a",29)} do
-		local safe = v:pack()
-		assert(not v:merge(s,true) and safe==v:pack(),s)
-	end
-	win(v,Vault.item(5,1),false)
-	win(v,Vault.item(1,7),false)
-	assert(win(v,rare,false)[1].id==5 and v.marks[5]==2 and v.marks[1]==7)
-	assert(not v:track(1))
-	for i=1,Vault.count do
-		win(v,Vault.item(i,7),false)
-		assert(v:get(i).grade==3 and v:equip(i))
-		local item = v:current()
-		assert(item.ticks>=8 and item.capacity<=(if item.frame==1 then 30 elseif item.frame==6 then 21 else 12) and item.empty<item.refill)
-		assert(item.frame >= 1 and item.mod >= 1 and item.mod<=6)
-	end
-	assert(v:owned()==30 and v.tracking==0 and Vault.valid(v:pack()))
-	assert(v:equip(0) and v:current().capacity==8)
-end
-do
-	local v = Vault.new(0)
-	local seen = {}
-	local level = {gates={{risk=false},{risk=true}}}
-	for n=1,1000 do
-		level.night = n
-		local a,b = v:offers(level,3,n),v:offers(level,3,n)
-		assert(a.doors[1].frame~=a.doors[2].frame and a.doors[2].grade>=2)
-		for i,item in a.doors do
-			assert(item.id==b.doors[i].id and item.grade==b.doors[i].grade and a.bonus.id~=item.id)
-			assert(n%5~=0 or item.grade==3)
-			seen[item.id]=true
-		end
-	end
-	for i=1,Vault.count do assert(seen[i]) end
+	local both=grant(v,0,3,true)
+	assert(#both==2 and both[2].duets==1 and both[2].gain==2 and both[2].id==2)
+	local copy=Vault.new(1)
+	assert(copy:merge(v:pack(),true) and copy:pack()==v:pack() and copy.selected==2)
+	v.marks[0]=99998
+	assert(grant(v,0,3,false)[1].gain==1 and Vault.valid(v:pack()))
+	assert(copy:merge(v:pack(),false) and copy.marks[0]==99999)
 end
 
-do
-	local v=Vault.new(845)
-	local run=Director.new(Levels,Combat,Replay,Night,845)
-	run:attachVault(v)
-	local function step(actions)
-		run:step(.1,.1,1,1,.25,0,true,actions,false,false,true)
+-- Every old opening order and partner can be read. A saved mastery
+-- record preserves the original bytes and applies each mark just once.
+for _,n in {24,30} do
+	local function frame(id)
+		return if id==0 then 0 elseif id>24 then 5 else (id-1)%4+1
 	end
-	step({"night"})
-	local first = run.level.offers
-	step({"primary"})
-	local t,yaw,shots = run.sim.worldTime,run.yaw,run.sim.shotsFired
-	step({"vault"})
-	step({"slot:3","track","equip"})
-	assert(v.tracking==3 and v.selected==0 and v.open)
-	step({"night","right","fold","menu","primary"})
-	assert(not v.open and run.sim.worldTime==t and run.yaw==yaw and run.sim.shotsFired==shots)
-	step({"retry"})
-	assert(run.level.offers==first and not v.recent)
-	step({"menu"})
-	step({"night"})
-	assert(run.level.offers.doors[2].id==first.doors[2].id)
+	for i=0,n do
+		for j=-1,if n==24 then -1 else 30 do
+			local old=string.format("%02d%02d2",i,n)..string.rep("1",n)..(if j<0 then "" else string.format("P%02d",j))
+			local v=Vault.new(9)
+			local ok=j<0 or frame(i)~=frame(j)
+			assert(Vault.valid(old)==ok and v:merge(old,true)==ok)
+			if not ok then continue end
+			assert(v.selected==(if i>0 and i<=24 and i%2==0 then 2 else 0))
+			assert(v.marks[0]+v.marks[2]==n)
+			local saved=v:pack()
+			assert(saved:sub(14)==old and Vault.valid(saved) and v:merge(saved,true) and saved==v:pack())
+			assert(v:merge(old,false) and saved==v:pack())
+		end
+	end
 end
-print("All 30 pairings, directed rewards, overflow, ranks, retries, pause and bounded saves verified")
+local source="02000".."37"..string.rep("0",28).."P01"
+local v=Vault.new(1)
+assert(v:merge(source,true) and v.marks[0]==12 and v.marks[2]==36)
+assert(v:current().grade==3 and v:second().grade==2)
+local saved=v:pack()
+for _,bad in {"",{},false,"D21"..string.rep("0",10),"D22"..string.rep("9",11),saved.."0",
+	"01000"..string.rep("0",24),"00312"..string.rep("1",30),"00003"..string.rep("0",30),
+	string.rep("0",35).."P01",string.rep("0",35).."P00",string.rep("8",35),source:sub(1,35).."P31"} do
+	assert(not Vault.valid(bad) and not v:merge(bad,true) and saved==v:pack())
+end
+assert(not Vault.valid(nil))
+for n=1,300 do
+	local level={gates={{},{risk=true}},night=n}
+	local a,b=v:offers(level,1,845),v:offers(level,1,845)
+	assert(a.doors[1].id+a.doors[2].id==2 and a.doors[2].grade>=2)
+	for i,item in a.doors do
+		assert(item.id==b.doors[i].id and item.grade==b.doors[i].grade)
+		assert(n%5~=0 or item.grade==3)
+	end
+end
+print("Two fixed primaries, both mastery tracks, every legacy order, bounded merges and single payouts verified")

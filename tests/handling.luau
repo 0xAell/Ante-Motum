@@ -1,8 +1,8 @@
+local sample=require("./support/Frames")
 -- Aim is immediate. Weapon movement follows the turn on the hand clock
 -- and the distance travelled on the movement clock.
 local Handling=require("../src/shared/Handling")
 local Combat=require("../src/shared/Combat")
-local Vault=require("../src/shared/Vault")
 local Replay=require("../src/shared/Replay")
 local S=require("./support/Scenario")
 
@@ -42,7 +42,7 @@ assert(travel[1]<travel[0] and travel[0]<travel[2])
 local function lane()
 	local level=S.level()
 	level.volley=true
-	level.item=Vault.item(1,1)
+	level.item=sample(1,1)
 	level.waves={{{x=29,z=35,gun="pistol"}}}
 	return Combat.new(level)
 end

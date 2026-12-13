@@ -48,191 +48,94 @@ local function button(parent, send, name, x, y, w, h, str, color, bg, size, acti
 	return p
 end
 
--- One small flat silhouette per slot keeps the catalogue to a single
--- 3D viewport, even when all 30 combinations have been found.
-local function stamp(cell,frame)
-	local root=block(cell,"Outline",10,9,67,27,nil,8)
-	local pieces={}
-	local function stroke(x,y,w,h,angle,trim)
-		local p=block(root,"Stroke",x,y,w,h,line,angle)
-		table.insert(pieces,{p,trim})
+-- Both guns are ready on the first frame. This screen only changes
+-- the opener. It uses one turntable and no scrolling or unlock grid.
+local function build(self)
+	local veil=block(self.gui,"Vault",0,0,0,0,ink)
+	veil.Size,veil.Active,veil.ZIndex=UDim2.fromScale(1,1),true,10
+	local canvas=block(veil,"Loadout",0,0,960,508)
+	canvas.AnchorPoint,canvas.Position=center,UDim2.fromScale(.5,.5)
+	self.veil,self.canvas=veil,canvas
+	self.scale=Instance.new("UIScale")
+	self.scale.Parent=canvas
+	for i=0,4 do block(canvas,"Blade",5+i*7,7,4,23,coral,24) end
+	text(canvas,"Heading",51,0,225,38,32,paper,"LOADOUT",left,heavy)
+	button(canvas,self.send,"vault",436,0,112,38,"BACK",paper,slate)
+	self.stage=piece(canvas,"ViewportFrame","Display",0,62,548,193,slate)
+	self.stage.Ambient=rgb(149,159,175)
+	self.stage.LightColor=rgb(255,242,208)
+	self.stage.LightDirection=Vector3.new(.66,-.7,-.45)
+	local orbit=Instance.new("Camera")
+	orbit.Name,orbit.FieldOfView,orbit.Parent="Orbit",22,self.stage
+	self.orbit,self.stage.CurrentCamera=orbit,orbit
+	button(canvas,self.send,"rotate",0,62,548,193,"",paper)
+	self.rotate=text(canvas,"Rotate",338,230,194,18,13,faint,nil,right)
+	self.rail=block(canvas,"Grade",0,254,548,3,sky)
+	self.name=text(canvas,"Frame",0,271,372,55,46,paper,nil,left,heavy)
+	self.trait=text(canvas,"Role",366,285,182,32,18,sky,nil,right,bold)
+	self.frameAction=text(canvas,"Gun description",0,334,542,56,19,paper)
+	self.frameAction.TextWrapped=true
+	self.stats=text(canvas,"Statistics",0,400,548,32,18,faint)
+	block(canvas,"Rule",0,452,548,1,line)
+	self.guide=text(canvas,"Controls",0,463,548,41,16,paper)
+	local plate=block(canvas,"Order",582,0,378,508)
+	self.plate=plate
+	text(plate,"Heading",0,0,198,38,16,faint,"START WITH")
+	self.status=text(plate,"Save",190,0,188,38,14,faint,nil,right)
+	self.slot={}
+	for key,id in {0,2} do
+		local cell=button(plate,self.send,"slot:"..id,0,62+(key-1)*149,378,136,"",paper,panel,16)
+		local edge=block(cell,"Selected",0,0,5,136,mint)
+		local title=text(cell,"Name",22,12,240,35,25,paper,nil,left,heavy)
+		local ready=text(cell,"Opener",265,16,91,26,14,mint,"FIRST",right)
+		local progress=text(cell,"Marks",22,56,337,26,16,faint)
+		local path=block(cell,"Track",22,99,334,7,line)
+		local fill=block(path,"Progress",0,0,0,7,mint)
+		self.slot[id]={root=cell,title=title,ready=ready,progress=progress,edge=edge,fill=fill}
 	end
-	local long=frame==2 or frame==4 or frame==6
-	stroke(if long then 0 else 6,9,34,4)
-	stroke(18,7,39,8)
-	stroke(31,2,if frame==2 then 8 else 6,6,if frame==2 then 45 else 0)
-	stroke(39,13,6,12,-18)
-	stroke(54,8,9,10,-5)
-	if frame==1 then
-		stroke(22,13,6,11,14)
-		for x=0,2 do stroke(43+4*x,6,2,9,-18,true) end
-	elseif frame==2 then
-		stroke(20,10,10,10,45)
-		stroke(23,13,4,4,45,true)
-		stroke(42,9,14,2,0,true)
-	elseif frame==3 then
-		stroke(9,6,13,8)
-		stroke(25,10,8,8,45)
-		stroke(37,6,16,3,-9,true)
-		stroke(37,10,12,2,-9,true)
-	elseif frame==6 then
-		stroke(8,7,12,9)
-		stroke(25,2,3,9,-8)
-		for j=0,2 do stroke(38+6*j,4,4,7,-12,true) end
-	else
-		stroke(18,12,10,7,0)
-		stroke(2,7,6,8)
-		for x=0,2 do stroke(39+5*x,8,3,6,22,true) end
-	end
-	return pieces
+	self.next=text(plate,"Next",0,355,378,60,16,faint)
+	self.next.TextWrapped=true
+	self.equip=button(plate,self.send,"equip",0,439,378,62,"RETURN",ink,mint,18)
 end
 
-local function build(self, v)
-	local veil = block(self.gui, "Vault",0,0,0,0,ink)
-	veil.Size, veil.Active, veil.ZIndex = UDim2.fromScale(1,1),true,10
-	local canvas = block(veil,"Catalogue",0,0,960,524)
-	canvas.AnchorPoint, canvas.Position = center, UDim2.fromScale(.5,.5)
-	self.veil, self.canvas = veil, canvas
-	self.scale = Instance.new("UIScale")
-	self.scale.Parent = canvas
-	local grid = block(canvas,"Collection",0,0,548,524)
-	for i = 0, 4 do block(grid,"Blade",5+i*7,7,4,23,coral,24) end
-	text(grid,"Heading",48,0,210,37,32,paper,"VAULT",left,heavy)
-	self.amount = text(grid,"Owned",185,1,136,35,16,faint)
-	self.trial = button(grid,self.send,"trial",324,0,106,37,"TRY",ink,mint)
-	button(grid,self.send,"vault",440,0,108,37,"BACK",paper,slate)
-	block(grid,"Hairline",0,55,548,1,line)
-	self.slot = {}
-	for i,frame in v.frames do
-		text(grid,"Design",115+(i-1)*87,65,84,32,13,faint,frame.name,mid,bold)
+local function redraw(self,v,size,device)
+	local portrait=size.X/size.Y<1.05
+	local w,h=if portrait then 548 else 960,if portrait then 1036 else 508
+	self.canvas.Size=at(w,h)
+	self.plate.Position=if portrait then at(85,528) else at(582,0)
+	self.scale.Scale=math.min(1.56,(size.X-30)/w,(size.Y-44)/h)
+	self.status.Text=v.status
+	local pad,touch=device=="gamepad",device=="touch"
+	self.guide.Text=if touch then "Tap the other gun to switch during play."
+		elseif pad then "D-PAD LEFT   Switch     D-PAD RIGHT   Noon"
+		else "1 / 2   Select      WHEEL   Switch      V   Noon"
+	self.rotate.Text=if touch then "TAP TO TURN" elseif pad then "Y   ROTATE" else "R   ROTATE"
+	for i,id in v.ids do
+		local p,item=self.slot[id],v:get(id)
+		local here=v.cursor==id
+		local tint=colors[item.grade]
+		p.title.Text=string.format("%02d   %s",i,item.name)
+		p.ready.Visible=v.selected==id
+		p.root.BackgroundColor3=if here then slate else panel
+		p.title.TextColor3=if here then paper else faint
+		p.edge.Visible=here
+		p.edge.BackgroundColor3=tint
+		p.progress.Text=string.format("%s    /    %d MARKS",v.grades[item.grade],item.marks)
+		p.progress.TextColor3=tint
+		p.fill.Size=UDim2.new(math.min(1,item.marks/v.solar),0,1,0)
+		p.fill.BackgroundColor3=tint
 	end
-	for i,trait in v.traits do
-		text(grid,"Trait",0,103+(i-1)*54,110,48,16,paper,trait.name)
-	end
-	for i = 1, v.count do
-		local column,row = v.location(i)
-		local x, y = 115 + (column-1)*87, 103 + (row-1)*54
-		local cell = button(grid,self.send,"slot:"..i,x,y,84,48,"",faint,panel,13)
-		local stripe = block(cell,"Grade",0,0,3,48,line)
-		local installed = block(cell,"In use",72,5,7,7,mint,45)
-		local frame=v.frames[column].frame or column
-		local strokes=stamp(cell,frame)
-		local flag=block(cell,"Pursuit",9,6,6,6,gold,45)
-		self.slot[i] = {cell=cell, stripe=stripe, installed=installed,strokes=strokes,flag=flag}
-	end
-	self.stock = button(grid,self.send,"slot:0",0,449,155,42,"ORIGIN",paper,slate)
-	self.guide = text(grid,"Selection",168,445,378,48,15,faint,nil,right)
-	self.status = text(grid,"Save",0,496,548,24,14,faint)
-	self.pursuit = text(grid,"Tracking",0,524,548,24,15,gold)
-
-	local plate = block(canvas,"Blueprint",578,0,382,524,panel)
-	self.plate = plate
-	self.rail = block(plate,"Grade",0,0,382,4,sky)
-	self.rank = text(plate,"Rarity",22,12,224,34,17,sky)
-	self.stockLabel = text(plate,"Using",217,12,143,34,14,mint,nil,right)
-	self.stage = piece(plate,"ViewportFrame","Display",18,46,346,122,slate)
-	self.stage.Ambient = rgb(149,159,175)
-	self.stage.LightColor = rgb(255,242,208)
-	self.stage.LightDirection = Vector3.new(.66,-.7,-.45)
-	local orbit = Instance.new("Camera")
-	orbit.Name,orbit.FieldOfView,orbit.Parent = "Orbit",22,self.stage
-	self.orbit,self.stage.CurrentCamera = orbit,orbit
-	button(plate,self.send,"rotate",18,46,346,122,"",paper)
-	self.rotate = text(plate,"Rotate",262,190,98,18,12,faint,nil,right)
-	self.name = text(plate,"Frame",22,173,338,48,38,paper,nil,left,heavy)
-	self.trait = text(plate,"Ability",24,218,338,25,17,sky)
-	self.frameAction = text(plate,"Frame action",24,249,334,44,16,paper)
-	self.detail = text(plate,"Trait action",24,294,334,42,16,faint)
-	self.frameAction.TextWrapped, self.detail.TextWrapped = true,true
-	block(plate,"Rule",24,345,334,1,line)
-	self.stats = text(plate,"Statistics",24,350,334,39,17,paper)
-	self.progress = text(plate,"Next",24,385,334,32,15,faint)
-	self.marks = {}
-	for i=1,7 do self.marks[i] = block(plate,"Mark",24+(i-1)*48,424,45,5,line) end
-	self.equip = button(plate,self.send,"equip",24,448,193,54,"EQUIP",ink,sky,18)
-	self.track = button(plate,self.send,"track",225,448,134,54,"TRACK",paper,slate,14)
-	self.pair = button(plate,self.send,"pair",142,448,98,54,"PAIR",ink,mint,13)
-end
-
-local function redraw(self, v, size, device)
-	local portrait = size.X / size.Y < 1.05
-	local w,h = if portrait then 548 else 960, if portrait then 1098 else 548
-	self.canvas.Size = at(w,h)
-	self.plate.Position = if portrait then at(83,574) else at(578,0)
-	self.scale.Scale = math.min(1.56,(size.X-32)/w,(size.Y-58)/h)
-	self.amount.Text = string.format("%02d / %02d FOUND",v:owned(),v.count)
-	local primary,other=v:current(),v:second()
-	self.status.Text = "SAVE   /   "..v.status.."       EQUIPPED   /   "..primary.name..(if other then "  +  "..other.name else "")
-	self.guide.Text = if device == "touch" then "TAP A SLOT TO INSPECT"
-		elseif device == "gamepad" then "D-PAD   SELECT     A   EQUIP     B   BACK"
-		else "ARROWS  SELECT    ENTER  EQUIP    G  BACK"
-	local target = v:get(v.tracking)
-	self.pursuit.Text = if v.tracking==0 then "TRACK GEAR    /    3 BONUS CLEARS GUARANTEE A DROP"
-		else string.format("TRACKING   %s %s    /    %d OF 3 BONUS CLEARS",target.name,target.trait,v.progress)
-	local selected = v:get(v.cursor)
-	local tracking = v.cursor == v.tracking
-	local key = if device=="touch" then "" elseif device=="gamepad" then "X  " else "T  "
-	self.track.Text = key..(if tracking then "UNTRACK" else "TRACK")
-	self.track.Visible = v.cursor~=0 and selected.marks<7
-	self.track.TextColor3 = if tracking then gold else paper
-	local paired=v.cursor==v.partner
-	self.pair.Visible=selected.frame~=primary.frame and (selected.id==0 or selected.marks>0)
-	self.pair.Text=(if device=="touch" then "" elseif device=="gamepad" then "LT  " else "3  ")..(if paired then "UNPAIR" else "PAIR")
-	self.pair.BackgroundColor3=if paired then paper else mint
-	local split=self.pair.Visible and self.track.Visible
-	self.equip.Size=at(if split then 110 elseif self.pair.Visible or self.track.Visible then 193 else 334,54)
-	self.equip.TextSize=if split then 15 else 18
-	self.pair.Position=at(if split then 142 else 225,448)
-	self.pair.Size=at(if split then 98 else 134,54)
-	self.track.Position=at(if split then 248 else 225,448)
-	self.track.Size=at(if split then 110 else 134,54)
-	local tint = colors[selected.grade]
-	for i,slot in self.slot do
-		local it = v:get(i)
-		local current = i == v.cursor
-		local color = if it.marks == 0 then line else colors[it.grade]
-		slot.cell.BackgroundColor3 = if current then tint elseif it.marks == 0 then panel else slate
-		slot.cell.TextColor3 = if current then ink elseif it.marks == 0 then faint else color
-		local locked = it.marks == 0
-		local style = Shell.style(it.frame)
-		local base = if current then style.paint else line:Lerp(style.paint,.31)
-		local edge = if current then ink else base:Lerp(style.trim,.49)
-		for _,stroke in slot.strokes do
-			stroke[1].Visible = locked
-			stroke[1].BackgroundColor3 = if stroke[2] then edge else base
-		end
-		slot.flag.Visible = i == v.tracking
-		slot.flag.BackgroundColor3 = if current then ink else gold
-		slot.cell.Text = if locked then "" else v.grades[it.grade]
-		slot.stripe.BackgroundColor3 = if current then coral else color
-		slot.installed.Visible = i == v.selected or i==v.partner
-		slot.installed.BackgroundColor3 = if current then ink elseif i==v.partner then sky else mint
-	end
-	self.stock.Text=if v.partner==0 then "ORIGIN   /   PAIRED" else "ORIGIN"
-	self.stock.BackgroundColor3 = if v.cursor == 0 then paper else slate
-	self.stock.TextColor3 = if v.cursor == 0 then ink else paper
-	self.rail.BackgroundColor3 = tint
-	self.trial.Text = if device=="touch" then "TRY" elseif device=="gamepad" then "LB   TRY" else "V   TRY"
-	self.rotate.Text = if device=="touch" then "TAP TO TURN" elseif device=="gamepad" then "Y   ROTATE" else "R   ROTATE"
-	local locked = v.cursor > 0 and selected.grade == 0
-	self.rank.Text = v.grades[selected.grade] or (if locked then "UNDISCOVERED" else "STANDARD")
-	self.rank.TextColor3 = tint
-	self.stockLabel.Text = if v.selected == v.cursor then "EQUIPPED" elseif paired then "PAIRED" elseif tracking then "TRACKING"
-		elseif self.trial.Visible then "TRY  /  NO LOOT" else ""
-	self.stockLabel.TextColor3 = if v.selected == v.cursor then mint elseif paired then sky elseif tracking then gold else faint
-	self.name.Text, self.trait.Text, self.trait.TextColor3 = selected.name,selected.trait,tint
-	self.frameAction.Text, self.detail.Text = selected.ability,selected.detail
-	self.stats.Text = if selected.frame==6 then string.format("%02d CELLS   3 × %.1f / S   %.2f S FILL",selected.capacity,120/selected.ticks,selected.refill)
-		else string.format("%02d CELLS   %.1f / S   %.2f S RECHARGE",selected.capacity,120/selected.ticks,selected.refill)
-	self.progress.Text = if locked then "Track this pairing for a sure drop."
-		elseif selected.id == 0 then "A countershot finish earns a bonus."
-		elseif selected.grade == 3 then "7 / 7    FULLY UPGRADED"
-		elseif selected.grade == 2 then string.format("%d / 7    SOLAR AT 7   -18%% RECHARGE",selected.marks)
-		else string.format("%d / 7    EPIC AT 3    +1 CELL",selected.marks)
-	for i,bar in self.marks do bar.BackgroundColor3 = if selected.marks >= i then tint else line end
-	self.equip.Text = if locked then "LOCKED" elseif v.cursor == v.selected then "RETURN" else "EQUIP"
-	self.equip.BackgroundColor3 = if locked then line else tint
-	self.equip.TextColor3 = if locked then paper else ink
+	local item=v:get(v.cursor)
+	local tint=colors[item.grade]
+	self.rail.BackgroundColor3,self.trait.TextColor3=tint,tint
+	self.name.Text,self.trait.Text=item.name,item.trait
+	self.frameAction.Text=item.ability
+	self.stats.Text=string.format("%02d CELLS    %.1f / S    %.2f S RECHARGE",item.capacity,120/item.ticks,item.refill)
+	self.next.Text=if item.grade==3 then "Solar reached. Extra marks count toward your career total."
+		elseif item.grade==2 then string.format("%d marks to Solar. Recharge takes 18%% less time.",v.solar-item.marks)
+		else string.format("%d marks to Epic. Gain one extra cell.",v.epic-item.marks)
+	self.equip.BackgroundColor3=tint
+	self.equip.Text=if v.cursor==v.selected then "RETURN" else "START WITH "..item.name
 end
 
 local function exhibit(self,stage,item)
@@ -276,7 +179,7 @@ local function buildReward(self)
 	local badge=text(rank,"Tier",0,0,119,30,16,paper,nil,mid,bold)
 	local note=text(area,"Status",138,331,238,30,17,steel)
 	local marks={}
-	for i=1,7 do marks[i]=block(area,"Mark",423+i*15,339,9,15,steel,18) end
+	for i=1,12 do marks[i]=block(area,"Mark",413+i*10,339,6,15,steel,18) end
 	local name=text(area,"Weapon",0,363,343,70,57,ink,nil,left,heavy)
 	local trait=text(area,"Trait",351,380,188,42,23,ink,nil,right,bold)
 	local effect=text(area,"Effect",2,432,544,32,18,ink)
@@ -303,7 +206,7 @@ local function reveal(self,v,run,size,device)
 				local duets=drop.duets or 0
 				p.source.Text=if i==1 then "GATE" elseif duets>0 then "DUET  ×"..duets..(if count>0 then "    CROWN  ×"..count else "")
 					elseif count>0 then "CROWN  ×"..count else "BONUS"
-				p.name.Text=drop.name.."   /   "..drop.trait
+				p.name.Text=drop.name.."   /   +"..drop.gain
 				p.source.TextColor3=if focus then (if duets>0 then mint elseif count>0 then gold else colors[drop.grade]) else steel
 				p.name.TextColor3=if focus then paper else slate
 				p.tab.BackgroundColor3=if focus then ink else frost
@@ -311,13 +214,13 @@ local function reveal(self,v,run,size,device)
 			end
 		end
 		ui.badge.Text,ui.badge.TextColor3=v.grades[item.grade],colors[item.grade]
-		ui.note.Text=item.note.."    /    "..item.marks.." OF 7"
-		for i,bar in ui.marks do bar.BackgroundColor3=if i<=item.marks then ink else rgb(171,184,190) end
+		ui.note.Text=item.note.."    /    "..item.marks.." MARKS"
+		for i,bar in ui.marks do bar.BackgroundColor3=if i<=item.marks*#ui.marks/v.solar then ink else rgb(171,184,190) end
 		ui.name.Text,ui.trait.Text,ui.effect.Text=item.name,item.trait,item.detail
 		ui.nextDrop.Visible=#v.recent==2
 		local pad,touch=device=="gamepad",device=="touch"
-		ui.view.Text=(if touch then "" elseif pad then "VIEW   " else "G   ").."OPEN IN VAULT"
-		ui.nextDrop.Text=(if touch then "" elseif pad then "LT   " else "Q   ").."OTHER DROP"
+		ui.view.Text=(if touch then "" elseif pad then "VIEW   " else "G   ").."LOADOUT"
+		ui.nextDrop.Text=(if touch then "" elseif pad then "LT   " else "Q   ").."OTHER GUN"
 	end
 	exhibit(self,ui.stage,item)
 	local t=math.max(0,run.age-ui.changed)
@@ -412,7 +315,7 @@ local function project(self,sim,camera,device,active,replay)
 	self.link.Visible=active and sim.phase=="play" and not marking and wind==0 and nextGun~=nil
 	if self.link.Visible then
 		local it=nextGun.item
-		local prefix=if touch then "" elseif device=="gamepad" then "←   " else "3   "
+		local prefix=if touch then "" elseif device=="gamepad" then "←   " elseif (if sim.exchange then sim.item else it).frame==0 then "1   " else "2   "
 		local name=if sim.exchange then sim.item.name else it.name
 		local ammo=if sim.exchange then sim.ammo else nextGun.ammo
 		local span=if beside then 94 elseif touch then math.clamp(size.X-266,52,126) else 152
@@ -440,11 +343,11 @@ local function project(self,sim,camera,device,active,replay)
 		self.ability.BackgroundColor3 = if on then gold else ink
 		self.ability.TextColor3 = if wind>0 then sky elseif on then ink elseif marking then gold else faint
 		self.ability.Text = if wind>0 then "WINDING" elseif marking then key.."CANCEL"
-			elseif ready then key..(if sim.zenith then "TRIPTYCH" else "TRIPTYCH / ZENITH")
-			else "TRIPTYCH    "..sim.charge.." / 4"
+			elseif ready then key.."POWER READY"
+			else "POWER    "..sim.charge.." / 4"
 		local narrow = size.X<605 and size.Y>=600
 		local split=beside and self.link.Visible
-		if split then self.ability.Text="TRIPTYCH "..sim.charge.."/4" end
+		if split and not marking and wind==0 then self.ability.Text=if ready then "POWER" else "POWER "..sim.charge.."/4" end
 		self.ability.TextSize=if split then 11 else 13
 		self.ability.Position = if beside then UDim2.new(0,if split then 112 else 178,1,-172)
 			elseif touch then UDim2.new(1,-82,1,if narrow or primed then -264 else -235)
@@ -738,7 +641,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 	if self.open.Visible then
 		self.open.Position = UDim2.new(1,if touch and play then -122 else -18,0,if touch and play then 13 else 18)
 		self.open.Size = at(if touch and play then 74 elseif thin then 103 else 135,36)
-		self.open.Text = if touch then "VAULT" elseif device=="gamepad" then "VIEW   VAULT" else "G    VAULT"
+		self.open.Text = if touch then "GEAR" elseif device=="gamepad" then "VIEW  GEAR" else "G    GEAR"
 	end
 	local reward=run.mode=="results" and not visible and v and run.sim.paid==true and v.prize~=nil and size.X>=830 and size.Y>=480 and size.X>=size.Y
 	if self.page then
@@ -748,8 +651,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 	if reward then self.open.Visible=false end
 	if self.reward then self.reward.area.Visible=reward end
 	if visible then
-		if not self.veil then build(self,v) end
-		self.trial.Visible = run.mode=="title" and run.practice[run.index]~=nil
+		if not self.veil then build(self) end
 		showcase(self,v,run)
 		if not self.veil.Visible or self.lastSlot~=v.cursor or self.lastVersion~=v.revision
 			or size~=self.size or self.device~=device or self.saved~=v.status then
@@ -798,7 +700,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 			self.life.BackgroundColor3 = if curator.enraged then coral else gold
 		else
 			local reward=if sim.chord==1 then "NOON" else "OVERPRINT"
-			local label=if complete then (if run.trial then "CHORUS   /   TRIAL" else "CHORUS   /   ENDLESS PULSE")
+			local label=if complete then "CHORUS   /   ENDLESS PULSE"
 				elseif self.chordAge and self.chordAge<.82 then reward else "SHOOT GOLD CHIMES"
 			self.chief.Text=if complete then label else label.."    "..sim.chord.." / 3"
 			self.life.Size=UDim2.new(sim.chord/3,0,0,4)
@@ -807,14 +709,13 @@ function Collection:update(sim,camera,device,run,dt,events)
 	end
 	local offers = run.level.offers
 	local notice = self.crownAge and self.crownAge<1.42 and not thin and size.Y>=500
-	local opening = not thin and not run.shift and sim.worldTime<1.1 and (sim.zoom or 0)<.16 and sim.kills==0
-	local lead=sim.partner and sim.leadFrame and sim.switches<=sim.leadPass+1 and sim.weapon~="noon"
+	local lead=not notice and sim.partner and sim.leadFrame and sim.switches<=sim.leadPass+1 and sim.weapon~="noon"
 		and sim.worldTime<sim.leadUntil and sim.phase=="play" and not sim.marks
 		and not thin and size.Y>=500 and not sim.arrivals
 	self.offer.Visible = live and not (compact and size.X<640) and not curator and not chord
-		and (lead==true or (offers~=nil and (sim.phase=="exit" or opening or notice==true)))
+		and (lead==true or (offers~=nil and (sim.phase=="exit" or notice==true)))
 	if self.offer.Visible and lead then
-		local key=if touch then "TAP "..sim.partner.item.name elseif device=="gamepad" then "D-PAD LEFT" else "3   SWITCH"
+		local key=if touch then "TAP "..sim.partner.item.name elseif device=="gamepad" then "D-PAD LEFT" else "SWITCH"
 		self.offer.Position=UDim2.new(.5,0,0,top)
 		self.offer.TextColor3=mint
 		self.offer.Text=if sim.leadFrame==sim.item.frame then key.."   /   DUET"
@@ -823,16 +724,16 @@ function Collection:update(sim,camera,device,run,dt,events)
 		local item = offers.doors[1]
 		local bonus = v.bonus(sim)
 		self.offer.Position = UDim2.new(.5,0,0,top)
-		local reward = v.grades[v.bonusGrade(sim)].." BONUS"
+		local reward = "+"..v.bonusGrade(sim).." BONUS"
 		self.offer.Text = if (sim.duets or 0)>0 then "DUET   /   "..reward elseif (sim.crowns or 0)>0 then reward.."   /   ON CLEAR"
 			elseif sim.bestFan==3 then "THREE RAYS   /   "..reward
 			elseif complete then "CHORUS   /   "..reward
-			elseif run.shift then (if bonus then "SECOND DROP   /   SECURED" else "WALK THROUGH A GATE FOR GEAR")
-			else "DROP  /  "..item.name.."  "..item.trait.."  "..(if bonus then "+ BONUS" else v.grades[item.grade])
+			elseif run.shift then (if bonus then "BONUS   /   SECURED" else "PICK A GATE")
+			else item.name.."  +"..item.grade..(if bonus then "   /   BONUS" else "  MARKS")
 		self.offer.TextColor3 = if (sim.duets or 0)>0 or (sim.crowns or 0)>0 then colors[v.bonusGrade(sim)]
 			elseif bonus then mint elseif run.shift then paper else colors[item.grade]
 	end
-	local show = not reward and not run.trial and v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")
+	local show = not reward and v and v.age and v.age<3.85 and not visible and (play or run.mode=="results" or run.mode=="clear")
 	for i,p in self.alerts do
 		local item = show and v.recent[i]
 		if compact and item then
@@ -852,9 +753,9 @@ function Collection:update(sim,camera,device,run,dt,events)
 				p.root.Position = UDim2.new(1,-16+275*shift,0,y+(i-1)*60)
 			end
 			local tint = colors[item.grade]
-			p.title.Text = item.name.."   "..item.trait
+			p.title.Text = item.name.."    +"..item.gain
 			local source = if (item.duets or 0)>0 then "DUET ×"..item.duets elseif (item.crowns or 0)>0 then "CROWN ×"..item.crowns else item.note
-			p.note.Text = source.."    /    "..v.grades[item.grade].."   "..item.marks.."/7"
+			p.note.Text = source.."    /    "..v.grades[item.grade].."   "..item.marks.." MK"
 			p.rail.BackgroundColor3,p.outer.BackgroundColor3,p.note.TextColor3 = tint,if (item.crowns or 0)>0 then gold else tint,tint
 		end
 	end

@@ -1,4 +1,4 @@
-local Vault = require("../src/shared/Vault")
+local sample=require("./support/Frames")
 local Combat = require("../src/shared/Combat")
 local Replay = require("../src/shared/Replay")
 local S = require("./support/Scenario")
@@ -8,7 +8,7 @@ local ahead = {x=0,y=0,z=-1}
 local function map(id, targets, marks)
 	local m = S.level()
 	m.volley = true
-	m.item = Vault.item(id, marks or 1)
+	m.item = sample(id, marks or 1)
 	m.waves = {targets or {{x=0,z=-8,gun="pistol"}}}
 	return m
 end
@@ -61,7 +61,7 @@ do
 	local sim=Combat.new(map(2,{{x=0,z=-15,gun="pistol",halo=true}}))
 	assert(sim:act("primary",{x=0,y=.03,z=-1}))
 	local before=sim.ammo
-	sim:equip(Vault.item(1,7),false)
+	sim:equip(sample(1,7),false)
 	assert(sim.ammo==before and sim.capacity==30 and S.only(sim.shots).frame==2)
 	S.run(sim,.25,flow)
 	assert(sim.criticals==1 and sim.halos==0 and sim.kills==1 and sim.charge==2)
@@ -91,7 +91,7 @@ do
 	S.close(solar.refill,.88*.75*.82)
 	local eclipse=Combat.new(map(4))
 	assert(eclipse.overprint and eclipse:act("primary",ahead) and not eclipse.overprint)
-	eclipse:equip(Vault.item(4,7),false)
+	eclipse:equip(sample(4,7),false)
 	assert(not eclipse.overprint)
 end
 do

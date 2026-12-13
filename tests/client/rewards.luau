@@ -77,7 +77,7 @@ return function(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tic
 	local v=session.vault
 	local before=v:pack()
 	local saved=camera.ViewportSize
-	assert(#v.recent==2 and v.prize==2 and v.recent[2].crowns==2 and v.recent[2].grade>=2)
+	assert(#v.recent==2 and v.prize==2 and v.recent[2].crowns==2 and v.recent[2].gain>=2 and v.recent[1].id~=v.recent[2].id)
 	assert(hud("drop2").Source.Text=="CROWN  ×2")
 	for _,size in {V2.new(390,844),V2.new(830,480),V2.new(568,320),V2.new(1024,768),V2.new(2048,1080),saved} do
 		camera.ViewportSize=size
