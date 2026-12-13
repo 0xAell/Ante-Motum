@@ -11,6 +11,7 @@ local Sunburst = require(script.Parent:WaitForChild("Sunburst"))
 local Art = require(script.Parent:WaitForChild("Art"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Fragments = require(script.Parent:WaitForChild("Fragments"))
+local Glass = require(script.Parent:WaitForChild("Glass"))
 local Sparks = require(script.Parent:WaitForChild("Sparks"))
 local BreakPose = require(script.Parent:WaitForChild("BreakPose"))
 local Angle = require(script.Parent:WaitForChild("Angle"))
@@ -355,57 +356,7 @@ local function chip(self, event, position)
 end
 
 local function breakGlass(self, event)
-	local rng = Random.new(1751 + event.id * 39)
-	local pane = self.level.panes[event.id]
-	local center = Vector3.new(event.x, event.y, event.z)
-	local across = pane.w > pane.d
-	local width = math.max(pane.w, pane.d)
-	local origin = Vector3.new(pane.x, 0, pane.z)
-	local lateral = if across then Vector3.xAxis else Vector3.zAxis
-	local u = math.clamp((center - origin):Dot(lateral), 0.1 - width / 2, width / 2 - 0.1)
-	local strike = origin + lateral * u + Vector3.yAxis * math.clamp(event.y, 0.1, pane.h - 0.1)
-	local direction = Vector3.new(event.dx, 0, event.dz)
-	if direction.Magnitude > 0 then direction = direction.Unit end
-	local rim, inner = {}, {}
-	local function point(x, y)
-		local edge = origin + lateral * x + Vector3.yAxis * y
-		table.insert(rim, edge)
-		table.insert(inner, strike:Lerp(edge, rng:NextNumber(0.21, 0.63)))
-	end
-	-- Uneven spokes meet a second ring of cracks. Share all edge vertices so the
-	-- shards still form the pane on the first frame of a stopped impact.
-	for _, sign in { 1, -1 } do
-		local bottom = if sign == 1 then 0 else pane.h
-		point(-sign * width / 2, bottom)
-		for i = 1, 3 do
-			point(sign * width * ((i + rng:NextNumber(-0.32, 0.32)) / 4 - 0.5), bottom)
-		end
-		point(sign * width / 2, bottom)
-		for i = 1, 2 do
-			point(sign * width / 2, bottom + sign * pane.h * (i + rng:NextNumber(-0.3, 0.3)) / 3)
-		end
-	end
-	local function triangle(a, b, c)
-		local offset = (a + b + c) / 3 - strike
-		local charge = 1 / (1 + offset.Magnitude * 0.36)
-		local velocity = offset * 0.94 + direction * (1.6 + charge * 4) + randomVector(rng, 2.7)
-		local shade = Color3.fromRGB(119, 180, 206):Lerp(ivory, rng:NextNumber(0.12, 0.9))
-		local life = rng:NextNumber(0.58, 1.18)
-		local face
-		Art.triangle(a, b, c, function(size, cf)
-			if face then
-				self.debris:join(face, cf, size, shade)
-			else
-				face = self.debris:add(cf, size, shade, velocity, randomVector(rng, 8), life, 0.53)
-			end
-		end)
-	end
-	for i = 1, #rim do
-		local j = i % #rim + 1
-		triangle(strike, inner[i], inner[j])
-		triangle(inner[i], rim[i], rim[j])
-		triangle(inner[i], rim[j], inner[j])
-	end
+	Glass.breakAt(self.debris,self.level.panes[event.id],event)
 end
 
 local function newShot(self, hostile)
@@ -907,8 +858,7 @@ local function process(self, event, time)
 		collide(self, event, position)
 	elseif kind == "glass" then
 		breakGlass(self, event)
-		self.audio:note("crack", position, 2.15, 0.28, 0.14, -0.74)
-		self.audio:fracture(position, true)
+		self.audio:breakPane(position,event.crossing)
 	elseif kind == "ready" then
 		self.audio:note("glass", position, if event.gun == "prism" then 0.76 else 1.15, 0.16, 0.31, 0.56)
 	elseif kind == "lock" then
@@ -1204,8 +1154,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local eye = Vector3.new(sim.renderX, sim.renderEye, sim.renderZ)
 	local position, origin = nil, eye
 	local trimChanged = self.cantor and self.cantor.lean ~= self.lean
-	if self.time ~= renderTime or #events > 0 or (self.wasTitle and not title) or trimChanged then
-		self.debris:render(renderTime, events[1] and events[1].kind == "reset")
+	local refresh = self.time ~= renderTime or #events > 0 or (self.wasTitle and not title) or trimChanged
+	if refresh then
 		expose(self, renderTime)
 		position=syncScene(self, sim)
 		if self.cantor and not title then self.cantor:update(sim,self.actors,renderTime,self.lean) end
@@ -1321,6 +1271,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 	end
 	if title and self.cantor then self.cantor:update(sim,self.actors,run.age,self.lean) end
+	if refresh then self.debris:render(renderTime, events[1] and events[1].kind == "reset",eye) end
 	camera.CFrame = view
 	camera.Focus = view * CFrame.new(0, 0, -12)
 	if (playing or replaying) and elapsed > 0 then

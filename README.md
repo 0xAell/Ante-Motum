@@ -38,6 +38,10 @@ Four ticks to the left of the ammo count track consecutive hits. Full uses the e
 
 **Read the dot.** Red means the center ray meets a figure. Gold means a precision hit. Cyan means a halo would block the hit. White with **CROWN** means the ray meets the diamond. Glass lets the ray through. Solid cover stops it. The sight reads the current pose, so targets can still move out of the way once the room starts running.
 
+**Break through glass.** In Totality, press **2** for Meridian and hold focus on the middle mask. Fire once, then tap **Space** briefly. Stop as the first cracks appear. The center opens while the corners still hang in place. Hold **Space** again to hear the rest of the pane give way.
+
+On a retry, run straight through the same window. Your arms pull back together on contact. You can fire at any point during the movement. Try sliding into the first pane of Loom in Night Shift for a lower break.
+
 **Fire out of a slide.** Play Whiteout with Origin. Hold **W** to run, then hold **C** to slide. Shoot as the rifle swings across your chest. The dot still marks where the shot will go. Let go of movement to pause mid-slide, then press **2** and hold focus for the next mask.
 
 ### Corona
@@ -298,6 +302,8 @@ The Cantor's wings and chimes move on the room clock. Each chime adds a pair of 
 
 `Sunburst.luau` uses the recorded impact time and 36 distances to nearby walls to reconstruct the wave. All active waves share up to 108 pieces, or 42 in light mode. Pausing holds the same pose. Seeking restores it without replaying damage.
 
+`Glass.luau` cuts each pane into up to 52 triangular faces, or 32 in light mode. Cracks run out from the point of contact on the room clock. Each face spins around its center and keeps its bright edge as it falls. A nearby piece fades as the camera passes through it. Glass and figures share the same pool of fragments. When it fills, clear faces give way before the most visible red pieces.
+
 `Sparks.luau` draws brief streaks along ballistic arcs and stops them at the first wall, bench or floor. Launch sparks fade on the hand clock. Impact sparks stop with the shards and return on replay seeks. At most 64 streaks are active at once, or 24 in light mode.
 
 `Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. Separate springs model hand motion and the slower movement of the shoulder. They carry momentum into the next shot and settle even if the room is frozen. Noon pivots up and to the right during the strongest kick. During a run it rides upright while the primaries swing low. The HUD projects the original look direction through the moving camera, so the dot follows the actual shot without adding spread or steering the aim.
@@ -331,6 +337,7 @@ The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with 
 - `tests/shootingRoutes.luau` clears each of the seven Pulse rooms with each primary alone at 30, 60 and 144 Hz.
 - `tests/client/emitters.luau` checks the three silhouettes at every grade, all mesh colors, the full turn in the loadout viewer, motion during recharge, reserve marks, fallback geometry and interrupted mesh builds.
 - `tests/recharge.luau` checks fractional poses at 240 Hz, early and late refunds, immediate follow-up shots, swaps and replay.
+- `tests/glass.luau` checks running and sliding through a pane, solid cover, firing on contact and replay. `tests/client/glass.luau` checks both pane orientations, corner impacts, delayed sound, silent seeks, floor contact and recycling under both limits.
 - `tests/handling.luau` compares visible poses at 20–240 Hz. `tests/client/hands.luau` checks grip contact, cuff alignment, firing and switching mid-run, and the handoff during a portrait inspection.
 - `tests/client/inspection.luau` checks all three input schemes, portrait and landscape framing, interruptions and the stopped replay clock.
 - `tests/loadout.luau` and `tests/pair.luau` cover the starting order, switching under fire, delayed hits, Duets and replay. The client checks touch, controller, mouse wheel and number keys.

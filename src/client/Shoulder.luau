@@ -42,6 +42,14 @@ function Shoulder.pose(h,focus,power,width,noon,rise,lift,dip)
 				(.64+.16*step)*carry)
 		end
 	end
+	-- Keep the hands coupled as the front elbow takes the impact.
+	-- The raised sight, including the projected dot, stays on axis.
+	local brace=h.brace*hip*hip
+	if brace~=0 then
+		local a=brace*(1-.36*slide)
+		shift*=C(-.038*width*a,.086*a,.153*a)
+		wrist*=A((if noon then -.093 else .178)*a,.111*width*a,-.196*a)
+	end
 	return shift*pad*wrist*pad:Inverse()
 end
 

@@ -1,5 +1,6 @@
 local shared = game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum")
 local Flight = require(shared:WaitForChild("Flight"))
+local Glass = require(script.Parent:WaitForChild("Glass"))
 
 local Fragments = {}
 Fragments.__index = Fragments
@@ -78,6 +79,11 @@ local function release(self, i)
 	self.active[last] = nil
 	f.part.Parent = nil
 	table.insert(self.spare, f.part)
+	if f.edge then
+		f.edge.Parent = nil
+		f.edge.Material = Enum.Material.SmoothPlastic
+		table.insert(self.spare, f.edge)
+	end
 	if f.mate then
 		f.mate.Parent = nil
 		table.insert(self.spare, f.mate)
@@ -166,6 +172,28 @@ function Fragments:join(f, cf, size, color)
 	f.offset = f.origin:ToObjectSpace(cf)
 end
 
+-- A pane uses the same hard budget as red debris. Keeping the bevel
+-- and both half faces together prevents isolated lines after eviction.
+function Fragments:facet(sheet, pieces, pivot, velocity, spin, life, tint)
+	local a,b=pieces[1],pieces[2]
+	local f=self:add(pivot,a.size,tint,velocity,pivot:VectorToObjectSpace(spin),life,.79)
+	local line=sheet.line
+	f.sheet,f.start=sheet,sheet.delay
+	sheet.first=pivot:ToObjectSpace(a.cf)
+	sheet.radius=math.max(sheet.a.Magnitude,sheet.b.Magnitude,sheet.c.Magnitude)
+	if b then
+		f.mate=acquire(self,b.cf,b.size,tint,.79,f)
+		f.offset=a.cf:ToObjectSpace(b.cf)
+	end
+	-- Under pressure, favor high contrast edges. Let clear faces go
+	-- before they can displace the red silhouettes behind them.
+	local area=(sheet.a-sheet.b):Cross(sheet.c-sheet.b).Magnitude*.5
+	f.priority=f.born+.04+math.min(.16,area*.11)+.51*math.abs(sheet.tone*2-1)^5
+	line.localFrame=pivot:ToObjectSpace(line.frame)
+	f.edge=acquire(self,line.frame,V(.03,.03,line.length),tint,1,f)
+	f.edge.Material=Enum.Material.Neon
+end
+
 function Fragments:seam(node, offset, size, lead, color)
 	-- Reuse the wedge pool and the already solved frame. A seam has no
 	-- flight of its own and must stay visible even over an intact skin.
@@ -194,7 +222,17 @@ local function bounce(self, f, age)
 		-- The broad face settles flat, with thickness along the normal.
 		local height = f.part.Size.X * 0.5 - f.radius
 		local right = if frame.RightVector:Dot(n) < 0 then -n else n
-		f.flat = CFrame.fromMatrix(frame.Position + n * height, right, side.Unit)
+		if f.sheet then
+			f.floor=frame.Position.Y-f.radius
+			-- Rotate through the shortest arc when the tip catches.
+			local face=frame.RightVector
+			local axis=face:Cross(right)
+			local tilt=if axis.Magnitude<.00001 then CFrame.identity
+				else CFrame.fromAxisAngle(axis.Unit,math.atan2(axis.Magnitude,face:Dot(right)))
+			f.flat=tilt*frame.Rotation+frame.Position
+		else
+			f.flat = CFrame.fromMatrix(frame.Position + n * height, right, side.Unit)
+		end
 		f.origin, f.contact = frame, math.huge
 		return
 	end
@@ -256,7 +294,7 @@ local function held(self, f, age, time)
 	return false
 end
 
-function Fragments:render(time, silent)
+function Fragments:render(time, silent, eye)
 	table.clear(self.moving)
 	table.clear(self.frames)
 	self.loudest, self.split, self.grounded = 0, nil, false
@@ -275,23 +313,37 @@ function Fragments:render(time, silent)
 			if f.mate then f.mate.Color = f.part.Color end
 			if t == 1 then f.hot = nil end
 		end
-		if not f.fixed then
+		if not f.fixed or f.sheet then
+			local resting=f.fixed
 			while age >= f.start + f.contact do
 				bounce(self, f, age)
 			end
 			local elapsed = age - f.start
 			local cf
-			if f.flat then
-				local t = math.min(1, elapsed / 0.068)
+			if elapsed < 0 then
+				cf = f.origin
+			elseif f.flat then
+				local t = math.min(1, elapsed / (if f.sheet then .119 else .068))
 				cf = f.origin:Lerp(f.flat, t * (2 - t))
 				f.fixed = t >= 1
 			else
 				cf = sample(f, elapsed)
 			end
+			if f.sheet then
+				local cue=f.sheet.cue
+				if not cue.heard and age>=cue.time then
+					cue.heard=true
+					if not silent then self.audio:spill(cue.point) end
+				end
+				local edge
+				cf,edge=Glass.draw(f,cf,age,eye)
+				if resting then continue end
+				stage(self,f.edge,edge)
+			end
 			stage(self, f.part, cf)
 			if f.mate then stage(self, f.mate, cf * f.offset) end
 		end
-		if age > f.life * 0.72 then
+		if not f.sheet and age > f.life * 0.72 then
 			local fade = f.opacity + (1 - f.opacity) * (age / f.life - 0.72) / 0.28
 			f.part.Transparency = fade
 			if f.mate then f.mate.Transparency = fade end

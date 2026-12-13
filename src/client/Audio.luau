@@ -375,6 +375,22 @@ function Audio:crown(position)
 	self:note("tone",position,2.88,.41,.39,.16,.098)
 end
 
+-- Initial puncture and falling glass are separate cues. Only the first
+-- belongs to display time. A long held frame keeps the cascade waiting.
+function Audio:breakPane(position,crossing)
+	self:note("crack",position,if crossing then 1.43 else 2.38,.31,.121,-.62)
+	self:note("ring",position,3.83,.29,.17,-.43)
+	self:note("grit",position,2.14,.48,.146,-.68,.009)
+	if crossing then self:note("cloth",position,.91,.53,.207,-.12) end
+end
+
+function Audio:spill(position)
+	self:note("grit",position,1.23,.51,.284,-.76)
+	self:note("ring",position,3.04,.19,.15,.32,.021)
+	self:note("grit",position,.87,.32,.32,-.29,.057,.047)
+	self:note("ring",position,2.47,.19,.192,-.23,.109)
+end
+
 function Audio:fracture(position, pane)
 	local scale = if pane then 1 else 0.78
 	self:note("grit", position, if pane then 1.38 else 2.34, .67*scale, .29, -.93)

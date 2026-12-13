@@ -2074,6 +2074,7 @@ print("Partial mesh allocation cleaned up and lightweight fallback activated")
 geometry.limit = nil
 require("./emitters")(workspace, scripts, loadModule, geometry)
 require("./sparks")(workspace,scripts,loadModule)
+require("./glass")(workspace,scripts,loadModule)
 require("./cantor")(workspace,scripts,loadModule)
 require("./foreground")(workspace,scripts,loadModule)
 require("./fracture")(workspace, scripts, loadModule, geometry)

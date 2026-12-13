@@ -263,7 +263,7 @@ end
 -- Thin panes give way on contact. They never create invisible collision after breaking.
 local function cutGlass(self, x, y, z, vx, vy, vz, radius, feet)
 	for id, pane in self.panes do
-		if feet and feet >= pane.h then continue end
+		if feet and (feet >= pane.h or (radius==0 and y>pane.h)) then continue end
 		local height = if feet then math.min(pane.h - 0.01, y) else y
 		local halfW, halfD = pane.w / 2 + radius, pane.d / 2 + radius
 		local a, b = slab(x, vx, pane.x - halfW, pane.x + halfW)
@@ -272,9 +272,32 @@ local function cutGlass(self, x, y, z, vx, vy, vz, radius, feet)
 		local t = math.max(0, a, c, bottom)
 		if t <= math.min(1, b, d, top) then
 			self.panes[id] = nil
-			event(self, "glass", x + vx * t, height + vy * t, z + vz * t, {id = id, dx = vx, dz = vz})
+			if feet and self.handling then Handling.brace(self.handling,self.speed) end
+			event(self, "glass", x + vx * t, height + vy * t, z + vz * t,
+				{id=id,dx=vx,dz=vz,crossing=feet~=nil})
 		end
 	end
+end
+
+-- A runner meets a pane with the leading arm before the camera reaches
+-- it. Sweep only along actual travel, and stop the reach at solid cover.
+-- A sidestep, backpedal or high jump still uses the body alone.
+local function crossPane(self,x,z)
+	if not next(self.panes) then return end
+	local y=self.eye-.45
+	local dx,dz=x-self.x,z-self.z
+	local h=self.handling
+	if h and self.speed>6 then
+		local forward=self.vx*h.sine-self.vz*h.cosine
+		local reach=math.clamp((forward-6)/9,0,1)*1.78
+		if reach>.55 then
+			local vx,vz=self.vx*reach/self.speed,self.vz*reach/self.speed
+			local wall=solidAt(self.level,x,y,z,vx,0,vz)
+			local limit=math.min(1,wall-.0001)
+			if limit>0 then cutGlass(self,x,y,z,vx*limit,0,vz*limit,0,self.feet) end
+		end
+	end
+	cutGlass(self,self.x,y,self.z,dx,0,dz,.55,self.feet)
 end
 
 local function drop(self, x, y, z, gun, ammo, vx, vy, vz)
@@ -1617,7 +1640,7 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 	end
 	self.clock = rate(self, dt, flow)
 	if self.sustained then self.clock = math.max(self.clock, 0.72) end
-	if self.speed > 0 then cutGlass(self, self.x, self.feet + 2.9, self.z, x - self.x, 0, z - self.z, 0.55, self.feet) end
+	if self.speed > 0 then crossPane(self,x,z) end
 	self.x, self.z = x, z
 	local worldDt = dt * self.clock
 	if worldDt > 0 then

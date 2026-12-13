@@ -17,7 +17,7 @@ local feel = {
 
 local function newPose()
 	local function stride()
-		return {phase=0,gait=0,roll=0,side=0,brake=0,lift=0}
+		return {phase=0,gait=0,roll=0,side=0,brake=0,lift=0,brace=0}
 	end
 	local function joint()
 		return {before=0,now=0,speed=0}
@@ -32,6 +32,7 @@ function Handling.new(yaw:number)
 		horizontal=0, vertical=0, dx=0, dy=0, age=1, mass=1,
 		turn=0, tilt=0, bank=0, side=0, brake=0, forward=0, slip=0,
 		gait=0, phase=0, slide=0, cruise=0, lead=0, lift=0, roll=0,
+		brace=0, pressure=0,
 	}
 end
 type State = typeof(Handling.new(0))
@@ -141,10 +142,24 @@ end
 local function copyStride(dst,h)
 	dst.phase,dst.gait,dst.roll=h.phase,h.gait,h.roll
 	dst.side,dst.brake,dst.lift=h.side,h.brake,h.lift
+	dst.brace=h.brace
 end
 
+-- Absorb a pane with both wrists. Add momentum, never a position
+-- change. Repeated contacts in one tick share a single pulse.
+function Handling.brace(h:State,speed:number)
+	local strength=math.clamp(speed/15,.29,1)
+	h.pressure=math.max(h.pressure,47*strength*(1-math.min(1,h.brace)))
+end
+
+local pad,frequency=15,18
+local envelope=math.exp(-pad*tick)
+local c,s=envelope*math.cos(frequency*tick),envelope*math.sin(frequency*tick)/frequency
 function Handling.stepPose(h:State)
 	local p=h.pose
+	if h.pressure~=0 or h.brace~=0 then
+		h.brace,h.pressure=follow(h.brace,h.pressure,0,pad,frequency,c,s)
+	end
 	copyStride(p.before,p.current)
 	copyStride(p.current,h)
 	followGrip(p.lead,h.lead)
@@ -169,6 +184,7 @@ function Handling.sample(h:State,fraction:number)
 	out.side=mix(a.side,b.side,t)
 	out.brake=mix(a.brake,b.brake,t)
 	out.lift=mix(a.lift,b.lift,t)
+	out.brace=mix(a.brace,b.brace,t)
 	out.lead=mix(p.lead.before,p.lead.now,t)
 	out.cruise=mix(p.cruise.before,p.cruise.now,t)
 	out.slide=mix(p.slide.before,p.slide.now,t)
@@ -178,6 +194,7 @@ end
 function Handling.fold(h:State)
 	h.side,h.brake,h.forward,h.slip=0,0,0,0
 	h.slide,h.gait,h.cruise,h.lead,h.lift,h.roll=0,0,0,0,0,0
+	h.brace,h.pressure=0,0
 	h.pose=newPose()
 	copyStride(h.pose.before,h)
 	copyStride(h.pose.current,h)
@@ -186,7 +203,7 @@ end
 
 -- A tape stores only the visible pose. Never share mutable spring state
 -- with an older frame or integrate again at quarter playback speed.
-local fields={"turn","tilt","bank","side","brake","gait","phase","slide","cruise","lead","lift","roll"}
+local fields={"turn","tilt","bank","side","brake","gait","phase","slide","cruise","lead","lift","roll","brace"}
 -- Use visible movement to keep a short follow-through on the tape
 -- even when room time has stopped. Tiny idle changes need no new frame.
 function Handling.moving(h:{[string]:number}, pose:{[string]:number}): boolean
@@ -197,6 +214,7 @@ function Handling.moving(h:{[string]:number}, pose:{[string]:number}): boolean
 		or math.abs(h.lift-pose.lift)>.012 or math.abs(h.cruise-pose.cruise)>.003
 		or math.abs(h.lead-pose.lead)>.002 or (h.lead==0 and pose.lead~=0)
 		or (h.cruise==0 and pose.cruise~=0)
+		or math.abs(h.brace-pose.brace)>.004 or (h.brace==0 and pose.brace~=0)
 end
 
 function Handling.capture(h:State)

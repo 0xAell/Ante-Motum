@@ -64,6 +64,42 @@ return function(session,camera,V2,key,device,keys,input,press,switch,tick,run,gu
 		end
 		keys[key.W]=nil
 	end
+	-- Totality has a clear center approach. Check both cuffs through
+	-- the pane and through a shot while the wrists are still yielding.
+	send(key.M) tick()
+	for _=1,3 do send(key.Right) tick() end
+	assert(session.level.scene=="eclipse")
+	send(key.Space) tick(4)
+	for _,id in {0,2,5} do
+		send(key.R) tick(4)
+		if id~=0 then send(if id==2 then key.Two else key.V) tick(22) end
+		if id==2 then switch(device.MouseButton2) press(nil) tick(18) end
+		local check=observe()
+		keys[key.W]=true
+		local fired,peak,glass=false,0,false
+		for _=1,158 do
+			run.callback(1/240)
+			check(true)
+			local s=session.sim
+			local brace=s.handPose.brace
+			peak=math.max(peak,brace)
+			if brace>.5 and not fired then
+				assert(not s.panes[1])
+				for _,piece in view.debris.active do
+					if piece.sheet and piece.sheet.core then glass=true break end
+				end
+				switch(device.MouseButton1) press(nil)
+				input.InputEnded:fire({UserInputType=device.MouseButton1})
+				fired=true
+			end
+		end
+		keys[key.W]=nil
+		if id==2 then input.InputEnded:fire({UserInputType=device.MouseButton2}) end
+		assert(peak>.86 and fired and glass and session.sim.shotsFired==1)
+	end
+	send(key.M) tick()
+	for _=1,3 do send(key.Left) tick() end
+	send(key.Space) tick(4)
 	local size=camera.ViewportSize
 	camera.ViewportSize=V2.new(390,844)
 	send(key.R) tick(5)
@@ -91,5 +127,5 @@ return function(session,camera,V2,key,device,keys,input,press,switch,tick,run,gu
 	send(key.M) tick()
 	client.render=render
 	assert(session.mode=="title")
-	print("Continuous grips, both cuff seams, running fire, Noon swap and portrait handoff verified")
+	print("Continuous grips, both cuff seams, running fire, shooting through glass, Noon swap and portrait handoff verified")
 end
