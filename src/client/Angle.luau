@@ -54,9 +54,49 @@ local function fits(sim, plan, aspect)
 	return true
 end
 
+-- Start beside the red flight, then move around its broken nose.
+-- Test the sweep as well as the sight line. A narrow aisle can use a
+-- shorter arc, an elevated view or a fixed position instead.
+local function interception(sim,take,aspect)
+	local shot=take.clash
+	local center=V(shot.x,shot.y,shot.z)
+	local forward=V(shot.dx-shot.incomingX,0,shot.dz-shot.incomingZ)
+	forward=if forward.Magnitude>.01 then forward.Unit else -Vector3.zAxis
+	local side=forward:Cross(up)
+	local width=math.clamp(aspect,.43,1)
+	local scale=math.clamp(shot.travel/6,.63,1)
+	local function fitsArc(plan)
+		local prior
+		for i=0,16 do
+			local eye=orbit(plan,i/16-.5)
+			if eye.Y<.48 or not inside(sim.level,eye) or not sim:clearView(eye,center) then return false end
+			if prior and not sim:clearView(prior,eye) then return false end
+			prior=eye
+		end
+		return true
+	end
+	local plan={take=take,aspect=aspect,target=center}
+	for _,arc in {1.46,.92,.39,0} do
+		for _,rise in {.69,1.97,-.56} do
+			for _,radius in {3.98*scale/width,3.3,2.35,1.48} do
+				plan.fov=math.clamp(math.deg(2*math.atan(2.13*scale/(width*radius))),35,93)
+				for _,yaw in {-.74,.37,-1.16,1.13} do
+					for sign=-1,1,2 do
+						plan.eye=center+side*(radius*math.cos(yaw)*sign)+forward*(radius*math.sin(yaw))+up*rise
+						plan.arc=-sign*arc
+						if fitsArc(plan) then return plan end
+					end
+				end
+			end
+		end
+	end
+	return nil
+end
+
 -- The most tightly framed track that sees the whole line wins. Head and
 -- torso visibility outweigh camera height, lens and preferred direction.
 function Angle.plan(sim, take, aspect)
+	if take.clash then return interception(sim,take,aspect) end
 	local hits = take.hits
 	local first, last = frame(hits[1]), frame(hits[#hits])
 	local center = (first + last) * 0.5
@@ -170,6 +210,16 @@ end
 function Angle.sample(plan, time)
 	local take = plan.take
 	local t = math.clamp((time - take.start) / math.max(0.001, take.finish - take.start), 0, 1)
+	if take.clash then
+		-- Give the orbit more of its sweep near the slowed frames.
+		-- Evaluate on the tape, so scrubbing and pausing agree.
+		local function sweep(at)
+			local d=at-take.impact
+			return d+.156*math.atan(d/.042)
+		end
+		local start=sweep(take.start)
+		t=math.clamp((sweep(time)-start)/math.max(.001,sweep(take.finish)-start),0,1)
+	end
 	local u = t * t * (3 - 2 * t) - 0.5
 	if plan.arc then return CFrame.lookAt(orbit(plan, u), plan.target), plan.fov end
 	return CFrame.lookAt(plan.eye + plan.walk * u, plan.target + plan.lead * u), plan.fov

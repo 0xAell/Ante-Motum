@@ -30,6 +30,15 @@ function Optic.new(parent,mark)
 		local light=mark(group,"Index",ice,0,0,1,1,0)
 		slots[i]={rim=rim,light=light}
 	end
+	local pinch=mark(parent,"Intercept",ink,0,0,0,0,0)
+	pinch.Visible,pinch.BackgroundTransparency=false,1
+	for side=-1,1,2 do
+		for vertical=-1,1,2 do
+			local angle=side*vertical*42
+			mark(pinch,"Edge",ink,side*10,vertical*2.65,11,4.2,angle)
+			mark(pinch,"Notch",ice,side*10,vertical*2.65,8.5,2,angle)
+		end
+	end
 	local edges={}
 	for side=-1,1,2 do
 		local p=mark(parent,if side<0 then "Left ray" else "Right ray",ink,0,0,0,0,0)
@@ -38,10 +47,10 @@ function Optic.new(parent,mark)
 		local light=mark(p,"Light",tones[3],0,0,4,4,45)
 		edges[side]={group=p,light=light,rim=rim,ray={}}
 	end
-	return setmetatable({group=group,slots=slots,edges=edges},Optic)
+	return setmetatable({group=group,slots=slots,edges=edges,pinch=pinch},Optic)
 end
 
-local contacts={crown=rgb(255,238,158),precision=gold,halo=ice,body=rgb(255,94,63)}
+local contacts={intercept=ice,crown=rgb(255,238,158),precision=gold,halo=ice,body=rgb(255,94,63)}
 
 -- The two diamonds follow the actual fan. Apply the same
 -- view transform as the central mark, even during a turn or recoil.
@@ -73,6 +82,10 @@ function Optic:fan(sim,aim,camera,scale,x,y,obscured,targetId)
 			edge.x,edge.y=dx,dy
 		end
 		local _,contact,id=sim:alignment(ray)
+		if sim:interception(ray) then
+			contact="intercept"
+			if not sim.corona then id=nil end
+		end
 		if id and id~=targetId and id~=prior then
 			distinct+=1
 			if contact=="crown" then gems+=1 end
@@ -92,7 +105,9 @@ end
 function Optic:show(sim,size,raised,obscured,hit,contact,beat)
 	local noon=sim.weapon=="noon"
 	local empty=not noon and sim.ammo==0 and not (sim.weapon=="pulse" and sim.chord==3)
-	local visible=raised and not obscured and not empty and (sim.draw or 0)==0
+	local lined=contact=="intercept" and not obscured and not empty
+	self.pinch.Visible=lined
+	local visible=raised and not obscured and not empty and not lined and (sim.draw or 0)==0
 	if self.group.Visible~=visible then self.group.Visible=visible end
 	if not visible then return end
 	local frame=if noon then 5 elseif sim.item then sim.item.frame else 0

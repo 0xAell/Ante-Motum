@@ -293,6 +293,19 @@ function Audio:afterglow(position, frame, energy)
 	self:note("grit",position,1.26*r.weight,.16*level,.237,-.43,.027,.085)
 end
 
+-- A dry collision and two short, separated notes make the midair split
+-- distinct from a mask breaking. Keep one chord for a whole fan.
+function Audio:intercept(position,event)
+	if self.lastClash and math.abs(event.time-self.lastClash)<.047 then return end
+	self.lastClash=event.time
+	local note=if event.piercing then 1.46 else 1.17
+	self:note("knock",position,.96,.34,.125,-.31)
+	self:note("glass",position,2.38,.47,.22,-.89)
+	self:note("crack",position,1.67,.31,.139,-.41)
+	self:note("ring",position,note*2,.35,.198,.071,.029)
+	self:note("tone",position,note*3,.28,.247,-.14,.074)
+end
+
 -- Tie the arrival of the upper note to the passing side. A long freeze
 -- before the crossing cannot play the accent early.
 function Audio:dodge(position, over, under)
@@ -562,6 +575,7 @@ function Audio:score(position, time, room, wave)
 end
 
 function Audio:reset()
+	self.lastClash=nil
 	self.dial=nil
 	self.beat = nil
 	table.clear(self.paused)

@@ -6,7 +6,10 @@ local firstEnemy, bypass, PRECISION_Y = Trace.firstEnemy, Trace.bypass, Trace.pr
 local reflect, OFFSET = Trace.reflect, Trace.offset
 local Handling = if script then require(script.Parent:WaitForChild("Handling")) else require("./Handling")
 local Holster = if script then require(script.Parent:WaitForChild("Holster")) else require("./Holster")
+local Crossing = if script then require(script.Parent:WaitForChild("Crossing")) else require("./Crossing")
+local playerAt, crossing, caught = Crossing.playerAt, Crossing.sweep, Crossing.caught
 local Combat = {}
+Combat.interception = Crossing.interception
 Combat.clearView, Combat.bankPath = Trace.clearView, Trace.bankPath
 Combat.alignment = Trace.alignment
 Combat.magnification = Lens.magnification
@@ -22,17 +25,17 @@ local WIND = 144
 local SPEED = 15
 local EYES = 3.35
 local LOW_EYES = 1.55
-local HEADROOM = 0.42
+local HEADROOM = Crossing.headroom
 local GRAVITY = 40
 local APEX = 17^2 / (2 * GRAVITY)
 local WALK_LOW = 6
 local SLIDE = 0.45
 local WAVE_LEAD = 0.45
-local BODY = 0.93
+local BODY = Crossing.body
 local REACH = 3.5
 local SPACING = 1.65
 local GUN_FLOOR = 0.32
-local OUTGOING_SPEED = 95
+local OUTGOING_SPEED = Crossing.outgoing
 local PRISM_SPREAD = 0.21
 local EPS = 1e-7
 local INF = math.huge
@@ -55,15 +58,6 @@ end
 function Combat:lineCount(dir)
 	local count = self:alignment(dir)
 	return count
-end
-
-local function playerAt(self, shot, vx, vy, vz, fraction, from)
-	local dx, dz = self.x - self.previousX, self.z - self.previousZ
-	local eye, feet = self.eye - self.previousEye, self.feet - self.previousFeet
-	return bodyAt(shot.x, shot.y, shot.z, vx - dx * fraction, vy, vz - dz * fraction,
-		self.previousX + dx * from, self.previousZ + dz * from,
-		BODY, self.previousEye + eye * from + HEADROOM, eye * fraction,
-		self.previousFeet + feet * from + 0.15, feet * fraction)
 end
 
 -- Use the same circular footprint for standing on a block as for brushing
@@ -832,34 +826,6 @@ local function damage(self, enemy, shot): ()
 	})
 end
 
--- The two vertical fronts travel in opposite directions. Solve in each
--- moving plane's frame, testing lateral position at the crossing rather
--- than at the end of the tick. All distances are in room time.
-local function crossing(lane,radius:number,travel:number,x:number,z:number,vx:number,vz:number): (number,number)
-	for sign=-1,1,2 do
-		local dz=sign*travel-vz
-		if math.abs(dz)<EPS then continue end
-		local t=(z-lane.z-sign*radius)/dz
-		if t>=-EPS and t<=1+EPS and math.abs(x+vx*t-lane.x)<=lane.half then
-			return math.clamp(t,0,1),sign
-		end
-	end
-	return INF,0
-end
-
-local function caught(self,s,vx:number,vy:number,vz:number,from:number,span:number): number
-	local first=INF
-	if not self.surges then return first end
-	local dt=self.worldTime-self.previousTime
-	for _,lane in self.surges do
-		if lane.birth>=self.worldTime then continue end
-		local r=lane.speed*(self.previousTime+from*dt-lane.birth)
-		local t=crossing(lane,r,lane.speed*dt*span,s.x,s.z,vx,vz)
-		if t<first and s.y+t*vy<=lane.y then first=t end
-	end
-	return first
-end
-
 local function stepSurges(self,dt:number)
 	for id,lane in self.surges do
 		local age=self.previousTime-lane.birth
@@ -1004,38 +970,11 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 	end
 end
 
--- Solve relative motion over one step. At full speed opposing shots can
--- pass through each other between two ticks even at 120 Hz.
-type Shot = { id: number, x: number, y: number, z: number, dx: number, dy: number, dz: number, hostile: boolean, enemyId: number?, overprint: boolean?, zenith:number? }
-type Contact = { a: Shot, b: Shot, t: number }
-local function meeting(a: Shot, b: Shot, outgoing: number, incoming: number): number?
-	local x, y, z = a.x - b.x, a.y - b.y, a.z - b.z
-	local vx = a.dx * outgoing - b.dx * incoming
-	local vy = a.dy * outgoing - b.dy * incoming
-	local vz = a.dz * outgoing - b.dz * incoming
-	local approach = -(x * vx + y * vy + z * vz)
-	if approach <= 0 then return nil end
-	local gap = x*x + y*y + z*z - 0.27^2
-	if gap <= 0 then return 0 end
-	local discriminant = approach^2 - (vx*vx + vy*vy + vz*vz) * gap
-	if discriminant < 0 then return nil end
-	local t = gap / (approach + math.sqrt(discriminant))
-	return if t <= 1 then t else nil
-end
-
-local function clash(self, a: Shot, b: Shot, da: number, db: number, fraction: number, from: number)
+local function clash(self, a, b, da: number, db: number, fraction: number, from: number)
 	local ax, ay, az = a.dx * da, a.dy * da, a.dz * da
 	local bx, by, bz = b.dx * db, b.dy * db, b.dz * db
-	local x, y, z = a.x + ax, a.y + ay, a.z + az
-	local dx, dy, dz = b.x + bx - x, b.y + by - y, b.z + bz - z
-	-- A body or wall reached first owns the impact. Also reject contact across thin cover.
-	if solidAt(self.level, a.x, a.y, a.z, ax, ay, az) < INF
-		or solidAt(self.level, b.x, b.y, b.z, bx, by, bz) < INF
-		or solidAt(self.level, x, y, z, dx, dy, dz) < INF
-		or playerAt(self, b, bx, by, bz, fraction, from) < INF
-		or (self.surges and caught(self,b,bx,by,bz,from,fraction)<INF)
-		or (not a.overprint and firstEnemy(self, a.x, a.y, a.z, ax, ay, az, INF, nil, nil, fraction, from, self.level.volley) < INF)
-		or firstEnemy(self, b.x, b.y, b.z, bx, by, bz, INF, nil, b.enemyId, fraction, from) < INF then return end
+	local x,y,z=Crossing.point(self,a,b,da,db,fraction,from)
+	if not x then return end
 	if not a.overprint then
 		triggerLights(self,a,ax,ay,az,1,from,fraction)
 		cutGlass(self, a.x, a.y, a.z, ax, ay, az, 0)
@@ -1049,29 +988,17 @@ local function clash(self, a: Shot, b: Shot, da: number, db: number, fraction: n
 	if patterns[a.gun] then gainSun(self) end
 	restore(self, self.capacity)
 	prime(self)
-	event(self, "clash", x + dx / 2, y + dy / 2, z + dz / 2, {dx = a.dx, dy = a.dy, dz = a.dz})
+	event(self, "clash", x, y, z, {
+		id=b.id, shotId=a.id, dx=a.dx, dy=a.dy, dz=a.dz, incomingX=b.dx, incomingY=b.dy, incomingZ=b.dz,
+		ax=a.x+ax, ay=a.y+ay, az=a.z+az, bx=b.x+bx, by=b.y+by, bz=b.z+bz,
+		piercing=a.overprint, gun=a.gun, travel=distance3(x-self.x,y-self.eye,z-self.z),
+	})
 end
 
 local function intercept(self, dt: number, from: number, span: number)
 	local outgoing, incoming = OUTGOING_SPEED * dt, Combat.incomingSpeed * dt
-	local contacts: {Contact}? = nil
-	for _, a in self.shots do
-		if a.hostile then continue end
-		for _, b in self.shots do
-			if not b.hostile then continue end
-			local t = meeting(a, b, outgoing, incoming)
-			if t then
-				contacts = contacts or {}
-				table.insert(contacts, {a = a, b = b, t = t})
-			end
-		end
-	end
+	local contacts=Crossing.contacts(self,outgoing,incoming)
 	if not contacts then return end
-	table.sort(contacts, function(a, b)
-		if a.t ~= b.t then return a.t < b.t end
-		if a.a.id ~= b.a.id then return a.a.id < b.a.id end
-		return a.b.id < b.b.id
-	end)
 	for _, pair in contacts do
 		if self.shots[pair.a.id] and self.shots[pair.b.id] then
 			clash(self, pair.a, pair.b, outgoing * pair.t, incoming * pair.t, pair.t * span, from)

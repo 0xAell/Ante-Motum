@@ -34,6 +34,38 @@ local function step(x, velocity, decay, rate, dt)
 	return offset,speed
 end
 
+-- A release used to move the wrist by a fixed angle in one frame.
+-- Join its current velocity to a point just before the spring's crest.
+-- A four millisecond lead makes the first frame responsive without
+-- advancing the eye or depending on the display rate.
+local lead=1/240
+local function join(x,v,target,speed,span)
+	local delta=target-x
+	return {x,v*span,3*delta-(2*v+speed)*span,(v+speed)*span-2*delta}
+end
+
+local function sample(curve,u,span)
+	return curve[1]+u*(curve[2]+u*(curve[3]+u*curve[4])),
+		(curve[2]+u*(2*curve[3]+u*3*curve[4]))/span
+end
+
+function Discharge:handPose()
+	local rise=self.rise
+	if not rise or self.age>=rise.duration then return self.offset,self.roll,self.velocity,self.spin end
+	local span=rise.duration+lead
+	local u=(self.age+lead)/span
+	local x,v=sample(rise.pitch,u,span)
+	local roll,spin=sample(rise.roll,u,span)
+	return x,roll,v,spin
+end
+
+local function catch(self,dt,x,roll,v,spin)
+	local top,speed=step(self.offset,self.velocity,self.decay,self.frequency,dt)
+	local turn,rate=step(self.roll,self.spin,self.decay*.9,self.frequency*1.05,dt)
+	-- Immutable, so the same rise can be sampled by a Retake.
+	self.rise={duration=dt,pitch=join(x,v,top,speed,dt+lead),roll=join(roll,spin,turn,rate,dt+lead)}
+end
+
 local function cell(parent)
 	local model=Instance.new("Model")
 	model.Name="Spent light"
@@ -76,7 +108,7 @@ end
 -- Release the moving plate only when its case goes below the screen.
 -- The shoulder and any ejected cells keep moving across the handoff.
 function Discharge:seat()
-	self.handoff=nil
+	self.handoff,self.rise=nil,nil
 	self.offset,self.velocity,self.roll,self.spin=0,0,0,0
 	self.heat,self.hue,self.age=0,nil,1
 	self.frame,self.energy,self.settled,self.sweep=nil,0,false,0
@@ -141,15 +173,19 @@ function Discharge:camera(focus)
 end
 
 function Discharge:triptych()
+	local x,roll,v,spin=self:handPose()
+	self.age=0
 	self.heat,self.hue=1,rgb(255,193,63)
 	self.energy,self.settled,self.sweep=0,false,0
 	self.decay,self.frequency=20,22
 	self.offset,self.velocity,self.spin=.21,43,13
+	catch(self,.026,x,roll,v,spin)
 end
 
 function Discharge:launch(event,style,hue)
 	-- A long render step can include both the catch and a buffered shot.
 	if self.handoff then self:seat() end
+	local x,roll,v,spin=self:handPose()
 	self.heat,self.hue,self.age=1,hue or style.glow,0
 	self.frame,self.settled,self.sweep=event.frame or 0,false,0
 	local load=if event.overprint then .86 elseif self.frame==5 then 1 elseif self.frame==1 then .29 else .55
@@ -170,6 +206,8 @@ function Discharge:launch(event,style,hue)
 	self.offset=math.clamp(self.offset+.005*force,-.13,.83)
 	self.velocity=force*.83+math.clamp(self.velocity,-7,2)*.42
 	self.spin=side*r[4]*force+.18*self.spin
+	local rise=if heavy then .024 elseif self.frame==5 then .039 elseif self.frame==2 then .028 else .019
+	catch(self,rise,x,roll,v,spin)
 	local mass=shoulders[event.frame or 0]
 	self.rate=mass
 	local impulse=mass[1]*(if event.overprint then 1.34 elseif event.zenith then .74 else 1)
@@ -191,7 +229,7 @@ end
 -- Only a Retake plays backwards. Keep a small client-side ring keyed
 -- by the source frame, with no references to instances in the samples.
 -- These survive Last Hit, which may be reviewed before taking the offer.
-local fields = {"offset","velocity","roll","spin","heat","hue","age","frame","energy","sweep",
+local fields = {"rise","offset","velocity","roll","spin","heat","hue","age","frame","energy","sweep",
 	"handoff","index","collect","decay","frequency","pitch","pitchSpeed","yaw","yawSpeed","rate"}
 
 function Discharge:record(cache, frame)

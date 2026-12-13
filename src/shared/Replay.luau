@@ -146,6 +146,20 @@ local function endOfHit(self,slot,time,event)
 end
 
 local function highlight(self, paths, event, time, slot, opening)
+	-- Keep the automatic selection on finishing shots. The individual
+	-- crossings can be reached with Prev and Next in the same viewer.
+	if event.kind=="clash" and event.incomingX then
+		local prev=self.takes[#self.takes]
+		if prev and prev.clash and time-prev.impact<.115 then
+			table.insert(prev.marks,{time=time,kind="clash"})
+			return
+		end
+		local take={clash=event,index=#self.takes+1,start=math.max(0,time-.179),impact=time,
+			finish=math.min(time+.48,self.duration),marks={{time=time,kind="clash"}},hits={},rank=9}
+		table.insert(self.takes,take)
+		if not self.feature then self.feature=take end
+		return
+	end
 	if event.kind ~= "kill" or not event.pose or not event.shotId then return end
 	local id = event.series or event.fan or event.shotId
 	local take = paths[id]
@@ -270,6 +284,30 @@ local function interpolateActors(before, after, t, keys)
 	return actors
 end
 
+-- Both shots may be absent from the next sample. Follow each to its
+-- recorded point of contact during that last interval. A piercing shot
+-- still has a next pose and must continue through the crossing.
+local function approach(shots,after,id,x,y,z,u)
+	if after.shots[id] then return end
+	local shot=shots[id]
+	if not shot then
+		-- A point-blank crossing can fit inside a single render step.
+		for _,e in after.events do
+			if e.kind=="fire" and e.id==id then
+				shot=table.clone(e)
+				shot.ox,shot.oy,shot.oz=e.x,e.y,e.z
+				shots[id]=shot
+				break
+			end
+		end
+	end
+	if shot then
+		shot.x=interpolate(shot.x,x,u)
+		shot.y=interpolate(shot.y,y,u)
+		shot.z=interpolate(shot.z,z,u)
+	end
+end
+
 -- On a cut, reconstruct visible debris silently. Use room seconds here,
 -- since time spent turning the camera doesn't age a suspended fragment.
 local function recentBreaks(self, floorTime)
@@ -287,7 +325,8 @@ local function recentBreaks(self, floorTime)
 				elseif event.haloPose then 1.12 elseif event.kind == "shed" then 1.38 elseif event.kind == "chime" then .85
 				elseif event.kind == "impact" and event.surface == "room" then 5
 				elseif event.kind=="signal" or event.kind=="catch" then .29
-				elseif event.kind == "armor" or event.kind == "bank" or event.kind == "halo" or event.kind == "clash" then .29 else 0
+				elseif event.kind == "clash" then .57
+				elseif event.kind == "armor" or event.kind == "bank" or event.kind == "halo" then .29 else 0
 			if lifetime > 0 and event.time and now - event.time < lifetime then table.insert(recent, event) end
 		end
 		if slot == self.slot then return recent end
@@ -350,6 +389,14 @@ function Replay:sample(dt)
 	frame.enemies = interpolateActors(a.enemies, b.enemies, t,
 		{ "x", "z", "stride", "windup", "stagger", "recoil", "aimPitch", "motion", "shuffle" })
 	frame.shots = interpolateActors(a.shots, b.shots, t, { "x", "y", "z" })
+	if t>0 then
+		for _,e in b.events do
+			if e.kind=="clash" and e.ax then
+				approach(frame.shots,b,e.id,e.bx,e.by,e.bz,t)
+				approach(frame.shots,b,e.shotId,e.ax,e.ay,e.az,t)
+			end
+		end
+	end
 	frame.drops = interpolateActors(a.drops, b.drops, t, { "x", "y", "z", "spin" })
 	return frame, events, false
 end

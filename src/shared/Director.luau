@@ -153,7 +153,15 @@ local function playbackStep(self, dt)
 	if self.paused then
 		dt = 0
 	elseif self.slow then
-		dt *= 0.25
+		-- Ease into the crossing. Normal speed and the rest of the
+		-- slow replays keep their existing playback rates.
+		if self.feature and self.feature.clash then
+			local distance=math.abs(tape.time-self.feature.impact)
+			local u=math.clamp((distance-.022)/.077,0,1)
+			dt *= .055+.195*u*u*(3-2*u)
+		else
+			dt *= .25
+		end
 	elseif self.review then
 		local full = math.clamp(tape.duration - tape.time - window, 0, dt)
 		dt = full + (dt - full) * 0.28

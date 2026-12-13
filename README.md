@@ -81,6 +81,12 @@ From the title press left once, then enter. Tap the gold diamond on the left. Th
 
 Each wave lights one of two tracks. A front can catch red shots for a cell each, shatter glass and hit each figure along its track once for 200 damage. Two hits in one sweep earn bonus marks on clear. A normal sweep finish starts at 225 points in Night Shift.
 
+### Interception
+
+Two blue chevrons point inward when a shot along the dot can meet an incoming red one. The side diamonds on Prism also turn blue when either outer ray lines up. The check looks up to 0.26 seconds ahead on the room clock using the current positions. A sidestep or a moving figure can change the result.
+
+**Try it in Lightwell.** Enter in Pulse. Keep the starting view and hold **Space** for about 1.2 seconds until the figure straight ahead fires. Let go. At **Fire to Intercept**, click once. Give **Space** a short tap to bring the shots together. Release it to suspend the red faces inside the blue ring. Your primary refills and the next Pulse has Overprint.
+
 ### Close Call
 
 Let a red shot approach until its brackets turn gold. Stop to choose your move. Duck, jump or take a short sidestep and let the shot pass just outside your silhouette. A flash comes from the side it passed on. The sound rises higher for an overhead pass. A shot aimed wide, a shot stopped by cover and a Fold earn nothing. Each incoming fan can pay once.
@@ -200,7 +206,7 @@ During playback, jump between the diamonds on the timeline. White marks show hit
 
 Mint diamonds mark ordinary Overprint hits. **Best Shot** plays a successful flight at quarter speed. The shot with the most finishes wins. Sunburst ties every figure caught in the wave to the original hit and frames them together from above when space permits. Prism and Cadence group all finishes from one trigger press into a single view. A Cadence replay starts before the first pulse, even when its hit arrives last. Violet diamonds stack vertically for simultaneous hits. Crown shots, countershots, multi-ray or burst finishes, rebounds and returns break ties in that order. Each diamond in the side view marks one hit from that flight. The camera circles a single impact when it has room, then uses a straight track for a line of figures or a tight space.
 
-Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause to inspect the point of impact. Choose **Full** to return to first person and restart the complete replay. Browsing shots leaves the room time, score and awards alone.
+Use **Prev** and **Next** to cycle through finishes and interceptions. Look for **Clash** to see the two flights from the side. **Auto** slows the last stretch before they meet and speeds back up as the red shell breaks. Pause to inspect the point of impact. Choose **Full** to return to first person and restart the complete replay. Browsing shots leaves the room time, score and awards alone.
 
 | Room | Opening move |
 | --- | --- |
@@ -315,7 +321,11 @@ The Cantor's wings and chimes move on the room clock. Each chime adds a pair of 
 
 `Sparks.luau` draws brief streaks along ballistic arcs and stops them at the first wall, bench or floor. Launch sparks fade on the hand clock. Impact sparks stop with the shards and return on replay seeks. At most 64 streaks are active at once, or 24 in light mode.
 
-`Discharge.luau` handles the hand response and three reusable light capsules. A shot nudges the frame on the first rendered tick. Separate springs model hand motion and the slower movement of the shoulder. They carry momentum into the next shot and settle even if the room is frozen. Noon pivots up and to the right during the strongest kick. During a run it rides upright while the primaries swing low. The HUD projects the original look direction through the moving camera, so the dot follows the actual shot without adding spread or steering the aim.
+`Flash.luau` attaches the light to the moving grip, then trims each wedge around the projected dot as the wrist rises. It uses up to 14 wedges per flash, or eight in light mode. The trail starts at the original release point. Its width near the lens follows the field of view even when room time stops.
+
+`src/shared/Crossing.luau` checks relative motion for the sight and the simulation. The sight only reads positions. The simulation records both points of contact for the final interval of slow playback. `Interception.luau` uses the shared fragment pool for the broken shell. The expanding ring reuses up to 56 parts across all active contacts, or 24 in light mode.
+
+`Discharge.luau` handles the hand response and three reusable light capsules. On release, each grip follows a short curve that starts at its current pose and velocity and meets the returning spring just before the peak. Retake samples the same curve in reverse. Separate springs model hand motion and the slower movement of the shoulder. They carry momentum into the next shot and settle even if the room is frozen. Noon pivots up and to the right during the strongest kick. During a run it rides upright while the primaries swing low. The HUD projects the original look direction through the moving camera, so the dot follows the actual shot without adding spread or steering the aim.
 
 `Audio.luau` layers sounds bundled with Roblox. Separate voices keep the player's attack, low body and trailing hiss audible during a cluster of impacts. The shot ID controls small variations in pitch and texture. Prism and Overprint keep the equipped frame's sound. A fan plays one attack and a single pair of echoes. Six voices handle reflections from nearby walls, with a stronger, quicker return on the closer side.
 
@@ -346,6 +356,7 @@ The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with 
 - `tests/shootingRoutes.luau` clears each of the seven Pulse rooms with each primary alone at 30, 60 and 144 Hz.
 - `tests/client/emitters.luau` checks the three silhouettes at every grade, all mesh colors, the full turn in the loadout viewer, motion during recharge, reserve marks, fallback geometry and interrupted mesh builds.
 - `tests/recharge.luau` checks fractional poses at 240 Hz, early and late refunds, immediate follow-up shots, swaps and replay.
+- `tests/interception.luau` compares the sight with 225 simulated contacts and checks glass, cover, moving fronts and competing shots. `tests/client/interception.luau` tracks the first hand movement, projected flash edges and sight clearance on all three grips. It also checks frozen fragments, both ring budgets, portrait and landscape camera paths and the last frame before impact.
 - `tests/retake.luau` covers resuming under the same shot, single use, Night Shift scoring, shared fan rewards and branching a full replay. `tests/client/retake.luau` checks the wrist motion across the transition, glass and cell restoration, the threat marker, touch and gamepad.
 - `tests/glass.luau` checks running and sliding through a pane, solid cover, firing on contact and replay. `tests/client/glass.luau` checks both pane orientations, corner impacts, delayed sound, silent seeks, floor contact and recycling under both limits.
 - `tests/handling.luau` compares visible poses at 20–240 Hz. `tests/client/hands.luau` checks grip contact, cuff alignment, firing and switching mid-run, and the handoff during a portrait inspection. It also follows both wrists through an impact, Retake and duck on all three guns at 30, 60, 120 and 240 Hz.

@@ -265,6 +265,8 @@ require("./hands")(session,camera,V2,key,device,keys,input,press,switch,tick,run
 	loadModule(scripts.Presentation),function(delta) mouse=delta end)
 require("./retake")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,run,
 	loadModule(scripts.Presentation),function(delta) mouse=delta end)
+require("./interception")(session,camera,V2,key,device,keys,input,hud,tap,press,switch,tick,run,
+	loadModule(scripts.Presentation),function(delta) mouse=delta end,V3,loadModule(scripts.Angle))
 do
 	local vault, before = session.vault, session.vault:pack()
 	tap("vault")

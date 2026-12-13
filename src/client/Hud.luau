@@ -167,7 +167,10 @@ local function showFilm(self, size, device, run, events)
 		if run.feature ~= tape.feature then
 			title = string.format("SHOT %02d / %02d", run.feature.index, #tape.takes)
 		end
-		if (run.feature.crowns or 0)>=2 then detail = string.format("CROWN  ×%d",run.feature.crowns)
+		if run.feature.clash then
+			title=string.format("CLASH %02d / %02d",run.feature.index,#tape.takes)
+			detail=if run.feature.clash.piercing then "OVERPRINT" else "INTERCEPT"
+		elseif (run.feature.crowns or 0)>=2 then detail = string.format("CROWN  ×%d",run.feature.crowns)
 		elseif run.feature.sunburst then detail = string.format("SUNBURST  ×%d", #run.feature.hits)
 		elseif run.feature.series then detail = string.format("CADENCE  ×%d", #run.feature.hits)
 		elseif run.feature.fan then detail = string.format("%s  ×%d", if run.feature.corona then "CORONA" else "PRISM", #run.feature.hits)
@@ -180,7 +183,8 @@ local function showFilm(self, size, device, run, events)
 	self.filmTitle.Position = UDim2.new(if size.X < 485 then 0.65 else 0.5, -112, 0, 0)
 	self.timecode.Visible = not compact
 	if not compact then
-		local rate = if run.paused then "PAUSED" elseif run.slow then "0.25x"
+		local rate = if run.paused then "PAUSED" elseif run.slow and run.feature and run.feature.clash then "AUTO"
+			elseif run.slow then "0.25x"
 			elseif run.review and run.focus > 0 then "0.28x" else "1x"
 		self.timecode.Text = string.format("%s    %05.2f / %05.2f", rate, tape.time - start, length)
 	end
@@ -206,7 +210,7 @@ local function showFilm(self, size, device, run, events)
 	end
 	local width = math.min(774, size.X - (if compact then 18 else 62))
 	local play = if run.paused then "PLAY" else "PAUSE"
-	local speed = if run.slow then (if run.review then "AUTO" else "1x") else "0.25x"
+	local speed = if run.slow then (if run.review then "AUTO" else "1x") elseif run.feature and run.feature.clash then "AUTO" else "0.25x"
 	local texts
 	if touch or compact then
 		texts = {"PREV", play, "NEXT", speed, "SKIP"}
@@ -829,9 +833,9 @@ end
 
 local function focusRing(self,sim,size,ready,contact)
 	local zoom=sim.zoom or 0
-	self.orbit.Visible = not ready and not sim.marks
+	self.orbit.Visible = not ready and not sim.marks and contact~="intercept"
 	local bright = if sim.overprint and sim.weapon=="pulse" then mint elseif sim.weapon=="bank" then amber else stock
-	local lock=if contact=="crown" then stock elseif contact=="precision" then amber elseif contact=="halo" then cyan elseif contact then vermilion else nil
+	local lock=if contact=="crown" then stock elseif contact=="precision" then amber elseif contact=="halo" or contact=="intercept" then cyan elseif contact then vermilion else nil
 	if lock then
 		bright=lock
 		self.reticle.BackgroundColor3=ink
@@ -1127,7 +1131,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		local a = (i - 1) * math.pi / 2
 		local distance = 8 + math.min(14, sim.recovery * 40)
 		tick.Visible = (not self.orbit and sim.recovery > 0.005) or counter ~= nil
-			or (count > 0 and not (self.optic and self.optic.group.Visible))
+			or (count > 0 and contact~="intercept" and not (self.optic and self.optic.group.Visible))
 		tick.BackgroundColor3 = if counter then cyan elseif count > 1 then Color3.fromRGB(0, 91, 86) else ink
 		tick.Position = at(math.cos(a) * distance, math.sin(a) * distance)
 	end
@@ -1151,6 +1155,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	end
 	if self.emptySun then self.emptySun=math.max(0,self.emptySun-dt) end
 	local hint = if opening and sim.clock == 0 and not sim.airborne then "DODGE FOR COUNTER"
+		elseif contact=="intercept" and sim.clock==0 and not run.waiting then "FIRE TO INTERCEPT"
 		elseif self.emptySun and self.emptySun>0 and not sim.zenith and sim.solar==0 then "PRECISION FOR NOON"
 		else hintText(sim, device, target, counter, strike, not quiet or self.minimal.rest>=.72, quiet)
 	self.hint.Visible = hint ~= "" and not sim.marks
