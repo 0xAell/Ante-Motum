@@ -198,6 +198,10 @@ local prompts = {
 function Shift.practice(source, index)
 	local level = table.clone(source)
 	level.volley, level.prompt = true, prompts[index]
+	if source.scene=="press" then
+		level.cantor = 1
+		level.prompt = "Break the wings. Shoot all three gold chimes for better gear."
+	end
 	level.waves, level.drops = {}, {}
 	for i, wave in source.waves do
 		level.waves[i] = volley(copy(wave, 1), i, "relay", index)
@@ -250,6 +254,10 @@ function Shift:build(levels)
 	level.waves = waves(source, sign, roll, ticket, self.number)
 	level.gates = gates(self, levels, level, roll)
 	level.night, level.risk, level.overlap = self.number, ticket.risk, ticket.rule == "swift"
+	-- The third room always has a Cantor. Amber routes add one on
+	-- other mid-chapter floors. Never overlap the two elite encounters.
+	local floor = (self.number-1)%Shift.chapter+1
+	if floor==3 or (ticket.risk and (floor==2 or floor==4)) then level.cantor=2 end
 	level.contract, level.prompt = contracts[ticket.rule].name, contracts[ticket.rule].hint
 	level.gear, level.plate = self.gear, self.plate
 	if ticket.rule == "glass" then
@@ -275,7 +283,7 @@ function Shift:build(levels)
 end
 
 local awards = { BREAK = 100, PULSE = 125, PRISM = 140, BANK = 245, HALO = 65,
-	SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
+	CHIME = 125, CHORUS = 400, CANTOR = 350, SUNBURST = 240, NOON = 150, TRIPTYCH = 190, PRECISION = 175, SHATTER = 500,
 	STREAK = 200, CLASH = 185, CROSS = 180, VAULT = 100, DUCK = 100, SEAL = 300, OVERPRINT = 200, COUNTER = 275 }
 function Shift:resetRoom()
 	self.window = if self.plate == 2 then 2.8 else Shift.window
@@ -286,6 +294,7 @@ end
 local function kind(e)
 	if e.kind == "kill" then
 		if e.crossfire then return "CROSS" end
+		if e.cantor then return "CANTOR" end
 		if e.curator then return "SHATTER" end
 		if e.counter then return "COUNTER" end
 		if e.line then return "OVERPRINT" end
@@ -296,6 +305,7 @@ local function kind(e)
 		if e.critical then return "PRECISION" end
 		if e.gun == "prism" then return "PRISM" end
 		return if e.gun then "PULSE" else "BREAK"
+	elseif e.kind == "chime" then return if e.count==3 then "CHORUS" else "CHIME"
 	elseif e.kind == "halo" and not e.hostile then return "HALO"
 	elseif e.kind == "streak" then return "STREAK"
 	elseif e.kind == "clash" then return "CLASH"

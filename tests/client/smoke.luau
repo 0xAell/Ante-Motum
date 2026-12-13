@@ -380,6 +380,72 @@ do
 	assert(session.mode=="title" and session.sim.solar==2)
 	print("Noon, return on empty, warm swaps, frozen shock front and mobile charge display verified")
 end
+do
+	switch(device.Keyboard)
+	press(key.Right)
+	tick(2)
+	press(key.Space)
+	tick(19)
+	local scene,sim=workspace.AnteMotumScene,session.sim
+	local wing=assert(scene:FindFirstChild("Cantor wing 1"))
+	assert(hud("Wing meter").Visible and hud("Strength").Text=="600")
+	local function burst(x,y,z,frames)
+		local dx,dz=x-sim.x,z-sim.z
+		local pitch=math.atan2(y-sim.eye,math.sqrt(dx*dx+dz*dz))
+		local yaw=(math.atan2(dx,-dz)-session.yaw+math.pi)%(2*math.pi)-math.pi
+		switch(device.Keyboard)
+		mouse=V2.new(yaw/.0027,(session.pitch-pitch)/.0027)
+		tick(5)
+		switch(device.MouseButton1)
+		press(nil)
+		tick(frames)
+		input.InputEnded:fire({UserInputType=device.MouseButton1})
+		tick(8)
+	end
+	local function advance()
+		keys[key.Space]=true
+		tick(14)
+		keys[key.Space]=nil
+		tick(24)
+	end
+	burst(-3.1,3.65,0,34)
+	advance()
+	assert(sim.kills==1 and not wing.Parent and not hud("Wing meter").Visible)
+	local note=assert(scene:FindFirstChild("Hanging chime"))
+	local cf=note.Heart.CFrame
+	tick(13)
+	assert(note.Heart.CFrame==cf)
+	for count,tier in {1,3,2} do
+		local target=assert(sim.chimes[tier])
+		burst(target.x,target.y,target.z,1)
+		advance()
+		assert(sim.chord==count and scene:FindFirstChild("Chorus "..count))
+	end
+	assert(not scene:FindFirstChild("Hanging chime") and hud("Trait").Text=="CHORUS")
+	assert(hud("Remaining").Text=="∞" and hud("Capacity").Text=="")
+	local readout=scene["First person"].Readout
+	local savedSize=readout.Size
+	switch(device.Keyboard)
+	press(key.E)
+	tick(12)
+	assert(not scene:FindFirstChild("Chorus 1") and hud("Remaining").Text=="08" and readout.Size~=savedSize)
+	press(key.E)
+	tick(12)
+	assert(scene:FindFirstChild("Chorus 3") and hud("Remaining").Text=="∞" and readout.Size==savedSize)
+	local previous=sim.shotsFired
+	burst(8,3.61,8,15)
+	assert(sim.shotsFired==previous+3 and sim.ammo==sim.capacity and sim.kills>=2)
+	switch(device.Keyboard)
+	press(key.R)
+	tick(4)
+	assert(sim.chord==0 and wing.Parent==scene and not scene:FindFirstChild("Chorus 1"))
+	press(key.M)
+	tick()
+	press(key.Left)
+	tick()
+	assert(session.mode=="title" and session.index==1)
+	print("Cantor flinch, frozen chimes, three pairs on the sight, sustained Chorus and retry passed")
+end
 -- Pulse is the default. Only a press made after entering may latch fire.
 assert(session.level.volley and hud("style").Text:find("PULSE"))
 switch(device.MouseButton1)
@@ -1491,6 +1557,7 @@ print("Partial mesh allocation cleaned up and lightweight fallback activated")
 geometry.limit = nil
 require("./emitters")(workspace, scripts, loadModule, geometry)
 require("./sparks")(workspace,scripts,loadModule)
+require("./cantor")(workspace,scripts,loadModule)
 require("./fracture")(workspace, scripts, loadModule, geometry)
 -- Drive the lightweight figure along a straight path. At full stride the
 -- supporting heel stays planted, and both leg segments meet at the knee.

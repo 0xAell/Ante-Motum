@@ -177,7 +177,7 @@ local function showFilm(self, size, device, run)
 		for _, pip in self.cuts do pip:Destroy() end
 		table.clear(self.cuts)
 		for _, cut in marks do
-			local color = if cut.counter or cut.kind == "dodge" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
+			local color = if cut.counter or cut.kind == "dodge" or cut.kind=="chime" then amber elseif cut.line then mint elseif cut.crossfire or cut.kind == "bank" or cut.kind == "halo" then amber
 				elseif cut.kind == "clash" or cut.kind == "return" or cut.kind == "fold" then cyan else stock
 			local pip = mark(self.track, "Impact", color, 0, 0, 7, 7, 45)
 			local fraction = (cut.time - start) / length
@@ -669,13 +669,13 @@ local function hintText(sim, device, target, counter, strike)
 		if sim.clock == 0 then
 			local hanging = false
 			for _, shot in sim.shots do
-				if shot.overprint or shot.gun=="noon" then hanging = true break end
+				if shot.overprint or shot.gun=="noon" or (not shot.hostile and sim.chimes and next(sim.chimes)) then hanging = true break end
 			end
 			if hanging or sim.arrivals or (sim.suns and next(sim.suns)) then
 				return if touch then "HOLD FLOW TO ADVANCE" elseif gamepad then "HOLD A TO ADVANCE" else "HOLD SPACE TO ADVANCE"
 			end
 		end
-		if sim.weapon~="noon" and sim.ammo == 0 then return "RECHARGING" end
+		if sim.weapon~="noon" and sim.ammo == 0 and not (sim.chord==3 and sim.weapon=="pulse") then return "RECHARGING" end
 		return ""
 	end
 	if strike and strike.gun ~= "fists" then
@@ -697,6 +697,9 @@ end
 
 local function tutorial(run, device, count)
 	if run.level.volley then
+		if run.level.cantor==1 and run.sim.kills==0 then
+			return "Break the wings. Shoot the gold chimes.\nGet all three for endless Pulse."
+		end
 		if run.sim.weapon=="noon" then
 			return "Noon precision hits release a sunburst.\nStop to freeze the wave. Move to let it spread."
 		end
@@ -857,10 +860,11 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	self.weapon.Text = string.upper(sim.weapon)
 	if self.count then
 		local noon = sim.weapon == "noon"
-		local ammo = if noon then sim.solar else sim.ammo
+		local chorus = sim.chord==3 and sim.weapon=="pulse"
+		local ammo = if noon then sim.solar elseif chorus then sim.capacity else sim.ammo
 		local capacity = if noon then 3 else sim.capacity
 		local charged = sim.overprint and sim.weapon == "pulse"
-		local color = if noon or (sim.counterReady and charged) then amber elseif charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
+		local color = if noon or chorus or (sim.counterReady and charged) then amber elseif charged then mint elseif sim.weapon == "bank" then amber elseif sim.weapon == "prism" then stock else cyan
 		self.prime.Visible = sim.overprint and not (noon and sim.stowed~="pulse")
 		self.prime.BackgroundColor3 = if sim.counterReady then amber elseif charged then mint else stock
 		local key = if noon then (if touch then "SWAP" elseif device=="gamepad" then "RIGHT" else "V")
@@ -882,17 +886,17 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		if self.wide then
 			self.tile.BackgroundColor3=if p.flash>0 then amber else color
 			for name,icon in self.patterns do icon.Visible=name==sim.weapon end
-			self.remaining.Text=string.format("%02d",ammo)
-			self.remaining.TextColor3=if ammo<=2 then amber else stock
-			self.limit.Text=string.format("/%02d",capacity)
-			self.trait.Text=if noon then "SUNBURST" elseif p.flash>0 then "REFILL" elseif sim.item then
+			self.remaining.Text=if chorus then "∞" else string.format("%02d",ammo)
+			self.remaining.TextColor3=if chorus or ammo<=2 then amber else stock
+			self.limit.Text=if chorus then "" else string.format("/%02d",capacity)
+			self.trait.Text=if noon then "SUNBURST" elseif chorus then "CHORUS" elseif p.flash>0 then "REFILL" elseif sim.item then
 				(if sim.weapon=="pulse" and sim.item.frame~=0 then sim.item.trait else sim.item.name) else "ORIGIN"
 			self.trait.TextColor3=if p.flash>0 then amber else color
 		end
-		self.count.Text = if not noon and p.flash > 0 then "REFILL" else string.format("%02d/%02d", ammo, capacity)
+		self.count.Text = if chorus then "MAX" elseif not noon and p.flash > 0 then "REFILL" else string.format("%02d/%02d", ammo, capacity)
 		self.charge.BackgroundColor3 = color
 		self.count.TextColor3 = if ammo<=2 then amber else color
-		self.charge.Size = UDim2.new(if not noon and sim.refill > 0 then 1 - sim.refill / sim.refillLength else 0, 0, 0, 3)
+		self.charge.Size = UDim2.new(if not noon and not chorus and sim.refill > 0 then 1 - sim.refill / sim.refillLength else 0, 0, 0, 3)
 		if self.capacity ~= capacity then
 			self.capacity = capacity
 			local split = capacity>17

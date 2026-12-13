@@ -48,6 +48,20 @@ A Close Call adds one Triptych segment and turns the next Pulse into a countersh
 
 **Try it in Lightwell.** Enter in Pulse and hold **Space** until the first shot gets gold brackets. Release Space. Hold **C** and briefly hold **Space** again until **Close Call** appears. Stay low, aim at the center figure and tap Fire. Let the shot hang in the air, then hold Space to finish the flight.
 
+### Cantor and Chorus
+
+Select **Roller Room** in Pulse to meet the Cantor immediately. Each pair of wings has 200 armor. One precision hit from Origin or two body hits tear off a pair. Each break interrupts the Cantor and releases a gold chime. You can stop time with the chimes halfway up, or wait until the room is clear. Shoot them in any order before you step through the exit. Your shots keep flying after contact.
+
+| Chimes hit | What changes |
+| --- | --- |
+| One | The sight unfolds its first gold fins. Noon gains one charge if it has room. |
+| Two | A second pair opens and arms Overprint. |
+| Three | The third pair completes **Chorus**. Pulse fires faster with unlimited energy for the rest of the room. The counter changes to ∞. |
+
+Chorus takes Origin from 8 to 10 shots per second and Spindle from 12 to 15. The cap is 15, including Tempo. Swap patterns and the counter shows the actual reserve for Prism or Bank. Return to Pulse to hear the three rising notes again. Retry or leave the room to reset the effect.
+
+Completing the set also guarantees a bonus drop on clear and raises its grade from Rare to Epic or Epic to Solar. This applies to tracked drops too. Trials let you practice the whole sequence without awarding gear.
+
 ### Triptych
 
 Four lights on the side of every frame show your stored energy. Each segment glows gold as it fills. At four they turn ivory. A direct finish fills one segment of the gold meter. A precision finish, a rebound finish or a midair interception fills two. At four, press **X**. The room freezes, even if you are sliding or a red shot is about to land. Look in three directions and tap Fire once at each. The third tap sends all three rays together. Press **X** again before the third tap to cancel for free.
@@ -66,7 +80,7 @@ The two digits below the glass show the cells left. A higher click and amber num
 
 Outside trials, each completed Pulse room awards the item shown at its exit. In Night Shift, compare both gates. The amber route guarantees at least Epic, and both gates offer Solar after a chapter finale. A crystal, the grade and the name mark each choice. Walking across the threshold banks the item. A retry before the threshold keeps the same choices. Replay never pays twice.
 
-**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, or collecting the gold seal. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
+**Earn a second drop** by landing two precision hits, finishing a figure with a rebound, a countershot or a Sunburst, collecting the gold seal, or hitting all three chimes. For a specific pairing, inspect its slot and press **T** to track it, even while it is locked. Every third bonus clear with a target gives that pairing in the bonus slot. You can change targets without losing progress.
 
 | Frame | Base Pulse rate | Cells | Specialty |
 | --- | ---: | ---: | --- |
@@ -95,6 +109,8 @@ Each chapter takes you through five different rooms drawn from seven spaces. The
 | Relay keeps the usual rules. | Halo gives every figure a protective ring. |
 | Tempo brings the next red volley sooner. | Prisms gives every ranged figure a three-way spread. |
 | Glass adds a line of breakable screens. | Overlap starts the next wave while one figure is still standing. |
+
+The Cantor arrives in wave two of the third room in each chapter. Taking the amber door into room two or four adds another encounter there. Each Cantor is worth 350 points. The first two chimes pay 125 each, and completing Chorus pays 400 before multipliers.
 
 Chain kills within 1.65 seconds on the room clock to build a multiplier up to **×5**. Breaking halos, intercepting red shots and collecting seals will also keep it alive. You can stop and look around without losing the chain. Points and seals count once you cross the threshold. A retry restores the same opening and keeps your previous rooms banked.
 
@@ -129,7 +145,7 @@ Use **Prev** and **Next** to cycle through the recorded finishing shots. Pause t
 | Room | Opening move |
 | --- | --- |
 | Counterproof | Hold fire through the first halo, then turn left to continue the chain. |
-| Roller Room | Intercept an incoming shot in midair. The blue flash confirms both rounds broke apart. |
+| Roller Room | In Pulse, break the Cantor’s wings and shoot the three gold chimes. In Classic, intercept a red shot in midair. |
 | Lightwell | Stop at the first gold brackets. Duck and hold Flow until the round passes overhead to earn a countershot. |
 | Totality | Pick Bank and look at the inside of the right pillar. Find a cyan path through the glass to the center figure. |
 | Flyleaf | Run toward the first chevron and jump. Stop over the table to line up a shot, then move through the pane. Both side aisles are open if you stay on foot. |
@@ -197,6 +213,8 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 The sixth model, `Noon.luau`, uses a separate one-handed pose, a moving shutter, a rotating dial and three lights tied to the reserve. The detailed shell has 6,156 triangles. A switch takes 20 hand ticks, seven to lower the old frame and thirteen to raise the new one. The client keeps a single stowed model outside the scene for the next swap.
 
+The Cantor's wings and chimes move on the room clock. The fins unfold on the hand clock so the reward still lands when the room stops. All five primary frames reuse the same six fins. The two digits below the glass rearrange their existing fourteen segments into the infinity sign. Light mode hides decorative surfaces and keeps the silhouette, lit spines and targeting centers.
+
 `Sunburst.luau` uses the recorded impact time and 36 distances to nearby walls to reconstruct the wave. All active waves share up to 108 pieces, or 42 in light mode. Pausing holds the same pose. Seeking restores it without replaying damage.
 
 In the detailed models, Spindle's vents open on a burst, Meridian's second hand counts down the cells, Vesper's vanes open wider in Prism and Eclipse lifts its orange fins when charged. Each has its own travel at the shoulder and through the glass.
@@ -229,7 +247,7 @@ For a headless build run `python3 tools/check.py` from the repository root. It c
 
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all six rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
 
-The normal suite checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, frozen waves and armor at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
+The normal suite checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
 
 For the paired loadout test, run `luau tests/shift.luau -a paired`. It starts each room with Noon, switches back to it at full charge and checks the reserve, gates, rewards and chapter transitions over 100 clears.
 
@@ -241,7 +259,7 @@ For offline builds, set `LUAU_BIN_DIR` to a directory containing Luau 0.749 and 
 
 In a Roblox playtest, press **P** to display the measured frame rate, 95th-percentile frame interval, average client callback time and effect setting. Each sample window covers about one second. The callback timer includes the client scripts and engine calls made during the callback. It cannot measure GPU cost.
 
-For a repeatable check, use the same window size and quality setting. Stand still in Loom, focus through the glass, then play through a busy break in Skyline and replay it. Compare the still, moving and multiple-impact windows. A steady 60 Hz display has about 16.7 ms per frame. After two sustained slow windows, new effects use up to 184 fragment pieces and two simultaneous flash lights. Five smooth windows restore 320 fragments and six lights. The 96-piece flare ceiling, collision tests, aim and the 120 Hz simulation stay the same.
+For a repeatable check, use the same window size and quality setting. Stand still in Loom, focus through the glass, break all three pairs of wings in Roller Room, then play through a busy break in Skyline and replay it. Compare the still, moving and multiple-impact windows. A steady 60 Hz display has about 16.7 ms per frame. After two sustained slow windows, new effects use up to 184 fragment pieces and two simultaneous flash lights. Five smooth windows restore 320 fragments and six lights. The 96-piece flare ceiling, collision tests, aim and the 120 Hz simulation stay the same.
 
 ## Source
 

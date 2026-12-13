@@ -58,8 +58,12 @@ local function puppet(parent, name, castsShadow)
 	local function add(group, name_, size, offset, color, className)
 		return bind(group, part(nil, name_, size, offset, color, className), offset)
 	end
-	local function place(group, frame)
+	local function place(group, frame, alternate)
 		group.frame = frame
+		if alternate then
+			for j,i in ipairs(group) do worldFrames[i] = frame * alternate[j] end
+			return
+		end
 		for _, i in ipairs(group) do worldFrames[i] = frame * offsets[i] end
 	end
 	local function commit(display)
@@ -366,7 +370,7 @@ function Art.enemy(parent, kind)
 	end
 	for name, group in groups do group.name = name end
 	local actor = { model = root, joints = groups }
-	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle, shield, displayTime, bearing, armor, worldTime)
+	function actor:pose(x, z, yaw, stride, windup, stagger, gun, recoil, aimPitch, motion, sampleOnly, shuffle, shield, displayTime, bearing, armor, worldTime, ringTime, ringSide)
 		shuffle = shuffle or 0
 		local running = gun == "fists"
 		local stridePhase = (stride / strideLength + .17) % 1
@@ -412,8 +416,14 @@ function Art.enemy(parent, kind)
 		local twist = if armed then -0.18 else -0.52 * draw + 0.39 * reach
 		twist += turn * transfer + 0.22 * scan
 		local roll = 0.12 * hit - 0.11 * math.sin(shuffle * math.pi) + tilt * transfer
+		-- A sharp shoulder reaction unfolds on the room clock. The pelvis
+		-- stays over the planted feet while alternating impacts roll the chest.
+		local age = if ringTime then math.max(0,worldTime-ringTime) else 1
+		local response = if age<.23 then math.sin(math.pi*age/.23)*math.exp(-age*10) else 0
+		twist += response * (ringSide or 1)*.44
+		roll -= response * (ringSide or 1)*.22
 		local lean = A(-0.08 - forward * transfer + 0.023 * breath - 0.12 * tell
-			+ 0.16 * hit + 0.19 * flinch + 0.08 * kick, twist + flinch * 0.19, roll)
+			+ 0.16 * hit + 0.19 * flinch + 0.08 * kick + .39*response, twist + flinch * 0.19, roll)
 		local body = floor * C(sway, 1.94 + bob, 0) * lean * C(0, -1.94, 0)
 		place(halo, if shield then body * C(0, if mask then 4.54 else 4.36, 0) * A(0.28, stride * 0.2, 0) else C(0, -25, 0))
 		place(pelvis, body * C(0, 1.93, 0))

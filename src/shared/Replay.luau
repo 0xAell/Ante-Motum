@@ -26,11 +26,12 @@ local function copyActors(actors, previous, kind)
 			actor.windup, actor.stagger, actor.recoil = a.windup, a.stagger, a.recoil
 			actor.aimPitch, actor.motion, actor.shuffle = a.aimPitch, a.motion, a.shuffle
 			actor.halo, actor.armor, actor.enraged = a.halo, a.armor, a.enraged
+			actor.cantor, actor.ringTime, actor.ringSide = a.cantor, a.ringTime, a.ringSide
 		elseif kind == "shots" then
 			actor.hostile, actor.dx, actor.dy, actor.dz = a.hostile, a.dx, a.dy, a.dz
 			actor.ox, actor.oy, actor.oz, actor.returned = a.ox, a.oy, a.oz, a.returned
 			actor.gun, actor.banked, actor.frame = a.gun, a.banked, a.frame
-			actor.overprint, actor.line = a.overprint, a.line
+			actor.overprint, actor.line, actor.chorus = a.overprint, a.line, a.chorus
 			actor.counter, actor.evaded = a.counter, a.evaded
 		else
 			actor.gun, actor.spin, actor.thrown, actor.moving = a.gun, a.spin, a.thrown, a.moving
@@ -76,6 +77,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
 		overprint = sim.overprint, counterReady = sim.counterReady, zoom = sim.zoom, item = sim.item, reload = reload,
 		solar = sim.solar, draw = sim.draw, stowed = sim.stowed,
+		chord = sim.chord, chimes = if sim.chimes and next(sim.chimes) then table.clone(sim.chimes) else nil,
 		suns = if sim.suns and next(sim.suns) then table.clone(sim.suns) else nil,
 		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
@@ -97,7 +99,7 @@ end
 
 -- Index the retained section only. A three-way hit from a single spread
 -- gets one stop on the timeline, even if it crosses a recording boundary.
-local marked = { dodge = true, kill = true, clash = true, ["return"] = true, dead = true, fold = true, bank = true, halo = true }
+local marked = { chime = true, dodge = true, kill = true, clash = true, ["return"] = true, dead = true, fold = true, bank = true, halo = true }
 
 -- Group actual contacts by flight ID, independently of how close the
 -- timeline diamonds are. Two rays in a fan are different flights.
@@ -229,6 +231,7 @@ local function recentBreaks(self)
 	while true do
 		for _, event in self.frames[slot].events do
 			local lifetime = if event.kind == "kill" then 2.2 elseif event.kind == "glass" then 1.18
+				elseif event.kind == "shed" then 1.38 elseif event.kind == "chime" then .85
 				elseif event.kind == "impact" and event.surface == "room" then 5
 				elseif event.kind == "armor" or event.kind == "bank" or event.kind == "halo" or event.kind == "clash" then .29 else 0
 			if lifetime > 0 and event.time and now - event.time < lifetime then table.insert(recent, event) end

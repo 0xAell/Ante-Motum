@@ -165,6 +165,24 @@ return function(workspace, scripts, loadModule, geometry)
 			local span=shell.style(id).width/(-pose(1,7,0,1,true).Z*math.tan(math.rad(27)))
 			assert(span>.20 and span<.23,"focused window width / viewport height")
 		end
+		-- The counter reuses its fourteen strips. Both loops meet in the
+		-- middle and changing patterns restores every size and position.
+		local saved={}
+		for _,part in parts do
+			if part.Name=="Readout" then saved[part]={part.Size,part.CFrame} end
+		end
+		local mount=rig:pose(C.identity,"pulse",0,0,0,0,false,1,0,7,true,1,0,0,false,0,{chorus=true,heat=0})
+		local center=0
+		for part in saved do
+			local near=mount:PointToObjectSpace(part.Position)
+			assert(part.Color.G>.5 and math.abs(near.X)<.031 and math.abs(near.Y+.16)<.014)
+			if math.abs(near.X)<.009 then center+=1 end
+		end
+		assert(center==4)
+		aligned(1)
+		for part,prior in saved do
+			assert(part.Size==prior[1] and part.CFrame==prior[2])
+		end
 		-- At the highest lift the dot still looks through the glass. Use
 		-- the returned frame so the test includes the pitch of the bezel.
 		local styles = shell.style(id)

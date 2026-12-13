@@ -99,12 +99,12 @@ function Vault:offers(level, index, seed)
 end
 
 function Vault.bonus(sim)
-	return sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
+	return sim.chord==3 or sim.sealed or sim.banks > 0 or sim.criticals >= 2 or (sim.counters or 0)>0 or (sim.sunKills or 0)>0
 end
 
 -- A duplicate contributes at least one mark. Upgrades happen at 3 and 7.
 -- At cap the overflow goes to an owned, unfinished item of the same frame.
-local function acquire(self, item)
+local function acquire(self, item, carryRank)
 	local id = item.id
 	local prior = self.marks[id]
 	if prior == 7 then
@@ -117,7 +117,7 @@ local function acquire(self, item)
 		end
 	end
 	local before = self.marks[id]
-	self.marks[id] = math.min(7, math.max(before + 1, if id == item.id then item.marks else 1))
+	self.marks[id] = math.min(7, math.max(before + 1, if carryRank or id == item.id then item.marks else 1))
 	local result = self:get(id)
 	result.note = if before == 0 then "NEW" elseif grade(before) < result.grade then "UPGRADED"
 		elseif before == 7 then "MASTERED" else "+1 MARK"
@@ -143,6 +143,11 @@ function Vault:bank(sim)
 	local drops = {acquire(self, reward)}
 	if Vault.bonus(sim) then
 		local bonus = offers.bonus
+		-- The upgrade travels with the bonus, including a tracked drop.
+		-- Keep the original preview intact if a trial or retry follows.
+		if sim.chord==3 then
+			bonus = Vault.item(bonus.id,if bonus.grade==1 then 3 else 7)
+		end
 		if self.tracking ~= 0 and self.marks[self.tracking] < 7 then
 			self.progress += 1
 			if self.progress == 3 then
@@ -150,7 +155,7 @@ function Vault:bank(sim)
 				self.progress = 0
 			end
 		end
-		table.insert(drops, acquire(self, bonus))
+		table.insert(drops, acquire(self, bonus, sim.chord==3))
 	end
 	if self.marks[self.tracking] == 7 then self.tracking = 0 end
 	self.recent, self.cursor, self.age = drops, drops[1].id, 0

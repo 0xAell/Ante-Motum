@@ -13,8 +13,26 @@ local patterns = {
 	"1011011", "1011111", "1110000", "1111111", "1111011",
 }
 local paths = {{0,1},{1,.5},{1,-.5},{0,-1},{-1,-.5},{-1,.5},{0,0}}
+-- Reuse the fourteen lit segments for the two loops on Chorus. The
+-- visible reserve and the HUD change on exactly the same hand tick.
+local loops={}
+local curve={{0,0},{.012,.011},{.022,.011},{.028,.006},{.028,-.006},{.022,-.011},{.012,-.011},{0,0}}
+for sign=-1,1,2 do
+	for j=1,7 do
+		local a,b=curve[j],curve[j+1]
+		local x,y=sign*(b[1]-a[1]),b[2]-a[2]
+		local roll=math.atan2(y,x)
+		local length=math.sqrt(x*x+y*y)+.001
+		table.insert(loops,{
+			frame=C(sign*(a[1]+b[1])*.5,-.16+(a[2]+b[2])*.5,.122)*A(0,0,roll),
+			size=V(length,.0045,.002),
+		})
+	end
+end
+local loopPose={}
+for i,segment in loops do loopPose[i]=segment.frame end
 local function digits(group,add)
-	local strips={}
+	local strips,sizes={},{}
 	for n=1,2 do
 		for j,xy in paths do
 			local size=if xy[1]==0 then V(.018,.0035,.002) else V(.0035,.014,.002)
@@ -22,13 +40,21 @@ local function digits(group,add)
 			local part=add(group,"Readout",size,cf,slate)
 			part.Material=Enum.Material.Neon
 			table.insert(strips,part)
+			table.insert(sizes,size)
 		end
 	end
-	return function(amount,color)
+	local active=false
+	return function(amount,color,endless)
 		for i,p in strips do
+			if endless~=active then p.Size=if endless then loops[i].size else sizes[i] end
+			if endless then
+				p.Color=color
+				continue
+			end
 			local num=if i<=7 then math.floor(amount/10) else amount%10
 			p.Color=if string.byte(patterns[num],(i-1)%7+1)==49 then color else black
 		end
+		active=endless
 	end
 end
 
@@ -144,7 +170,8 @@ function Viewmodel.new(id,bone,add,bind,place)
 		p.Material=Enum.Material.Neon
 		table.insert(glyph,p)
 	end
-	local show=digits(body,add)
+	local counterFace=bone()
+	local show=digits(counterFace,add)
 	local tip=lamp(body,"Pulse core",V(.04,.158,.158),C(0,-.315,-1.125*s.length)*A(0,math.pi/2,0))
 	tip.Shape=Enum.PartType.Cylinder
 	local halo=lamp(body,"Arc light",V(.027,.249,.249),C(0,-.315,-.991*s.length)*A(0,math.pi/2,0))
@@ -218,12 +245,13 @@ function Viewmodel.new(id,bone,add,bind,place)
 	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged,counter,charge,discharge)
 		local bank,fan = mode=="bank",mode=="prism"
 		charged=charged and mode=="pulse"
+		local endless=discharge and discharge.chorus==true or false
 		local color = if ammo==0 then rgb(253,88,28) elseif charged then (if counter then gold else mint)
-			elseif bank then gold elseif fan then rgb(198,157,255) else s.glow
-		if self.tint~=color or self.amount~=ammo then
+			elseif bank or endless then gold elseif fan then rgb(198,157,255) else s.glow
+		if self.tint~=color or self.amount~=ammo or self.endless~=endless then
 			for _,strip in lights do strip.Color=color end
-			show(ammo,if ammo>0 and ammo<=2 then gold else color)
-			self.tint,self.amount=color,ammo
+			show(ammo,if ammo>0 and ammo<=2 then gold else color,endless)
+			self.tint,self.amount,self.endless=color,ammo,endless
 		end
 		if self.energy~=(charge or 0) then
 			self.energy=charge or 0
@@ -273,6 +301,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local aim = camera*C(offset)*A(pitch,.105*hip+.094*lift+.034*roll*hip,
 			s.cant*hip-.121*settle-.56*lift-.105*change+roll*(.072*hip+.014))
 		place(body,aim)
+		place(counterFace,aim,if endless then loopPose else nil)
 		-- A shorter return on the insert makes the pulse read separately
 		-- from the motion of the wrist. It stays on the real-time clock.
 		local travel=math.clamp(kick*1.84,0,1)

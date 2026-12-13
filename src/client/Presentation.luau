@@ -2,6 +2,7 @@ local Room = require(script.Parent:WaitForChild("Room"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Discharge = require(script.Parent:WaitForChild("Discharge"))
+local Cantor = require(script.Parent:WaitForChild("Cantor"))
 local Sunburst = require(script.Parent:WaitForChild("Sunburst"))
 local Art = require(script.Parent:WaitForChild("Art"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
@@ -131,6 +132,7 @@ end
 local function reset(self)
 	removeActors(self)
 	self.debris:reset()
+	if self.cantor then table.clear(self.cantor.opening) end
 	self.sparks:reset()
 	self.sunburst:update(nil,0,false)
 	self.world.resetShadows()
@@ -179,6 +181,7 @@ function Presentation.new(level, guiParent, enqueue)
 	self.debris = Fragments.new(level, fx, self.audio)
 	self.sparks = Sparks.new(level,folder)
 	self.sunburst = Sunburst.new(folder)
+	if level.cantor then self.cantor = Cantor.new(folder) end
 	self.audio.skyline = level.scene == "skyline"
 	reset(self)
 	return self
@@ -495,7 +498,7 @@ local function poseShot(self, shot, round, actual)
 	workspace:BulkMoveTo(shot.parts, shot.frames, Enum.BulkMoveMode.FireCFrameChanged)
 	local reach = if round.gun == "noon" then 12 elseif round.gun == "triptych" then 14 elseif round.overprint then 20 elseif round.hostile then 7.8 else 5.75
 	local a, b, c = point(0.21), point(reach * 0.33), point(reach * 0.68)
-	local color = if round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded then amber elseif round.hostile then scarlet elseif round.gun == "bank" then amber
+	local color = if round.gun == "triptych" then amber elseif round.overprint then teal elseif round.evaded or round.chorus then amber elseif round.hostile then scarlet elseif round.gun == "bank" then amber
 		elseif not round.hostile and round.frame then Shell.style(round.frame).glow
 		elseif round.returned or round.gun == "pulse" then Color3.fromRGB(34, 164, 205) else ink
 	shot.trail.Color, shot.tail.Color, shot.thread.Color = color, color, color
@@ -641,9 +644,13 @@ local function fire(self, event)
 		return
 	end
 	if self.level.volley and not event.hostile then
-		local light = if event.counter or event.gun=="bank" then amber elseif event.overprint then mint
+		local light = if event.counter or event.chorus or event.gun=="bank" then amber elseif event.overprint then mint
 			else spectrum[event.frame or 0]
 		self.audio:reflections(position,direction,event)
+		if event.chorus then
+			local note=if event.chorus==1 then 1.72 elseif event.chorus==2 then 2.15 else 2.58
+			self.audio:note("ring",muzzle,note,.25,.19,-.041,.032)
+		end
 		self.discharge:launch(event,Shell.style(event.frame or 0),light)
 		self.sparks:launch(event,muzzle+direction*.09,direction,light)
 		if event.cycle then self.audio:cycle(position,event.cycle) end
@@ -665,7 +672,7 @@ local function fire(self, event)
 		self.audio:release(muzzle,5,false,focus>.6,event.id,event.cells)
 		return
 	end
-	local edge = if event.hostile then scarlet elseif split or event.gun == "pulse" then spectrum[event.frame] or ice else amber
+	local edge = if event.hostile then scarlet elseif event.chorus then amber elseif split or event.gun == "pulse" then spectrum[event.frame] or ice else amber
 	burst(self, muzzle + direction * 0.19, direction, ivory, if event.hostile then .84 elseif split then .62*scale else .49*scale, if event.hostile then .062 else .047, edge,
 		if not event.hostile and self.level.volley then {span=(if split then .88 else .68)+.22*focus,id=event.id} else nil)
 	if not event.hostile then
@@ -690,6 +697,7 @@ local function process(self, event, time)
 				self.debris.born = prior.time
 				if prior.kind == "kill" then shatter(self, prior)
 				elseif prior.kind == "glass" then breakGlass(self, prior)
+				elseif prior.kind == "shed" or prior.kind == "chime" then Cantor.breakApart(self.debris,prior)
 				elseif prior.kind == "impact" then chip(self, prior, Vector3.new(prior.x, prior.y, prior.z)) end
 			end
 		end
@@ -750,6 +758,24 @@ local function process(self, event, time)
 		self.audio:note("glass", position, 2.17, 0.47, 0.16, -0.23)
 		self.audio:note("ring", position, 1.94, 0.33, 0.27, -0.46)
 		if not event.hostile then self.hit, self.coolHit = 0.09, true end
+	elseif kind == "shed" then
+		Cantor.breakApart(self.debris,event)
+		self.audio:note("knock",position,.83,.38,.192,-.28)
+		self.audio:note("ring",position,.92*2^(event.tier/4),.52,.32,-.03,.025)
+	elseif kind == "chime" then
+		Cantor.breakApart(self.debris,event)
+		self.cantor.opening[event.count]=0
+		local chord=event.count==3
+		local pitch=if chord then 3.44 elseif event.count==2 then 2.58 else 1.72
+		burst(self,position,-Vector3.new(event.dx,event.dy,event.dz),ivory,if chord then 1.22 else .62,.069,amber)
+		self.audio:note("tone",position,pitch*.25,.56,.425,-.02)
+		self.audio:note("glass",position,pitch,.61,.43,-.02)
+		if chord then
+			self.audio:note("ring",position,2.15,.46,.48,.025,.057)
+			self.audio:note("ring",position,2.58,.44,.58,.022,.106)
+		end
+		self.hit,self.coolHit = .117,true
+		self.stop=math.max(self.stop,if chord then .054 else .024)
 	elseif kind == "armor" then
 		local back = -Vector3.new(event.dx, event.dy, event.dz)
 		burst(self, position, back, ivory, if event.broken then 1.25 else .4, .052, amber)
@@ -931,7 +957,8 @@ local function syncScene(self, sim)
 			or actor.windup ~= enemy.windup or actor.stagger ~= enemy.stagger or actor.gun ~= enemy.gun
 			or actor.recoil ~= enemy.recoil or actor.aimPitch ~= enemy.aimPitch then
 			actor.rig:pose(x, z, yaw, stride, enemy.windup, enemy.stagger, enemy.gun,
-				enemy.recoil, enemy.aimPitch, motion, false, shuffle, enemy.halo, nil, nil, enemy.armor, sim.renderTime or sim.worldTime)
+				enemy.recoil, enemy.aimPitch, motion, false, shuffle, enemy.halo, nil, nil, if enemy.cantor then nil else enemy.armor,
+				sim.renderTime or sim.worldTime, enemy.ringTime, enemy.ringSide)
 			local joints = actor.rig.joints
 			self.world.shadow(id, joints.FootL.frame, joints.FootR.frame)
 			actor.armor = enemy.armor
@@ -1039,6 +1066,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local renderTime = sim.renderTime or sim.worldTime
 	self.debris:warm()
 	self.sparks:advance(elapsed, self.lean)
+	local unfolding=self.cantor and self.cantor:advance(elapsed)
 	for _, event in events do
 		self.debris.born = event.time or renderTime
 		process(self, event, renderTime)
@@ -1049,10 +1077,12 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.kick,self.twist=self.discharge.offset,self.discharge.roll
 	end
 	local title = run.mode == "title"
-	if self.time ~= renderTime or #events > 0 or (self.wasTitle and not title) then
+	local trimChanged = self.cantor and self.cantor.lean ~= self.lean
+	if self.time ~= renderTime or #events > 0 or (self.wasTitle and not title) or trimChanged then
 		self.debris:render(renderTime, events[1] and events[1].kind == "reset")
 		expose(self, renderTime)
 		syncScene(self, sim)
+		if self.cantor and not title then self.cantor:update(sim,self.actors,renderTime,self.lean) end
 	end
 	self.time = renderTime
 
@@ -1090,7 +1120,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		-- Frame the first figure against the room. Portrait layouts put the title below the subject.
 		local entry, spawn = self.level.waves[1][1], self.level.spawn
 		local portrait = aspect < 0.92
-		local orbit = ({0.47, -0.36, 0.69, -0.53, 0.43, -0.55})[run.index] + 0.075 * math.sin(run.age * 0.43)
+		local winged = self.level.cantor==1
+		local orbit = ({0.47, if winged then -.47 else -0.36, 0.69, -0.53, 0.43, -0.55})[run.index] + 0.075 * math.sin(run.age * 0.43)
 		-- Only the foreground figure tracks the menu camera. Invalidate
 		-- that pose so Enter restores the frozen simulation immediately.
 		for _, actor in self.actors do
@@ -1107,7 +1138,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		-- Move the lens inside it and widen the angle to keep the same framing.
 		local distance = if self.level.scene == "press" then math.min(radius, 3.84) else radius
 		local zoom = if self.level.scene == "press" then 1.05 * radius / distance else 1
-		local center = Vector3.new(entry.x, if portrait then 1.37 elseif entry.halo then 2.25 else 2.13, entry.z)
+		-- Allow the top pair to clear the Vault control as the Cantor turns.
+		if winged then zoom *= if portrait then 1.12 else 1.24 end
+		local center = Vector3.new(entry.x, if portrait then 1.37 elseif winged then 2.55 elseif entry.halo then 2.25 else 2.13, entry.z)
 		eye = Vector3.new(entry.x + math.sin(toSpawn + orbit) * distance, 2.73, entry.z + math.cos(toSpawn + orbit) * distance)
 		view = CFrame.lookAt(eye, center)
 		if not portrait then view *= CFrame.Angles(0, math.atan(math.min(2.8, aspect) * .23 * zoom), 0) end
@@ -1143,6 +1176,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			eye, gripView = view.Position, CFrame.new(0, -30, 0)
 		end
 	end
+	if title and self.cantor then self.cantor:update(sim,self.actors,run.age,self.lean) end
 	camera.CFrame = view
 	camera.Focus = view * CFrame.new(0, 0, -12)
 	if (playing or replaying) and elapsed > 0 then
@@ -1198,8 +1232,10 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		hands *= CFrame.new(.163*tuck,-1.22*tuck+.087*crest,.18*tuck)*CFrame.Angles(-.43*tuck+.057*crest,.2*tuck,-.47*rise)
 	end
 	local noon = held=="noon"
-	local ammo = if noon then sim.solar else sim.ammo
-	local reload = if noon then 0 else sim.reload or (if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0)
+	local chorus = held=="pulse" and sim.chord==3
+	if self.discharge then self.discharge.chorus=chorus end
+	local ammo = if noon then sim.solar elseif chorus then sim.capacity else sim.ammo
+	local reload = if noon or chorus then 0 else sim.reload or (if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0)
 	local design = if noon then 5 elseif self.level.volley then (if sim.item then sim.item.frame else 0) else nil
 	if design and Sentinel.decorated and not title then Shell.request(design) end
 	if self.hands.frame ~= design or (design and self.hands.template ~= Shell.get(design)) then
@@ -1221,13 +1257,18 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 		self.handFrame = nil
 	end
-	if hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
+	if trimChanged or unfolding or hands ~= self.handFrame or held ~= self.held or self.kick ~= self.handKick or self.twist ~= self.handTwist or punch ~= self.lastPunch
 		or grab ~= self.lastGrab or renderTime ~= self.poseTime or handWidth ~= self.handWidth
-		or self.lift ~= self.handLift or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or sim.overprint ~= self.primed
+		or self.lift ~= self.handLift or self.handChord ~= sim.chord or self.handCharge ~= sim.charge or self.handCounter ~= sim.counterReady or ammo ~= self.handAmmo or sim.overprint ~= self.primed
 		or self.discharge and self.handHeat ~= self.discharge.heat
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
 			ammo, sim.overprint, focus, reload, self.twist, sim.counterReady, sim.charge, self.discharge)
+		if self.cantor then
+			local mount=if held=="pulse" then self.grip else nil
+			self.cantor:attune(mount,Shell.style(design),sim.chord,focus,self.kick,self.discharge.heat)
+		end
+		self.handChord=sim.chord
 		self.handHeat=self.discharge and self.discharge.heat
 		self.handCharge=sim.charge
 		self.handTwist,self.handCounter=self.twist,sim.counterReady
@@ -1263,6 +1304,7 @@ function Presentation:destroy()
 	end
 	self.sparks:destroy()
 	self.sunburst:destroy()
+	if self.cantor then self.cantor:destroy() end
 	if self.spare then self.spare:destroy() end
 	self.debris:destroy()
 	self.hands:destroy()

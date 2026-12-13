@@ -517,6 +517,60 @@ local function corona(self, size, dt, events, active)
 	end
 end
 
+-- A short chip of ivory trails each hit. Project the meter above the
+-- wings only when there is space and the figure is visible from here.
+local function makeMeter(self)
+	local root=block(self.gui,"Wing meter",0,0,168,24,ink)
+	root.AnchorPoint=Vector2.new(.5,1)
+	root.BackgroundTransparency=.08
+	local emblem=block(root,"Crest",0,0,21,24,gold)
+	for i=1,3 do block(emblem,"Quill",4+(i-1)*4,7,2,11,ink,22) end
+	text(root,"Singer",27,0,82,18,12,paper,"CANTOR",left,bold)
+	self.strength=text(root,"Strength",115,0,47,18,13,gold,nil,right,bold)
+	root.Visible=false
+	self.wingMeter=root
+	self.plates={}
+	for i=1,3 do
+		local cell=block(root,"Pair",26+46*(i-1),18,44,4,line)
+		local trail=block(cell,"Loss",0,0,44,4,paper)
+		local bar=block(cell,"Intact",0,0,44,4,gold)
+		self.plates[i]={bar=bar,trail=trail}
+	end
+end
+
+local function meter(self,singer,camera,sim,dt,top)
+	if not self.wingMeter then makeMeter(self) end
+	local size=camera.ViewportSize
+	local hp=singer.armor
+	local fraction=sim.blend or 1
+	local x0,z0=singer.lastX or singer.x,singer.lastZ or singer.z
+	local point=Vector3.new(x0+(singer.x-x0)*fraction,3.38,z0+(singer.z-z0)*fraction)
+	local aim=camera.CFrame:PointToObjectSpace(point)
+	if aim.Z>=-.1 then return false end
+	local scale=size.Y*.5/math.tan(math.rad(camera.FieldOfView)*.5)
+	local x=size.X*.5-aim.X*scale/aim.Z
+	local y=size.Y*.5+aim.Y*scale/aim.Z
+	local high=point+Vector3.new(0,2.45,0)
+	local p=camera.CFrame:PointToObjectSpace(high)
+	if p.Z>=-.1 then return false end
+	local bottom=math.min(size.Y*.5+p.Y*scale/p.Z-9,y-49,size.Y*.5-47-56*sim.zoom)
+	if bottom<top+68 or x<96 or x>size.X-96 or y<16 or y>size.Y then return false end
+	if sim.clearView and not sim:clearView(camera.CFrame.Position,point) then return false end
+	self.wingMeter.Visible=true
+	self.wingMeter.Position=at(math.round(x),math.round(bottom))
+	if singer~=self.singer then
+		self.singer,self.loss=singer,hp
+	end
+	self.loss=math.max(hp,self.loss-dt*740)
+	self.strength.Text=tostring(hp)
+	for i,plate in self.plates do
+		local start=(i-1)*200
+		plate.bar.Size=UDim2.fromScale(math.clamp((hp-start)/200,0,1),1)
+		plate.trail.Size=UDim2.fromScale(math.clamp((self.loss-start)/200,0,1),1)
+	end
+	return true
+end
+
 function Collection:update(sim,camera,device,run,dt,events)
 	local v,size = run.vault,camera.ViewportSize
 	local play,touch = run.mode=="play",device=="touch"
@@ -557,21 +611,43 @@ function Collection:update(sim,camera,device,run,dt,events)
 			if enemy.armor then curator = enemy break end
 		end
 	end
-	self.boss.Visible = curator ~= nil
-	if curator then
+	if self.wingMeter then self.wingMeter.Visible=false end
+	if self.chordAge then self.chordAge+=dt end
+	for _,e in events do
+		if e.kind=="reset" then self.chordAge=nil end
+		if e.kind=="chime" then self.chordAge=0 end
+	end
+	local singer=curator and curator.cantor
+	local mounted=singer and not thin and not compact and meter(self,curator,camera,sim,dt,top)
+	local complete=sim.chord==3
+	local chord=live and sim.chimes and (next(sim.chimes)~=nil or (complete and self.chordAge and self.chordAge<1.8))
+	local bar=curator and not mounted
+	self.boss.Visible=bar==true or chord==true
+	if self.boss.Visible then
 		self.usesHeader = compact
 		self.boss.Position = if compact then at(math.min(size.X*.5,size.X-328),16) else UDim2.new(.5,0,0,top)
-		self.chief.Text = (if curator.enraged then "CURATOR   /   BREACH" else "CURATOR").."    "..curator.armor
-		self.life.Size = UDim2.new(curator.armor/600,0,0,4)
-		self.life.BackgroundColor3 = if curator.enraged then coral else gold
+		if bar then
+			local title=if singer then "CANTOR" elseif curator.enraged then "CURATOR   /   BREACH" else "CURATOR"
+			self.chief.Text = title.."   "..curator.armor..(if chord then "  /  "..sim.chord.."/3 CHIMES" else "")
+			self.life.Size = UDim2.fromScale(curator.armor/600,4/30)
+			self.life.BackgroundColor3 = if curator.enraged then coral else gold
+		else
+			local reward=if sim.chord==1 then "NOON" else "OVERPRINT"
+			local label=if complete then (if run.trial then "CHORUS   /   TRIAL" else "CHORUS   /   ENDLESS PULSE")
+				elseif self.chordAge and self.chordAge<.82 then reward else "SHOOT GOLD CHIMES"
+			self.chief.Text=if complete then label else label.."    "..sim.chord.." / 3"
+			self.life.Size=UDim2.new(sim.chord/3,0,0,4)
+			self.life.BackgroundColor3=if complete then mint else gold
+		end
 	end
 	local offers = run.level.offers
-	self.offer.Visible = live and offers ~= nil and not (compact and size.X<640) and not curator and (sim.phase == "exit" or (not thin and not run.shift and sim.worldTime<1.1 and (sim.zoom or 0)<.16 and sim.kills == 0))
+	self.offer.Visible = live and offers ~= nil and not (compact and size.X<640) and not curator and not chord and (sim.phase == "exit" or (not thin and not run.shift and sim.worldTime<1.1 and (sim.zoom or 0)<.16 and sim.kills == 0))
 	if self.offer.Visible then
 		local item = offers.doors[1]
 		local bonus = v.bonus(sim)
 		self.offer.Position = UDim2.new(.5,0,0,top)
-		self.offer.Text = if run.shift then (if bonus then "SECOND DROP   /   SECURED" else "WALK THROUGH A GATE FOR GEAR")
+		self.offer.Text = if complete then "CHORUS   /   "..(if offers.bonus.grade==1 then "EPIC" else "SOLAR").." BONUS"
+			elseif run.shift then (if bonus then "SECOND DROP   /   SECURED" else "WALK THROUGH A GATE FOR GEAR")
 			else "DROP  /  "..item.name.."  "..item.trait.."  "..(if bonus then "+ BONUS" else v.grades[item.grade])
 		self.offer.TextColor3 = if bonus then mint elseif run.shift then paper else colors[item.grade]
 	end
@@ -580,7 +656,7 @@ function Collection:update(sim,camera,device,run,dt,events)
 		local item = show and v.recent[i]
 		if compact and item then
 			local slot = if v.recent[2] and v.age >= 2 then 2 else 1
-			if curator or sim.phase == "exit" or slot ~= i then item = nil end
+			if curator or chord or sim.phase == "exit" or slot ~= i then item = nil end
 		end
 		p.root.Visible = item ~= nil and item ~= false
 		if item then

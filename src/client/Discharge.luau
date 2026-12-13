@@ -100,7 +100,7 @@ function Discharge:launch(event,style,hue)
 	local slot=self.slots[self.index]
 	hide(slot)
 	slot.time,slot.origin=0,nil
-	slot.light.Color=if event.counter then rgb(255,174,42) elseif event.overprint then rgb(121,255,215) else style.glow
+	slot.light.Color=if event.counter or event.chorus then rgb(255,174,42) elseif event.overprint then rgb(121,255,215) else style.glow
 	slot.shift=style.body*.51
 	local j=(event.id*17%29)/29
 	slot.drift=V(6.8+.9*j,1.65+j*1.39,.87+.5*j)
