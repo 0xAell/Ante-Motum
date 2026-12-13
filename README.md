@@ -26,6 +26,8 @@ On wide screens, each edge of the diamond beside the ammo counter lights up for 
 
 **Try all six.** Hold focus on the first figure in Counterproof with Origin. Tap **V** to see the halo cue change to gold as Noon comes up over the mask. In the Vault, select **Spindle + Tempo** and choose **Trial** for continuous fire. Try Meridian for the long round sight, Vesper for the wide violet one and Eclipse for the tall glass. Trials do not spend gear or award drops.
 
+**Try an off-center hit.** Select Vesper in the Vault, start a trial and press **E** for Prism. Hold focus and move one of the small violet diamonds over a mask. If it turns gold, that outside ray has a clear precision shot. The center ray can hit a different figure. Release focus to widen the fan.
+
 ### Noon
 
 Every Pulse loadout carries **Noon**, a second frame with a gold clock face and three illuminated sockets. Press **V** to draw it without advancing the room. You start each room with two charges. Finish a figure with a precision hit or a rebound from your primary, or intercept a red shot with it, to earn another. The limit is three.
@@ -107,6 +109,8 @@ Outside trials, each completed Pulse room awards the item shown at its exit. In 
 | Meridian | 6/s | 7 | A precision hit passes through a halo and deals 300 damage. |
 | Vesper | 8.6/s | 9 | Prism recovers faster and its fan tightens while focused. |
 | Eclipse | 7.1/s | 7 | Every wave begins with a stored Overprint. |
+
+**Focus and recovery.** Spindle shows its final six cells in the glass. When a primary empties, the view opens as the support hand turns the dial. Keep holding focus to bring the sight back up. Tap fire in the final 100 ms to fire once as the dial seats. The shot follows your aim at that instant. Switching patterns, changing frames or leaving play cancels the tap.
 
 Each collectible frame can roll one of six traits. Reserve adds two cells. Echo gives two back on precision finishes. Relay primes Overprint on a rebound finish. Tempo shortens recovery by two simulation ticks. Quench staggers nearby figures in sight on a precision finish. Reflux shortens recharge by 25%.
 
@@ -239,6 +243,17 @@ The five primary cases sit below and ahead of the glass. Each has a separate mou
 
 Each primary and Noon has a distinct sight. Hold focus to bring up the illuminated marks. They spread when you shoot and close on the center point as the frame recovers, even when the room is frozen. Gate lettering fades out of the glass. Counter prompts take priority. `Optic.luau` reuses eight pairs of marks across all six models.
 
+`src/shared/Lens.luau` defines the optical motion. Magnification measures the change in projected size at screen center. The camera and input sensitivity follow the same curve between hand ticks, including a mid-lift reversal. The view blends between powers when you swap to Noon while holding focus. The lift and click follow each frame's sound, with an extra glass note on Meridian and Eclipse.
+
+| Sight | Magnification | Raise | Lower |
+| --- | ---: | ---: | ---: |
+| Origin | 1.52× | 200 ms | 150 ms |
+| Spindle | 1.43× | 117 ms | 100 ms |
+| Meridian | 2.59× | 217 ms | 183 ms |
+| Vesper | 1.56× | 150 ms | 117 ms |
+| Eclipse | 1.78× | 183 ms | 150 ms |
+| Noon | 1.70× | 150 ms | 117 ms |
+
 When a primary runs dry, `SupportHand.luau` closes the fingers around its dial. Each frame has its own reach, turn and sound. A double click follows Spindle, a single chime marks Meridian, Vesper plays two notes together and Eclipse vents air. The final sound follows the dial's progress, so an instant refill interrupts it.
 
 The sixth model, `Noon.luau`, uses a separate one-handed pose, a moving shutter, a rotating dial and three lights tied to the reserve. The detailed shell has 6,156 triangles. A switch takes 20 hand ticks, seven to lower the old frame and thirteen to raise the new one. The client keeps a single stowed model outside the scene for the next swap.
@@ -280,6 +295,8 @@ Download **Ante-Motum** from a successful [Build and test run](https://github.co
 For a headless build run `python3 tools/check.py` from the repository root. It checks the pinned downloads, compiles the scripts, analyzes shared code, runs the combat and campaign tests and verifies the scripts inside the place.
 
 The check builds `dist/Ante-Motum.rbxl` and runs the client from that file with simulated Roblox services. Scripted keyboard and mouse inputs clear all seven rooms in Classic and play back each run. A separate Pulse run through Skyline checks the three-hit opening, the moving lift, the fragment budget and Best Shot on keyboard, touch and gamepad. Rendering, sound quality and performance still need a Roblox playtest.
+
+`tests/optics.luau` checks all six sights at eight update rates from 5 to 240 Hz. It also checks the two outer Prism rays against actual contacts, tests a tap on both sides of the recharge window and follows 50 empty turns across grades and traits.
 
 The normal suite compares 24 reticle predictions with actual contacts and checks projection to within half a pixel on each axis through recoil. It also checks dodges and countershots at 20–240 Hz, replay navigation and camera clearance, Noon swaps on keyboard, touch and gamepad, Zenith timing at 5–240 Hz, every tick of the winding animation, dial grip and interrupted recharge audio on five frames, frozen waves, Cantor armor, moving chimes and Chorus cadence at 5–240 Hz, sights and charge lights on all six models, a cancelled mesh build, the fallback model, all four collectible frames, every grade, the Curator transition, held focus, Triptych and both normal and interrupted saves with a simulated store. It also drives 16 consecutive Night Shift rooms with shooting alone.
 

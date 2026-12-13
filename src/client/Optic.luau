@@ -29,7 +29,54 @@ function Optic.new(parent,mark)
 		local light=mark(group,"Index",ice,0,0,1,1,0)
 		slots[i]={rim=rim,light=light}
 	end
-	return setmetatable({group=group,slots=slots},Optic)
+	local edges={}
+	for side=-1,1,2 do
+		local p=mark(parent,if side<0 then "Left ray" else "Right ray",ink,0,0,0,0,0)
+		p.Visible,p.BackgroundTransparency=false,1
+		local rim=mark(p,"Outline",ink,0,0,7,7,45)
+		local light=mark(p,"Light",tones[3],0,0,4,4,45)
+		edges[side]={group=p,light=light,rim=rim,ray={}}
+	end
+	return setmetatable({group=group,slots=slots,edges=edges},Optic)
+end
+
+local contacts={precision=gold,halo=ice,body=rgb(255,94,63)}
+
+-- Vesper's two small diamonds are actual directions. Apply the same
+-- view transform as the central mark, even during a turn or recoil.
+function Optic:fan(sim,aim,camera,scale,x,y,obscured)
+	local show=sim.weapon=="prism" and sim.item and sim.item.frame==3
+		and sim.phase=="play" and not sim.marks and not obscured and sim.ammo>0 and sim.draw==0
+	if not show then
+		if self.fanVisible then
+			self.edges[-1].group.Visible,self.edges[1].group.Visible=false,false
+			self.fanVisible=false
+		end
+		return
+	end
+	self.fanVisible=true
+	for side,edge in self.edges do
+		local ray,p=edge.ray,edge.group
+		sim:fanRay(aim,side,ray)
+		local v=camera.CFrame:VectorToObjectSpace(Vector3.new(ray.x,ray.y,ray.z))
+		local k=-scale/v.Z
+		local dx,dy=math.round(k*v.X)-x,math.round(-k*v.Y)-y
+		local clear=math.abs(dx)>13
+		if p.Visible~=clear then p.Visible=clear end
+		if not clear then continue end
+		if edge.x~=dx or edge.y~=dy then
+			p.Position=at(dx,dy)
+			edge.x,edge.y=dx,dy
+		end
+		local _,contact=sim:alignment(ray)
+		local tint=contacts[contact] or tones[3]
+		if edge.tint~=tint then
+			edge.light.BackgroundColor3=tint
+			edge.light.BackgroundTransparency=if contact then 0 else .14
+			edge.rim.BackgroundTransparency=if contact then .04 else .43
+			edge.tint=tint
+		end
+	end
 end
 
 function Optic:show(sim,size,raised,obscured,hit,contact)
@@ -39,8 +86,7 @@ function Optic:show(sim,size,raised,obscured,hit,contact)
 	if self.group.Visible~=visible then self.group.Visible=visible end
 	if not visible then return end
 	local frame=if noon then 5 elseif sim.item then sim.item.frame else 0
-	local hue=if contact=="precision" then gold elseif contact=="halo" then ice
-		elseif contact=="body" then rgb(255,94,63) elseif noon and sim.zenith and sim.zenith%2==1 then ice
+	local hue=if contacts[contact] then contacts[contact] elseif noon and sim.zenith and sim.zenith%2==1 then ice
 		elseif noon or sim.weapon=="bank" then gold
 		elseif sim.weapon=="prism" then tones[3]
 		elseif sim.overprint then (if sim.counterReady then gold else mint)

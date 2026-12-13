@@ -130,6 +130,37 @@ local function reflections(workspace,scripts,loadModule)
 	print("Stereo returns, pause, 27-shot reuse and reset verified")
 end
 
+-- Cuff and fingertip centers must clear the solid envelope of the
+-- frame as the palm leaves the guard and tucks under the side dial.
+local function checkGrip(rig,style)
+	local sample={Palm=.09,["Thumb tip"]=.056,Cuff=.106,Ring=.125,Gauntlet=.165,Knuckle=.043,Finger=.042,Thumb=.058}
+	local points={}
+	for name,radius in sample do points[rig.model:FindFirstChild(name)]=radius*radius end
+	local function gap(p,w,top,bottom,near,far)
+		local dx=math.max(0,math.abs(p.X)-w)
+		local dy=math.max(0,bottom-p.Y,p.Y-top)
+		local dz=math.max(0,far-p.Z,p.Z-near)
+		return dx*dx+dy*dy+dz*dz
+	end
+	for _,width in {1,.49} do
+		for _,focus in {0,1} do
+			for k=0,120 do
+				local origin=rig:pose(C.identity,"pulse",0,0,0,0,false,width,0,0,false,focus,1-k/120,0,false,0)
+				local mount=origin*style.seat
+				for part,limit in points do
+					local p=mount:PointToObjectSpace(part.Position)
+					local dist=math.min(gap(p,.159,-.2,-.406,.36,-.33),gap(p,.114,-.253,-.398,-.33,-.91))
+					assert(dist>limit,`grip {rig.frame} {part.Name} at {k}`)
+				end
+				if k==60 then
+					local stem=rig.model["Spindle stem"]
+					assert((stem.Position-rig.model["Flux dial"].Position).Magnitude>.22)
+				end
+			end
+		end
+	end
+end
+
 return function(workspace, scripts, loadModule, geometry)
 	reflections(workspace,scripts,loadModule)
 	local art = loadModule(scripts.Art)
@@ -198,7 +229,8 @@ return function(workspace, scripts, loadModule, geometry)
 		local mount=rig:pose(C.identity,"pulse",0,0,0,0,false,1,0,7,true,1,0,0,false,0,{chorus=true,heat=0})
 		local center=0
 		for part in saved do
-			local near=mount:PointToObjectSpace(part.Position)
+			local screen=mount*(shell.style(id).counter or C.identity)
+			local near=screen:PointToObjectSpace(part.Position)
 			assert(part.Color.G>.5 and math.abs(near.X)<.031 and math.abs(near.Y+.16)<.014)
 			if math.abs(near.X)<.009 then center+=1 end
 		end
@@ -267,6 +299,30 @@ return function(workspace, scripts, loadModule, geometry)
 			local atHalf=wind(.5,width)
 			wind(.82,width)
 			assert(wind(.5,width)==atHalf)
+		end
+		if id>0 then checkGrip(rig,styles) end
+		if id==1 then
+			for n=0,7 do
+				rig:pose(C.identity,"pulse",0,0,0,0,false,1,0,n,false,1,if n==0 then 1 else 0,0)
+				local bright=0
+				for _,p in parts do
+					if p.Name=="Scale" and p.Color.G>.6 then bright+=1 end
+				end
+				assert(bright==math.min(6,n))
+			end
+		elseif id==2 then
+			local edge=model.Crescent
+			pose(0,7)
+			assert(edge.Transparency==1)
+			local at=pose(1,7)
+			assert(edge.Transparency<.35)
+			local span=styles.width/(-at.Z*math.tan(math.rad(38))/2.59)
+			assert(span>.50 and span<.55)
+		elseif id==4 then
+			for k=0,20 do
+				sample(k/20,1,.35)
+				assert(model.Star.Position.Y<-.023)
+			end
 		end
 		if id==0 then
 			-- Check the swept centers of the left glove and cuff against
@@ -348,13 +404,15 @@ return function(workspace, scripts, loadModule, geometry)
 			local view=response:camera(1)
 			local bead=view:PointToObjectSpace(model.Bead.Position)
 			local rear=view:PointToObjectSpace(mount.Position)
-			local span=-bead.Z*2*math.tan(math.rad(27))
+			local span=2*math.tan(math.rad(38))/1.70
+			local frontLift=bead.Y/(-bead.Z*span)
+			local rearDip=rear.Y/(rear.Z*span)
 			assert(bead.X>0 and rear.X>bead.X and rear.Y<0)
 			if power==0 then
-				assert(bead.Y/span>.24 and bead.Y/span<.26)
-				assert(rear.Y/rear.Z>.14 and rear.Y/rear.Z<.17)
+				assert(frontLift>.24 and frontLift<.26)
+				assert(rearDip>.14 and rearDip<.17)
 			else
-				assert(bead.Y/span>.12 and bead.Y/span<.19)
+				assert(frontLift>.12 and frontLift<.19)
 			end
 			response:advance((if power>0 then .2 else .375)-delay)
 			assert(math.abs(response.offset)<.04)

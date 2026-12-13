@@ -18,14 +18,14 @@ local profiles = {
 		glass=rgb(45,107,134), width=.158, height=.124, curve=.32, flare=0, body=.218, length=.80,
 		eye=1.28, carry=V(.65,.009,-1.52), cant=.112, seat=C(0,-.039,-.064)*A(.136,0,0)},
 	{name="Meridian", paint=rgb(82,63,50), trim=rgb(234,186,109), glow=rgb(255,199,89),
-		glass=rgb(24,97,92), width=.172, height=.172, curve=1, flare=0, body=.257, length=1.26,
-		eye=1.315, carry=V(.718,.019,-1.79), cant=.032, seat=C(0,-.077,-.121)*A(.084,0,0)},
+		glass=rgb(17,108,85), width=.195, height=.195, curve=.51, flare=0, body=.257, length=1.26,
+		eye=1.284, carry=V(.718,.019,-1.79), cant=.032, counter=C(0,-.063,0), seat=C(0,-.142,-.121)*A(.057,0,0)},
 	{name="Vesper", paint=rgb(81,51,135), trim=rgb(199,185,246), glow=rgb(207,154,255),
 		glass=rgb(66,70,150), width=.174, height=.114, curve=.57, flare=-.23, body=.307, length=.89,
 		eye=1.39, carry=V(.692,.04,-1.63), cant=.082, seat=C(0,-.074,-.197)*A(.074,0,0)},
 	{name="Eclipse", paint=rgb(94,38,35), trim=rgb(245,88,44), glow=rgb(255,110,49),
-		glass=rgb(86,72,42), width=.155, height=.17, curve=.40, flare=-.12, body=.307, length=1.13,
-		eye=1.43, carry=V(.725,.04,-1.78), cant=.033, seat=C(0,-.082,-.18)*A(.078,0,0)},
+		glass=rgb(86,72,42), width=.155, height=.189, curve=.40, flare=-.12, body=.307, length=1.13,
+		eye=1.365, carry=V(.725,.04,-1.78), cant=.033, counter=C(0,-.034,0), seat=C(0,-.116,-.18)*A(.065,0,0)},
 }
 
 function Shell.style(id)
@@ -71,8 +71,10 @@ end
 
 -- Rounded, flared outlines with a slightly flatter seat under the glass.
 local function lens(s, a, inset, z)
-	local u = curve(math.cos(a),s.curve)
-	local v = curve(math.sin(a),s.curve)
+	-- Meridian has a round light path inside a rounded square casing.
+	local shape = if s==profiles[2] and inset>=.018 then 1 else s.curve
+	local u = curve(math.cos(a),shape)
+	local v = curve(math.sin(a),shape)
 	-- Tall clear panes run into a thin polished lip at the top. The
 	-- tapered side pillars retain their full depth down to the saddle.
 	local factor=if s==profiles[4] then .83 elseif s==profiles[1] then .61 else 0
@@ -80,7 +82,7 @@ local function lens(s, a, inset, z)
 	inset*=lip
 	z=.022+(z-.022)*lip
 	local y = v * (s.height-inset)
-	return V(u * (s.width-inset) * (1 - s.flare*v), y * (if v<0 then .88 else 1), z)
+	return V(u * (s.width-inset) * (1 - s.flare*v), y * (if v<0 and s~=profiles[2] then .88 else 1), z)
 end
 
 local cache
@@ -260,10 +262,10 @@ local function sculpt(mesh, id, owner)
 	band(.022,.051,s.trim,true)
 	band(.025,.049,brass,true)
 	if deep then
-		band(.025,-.147,soot)
+		band(.025,-.147,rgb(15,47,55))
 		band(.023,-.15,brass)
 	end
-	band(.025,front+.011,soot)
+	band(.025,front+.011,if deep then rgb(15,32,38) else soot)
 	band(.021,front,iron)
 	join(row,first,carbon)
 
@@ -305,6 +307,7 @@ local function sculpt(mesh, id, owner)
 
 	-- Define the hood and the display in the sight plane. The case
 	-- pitches down behind it. The same transform is used by both rigs.
+	mount = s.counter or CFrame.identity
 	slab(C(0,-.195,-.008),.171,.165,.187,soot,.023,.009)
 	slab(C(0,-.132,-.007),.207,.046,.149,carbon,.013)
 	slab(C(0,-.164,.093),.138,.103,.04,iron,.012,.006)
@@ -682,6 +685,7 @@ function Shell.attach(id, group, add, bind)
 		pad("Arch",f*C(0,0,.061-depth*.5),(v.Magnitude+.006),if thin then .007 else .026,depth,carbon)
 		pad("Rim",f*C(0,if thin then -.002 else -.009,.062),v.Magnitude+.001,.004,.004,if id==0 then brass else s.trim)
 	end
+	mount = s.counter or CFrame.identity
 	pad("Seat",C(0,-.194,0),.166,.165,.169,carbon)
 	pad("Display backing",C(0,-.163,.104),.14,.097,.033,soot)
 	pad("Gorget",C(0,-.226,.042),.25,.068,.177,if id==0 then s.trim else s.paint)

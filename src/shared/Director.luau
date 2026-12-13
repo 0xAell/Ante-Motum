@@ -314,7 +314,8 @@ local function liveStep(self, dt, x, z, lookX, lookY, flow, actions, low, held, 
 		elseif action == "primary" then
 			if sim.marks then held = false end
 			self.pending = not sim:act(action, dir) and sim.recovery <= 0.105
-				and (not self.level.volley or (sim.chord==3 and sim.weapon=="pulse") or (if sim.weapon=="noon" then sim.zenith or sim.solar else sim.ammo)>0)
+				and (not self.level.volley or sim:closing() or (sim.chord==3 and sim.weapon=="pulse")
+					or (if sim.weapon=="noon" then sim.zenith or sim.solar else sim.ammo)>0)
 		elseif action == "throw" or action == "grab" then
 			local choice = if not self.level.volley then action elseif action == "grab" then "prism" else "bank"
 			if sim:act(choice, dir) then self.pending = false end
@@ -355,7 +356,9 @@ function Director:step(dt, simulationDt, x, z, lookX, lookY, flow, actions, low,
 	end
 	if self.vault and self.vault.age and self.mode ~= "replay" then self.vault.age += dt end
 	self.sim.aiming = self.mode == "play" and self.level.volley and aim == true
-	local sensitivity = 1 - .44 * (self.sim.zoom or 0)
+	-- The same mouse, stick or touch movement covers the same distance
+	-- near screen center as the lens narrows.
+	local sensitivity = 1 / self.combat.magnification(self.sim)
 	lookX, lookY = lookX * sensitivity, lookY * sensitivity
 	self.age += dt
 	for _, action in actions do

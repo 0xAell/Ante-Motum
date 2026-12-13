@@ -14,7 +14,7 @@ local disc = C(0,-.207,.086)
 local grip = C(0,-.282,.021)*A(1.197,0,0)
 
 Noon.style = {
-	name="Noon",paint=graphite,trim=edge,glow=flame,body=.312,eye=1.411,
+	name="Noon",paint=graphite,trim=edge,glow=flame,body=.312,eye=1.558,
 	carry=V(.632,-.079+clear,-1.49),cant=.101,
 }
 

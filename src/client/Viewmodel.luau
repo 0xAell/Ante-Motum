@@ -64,6 +64,97 @@ local function ease(t,low,high)
 	return u*u*(3-2*u)
 end
 
+-- The two crescents sit on the rear glass. The dark tunnel behind
+-- them moves with the model independently of the small center mark.
+local function aperture(group,add)
+	local arcs={}
+	local sea=rgb(108,255,218)
+	for side=-1,1,2 do
+		local function point(j)
+			local a=.04+(math.pi-.08)*j/12
+			local r=.119-.021*math.abs(math.cos(a))^27
+			return V(r*math.cos(a),side*r*math.sin(a),.032)
+		end
+		for j=1,12 do
+			local a,b=point(j-1),point(j)
+			local d=b-a
+			local lip=(j==1 or j==12)
+			local cf=C((a+b)*.5)*A(0,0,math.atan2(d.Y,d.X))
+			local p=add(group,"Crescent",V(d.Magnitude+.0004,if lip then .0028 else .0019,.001),cf,sea)
+			p.Material=Enum.Material.Neon
+			arcs[#arcs+1]={p, math.min(j,13-j)}
+		end
+	end
+	return function(zoom,heat,hue)
+		-- Paint in from the tips. An afterimage sweeps toward the
+		-- poles as the flash recedes. No parts are rebuilt on a shot.
+		for _,pair in arcs do
+			local p,j=pair[1],pair[2]
+			local amount=ease(zoom,(j-1)*.07,.59+j*.065)
+			local gleam=math.max(0,1-math.abs((1-heat^.4)*8-j)*.67)
+			p.Transparency=1-amount*(.72+.28*gleam)
+			p.Color=sea:Lerp(hue:Lerp(ivory,.58),gleam)
+		end
+	end
+end
+
+-- Keep the glass open around the flight. Spindle counts its last six
+-- cells along the edges, Vesper has two swept corners and Eclipse lifts
+-- an amber needle on the far side of the window.
+local function markings(id,s,body,bone,add,place,lamp)
+	if id==2 then return nil end
+	if id==4 then
+		local point=bone()
+		add(point,"Pillar",V(.063,.069,.06),C(0,-.123,0),black)
+		add(point,"Spire",V(.019,.072,.019),C(0,-.066,0),slate)
+		for side=-1,1,2 do
+			add(point,"Flank",V(.005,.069,.021),C(.011*side,-.066,0)*A(0,0,.138*side),black)
+		end
+		lamp(point,"Star",V(.008,.008,.006),C(0,-.031,.011)*A(0,0,math.pi/4))
+		return function(mount,kick)
+			-- Sink into the lower rim during the upswing to leave both
+			-- the point of aim and the contact marker visible.
+			place(point,mount*C(0,-.081*math.max(0,kick),-.093))
+		end
+	end
+	local pips={}
+	for side=-1,1,2 do
+		for j=1,3 do
+			local h=-.016-.009*j
+			local length=s.width-.068-(j-1)*.007
+			local cf=C((.034+.5*length)*side,h,.038)
+			local size=V(length,.002,.001)
+			if id==1 then
+				cf=C(side*(.109-.003*j),-.009-.018*j,.037)*A(0,0,.18*side)
+				size=V(.028,.005,.001)
+			elseif id==3 then
+				cf=C(side*(.097-.007*j),-.006-.013*j,.038)*A(0,0,-.78*side)
+				size=V(.015,.002,.001)
+			end
+			local p=add(body,"Scale",size,cf,if id==0 then rgb(255,153,233) else s.glow)
+			p.Material,p.Transparency=Enum.Material.Neon,.28
+			if id==1 then pips[if side<0 then j else 7-j]=p end
+		end
+		if id==0 then
+			local hash=add(body,"Etching",V(.004,.004,.003),C(side*.055,-.042,.038),ivory)
+			hash.Material=Enum.Material.Neon
+		end
+	end
+	if id~=1 then return nil end
+	local last
+	return function(_,_,ammo,progress)
+		local n=if ammo>0 then math.min(ammo,6) else math.floor(6*ease(progress,.27,.768))
+		local color=if ammo>6 or ammo==0 then s.glow else gold
+		local state=if ammo>6 then 7 elseif ammo==0 then -n else n
+		if last==state then return end
+		last=state
+		for i,p in pips do
+			p.Color=if i<=n then color else black
+			p.Transparency=if i>n or ammo>6 then .39 else .035
+		end
+	end
+end
+
 -- Secondary motion for the detailed shells. Every attachment is baked
 -- once. Phase is sampled from the same spring and cooling curve as the
 -- hands, including on the frame of a release.
@@ -78,10 +169,10 @@ local function mechanism(id,s,bone,add,place)
 				table.insert(vents,{vane,side,j})
 			end
 		end
-		return function(cf,travel,heat)
+		return function(cf,travel,heat,_,_,_,lift)
 			for _,v in vents do
 				local side,j=v[2],v[3]
-				local angle=.13+.68*math.max(0,heat*1.2-j*.10)+.27*travel
+				local angle=.13+.68*math.max(0,heat*1.2-j*.10)+.27*travel+.73*lift
 				place(v[1],cf*C(side*.155,-.202,.793+.062*j)*A(-.31,0,side*angle))
 			end
 		end
@@ -94,8 +185,8 @@ local function mechanism(id,s,bone,add,place)
 		for i=1,3 do
 			add(wheel,"Counterweight",V(.011,.005,.004),A(0,0,i*.31-.62)*C(0,-.022,.05),s.paint)
 		end
-		return function(cf,travel,heat,ammo)
-			local tick=(ammo+heat-.18*travel)*math.pi/6
+		return function(cf,travel,heat,ammo,_,_,_,progress)
+			local tick=(ammo+heat-.18*travel)*math.pi/6-2*math.pi*ease(progress,.34,.763)
 			place(wheel,cf*axis*A(0,0,tick))
 		end
 	elseif id==3 then
@@ -111,10 +202,10 @@ local function mechanism(id,s,bone,add,place)
 				table.insert(fins,{fin,side,i})
 			end
 		end
-		return function(cf,travel,heat,_,fan)
+		return function(cf,travel,heat,_,fan,_,lift)
 			for _,v in fins do
 				local side,i=v[2],v[3]
-				local spread=.18*travel+.07*heat+(if fan then .14 else 0)
+				local spread=.18*travel+.07*heat+.42*lift+(if fan then .14 else 0)
 				local feather=cf*C(side*(.142+.015*i),-.184+.012*i,.312+.089*i)
 				place(v[1],feather*A(-.09-spread*(1.3-.21*i),side*(.27+spread),-side*.53))
 			end
@@ -130,9 +221,9 @@ local function mechanism(id,s,bone,add,place)
 			end
 			fins[side]=arch
 		end
-		return function(cf,travel,heat,_,_,charged)
+		return function(cf,travel,heat,_,_,charged,open)
 			for side,arch in fins do
-				local lift=.22*travel+.09*heat+(if charged then .116 else 0)
+				local lift=.22*travel+.09*heat+.49*open+(if charged then .116 else 0)
 				place(arch,cf*C(.105*side,-.166,.371)*A(-lift,side*lift*.62,side*.29))
 			end
 		end
@@ -153,21 +244,78 @@ local response = {
 -- catches the dial. Each dial follows its own arc in camera space.
 local cycles = {
 	[0]={pitch=.23,yaw=.15,roll=-.51,x=.22, hand=V(.055,-.147,-.995),bow=.126,turn=1},
-	{pitch=.12,yaw=.38,roll=-.73,x=.23, hand=V(.071,-.113,-.911),bow=.174,turn=-2},
+	{pitch=.12,yaw=.38,roll=-.73,x=.23, hand=V(-.074,-.171,-.946),bow=.078,turn=-2},
 	{pitch=.37,yaw=.09,roll=-.32,x=.16, hand=V(.139,-.086,-1.086),bow=-.068,turn=1},
-	{pitch=.24,yaw=.23,roll=-.64,x=.19, hand=V(.017,-.137,-.917),bow=.217,turn=-1},
-	{pitch=.3,yaw=.31,roll=-.41,x=.22, hand=V(.08,-.026,-.975),bow=.096,turn=2},
+	{pitch=.24,yaw=.23,roll=-.64,x=.19, hand=V(-.103,-.209,-.932),bow=.096,turn=-1},
+	{pitch=.3,yaw=.31,roll=-.41,x=.22, hand=V(.055,-.132,-.975),bow=.011,turn=2},
 }
 
-local function liftDial(camera,socket,cycle,width,progress,draw)
+-- The empty frame swings past the sight before the palm takes its
+-- weight. Keep the center lane open while the dial is off its seat.
+-- Sample each movement in absolute phase for pause and replay seeks.
+local poses={
+	{near=V(.834,.134,-1.14),rot=V(.53,.55,-.79),dip=.244},
+	{near=V(.835,.426,-1.055),rot=V(1.09,.36,-.25),dip=.398},
+	{near=V(1.067,.106,-1.323),rot=V(.33,.7,-1.04),dip=.12},
+	{near=V(.827,.267,-1.13),rot=V(.743,.483,-.54),dip=.31},
+}
+
+local function shoulder(camera,optic,id,width,t)
+	local pose=poses[id]
+	local swing=ease(t,.117,.374)*(1-ease(t,.61,.874))
+	local bump=math.sin(math.pi*ease(t,.704,.845))
+	local check=math.sin(math.pi*ease(t,.25,.498))
+	local slide=math.sin(math.pi*ease(t,.24,.77))
+	local v,r=pose.near,pose.rot
+	local rest=camera*C((v.X+.036*check-.065*slide)*width,v.Y+.037*check-.03*slide-.121*(1-width),v.Z-.23*(1-width))
+		*A(r.X+.055*check-.075*slide,r.Y*width+.026*check,r.Z+.095*slide)
+	local result=optic:Lerp(rest,swing)
+	if bump>0 then
+		result*=C(.023*bump,.031*bump,-.025*bump)*A(.031*bump,.015*bump,.062*bump)
+	end
+	return result
+end
+
+local function liftDial(camera,socket,cycle,width,progress,draw,id)
 	if draw<=0 then return socket end
 	local t=ease(progress,.18,.83)
 	local bend=math.sin(math.pi*t)
 	local sweep=(t-.5)*.38*math.sign(cycle.turn)
 	local rail=cycle.hand
-	local hold=camera*C((rail.X+sweep)*width,rail.Y+bend*cycle.bow-.093,
-		rail.Z+.108*bend-.22*(1-width))*A(.25-.37*t,.24-.52*t,-sweep*2)
+	local dip=if poses[id] then poses[id].dip else 0
+	local sink=dip*math.sin(math.pi*ease(progress,.286,.534))
+	local gather=dip*math.sin(math.pi*ease(progress,.505,.711))
+	-- Keep space between Spindle's short case and the palm on portrait.
+	local shift=if id==1 then .114*(1-width) else 0
+	local hold=camera*C((rail.X+sweep-.51*sink+.29*gather)*width-shift,rail.Y+bend*cycle.bow-.093-sink+.165*gather,
+		rail.Z+.108*bend-.22*(1-width)+.32*sink)*A(.25-.37*t-.85*sink,.24-.52*t+gather,-sweep*2-.92*sink)
 	return socket:Lerp(hold,draw)
+end
+
+-- A short stem pushes the winding disk out past the side panels.
+-- Recess the entire stem when the disk clicks back on the collar.
+local function bearing(style,center,detailed,bone,add,place)
+	local stem=bone()
+	local axis=A(0,math.pi*.5,0)
+	local function ring(label,z,r,d,tint)
+		local p=add(stem,label,V(d,r,r),C(0,0,z)*axis,tint)
+		p.Shape=Enum.PartType.Cylinder
+		return p
+	end
+	ring("Spindle stem",-.105,.099,.18,slate)
+	if detailed then
+		ring("Keyway",-.026,.127,.021,style.trim)
+		ring("Seal",-.049,.112,.017,black)
+		for i=1,4 do
+			local strip=add(stem,"Glow",V(.017,.01,.102),A(0,0,i*math.pi*.5)*C(0,.049,-.115),style.glow)
+			strip.Material=Enum.Material.Neon
+		end
+	end
+	return function(cf,compress)
+		local base=cf*center*C(0,0,compress)
+		place(stem,base)
+		return base
+	end
 end
 
 function Viewmodel.new(id,bone,add,bind,place)
@@ -183,10 +331,11 @@ function Viewmodel.new(id,bone,add,bind,place)
 		table.insert(lights,p)
 		return p
 	end
-	-- The open circle on the near face resolves to the HUD's center point
-	-- on approach. Keep the two far-face scales visible through the travel.
+	local mark=markings(id,s,body,bone,add,place,lamp)
+	-- The open circle disappears as the projected marks come into focus.
 	local scaleColor=if id==0 then rgb(255,153,233) else s.glow
-	for j=1,10 do
+	local crescent=if id==2 then aperture(body,add) else nil
+	for j=1,if crescent or id==4 then 0 else 10 do
 		local f=A(0,0,j*math.pi*.2)*C(0,.024,.039)
 		local p=add(body,"Insignia",V(.016,.0025,.002),f,scaleColor)
 		p.Material=Enum.Material.Neon
@@ -203,7 +352,8 @@ function Viewmodel.new(id,bone,add,bind,place)
 	for i=-4,4 do
 		local h=(s.height-.019)*1.87/9
 		local v=math.abs(i/4.5)
-		local w=(s.width-.017)*(1-v^(2/s.curve))^(s.curve*.5)*(1-i/4.5*s.flare)
+		local curve=if crescent then 1 else s.curve
+		local w=(s.width-.017)*(1-v^(2/curve))^(curve*.5)*(1-i/4.5*s.flare)
 		local p=add(body,"Glass",V(2*w,h,.001),C(0,i*h+.006,.022),s.glass)
 		p.Material=Enum.Material.SmoothPlastic
 		table.insert(glass,p)
@@ -211,16 +361,6 @@ function Viewmodel.new(id,bone,add,bind,place)
 	for _,side in {-1,1} do
 		local lead=lamp(body,"Sightline",V(.013,.003,.005),C(side*(s.width-.029),0,.054))
 		lead.Transparency=.09
-		local hash=add(body,"Etching",V(.004,.004,.003),C(side*.055,-.042,.038),ivory)
-		hash.Material=Enum.Material.Neon
-		for j=1,3 do
-			local h=-.016-.009*j
-			local length=s.width-.068-(j-1)*.007
-			local stripe=add(body,"Scale",V(length,.002,.001),
-				C((.034+.5*length)*side,h,.038),scaleColor)
-			stripe.Material=Enum.Material.Neon
-			stripe.Transparency=.28
-		end
 		local wing,leaf=bone(),bone()
 		wings[side],leaves[side]=wing,leaf
 		casings[side]=add(leaf,"Enamel",V(.052,.099,.539),C(),s.paint,"WedgePart")
@@ -242,7 +382,8 @@ function Viewmodel.new(id,bone,add,bind,place)
 		add(plate,"Vent",V(.039,.009,.012),C(0,.02,.033*j-.101)*A(0,-.22,0),s.trim)
 	end
 	local line=lamp(plate,"Counter light",V(.042,.007,.012),C(0,.018,.113))
-	local center=if id==0 then Origin.dial else C(-s.body*.54,-.309,.23)*A(0,-math.pi*.5,0)
+	local center=if id==0 then Origin.dial else C(-s.body*.63-.022,-.309,.23)*A(0,-math.pi*.5,0)
+	local stem=if id>0 then bearing(s,center,Shell.get(id)~=nil,bone,add,place) else nil
 	local disk=add(rotor,"Flux dial",V(.039,.158,.158),A(0,math.pi*.5,0),s.trim)
 	disk.Shape=Enum.PartType.Cylinder
 	local well=add(rotor,"Well",V(.043,.138,.138),A(0,math.pi*.5,0),black)
@@ -298,7 +439,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local draw = ease(progress,.218,.495)*(1-ease(progress,.545,.79))
 		local latch = math.sin(math.pi*ease(progress,.74,.94))
 		local settle = math.sin(focus*math.pi)
-		local zoom = focus * (1-lift)
+		local zoom = math.min(focus,1-lift)
 		local hip = 1-zoom
 		local tint=math.floor(zoom*36+.5)/36
 		-- Reflected light belongs to the gun's clock. The lower glass
@@ -307,6 +448,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local hue=discharge and discharge.hue or s.glow
 		if self.glass~=tint or self.heat~=heat or self.hue~=hue then
 			self.heat,self.hue=heat,hue
+			if crescent then crescent(tint,heat,hue) end
 			local light=hue:Lerp(ivory,.36)
 			for i,p in glass do
 				local edge=math.abs(i-5)/4
@@ -333,21 +475,23 @@ function Viewmodel.new(id,bone,add,bind,place)
 		local pitch=.06*hip+kick*(r[1]*hip+r[3]*1.25*zoom)+cycle.pitch*lift+.1*draw-.045*latch
 		local optic = camera*C(offset)*A(pitch,.174*hip+cycle.yaw*lift-.105*draw+.051*roll*(1-.65*zoom),
 			s.cant*hip-.121*settle+cycle.roll*lift+.24*draw-.105*change+roll*(.083*hip+.033))
+		if id>0 and reload>0 then optic=shoulder(camera,optic,id,width,progress) end
 		place(body,optic)
-		place(counterFace,optic,if endless then loopPose else nil)
+		if mark then mark(optic,kick,ammo,progress) end
+		place(counterFace,if s.counter then optic*s.counter else optic,if endless then loopPose else nil)
 		local aim=optic*s.seat
 		place(case,aim)
 		-- A shorter return on the insert makes the pulse read separately
 		-- from the motion of the wrist. It stays on the real-time clock.
 		local travel=math.clamp(kick*1.84,0,1)
 		if feed then feed(aim,if discharge then discharge.age or 1 else 1,progress,ammo,heat,endless) end
-		if gear then gear(aim,travel,heat,ammo,fan,charged) end
+		if gear then gear(aim,travel,heat,ammo,fan,charged,lift,progress) end
 		line.Transparency=.61*(1-travel)
 		place(plate,aim*C(0,-.184+.014*travel,.52+.119*travel+.147*draw))
 		local spin=ease(progress,.15,.83)*2*math.pi*cycle.turn
-		local eject=if id==0 then ease(progress,.048,.214)*(1-ease(progress,.824,.959)) else 0
-		local socket=aim*center*C(0,0,.017*kick+.271*eject)
-		local dial=liftDial(camera,socket,cycle,width,progress,draw)
+		local eject=ease(progress,.048,.214)*(1-ease(progress,.824,.959))
+		local socket=if stem then stem(aim,.017*kick+.15*eject) else aim*center*C(0,0,.017*kick+.271*eject)
+		local dial=liftDial(camera,socket,cycle,width,progress,draw,id)
 		place(rotor,dial*A(0,0,spin+.5*kick))
 		if self.petalReload~=reload then
 			self.petalReload=reload
@@ -372,7 +516,7 @@ function Viewmodel.new(id,bone,add,bind,place)
 		end
 		-- A support palm follows the front guard. During recharge it crosses
 		-- to the moving dial and follows the last few degrees of the latch.
-		local rest=C(-.112,-.433,-.551*s.length)*A(.21,.02,-.32)
+		local rest=C(-.112,if id==0 then -.433 else -.508,-.551*s.length)*A(.21,.02,-.32)
 		local left=aim*rest
 		self.reach,self.grasp=0,0
 		if reload>0 then
@@ -380,12 +524,11 @@ function Viewmodel.new(id,bone,add,bind,place)
 			self.grasp=ease(progress,.182,.342)*(1-ease(progress,.694,.838))
 			local catch=dial*C(-.051,-.143,-.038)*A(1.46,-.14,-.13)
 			left=left:Lerp(catch,self.reach)
-			if id==0 then
-				-- Reach around the outside of the wheel, then catch the
-				-- extended dial from below. Retrace the arc on return.
-				local sweep=4*self.reach*(1-self.reach)
-				left+=aim:VectorToWorldSpace(V(-.51,-.327,.19*self.reach))*sweep
-			end
+			-- Reach under the case, then curl around the extended dial.
+			-- The exposed wheel on Origin needs a wider arc.
+			local sweep=4*self.reach*(1-self.reach)
+			local arc=if id==0 then V(-.51,-.327,.19*self.reach) else V(-.287,-.21,0)
+			left+=aim:VectorToWorldSpace(arc)*sweep
 		end
 		local right=aim*C(.063,-.485,.298)*A(-.25,.1,-.19)
 		return optic,left,right

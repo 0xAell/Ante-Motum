@@ -1,5 +1,8 @@
 -- The client supplies world-space input. All simulation geometry is in studs.
+local Lens = if script then require(script.Parent:WaitForChild("Lens")) else require("./Lens")
 local Combat = {}
+Combat.magnification = Lens.magnification
+Combat.fanRay = Lens.fanRay
 Combat.__index = Combat
 
 Combat.incomingSpeed = 31
@@ -921,9 +924,8 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 	end
 	for i = -spread, spread do
 		local id = nextId(self)
-		local angle = i * (if spread==2 then .148 elseif hostile then PRISM_SPREAD elseif frame == 3 then .145 - .093 * self.zoom else .145)
-		local sx = dx * math.cos(angle) - dz * math.sin(angle)
-		local sz = dz * math.cos(angle) + dx * math.sin(angle)
+		local angle = i * (if spread==2 then .148 elseif hostile then PRISM_SPREAD else Lens.fanAngle(frame,self.zoom))
+		local sx,sz = Lens.splay(dx,dz,angle)
 		self.shots[id] = {id = id, x = x, y = y, z = z, ox = x, oy = y, oz = z,
 			dx = sx, dy = dy, dz = sz, hostile = hostile, enemyId = enemyId, gun = gun, group = group, frame = frame, mod = item and item.mod,
 			overprint = overprint, counter = counter, chorus = chorus, volley = volley, zenith = zenith}
@@ -1629,7 +1631,6 @@ local function stepHands(self, dt: number): ()
 	self.draw = math.max(0,self.draw - dt/(20*STEP))
 	if self.draw<EPS then self.draw=0 end
 	if self.weapon=="noon" and (self.zenith or self.solar)==0 and self.recovery<=EPS then swap(self) end
-	self.zoom = math.clamp(self.zoom + (if self.aiming and self.winding<=.125 then dt / .15 else -dt / .12), 0, 1)
 	self.precision.flash = math.max(0, self.precision.flash - dt)
 	if self.refill > 0 then
 		self.refill = math.max(0, self.refill - dt)
@@ -1701,6 +1702,14 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 	end
 end
 
+-- A tap during the last twelve recharge ticks belongs to the next
+-- shot. Preserve at most one tap, and use the live aim at release.
+function Combat:closing()
+	return self.level.volley and self.weapon~="noon" and self.ammo==0
+		and not (self.weapon=="pulse" and self.chord==3)
+		and self.refill>0 and self.refill<=12*STEP+EPS
+end
+
 type Aim = { x: number, y: number, z: number }
 function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolean?, low: boolean? },
 	queued: Aim?, held: Aim?, responseDt: number?): boolean
@@ -1712,7 +1721,7 @@ function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolea
 	if self.marks then
 		-- Only the sight can move. No firing, recharge or physics ticks
 		-- accumulate while composing, including on a held trigger.
-		self.zoom = math.clamp(self.zoom + (if self.aiming then elapsed/.15 else -elapsed/.12),0,1)
+		self.zoom = Lens.sample(self,elapsed,0)
 		return false
 	end
 	-- Winding consumes hand ticks, even on a stalled frame. The room
@@ -1730,12 +1739,20 @@ function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolea
 
 	-- The pause occupies the start of a frame. Interleave deadlines so a
 	-- shot cannot fly during the hold, or cross a figure before release.
-	local handsAt = STEP - self.handRemainder
+	-- Advance the lens continuously between ticks, charging each
+	-- fraction to the button state that actually occupied it. Keep
+	-- shot timing and the refill itself on the fixed hand clock.
+	local past = self.handRemainder
+	local handsAt = STEP - past
 	local roomAt = elapsed - dt + STEP - self.accumulator
 	while math.min(handsAt, roomAt) <= elapsed + EPS do
 		local hands = handsAt <= roomAt + EPS and handsAt <= elapsed + EPS
 		local room = roomAt <= handsAt + EPS and roomAt <= elapsed + EPS
 		if hands then
+			if self.phase~="dead" and self.phase~="won" then
+				self.zoom = Lens.sample(self, STEP - past, past)
+			end
+			past = 0
 			stepHands(self, STEP)
 			if startedNoon and self.weapon ~= "noon" then
 				queued,trigger = nil,nil
@@ -1750,13 +1767,16 @@ function Combat:advance(dt: number, intent: { x: number, z: number, flow: boolea
 			roomAt += STEP
 		end
 		-- Tied deadlines preserve the original motion-before-fire order.
-		if hands and self.recovery <= EPS and (queued or trigger) then
+		if hands and self.recovery <= EPS and (queued or trigger) and not self:closing() then
 			local fired = self:act("primary", queued or trigger)
 			if fired and trigger then self.sustained = true end
 			queued = nil
 		end
 	end
 	self.handRemainder = math.max(0, elapsed + STEP - handsAt)
+	if self.handRemainder>past and self.phase~="dead" and self.phase~="won" then
+		self.zoom = Lens.sample(self,self.handRemainder-past,past)
+	end
 	self.accumulator = math.max(0, elapsed + STEP - roomAt)
 	local alpha = self.accumulator / STEP
 	self.blend = if self.clock == 0 then 1 else alpha

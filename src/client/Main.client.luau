@@ -41,7 +41,10 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	local dt = if focused then math.min(delta, 0.20) else 0
 	local playing = run.mode == "play" and not vault.open
 	local move, look, flow, low = controls:sample(dt, playing, run.level.volley)
-	if not focused then table.clear(actions) end
+	if not focused then
+		table.clear(actions)
+		run.pending = false
+	end
 	local oldLevel = run.level
 	local composing, noon = run.sim.marks, run.sim.weapon == "noon"
 	local frozen = vault.open or table.find(actions, "vault") ~= nil

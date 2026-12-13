@@ -832,14 +832,16 @@ end
 
 -- Keep the projected marks on the actual flight through shoulder motion.
 -- A single parent translation covers the reticle, hit marker and hip arcs.
-function Hud:align(camera,dir)
+function Hud:align(camera,dir,sim,aim,counter)
 	local v=camera.CFrame:VectorToObjectSpace(dir)
-	local k=-camera.ViewportSize.Y/(2*math.tan(math.rad(camera.FieldOfView*.5))*v.Z)
+	local scale=camera.ViewportSize.Y/(2*math.tan(math.rad(camera.FieldOfView*.5)))
+	local k=-scale/v.Z
 	local x,y=math.round(k*v.X),math.round(-k*v.Y)
 	if x~=self.aimX or y~=self.aimY then
 		self.aimX,self.aimY=x,y
 		self.sight.Position=UDim2.new(.5,x,.5,y)
 	end
+	self.optic:fan(sim,aim,camera,scale,x,y,counter)
 end
 
 function Hud:update(sim, camera, device, run, hit, flash, target, counter, strike, coolHit, shots, count, line, dt, events, contact)
@@ -1028,7 +1030,7 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	local offset = if touch and not stacked then -45 else 0
 	local width = math.min(500, size.X - (if touch and not stacked then 350 else 32))
 	if run.shift and not touch and size.X >= 720 then width = math.min(width, size.X - 448) end
-	if not sim.marks and wind==0 and sim.kills == 0 and (sim.zoom or 0) < .16 and not (run.vault and run.vault.age and run.vault.age < 3.85) and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
+	if not sim.marks and wind==0 and sim.kills == 0 and not sim.aiming and (sim.zoom or 0) < .16 and not (run.vault and run.vault.age and run.vault.age < 3.85) and run.age < 8 and sim.worldTime < 1.4 and width >= 260 and sim.phase == "play" then
 		self.lesson.Visible = true
 		local y = if stacked then -319 elseif run.shift and not touch and size.X < 720 then -126 else -26
 		self.lesson.Position = UDim2.new(0.5, offset, 1, y)

@@ -13,6 +13,7 @@ local BreakPose = require(script.Parent:WaitForChild("BreakPose"))
 local Angle = require(script.Parent:WaitForChild("Angle"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 
+local halfView = math.tan(math.rad(76/2))
 local Presentation = {}
 Presentation.__index = Presentation
 
@@ -1144,8 +1145,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if self.discharge then
 		local lifting,locked=focus>.001,focus>.92
 		if elapsed>0 and (playing or replaying) and not (events[1] and events[1].kind=="reset") then
-			if lifting~=self.zooming then self.audio:focus(eye,lifting) end
-			if locked and not self.aligned then self.audio:note("click",eye,1.66,.26,.064,-.27) end
+			local frame = if sim.weapon=="noon" then 5 elseif sim.item then sim.item.frame else 0
+			if lifting~=self.zooming then self.audio:focus(eye,lifting,frame) end
+			if locked and not self.aligned then self.audio:aligned(eye,frame) end
 		end
 		self.zooming,self.aligned=lifting,locked
 	end
@@ -1224,7 +1226,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		if self.discharge and not sim.aimYaw and (playing or replaying) and not run.feature then
 			view *= self.discharge:camera(focus)
 		end
-		camera.FieldOfView = 76 - 22 * focus + (self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 + self.lift * 1.8) * (1 - .8 * focus)
+		local power=run.combat.magnification(sim)
+		local field=if power==1 then 76 else math.deg(2*math.atan(halfView/power))
+		camera.FieldOfView = field + (self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 + self.lift * 1.8) * (1 - .8 * focus)
 			- run.focus * 7 + self.fold * 6
 	end
 	if run.feature then
@@ -1283,7 +1287,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if self.discharge then
 		local forward=(sim.vx or 0)*math.sin(yaw)-(sim.vz or 0)*math.cos(yaw)
 		local strideWeight=math.clamp((forward-6)/9,0,1)*stride
-		local relaxed=self.discharge.age>.32 and (sim.draw or 0)==0 and (sim.reload or 0)==0 and not sim.marks
+		local relaxed=self.discharge.age>.32 and (sim.draw or 0)==0 and (sim.reload or 0)==0 and sim.ammo~=0 and not sim.marks
 		local targetCruise=if relaxed and focus<.01 then strideWeight else 0
 		local rate=if targetCruise>self.cruise then 7.8 else 27
 		self.cruise+=(targetCruise-self.cruise)*(1-math.exp(-rate*elapsed))
@@ -1385,7 +1389,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local count,contact=0,nil
 	if self.discharge and playing then
 		count,contact=sim:alignment(aim)
-		self.hud:align(camera,dir)
+		self.hud:align(camera,dir,sim,aim,counter)
 	end
 	self.hud:update(sim, camera, device, run, self.hit, self.flash, target, counter, strike, self.coolHit,
 		self.shots, count, if self.lineAge > 0 then self.lineCount else 0, elapsed, events, contact)

@@ -311,6 +311,8 @@ do
 	-- central point stationary, keep wall text out of the aperture and
 	-- show hand recovery even after the room has stopped.
 	local forms={}
+	local frames={[0]=12,7,13,9,11,9}
+	local power={[0]=1.52,1.43,2.59,1.56,1.78,1.70}
 	for id=0,5 do
 		switch(device.Keyboard)
 		if id==0 or id==5 then press(key.Space)
@@ -323,7 +325,16 @@ do
 		if id==5 then press(key.V) tick(21) end
 		switch(device.MouseButton2)
 		press(nil)
-		tick(12)
+		local previous=camera.FieldOfView
+		for i=1,frames[id] do
+			tick()
+			assert(camera.FieldOfView<previous)
+			previous=camera.FieldOfView
+			local factor=math.tan(math.rad(38))/math.tan(math.rad(camera.FieldOfView/2))
+			local u=i/frames[id]
+			assert(math.abs(factor-(1+(power[id]-1)*u*u*(3-2*u)))<.0001)
+		end
+		assert(session.sim.zoom==1 and session.sim.worldTime==0)
 		local projection=hud("Projection")
 		local title=workspace.AnteMotumScene:FindFirstChild("Gallery lettering",true):FindFirstChildWhichIsA("TextLabel",true)
 		assert(projection.Visible and not title.Visible)
@@ -369,13 +380,51 @@ do
 		assert(session.sim.worldTime==now and light.Position==center)
 		assert(dot.Position==anchor and #projection:GetChildren()==count)
 		input.InputEnded:fire({UserInputType=device.MouseButton2})
-		tick(10)
+		tick(11)
+		assert(session.sim.zoom==0 and math.abs(camera.FieldOfView-76)<.0001)
 		assert(not projection.Visible and title.Visible)
+		if id==3 then
+			switch(device.Keyboard)
+			press(key.E)
+			tick()
+			local restore=camera.ViewportSize
+			local aim={x=0,y=0,z=-1}
+			local ray={}
+			local function checkWings()
+				local s=session.sim
+				for side=-1,1,2 do
+					s:fanRay(aim,side,ray)
+					local p=camera.CFrame:VectorToObjectSpace(V3.new(ray.x,ray.y,ray.z))
+					local k=-camera.ViewportSize.Y/(2*math.tan(math.rad(camera.FieldOfView*.5))*p.Z)
+					local center=hud("Sight").Position
+					local mark=hud(if side<0 then "Left ray" else "Right ray")
+					assert(mark.Visible)
+					assert(math.abs(center.X.Offset+mark.Position.X.Offset-k*p.X)<.501)
+					assert(math.abs(center.Y.Offset+mark.Position.Y.Offset+k*p.Y)<.501)
+				end
+			end
+			checkWings()
+			camera.ViewportSize=V2.new(390,844)
+			switch(device.MouseButton2)
+			press(nil)
+			for _=1,12 do tick() checkWings() end
+			switch(device.MouseButton1)
+			press(nil)
+			tick()
+			input.InputEnded:fire({UserInputType=device.MouseButton1})
+			for _=1,9 do tick() checkWings() end
+			input.InputEnded:fire({UserInputType=device.MouseButton2})
+			switch(device.Keyboard)
+			press(key.E)
+			camera.ViewportSize=restore
+			tick()
+			assert(not hud("Left ray").Visible and not hud("Right ray").Visible)
+		end
 		switch(device.Keyboard)
 		press(key.M) tick(2)
 		if session.vault.open then tap("slot:0") tap("vault") end
 	end
-	print("Six projected sights, clear center, post-shot travel and frozen return verified")
+	print("Six measured zoom curves, projected sights, clear center, post-shot travel and frozen return verified")
 end
 do
 	-- Warm swaps reuse both rigs. A stopped room must retain the exact
@@ -1578,14 +1627,14 @@ do
 	local fingers=gui.AnteMotumControls.TouchControls
 	local aim = {UserInputType=device.Touch}
 	signalFor(fingers.aim):fire(aim)
-	tick(12)
+	tick(13)
 	assert(sim.zoom==1 and hud("Projection").Visible)
 	input.TouchEnded:fire(aim)
 	tick(12)
 	assert(sim.zoom==0)
 	switch(device.Gamepad1)
 	press(key.ButtonL1)
-	tick(12)
+	tick(13)
 	assert(sim.zoom==1 and hud("Projection").Visible)
 	press(key.ButtonSelect)
 	tick()

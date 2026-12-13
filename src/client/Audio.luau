@@ -156,9 +156,19 @@ function Audio:windingCue(position,stage)
 	end
 end
 
-function Audio:focus(position, enter)
-	-- A short rustle changes register as the hands lift or lower.
-	self:note("cloth",position,if enter then 1.19 else .89,.14,.155,-.24)
+function Audio:focus(position, enter, frame)
+	-- Match the weight of the lift to the voice of the equipped frame.
+	local weight = registers[frame][2] / registers[0][2]
+	self:note("cloth",position,(if enter then 1.19 else .89)*math.sqrt(weight),.14,.155,-.24)
+end
+
+function Audio:aligned(position, frame)
+	local r = registers[frame]
+	self:note("click",position,.64 + .53*r[1],.26,.064,-.27)
+	-- A short glass overtone settles on the two magnified towers.
+	if frame==2 or frame==4 then
+		self:note("glass",position,r[3],.105,.119,-.13)
+	end
 end
 
 function Audio:release(position, frame, bank, focused, id, cells)
