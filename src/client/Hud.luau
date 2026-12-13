@@ -1119,9 +1119,15 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 	if run.shift and not touch and size.X >= 720 then width = math.min(width, size.X - 448) end
 	local openingLesson = sim.kills==0 and run.age<8 and sim.worldTime<1.4
 	local fanLesson = run.level.scene=="eclipse" and sim.corona and sim.wave<=2 and sim.worldTime<2.8 and run.age<14
-	if (openingLesson or fanLesson) and not sim.marks and wind==0 and not sim.aiming and (sim.zoom or 0)<.16
+	-- Let the first move reveal the arms. When the player stops to
+	-- plan, the short room lesson can return until its usual deadline.
+	local motion=sim.handling
+	local fade=if motion then math.clamp(math.max(motion.gait,motion.slide,motion.cruise,motion.lift)*2-.12,0,1) else 0
+	if (openingLesson or fanLesson) and fade<1 and not sim.marks and wind==0 and not sim.aiming and (sim.zoom or 0)<.16
 		and not (run.vault and run.vault.age and run.vault.age<3.85) and width>=260 and sim.phase=="play" then
 		self.lesson.Visible = true
+		self.lesson.BackgroundTransparency=.1+.9*fade
+		self.help.TextTransparency=fade
 		local y = if stacked then -319 elseif run.shift and not touch and size.X < 720 then -126 else -26
 		self.lesson.Position = UDim2.new(0.5, offset, 1, y)
 		self.lesson.Size = at(width, 62)

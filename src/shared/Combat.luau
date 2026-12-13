@@ -4,6 +4,7 @@ local Trace = if script then require(script.Parent:WaitForChild("Trace")) else r
 local slab, solidAt, bodyAt = Trace.slab, Trace.solidAt, Trace.bodyAt
 local firstEnemy, bypass, PRECISION_Y = Trace.firstEnemy, Trace.bypass, Trace.precisionY
 local reflect, OFFSET = Trace.reflect, Trace.offset
+local Handling = if script then require(script.Parent:WaitForChild("Handling")) else require("./Handling")
 local Combat = {}
 Combat.clearView, Combat.bankPath = Trace.clearView, Trace.bankPath
 Combat.alignment = Trace.alignment
@@ -399,6 +400,7 @@ function Combat:reset()
 	self.prints, self.longestLine = 0, 0
 	self.corona, self.bestFan, self.constellation = false, 0, nil
 	self.burst,self.triads=nil,0
+	self.handling=if self.level.volley then Handling.new(self.level.spawn.yaw or 0) else nil
 	self.closeCalls, self.counterReady, self.counters = 0, false, 0
 	if self.level.volley then
 		self.weapon, self.ammo = if gear then gear.gun else "pulse", self.capacity
@@ -897,6 +899,7 @@ local function fire(self, x: number, y: number, z: number, dx: number, dy: numbe
 	local spread = if emitter and emitter.enraged then 2 elseif gun == "prism" then 1 else 0
 	local item = if hostile or gun == "noon" then nil else self.item
 	local frame = if gun == "noon" then 5 elseif item then item.frame else 0
+	if not hostile and self.handling then Handling.fire(self.handling) end
 	local series=if not hostile and gun=="pulse" then self.burst else nil
 	local volley = if hostile and self.level.volley then {spent=false} else nil
 	local group
@@ -1523,6 +1526,7 @@ end
 local function stepHands(self, dt: number): ()
 	if self.phase == "dead" or self.phase == "won" then return end
 	self.recovery = math.max(0, self.recovery - dt)
+	if self.handling and self.handling.age<1 then self.handling.age=math.min(1,self.handling.age+dt) end
 	if self.winding>0 and self.draw==0 then
 		local left=math.round(self.winding*WIND)-1
 		self.winding=left/WIND
@@ -1558,6 +1562,10 @@ function Combat:_step(dt: number, ix: number, iz: number, flow: boolean?, low: b
 	self.vx, self.vz = (x - self.x) / dt, (z - self.z) / dt
 	self.speed = length(self.vx, self.vz)
 	if self.speed < WALK_LOW then self.slide = 0 end
+	if self.handling then
+		local ready=self.draw==0 and self.zoom==0 and (if self.weapon=="noon" then (self.zenith or self.solar)>0 else self.ammo>0 or self.chord==3)
+		Handling.move(self.handling,self.vx,self.vz,self.speed,self.slide,self.airborne,self.feet,ready)
+	end
 	self.clock = rate(self, dt, flow)
 	if self.sustained then self.clock = math.max(self.clock, 0.72) end
 	if self.speed > 0 then cutGlass(self, self.x, self.feet + 2.9, self.z, x - self.x, 0, z - self.z, 0.55, self.feet) end
@@ -1664,6 +1672,10 @@ function Combat:advance(dt: number, intent: Motion,
 	-- or the number of rendered frames change the emitter's cadence.
 	dt = math.clamp(dt, 0, .25)
 	local elapsed = if self.level.volley and responseDt then math.clamp(responseDt, dt, .25) else dt
+	if self.handling and self.phase~="dead" and self.phase~="won" then
+		local frame=if self.weapon=="noon" then 5 elseif self.item then self.item.frame else 0
+		Handling.look(self.handling,elapsed,intent.aim,frame)
+	end
 	if self.marks then
 		-- Only the sight can move. No firing, recharge or physics ticks
 		-- accumulate while composing, including on a held trigger.
@@ -1843,6 +1855,13 @@ local function fold(self)
 		self.previousX, self.previousZ, self.previousFeet, self.previousEye = self.x, self.z, self.feet, self.eye
 		self.renderX, self.renderZ, self.renderEye = self.x, self.z, self.eye
 		self.speed, self.vx, self.vz, self.vy, self.slide, self.airborne = 0, 0, 0, 0, 0, false
+		if self.handling then
+			-- Preserve the step count, but do not carry lateral momentum
+			-- across a Fold or draw a footfall across the gap on replay.
+			local h=self.handling
+			h.side,h.brake,h.forward,h.slip=0,0,0,0
+			h.slide,h.gait,h.cruise,h.lead,h.lift,h.roll=0,0,0,0,0,0
+		end
 		-- A teleport never counts as passing through the incoming line.
 		for _,shot in self.shots do shot.danger,shot.near=nil,nil end
 		event(self, "fold", self.x, self.eye, self.z, {from = from})

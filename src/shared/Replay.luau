@@ -1,5 +1,6 @@
 -- Record world time, keeping actions and shortening the time spent planning a turn.
 -- A circular buffer caps memory even if a player never leaves the room.
+local Handling = if script then require(script.Parent:WaitForChild("Handling")) else require("./Handling")
 local Replay = {}
 Replay.__index = Replay
 local CAPACITY = 2700
@@ -57,12 +58,21 @@ function Replay:record(sim, yaw, pitch, dt, events)
 	local settled = prev and ((sim.crouch ~= prev.crouch and (sim.crouch == 0 or sim.crouch == 1))
 		or (prev.vy > 0 and sim.vy == 0))
 	local reload = if sim.ammo == 0 and sim.refillLength and sim.refillLength > 0 then sim.refill / sim.refillLength else 0
-	if prev and not settled and not winding and prev.draw == sim.draw and prev.reload == reload and prev.zoom == sim.zoom and prev.item == sim.item and #events == 0 and elapsed < 1 / 60 - 1e-6 and turn < 0.105 then return end
+	local interval = 1/60 - 1e-6
+	local follow = 0
+	if prev and prev.handling and sim.handling and elapsed < interval and elapsed + self.idle >= interval
+		and Handling.moving(sim.handling,prev.handling) then
+		-- A moving grip is visible with the room at rest. Bound the gap
+		-- before a fresh turn so planning time stays out of playback.
+		follow = math.min(1/30,elapsed + self.idle)
+	end
+	if prev and not settled and not winding and follow==0 and prev.draw == sim.draw and prev.reload == reload
+		and prev.zoom == sim.zoom and prev.item == sim.item and #events == 0 and elapsed < interval and turn < 0.105 then return end
 
 	-- Give a fast turn enough screen time even when the player was running.
 	-- This changes only playback, never the original aim or the scored time.
 	local pause = if #events > 0 then math.min(self.idle, 0.085) else 0
-	local duration = math.max(elapsed + pause, turn / 8, if prev and (winding or prev.zoom ~= sim.zoom or prev.reload ~= reload or prev.draw ~= sim.draw) then dt else 0)
+	local duration = math.max(elapsed + pause, turn / 8, follow, if prev and (winding or prev.zoom ~= sim.zoom or prev.reload ~= reload or prev.draw ~= sim.draw) then dt else 0)
 	local cut = false
 	for _, e in events do
 		if e.kind == "fold" then cut = true end
@@ -75,6 +85,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		t = if prev then prev.t + math.max(duration, 0.001) else 0,
 		x = sim.x, z = sim.z, renderX = sim.x, renderZ = sim.z, speed = sim.speed, vx = sim.vx, vz = sim.vz,
 		eye = sim.eye, renderEye = sim.eye, slide = sim.slide,
+		handling = if sim.handling then Handling.capture(sim.handling) else nil,
 		feet = sim.feet, vy = sim.vy, airborne = sim.airborne, crouch = sim.crouch,
 		yaw = yaw, pitch = pitch, worldTime = sim.worldTime, clock = sim.clock,
 		phase = sim.phase, weapon = sim.weapon, ammo = sim.ammo, wave = sim.wave, kills = sim.kills,
@@ -303,6 +314,9 @@ function Replay:sample(dt)
 	frame.feet = interpolate(a.feet, b.feet, playerT)
 	frame.vy = interpolate(a.vy, b.vy, t)
 	frame.slide = interpolate(a.slide, b.slide, t)
+	if a.handling and b.handling then
+		frame.handling=Handling.blend(a.handling,b.handling,playerT)
+	end
 	frame.reload = if b.reload <= a.reload then interpolate(a.reload, b.reload, t) else a.reload
 	if a.winding and b.winding and b.winding<=a.winding then frame.winding=interpolate(a.winding,b.winding,t) end
 	if a.draw and b.draw and b.draw <= a.draw then frame.draw = interpolate(a.draw,b.draw,t) end

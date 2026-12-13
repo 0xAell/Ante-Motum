@@ -2,6 +2,7 @@ local Room = require(script.Parent:WaitForChild("Room"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Discharge = require(script.Parent:WaitForChild("Discharge"))
+local Shoulder = require(script.Parent:WaitForChild("Shoulder"))
 local Foreground = require(script.Parent:WaitForChild("Foreground"))
 local Cantor = require(script.Parent:WaitForChild("Cantor"))
 local Sunburst = require(script.Parent:WaitForChild("Sunburst"))
@@ -145,6 +146,7 @@ local function reset(self)
 	for _, flare in self.flares do retireFlare(self, flare) end
 	self.fx:ClearAllChildren()
 	table.clear(self.flares)
+	table.clear(self.releases)
 	table.clear(self.wakes)
 	self.audio:reset()
 	if self.discharge then self.discharge:reset() end
@@ -156,7 +158,7 @@ local function reset(self)
 	self.angle, self.handFrame = nil, nil
 	self.walk = 0
 	self.fold = 0
-	self.gait,self.cruise = 0,0
+	self.gait = 0
 	self.slide = 0
 	self.lift, self.landing, self.weight = 0, 1, 0
 	self.muzzleLocal, self.grip = nil, nil
@@ -180,7 +182,7 @@ function Presentation.new(level, guiParent, enqueue)
 		actors = {}, shots = {}, drops = {}, flares = {}, wakes = {}, launches = {},
 		detailed = Sentinel.ready, decorated = Sentinel.decorated,
 		rigs = {sidearm = {}, prism = {}, runner = {}},
-		litPool = {}, flatPool = {}, flareCount = 0, lightCount = 0,
+		releases = {}, litPool = {}, flatPool = {}, flareCount = 0, lightCount = 0,
 		roundPool = {[true] = {}, [false] = {}}, threadPool = {},
 	}, Presentation)
 	if level.volley then
@@ -588,6 +590,7 @@ local function burst(self, position, direction, color, radius, duration, rays, w
 			flare.light.Color, flare.light.Range, flare.light.Brightness = color, 5 * radius, 1.9
 		end
 		flare.duration, flare.remaining, flare.drift = duration, duration, drift
+		flare.mount=if wings then wings.mount else nil
 		face.Parent = self.fx
 		table.insert(self.flares, flare)
 	end
@@ -665,14 +668,22 @@ local function collide(self, event, position)
 end
 
 local spectrum = {[0]=Color3.fromRGB(255,166,92), mint, amber, Color3.fromRGB(189,145,255), Color3.fromRGB(255,121,68), Color3.fromRGB(255,150,25), Color3.fromRGB(118,232,255)}
-local function fire(self, event)
+local function lightFor(event)
+	if event.corona then return lilac end
+	if event.zenith and event.zenith%2==0 then return azur end
+	if event.counter or event.chorus or event.gun=="bank" then return amber end
+	if event.overprint then return mint end
+	return if event.beat==3 then amber else spectrum[event.frame or 0]
+end
+
+local function fire(self, event, mount)
 	local direction = Vector3.new(event.dx, event.dy, event.dz)
 	local position = Vector3.new(event.x, event.y, event.z)
 	local aligned = look(position, direction)
 	local offset = if event.hostile then Vector3.new(0.23, -0.10, -1.56)
 		else self.muzzleLocal or Vector3.new(0.40, -0.29, -1.50)
 	local actor = self.actors[event.enemyId]
-	local muzzle = if actor then actor.rig:muzzle() else aligned:PointToWorldSpace(offset)
+	local muzzle = mount or (if actor then actor.rig:muzzle() else aligned:PointToWorldSpace(offset))
 	local shot = newShot(self, event.hostile)
 	shot.start, shot.offset = position, muzzle - position
 	self.shots[event.id] = shot
@@ -682,16 +693,13 @@ local function fire(self, event)
 		return
 	end
 	if self.level.volley and not event.hostile then
-		local light = if event.corona then lilac elseif event.zenith and event.zenith%2==0 then azur elseif event.counter or event.chorus or event.gun=="bank" then amber elseif event.overprint then mint elseif event.beat==3 then amber
-			else spectrum[event.frame or 0]
+		local light=lightFor(event)
 		self.audio:reflections(position,direction,event)
 		if event.chorus then
 			local note=if event.chorus==1 then 1.72 elseif event.chorus==2 then 2.15 else 2.58
 			self.audio:note("ring",muzzle,note,.25,.19,-.041,.032)
 		end
-		self.discharge:launch(event,Shell.style(event.frame or 0),light)
 		self.sparks:launch(event,muzzle+direction*.09,direction,light)
-		if event.cycle then self.audio:cycle(position,event.cycle,event.frame) end
 	end
 	if not event.hostile then self.audio:release(muzzle,event) end
 	local split = event.gun == "prism"
@@ -703,12 +711,12 @@ local function fire(self, event)
 			self.audio:note("glass",muzzle,2.1,.31,.26,.38,.043)
 		end
 		if event.counter then self.audio:note("ring",muzzle,1.19,.31,.27,1.63) end
-		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, if event.corona then violet elseif event.counter then amber else mint, {span=.85+.43*focus,id=event.id,frame=event.frame})
+		burst(self, muzzle + direction * 0.31, direction, ivory, 0.81*scale, 0.062, if event.corona then violet elseif event.counter then amber else mint, {mount=mount,span=.85+.43*focus,id=event.id,frame=event.frame})
 		return
 	end
 	if event.gun == "noon" then
 		local sun=event.zenith and event.zenith%2==0
-		burst(self,muzzle+direction*.21,direction,ivory,(if sun then 1.14 else .87)*scale,.069,if sun then azur else spectrum[5],{span=1.04+.21*focus,id=event.id,frame=5})
+		burst(self,muzzle+direction*.21,direction,ivory,(if sun then 1.14 else .87)*scale,.069,if sun then azur else spectrum[5],{mount=mount,span=1.04+.21*focus,id=event.id,frame=5})
 		if event.zenith then
 			self.audio:note("tone",muzzle,1.09*2^(event.zenith/6),.36,.27,-.24,.018)
 			if sun then self.audio:note("air",muzzle,2.43,.34,.245,-1.48) end
@@ -717,7 +725,7 @@ local function fire(self, event)
 	end
 	local edge = if event.hostile then scarlet elseif event.chorus or event.beat==3 then amber elseif split or event.gun == "pulse" then spectrum[event.frame] or ice else amber
 	burst(self, muzzle + direction * 0.19, direction, ivory, if event.hostile then .84 elseif split then .62*scale else .49*scale, if event.hostile then .062 else .047, edge,
-		if not event.hostile and self.level.volley then {span=(if split then .93 elseif event.frame==1 then .7 else .81)+.15*focus,id=event.id,frame=event.frame,beat=event.beat} else nil)
+		if not event.hostile and self.level.volley then {mount=mount,span=(if split then .93 elseif event.frame==1 then .7 else .81)+.15*focus,id=event.id,frame=event.frame,beat=event.beat} else nil)
 	if not event.hostile then
 		if not self.level.volley then self.kickVelocity = if split then 66 else 48 end
 		return
@@ -746,7 +754,17 @@ local function process(self, event, time)
 	self.sparks:contact(event,time)
 	local position = Vector3.new(event.x, event.y, event.z)
 	if kind == "fire" then
-		fire(self, event)
+		if self.discharge and not event.hostile and event.gun~="triptych" then
+			-- Recoil is needed to pose the arms. Wait for that pose to
+			-- position the light, sound and the start of every ray.
+			if not event.side then
+				self.discharge:launch(event,Shell.style(event.frame or 0),lightFor(event))
+				if event.cycle then self.audio:cycle(position,event.cycle,event.frame) end
+			end
+			table.insert(self.releases,event)
+		else
+			fire(self, event)
+		end
 	elseif kind == "full" then
 		self.audio:note("tone",position,1.52,.31,.3,.17)
 		self.audio:note("ring",position,3.04,.23,.21,-.09,.091)
@@ -988,7 +1006,7 @@ local function process(self, event, time)
 	end
 end
 
-local function syncScene(self, sim, eye)
+local function syncScene(self, sim)
 	self.world:sync(sim,self.lean)
 	-- Use the camera's substep for the rest of the world, including fast-moving rounds.
 	-- Replay frames have already been interpolated on the recording timeline.
@@ -1059,6 +1077,10 @@ local function syncScene(self, sim, eye)
 		end
 		gun:PivotTo(frame)
 	end
+	return position
+end
+
+local function syncFlights(self, sim, eye, position)
 	for id, shot in pairs(self.shots) do
 		if not sim.shots[id] then releaseShot(self, shot) self.shots[id] = nil end
 	end
@@ -1155,17 +1177,15 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	end
 	local title = run.mode == "title"
 	local eye = Vector3.new(sim.renderX, sim.renderEye, sim.renderZ)
+	local position, origin = nil, eye
 	local trimChanged = self.cantor and self.cantor.lean ~= self.lean
 	if self.time ~= renderTime or #events > 0 or (self.wasTitle and not title) or trimChanged then
 		self.debris:render(renderTime, events[1] and events[1].kind == "reset")
 		expose(self, renderTime)
-		syncScene(self, sim, eye)
+		position=syncScene(self, sim)
 		if self.cantor and not title then self.cantor:update(sim,self.actors,renderTime,self.lean) end
 	end
-	self.sparks:render(renderTime)
 	self.time = renderTime
-
-	self.audio:flyby(elapsed,self.near,self.nearDistance,self.closing)
 	if self.discharge then
 		if self.discharge.settled then self.audio:afterglow(eye,self.discharge.frame,self.discharge.energy) end
 		local lifting,locked=focus>.001,focus>.92
@@ -1187,10 +1207,19 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	local aspect = camera.ViewportSize.X / math.max(1, camera.ViewportSize.Y)
 	local handWidth = math.clamp(aspect, 0.49, 1)
 	local winding=sim.winding or 0
-	local stride = if winding>0 or sim.slide > 0 or sim.airborne then 0 else math.clamp(sim.speed / 15, 0, 1)
-	self.gait += (stride - self.gait) * (1 - math.exp(-elapsed * 14))
-	local air = if sim.airborne then math.min(1, sim.feet / 1.2) else 0
-	self.lift += (air - self.lift) * (1 - math.exp(-elapsed * 17))
+	local handling=sim.handling
+	if handling then
+		self.gait,self.slide,self.walk=handling.gait,handling.slide,handling.phase
+		self.lift,self.roll=handling.lift,handling.roll
+		-- Seeking restores the phase silently, even midway through a run.
+		if events[1] and events[1].kind=="reset" then self.stride=math.floor(self.walk/math.pi) end
+	else
+		local stride=if sim.slide>0 or sim.airborne then 0 else math.clamp(sim.speed/15,0,1)
+		self.gait+=(stride-self.gait)*(1-math.exp(-elapsed*14))
+		self.slide+=(sim.slide-self.slide)*(1-math.exp(-elapsed*21))
+		local air = if sim.airborne then math.min(1, sim.feet / 1.2) else 0
+		self.lift += (air - self.lift) * (1 - math.exp(-elapsed * 17))
+	end
 	local t = self.landing / 0.051
 	local dip = self.weight * t * math.exp(1 - t)
 	-- Keep gate lettering out of the sight as the glass comes up.
@@ -1199,6 +1228,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		self.world:signs(not title,fade)
 		self.wasTitle,self.signFade=title,fade
 	end
+	local power=run.combat.magnification(sim)
 	local view, gripView
 	if title then
 		-- Frame the first figure against the room. Portrait layouts put the title below the subject.
@@ -1233,16 +1263,17 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		-- Last Hit can look over the player's shoulder. Keep the recorded
 		-- hands pointing at the original target as the camera turns away.
 		local aimYaw, aimPitch = sim.aimYaw or yaw, sim.aimPitch or pitch
-		local turn = if self.lastYaw then (aimYaw - self.lastYaw + math.pi) % (2 * math.pi) - math.pi else 0
-		local tilt = if self.lastPitch then aimPitch - self.lastPitch else 0
-		local decayLag = math.exp(-elapsed * 16)
-		self.lagX = math.clamp(self.lagX * decayLag + turn * 0.16, -0.05, 0.05)
-		self.lagY = math.clamp(self.lagY * decayLag + tilt * 0.14, -0.035, 0.035)
-		self.lastYaw, self.lastPitch = aimYaw, aimPitch
-		local strafe = ((sim.vx or 0) * math.cos(yaw) + (sim.vz or 0) * math.sin(yaw)) / 15
-		self.slide += (sim.slide - self.slide) * (1 - math.exp(-elapsed * 21))
-		local bank = strafe * (0.014 + self.lift * 0.02) + self.slide * 0.052
-		self.roll += (bank - self.roll) * (1 - math.exp(-elapsed * 13))
+		if not handling then
+			local turn = if self.lastYaw then (aimYaw - self.lastYaw + math.pi) % (2 * math.pi) - math.pi else 0
+			local tilt = if self.lastPitch then aimPitch - self.lastPitch else 0
+			local decayLag = math.exp(-elapsed * 16)
+			self.lagX = math.clamp(self.lagX * decayLag + turn * 0.16, -0.05, 0.05)
+			self.lagY = math.clamp(self.lagY * decayLag + tilt * 0.14, -0.035, 0.035)
+			self.lastYaw, self.lastPitch = aimYaw, aimPitch
+			local strafe = ((sim.vx or 0) * math.cos(yaw) + (sim.vz or 0) * math.sin(yaw)) / 15
+			local bank = strafe * (0.014 + self.lift * 0.02) + self.slide * 0.052
+			self.roll += (bank - self.roll) * (1 - math.exp(-elapsed * 13))
+		end
 		local fall = if run.mode == "dead" then 1 - math.exp(-run.age * 6) else 0
 		eye += dir * self.reaction - Vector3.new(0, 1.12 * fall + 0.125 * dip, 0)
 		local roll = CFrame.Angles(0, 0, (-self.kick * 0.012 - self.roll) * (1 - .87 * focus) + fall * 0.19)
@@ -1251,7 +1282,6 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		if self.discharge and not sim.aimYaw and (playing or replaying) and not run.feature then
 			view *= self.discharge:camera(focus)
 		end
-		local power=run.combat.magnification(sim)
 		local field=if power==1 then 76 else math.deg(2*math.atan(halfView/power))
 		camera.FieldOfView = field + (self.kick * 1.15 + self.gait * 1.2 + self.slide * 2.8 + self.lift * 1.8) * (1 - .8 * focus)
 			- run.focus * 7 + self.fold * 6
@@ -1270,15 +1300,18 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	camera.Focus = view * CFrame.new(0, 0, -12)
 	if (playing or replaying) and elapsed > 0 then
 		self.audio:score(eye, sim.worldTime, run.index, sim.wave)
-		if not sim.marks and winding==0 and sim.slide <= 0 and not sim.airborne then self.walk += sim.speed * elapsed * 0.90 end
+		if not handling and sim.slide<=0 and not sim.airborne then self.walk+=sim.speed*elapsed*.90 end
 		if math.floor(self.walk / math.pi) > self.stride then
 			self.stride = math.floor(self.walk / math.pi)
-			self.audio:note("knock", eye, 0.83 + (self.stride % 2) * 0.09, 0.12, 0.115, -0.21)
+			if handling then
+				local frame=if sim.weapon=="noon" then 5 elseif sim.item then sim.item.frame else 0
+				self.audio:stride(eye,view.RightVector,self.stride,handling.gait,handling.cruise,frame)
+			else
+				self.audio:note("knock", eye, 0.83 + (self.stride % 2) * 0.09, 0.12, 0.115, -0.21)
+			end
 		end
 	end
-	local sway = CFrame.new(math.sin(self.walk) * 0.028 * self.gait - self.lagX, math.cos(self.walk * 2) * 0.018 * self.gait - self.lagY, 0)
 	local rise = self.lift * sim.vy / 17
-	sway *= CFrame.new(0, -0.085 * rise - 0.075 * dip, 0.055 * self.lift) * CFrame.Angles(-0.04 * rise, 0, -0.053 * self.lift)
 	-- A connecting hand should peak during the impact hold. A miss or
 	-- throw gets the full arc before the hand comes back to rest.
 	local punch = math.sin(self.punch * math.pi * (if self.connected then 0.60 else 0.83))
@@ -1298,34 +1331,12 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 			held = "fists"
 		end
 	end
-	if sim.item then
-		local swing = math.sin(self.walk)*self.gait
-		sway *= CFrame.Angles(.014*self.gait*math.sin(self.walk*2)-self.lagY*.38,
-			self.lagX*.49, -.021*swing + self.lagX*.87 - .047*self.slide)
-	end
-	-- A little residual motion inside the focused window lets the frame
-	-- settle after a turn. Its movement is separate from the centered dot.
-	local hands = gripView * sway:Lerp(CFrame.identity, focus * .87)
-	-- Swing from the wrist during an uninterrupted run. Keep the grip
-	-- close to the shoulder while firing. Looking down the glass always
-	-- suppresses the carry, even midway through a turn or a direction change.
-	if self.discharge then
-		local forward=(sim.vx or 0)*math.sin(yaw)-(sim.vz or 0)*math.cos(yaw)
-		local strideWeight=math.clamp((forward-6)/9,0,1)*stride
-		local relaxed=self.discharge.age>.32 and (sim.draw or 0)==0 and (sim.reload or 0)==0 and sim.ammo~=0 and not sim.marks
-		local targetCruise=if relaxed and focus<.01 then strideWeight else 0
-		local rate=if targetCruise>self.cruise then 7.8 else 27
-		self.cruise+=(targetCruise-self.cruise)*(1-math.exp(-rate*elapsed))
-		if self.cruise<.001 then self.cruise=0 end
-		local amount=self.cruise*(1-focus)
-		if amount>0 then
-			local offset=CFrame.new(.61*handWidth,-.28,-1.52)
-			local turn=math.sin(self.walk+.74)
-			local high=held=="noon"
-			hands *= offset*CFrame.new(.048*turn*amount*handWidth,(-.084+.034*turn*turn)*amount,.08*amount)
-				*CFrame.Angles((if high then .93 else -.072)*amount,(if high then -.074 else .28)*amount*handWidth,
-					(.048*turn+(if high then -.37 else .41))*amount)*offset:Inverse()
-		end
+	local hands
+	if handling then
+		hands=gripView*Shoulder.pose(handling,focus,power,handWidth,held=="noon",rise,self.lift,dip)
+	else
+		local sway=CFrame.new(math.sin(self.walk)*.028*self.gait-self.lagX,math.cos(self.walk*2)*.018*self.gait-self.lagY,0)
+		hands=gripView*sway*CFrame.new(0,-.085*rise-.075*dip,.055*self.lift)*CFrame.Angles(-.04*rise,0,-.053*self.lift)
 	end
 	-- The first seven hand ticks lower the old grip. Exchange rigs under
 	-- the bottom edge, then use the other thirteen ticks to lift and settle.
@@ -1389,7 +1400,8 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		or self.discharge and (self.handHeat ~= self.discharge.heat or self.handEnergy ~= self.discharge.energy)
 		or focus ~= self.handFocus or sim.item ~= self.heldItem or reload ~= self.handReload then
 		self.grip = self.hands:pose(hands, held, self.kick, punch, grab, renderTime, self.offHand, handWidth, self.lift,
-			ammo, primed, focus, reload, self.twist, sim.counterReady and held=="pulse", sim.charge, self.discharge)
+			ammo, primed, focus, reload, self.twist, sim.counterReady and held=="pulse", sim.charge, self.discharge,
+			gripView, if handling and draw==0 then math.max(handling.cruise,handling.slide)*(1-focus) else 0)
 		if self.cantor then
 			local mount=if held=="pulse" then self.grip else nil
 			self.cantor:attune(mount,Shell.style(design),sim.chord,focus,self.kick,self.discharge.heat,front)
@@ -1408,6 +1420,30 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if self.discharge then
 		self.discharge:render(gripView, self.grip, playing or (replaying and not run.feature))
 	end
+	-- The shot leaves the current pose, even during a slide, a sudden
+	-- reversal or a change of lens. Follow only the short-lived flash.
+	-- Sparks and trails are already travelling in world space.
+	local mount=if (#self.releases>0 or #self.flares>0) and handling and not run.feature
+		and not sim.aimYaw and (playing or replaying)
+		then self.hands:muzzle() else nil
+	for _,flare in self.flares do
+		if flare.mount then
+			local delta=if mount then mount-flare.mount else nil
+			if delta and delta.Magnitude<1.75 then
+				flare.part.CFrame+=delta
+				flare.mount=mount
+			else
+				flare.mount=nil
+			end
+		end
+	end
+	for _,event in self.releases do
+		fire(self,event,if design==event.frame then mount else nil)
+	end
+	table.clear(self.releases)
+	if position then syncFlights(self,sim,origin,position) end
+	self.sparks:render(renderTime)
+	self.audio:flyby(elapsed,self.near,self.nearDistance,self.closing)
 	local aim = { x = dir.X, y = dir.Y, z = dir.Z }
 	bankGuide(self, if playing and not sim.marks and sim.weapon == "bank" then sim:bankPath(aim) else nil)
 	local target = if playing then sim:grabTarget(aim) else nil

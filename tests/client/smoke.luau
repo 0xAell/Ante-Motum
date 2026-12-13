@@ -482,6 +482,77 @@ do
 	print("Seven measured zoom curves, projected sights, clear center, post-shot travel and frozen return verified")
 end
 do
+	-- Measure the glass on the packed rig after an identical mouse sweep.
+	-- Normalize to a 720-line image so viewport changes do not change this
+	-- measurement. Only the housing should follow the turn.
+	local function sight()
+		local center,n=V3.zero,0
+		for _,v in workspace.AnteMotumScene["First person"]:GetChildren() do
+			if v.Name=="Sightline" then center+=v.Position n+=1 end
+		end
+		assert(n==2)
+		local p=camera.CFrame:PointToObjectSpace(center/n)
+		local k=-360/(math.tan(math.rad(camera.FieldOfView*.5))*p.Z)
+		return V2.new(p.X*k,-p.Y*k)
+	end
+	switch(device.Keyboard)
+	local expected
+	for _,hz in {20,30,60,120,240} do
+		press(key.Space) tick(3)
+		local start=sight()
+		for _=1,hz/5 do
+			mouse=V2.new(1.6/hz/.0027,-.84/hz/.0027)
+			run.callback(1/hz)
+		end
+		local delta=sight()-start
+		assert(math.abs(math.abs(delta.X)-10.61)<.09)
+		assert(not expected or (delta-expected).Magnitude<.04)
+		expected=delta
+		assert(session.sim.worldTime==0)
+		press(key.M) tick(2)
+	end
+
+	-- A shot from a run and a fast turn share one render step. The light
+	-- stays on the moving hands, but the trail keeps its release point.
+	local client=loadModule(scripts.Presentation)
+	local render,view=client.render,nil
+	client.render=function(self,...)
+		view=self
+		render(self,...)
+	end
+	press(key.Space) tick(3)
+	keys[key.W]=true tick(14)
+	assert(session.sim.handling.cruise>.55)
+	switch(device.MouseButton1)
+	press(nil) mouse=V2.new(215,0) tick()
+	input.InputEnded:fire({UserInputType=device.MouseButton1})
+	keys[key.W]=nil
+	client.render=render
+	assert(session.sim.shotsFired==1 and #view.releases==0)
+	local _,shot=next(view.shots)
+	local start=view.hands:muzzle()
+	assert((start-shot.start-shot.offset).Magnitude<.0001)
+	local function attached()
+		local count=0
+		for _,flare in view.flares do
+			if flare.mount then
+				assert((flare.mount-view.hands:muzzle()).Magnitude<.0001)
+				count+=1
+			end
+		end
+		return count
+	end
+	assert(attached()>0)
+	tick()
+	assert(attached()>0 and (view.hands:muzzle()-start).Magnitude>.1)
+	assert((start-shot.start-shot.offset).Magnitude<.0001)
+	tick(6)
+	assert(attached()==0)
+	switch(device.Keyboard)
+	press(key.M) tick(2)
+	print("Projected turn at 20–240 Hz and a mobile flash with fixed trail origin verified")
+end
+do
 	-- Warm swaps reuse both rigs. A stopped room must retain the exact
 	-- ring, even when an equipment panel interrupts the draw animation.
 	switch(device.Keyboard)

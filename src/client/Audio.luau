@@ -167,6 +167,20 @@ function Audio:windingCue(position,stage)
 	end
 end
 
+-- A planted heel sounds on the floor. A softer tap follows at wrist
+-- height only when the player is carrying a loose frame at a run.
+function Audio:stride(eye,right,index,gait,carry,frame)
+	local side=if index%2==0 then 1 else -1
+	local foot=eye+right*(.63*side)-Vector3.yAxis*(.65+1.15*gait)
+	local level=.05+.15*gait
+	self:note("knock",foot,.91+.065*side,level,.139,-.31)
+	self:note("grit",foot,1.76-.19*side,.29*level,.107,-.53,.026)
+	if carry>.42 then
+		local pitch=registers[frame].weight
+		self:note("click",eye-right*(side*.36),.76+.47*pitch,.084*carry,.092,-.24,.059)
+	end
+end
+
 function Audio:focus(position, enter, frame)
 	-- Match the weight of the lift to the voice of the equipped frame.
 	local weight = registers[frame].weight / registers[0].weight

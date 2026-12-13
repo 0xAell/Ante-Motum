@@ -26,6 +26,8 @@ On wide screens, each edge of the diamond beside the ammo counter lights up for 
 
 **Try all seven sights.** Hold focus on the first figure in Counterproof with Origin. Tap **V** to see the halo cue change to gold as Noon comes up over the mask. In the Vault, select **Spindle + Tempo** and choose **Trial** for continuous fire. Try Meridian for the long round sight, Vesper for the wide violet one, Eclipse for the tall glass and Cadence for the open blue forks. Trials do not spend gear or award drops.
 
+**Fire out of a slide.** Choose Whiteout, open the Vault with **G**, select **Spindle + Tempo** and press **V** for a trial. Hold **W** to run, then hold **C** to slide. Shoot as the frame comes across your chest. The dot still marks where the shot will go. Try the same run with Meridian, then tap **V** during play to try Noon’s upright carry.
+
 **Try a burst.** From Counterproof on the title screen, press **G**, choose **Cadence + Reserve** in the top right of the grid and press **V**. Focus on the first mask and tap once. Let the first two pulses break the halo and the figure. Swing left during the burst to send the third pulse at the runner. For an easier first Triad, start the same trial in Roller Room and hold the sight on the Cantor's mask for the whole burst.
 
 **Try an off-center hit.** Select Vesper in the Vault, start a trial and press **E** for Prism. Hold focus and move one of the small violet diamonds over a mask. If it turns gold, that outside ray has a clear precision shot. The center ray can hit a different figure. Release focus to widen the fan.
@@ -263,6 +265,10 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 The six primary cases sit below and ahead of the glass. Each has a separate mount, so the rear panels stay out of the sight picture during focus. Origin's seven gold links advance through an arc over a dark wheel. They reverse while the player winds the dial. The simple model keeps the same movement.
 
 Each primary and Noon has a distinct sight. Hold focus to bring up the illuminated marks. They spread when you shoot and close on the center point as the frame recovers, even when the room is frozen. Gate lettering fades out of the glass. Counter prompts take priority. `Optic.luau` reuses eight pairs of marks across all seven models.
+
+`src/shared/Handling.luau` gives each frame its own response when you turn or stop. Spindle settles quickly. Meridian follows through longer. `src/client/Shoulder.luau` moves both hands around the wrists, leaving the aim direction independent. Ground travel sets the stride. Jumping, sliding and pushing against a wall add no steps. Firing brings the wrist in first, then the elbow. The flash follows the moving hand for its brief lifetime while the trail stays where it began.
+
+Replays store the visible movement, including the short settling motion after the world stops. The packed client test turns Origin through 0.32 radians horizontally and 0.168 vertically in 200 ms. The center of its sight housing moves about 10.6 pixels horizontally at 720p across simulated 20, 30, 60, 120 and 240 Hz. This measures motion consistency. Rendering speed still needs a device test.
 
 `src/shared/Lens.luau` defines the optical motion. Magnification measures the change in projected size at screen center. The camera and input sensitivity follow the same curve between hand ticks, including a mid-lift reversal. The view blends between powers when you swap to Noon while holding focus. The lift and click follow each frame's sound, with an extra glass note on Meridian and Eclipse.
 

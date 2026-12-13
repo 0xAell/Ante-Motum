@@ -622,7 +622,7 @@ function Art.hands(parent, frame)
 		arms[side] = { forearm, palm }
 	end
 	local rig = {model=root,frame=frame,template=emitter and emitter.shell}
-	function rig:pose(cameraCFrame,equipped,kick,punch,grab,time,offHand,width,lift,ammo,primed,focus,reload,roll,counter,charge,discharge)
+	function rig:pose(cameraCFrame,equipped,kick,punch,grab,time,offHand,width,lift,ammo,primed,focus,reload,roll,counter,charge,discharge,torso,carry)
 		kick = math.clamp(kick or 0, if emitter then -.13 else 0, 1)
 		punch = math.clamp(punch or 0, 0, 1)
 		grab = math.clamp(grab or 0, 0, 1)
@@ -679,6 +679,12 @@ function Art.hands(parent, frame)
 				-- Pass under the clock instead of through its exposed face.
 				local hanging=held*Shell.style(0).seat*V(-.59,-2.06,.45)
 				elbow=elbow:Lerp(camera:PointToObjectSpace(hanging),1-emitter.reach)
+			end
+			if carry and carry>0 and side<0 and emitter and emitter.reach==0 then
+				-- The wrist turns with the case. Lead with the elbow below
+				-- the left shoulder so it does not cross the other arm.
+				local shoulder=torso*V(-.66*width,-1.44,-.38)
+				elbow=elbow:Lerp(camera:PointToObjectSpace(shoulder),carry)
 			end
 			local arm = arms[side]
 			-- Forearms meet the cuff even at the end of a full extension.

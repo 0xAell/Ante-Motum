@@ -112,6 +112,21 @@ local function reflections(workspace,scripts,loadModule)
 	local group=roblox.Instance.new("Folder")
 	group.Parent=workspace
 	local audio=loadModule(scripts.Audio).new(group)
+	-- Land on alternating sides. Slowing releases the extra voice.
+	local initial=#group:GetDescendants()
+	for frame=0,6 do
+		local previous=audio.cursor.click
+		audio:stride(V.zero,V.xAxis,1,1,0,frame)
+		local left=audio.banks.knock[audio.cursor.knock].origin.Position
+		assert(left.X<0 and left.Y<0 and previous==audio.cursor.click)
+		audio:stride(V.zero,V.xAxis,2,1,.89,frame)
+		local right=audio.banks.knock[audio.cursor.knock].origin.Position
+		assert(left.X==-right.X and left.Y==right.Y)
+		local latch=audio.banks.click[audio.cursor.click]
+		assert(previous~=audio.cursor.click and latch.delay>0 and latch.origin.Position.X<0)
+	end
+	assert(initial==#group:GetDescendants())
+	audio:reset()
 	-- Counter hits can interrupt a turn. No paid-back latch should
 	-- survive the refill, even when the hand clock was paused.
 	for _, frame in {0,1,2,3,4,6} do
