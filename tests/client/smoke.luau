@@ -171,10 +171,16 @@ do
 	local scene = workspace.AnteMotumScene
 	local fallback = scene.Impression
 	assert(baking and not api.ready and fallback:FindFirstChild("Visor") and not fallback:FindFirstChild("Head"))
+	geometry.pauseAt = 18
 	assert(coroutine.resume(baking))
-	assert(api.ready and geometry.live == 16 and geometry.faces == 3452)
+	assert(api.ready and not api.decorated and geometry.live == 18)
 	tick()
-	assert(not fallback.Parent and session.sim.worldTime == 0)
+	local base = scene.Impression
+	assert(base:FindFirstChild("Head") and not fallback.Parent and session.sim.worldTime == 0)
+	assert(coroutine.resume(baking))
+	assert(api.ready and api.decorated and geometry.live == 21 and geometry.faces == 7010)
+	tick()
+	assert(not base.Parent and session.sim.worldTime == 0)
 	local visible = scene.Impression
 	local mask, sole = visible.Head.CFrame, visible.FootL.CFrame
 	tick(90)
@@ -232,9 +238,25 @@ do
 	other:pose(1, 0, 1, 0, 0, 1, "fists", 0, 0, 0, true)
 	for name, cf in saved do assert(other.model[name].CFrame == cf) end
 	other:destroy()
+	require("./masks")(art, geometry, workspace)
 	print("Crimson Sentinel swapped on a stopped clock,", parts, "pieces per figure, shared templates, soles and replay verified")
 end
 assert(hud("Cover").Visible)
+-- The first glass pane used to pass through the crown during the menu orbit.
+tap("right")
+for _, viewport in {V2.new(1366, 768), V2.new(390, 844)} do
+	camera.ViewportSize = viewport
+	tick()
+	local pane = session.level.panes[1]
+	assert(camera.CFrame.Position.Z < pane.z - .1)
+	local mask = workspace.AnteMotumScene:FindFirstChild("PrismMask", true)
+	for _, v in geometry:shape(mask).v do
+		local p = camera.CFrame:PointToObjectSpace(mask.CFrame * v)
+		assert(math.abs(p.Y) < -p.Z * math.tan(math.rad(camera.FieldOfView / 2)), "clipped crown")
+	end
+end
+camera.ViewportSize = V2.new(1366, 768)
+tap("left")
 -- Pulse is the default. Only a press made after entering may latch fire.
 assert(session.level.volley and hud("style").Text:find("PULSE"))
 switch(device.MouseButton1)
@@ -719,6 +741,10 @@ tap("left")
 tap("primary")
 for index, curve in {4.45, 1, 0, 0, 0, 0.85} do
 	assert(session.index == index and session.mode == "play")
+	if index == 2 then
+		local stage = workspace.AnteMotumScene
+		assert(stage:FindFirstChild("PrismMask", true) and stage:FindFirstChild("JackalMask", true))
+	end
 	local fold, initial
 	if session.level.scene == "bindery" then
 		fold = workspace.AnteMotumScene.Flyleaf["Paper swifts"].Fold
@@ -918,6 +944,7 @@ local ticket = session.shift.code
 local loom = workspace.AnteMotumScene.Loom
 local shuttle = loom.Shuttle
 local startX = shuttle.Position.X
+local firstGlass = loom.Seal.Hourglass.CFrame
 local anchorX, anchorZ = session.sim.x, session.sim.z
 press(key.F)
 tick()
@@ -928,8 +955,10 @@ keys[key.W] = nil
 tick(10)
 assert(shuttle.Position.X ~= startX and session.sim.z < anchorZ - 2)
 local foldTime, still = session.sim.worldTime, shuttle.CFrame
+local turned = loom.Seal.Hourglass.CFrame
+assert(turned ~= firstGlass)
 tick(6)
-assert(session.sim.worldTime == foldTime and shuttle.CFrame == still)
+assert(session.sim.worldTime == foldTime and shuttle.CFrame == still and loom.Seal.Hourglass.CFrame == turned)
 press(key.F)
 tick()
 assert(session.sim.x == anchorX and session.sim.z == anchorZ and session.sim.folds == 0)
@@ -997,8 +1026,72 @@ signalFor(scripts.Main):fire()
 assert(not run.callback and #gui:GetChildren() == 0 and not workspace:FindFirstChild("AnteMotumScene"))
 print("Frontal return, simultaneous flank warning and client cleanup passed")
 
+assert(geometry.live == 0 and geometry.builds == 21, "geometry cache leaked or rebuilt on room change")
+-- Pause the optional pass, fail it, then rebuild in a room already in play.
+do
+	local sentinel = loadModule(scripts.Sentinel)
+	local art = loadModule(scripts.Art)
+	local room = loadModule(scripts.Room)
+	geometry.limit = 18
+	sentinel.prepare()
+	assert(sentinel.ready and not sentinel.decorated and geometry.live == 16)
+	assert(fallbackWarning:find("simple ornaments"))
+	for gun, crest in {prism = "Prism fin", fists = "Jackal ear"} do
+		local rig = art.enemy(workspace, gun)
+		assert(rig.model:FindFirstChild("Head") and rig.model:FindFirstChild(crest))
+		rig:destroy()
+	end
+	local env = room.build(session.level, workspace)
+	local world = {worldTime = 2.91, panes = {}}
+	env:sync(world)
+	env:signs(false)
+	local seal = env.model.Seal
+	assert(seal:FindFirstChild("Seal facet") and not env.model:FindFirstChild("Scarab"))
+	sentinel.clear()
+	geometry.limit = nil
+	geometry.pauseAt = geometry.builds + 18
+	local job = coroutine.create(sentinel.prepare)
+	assert(coroutine.resume(job))
+	assert(sentinel.ready and not sentinel.decorated and geometry.live == 18)
+	sentinel.clear()
+	assert(geometry.live == 2)
+	assert(coroutine.resume(job))
+	assert(geometry.live == 0 and not sentinel.ready and not sentinel.decorated)
+	sentinel.prepare()
+	env:sync(world)
+	assert(not seal:FindFirstChild("Seal facet"))
+	local glass, swift, scarab = seal.Hourglass, env.model.Swift, env.model.Scarab
+	assert(#seal:GetChildren() == 5 and swift.Transparency == 1 and scarab.Transparency == 1)
+	env:signs(true)
+	assert(swift.Transparency == 0 and scarab.Transparency == 0)
+	for _, gate in session.level.gates do
+		local part = if gate.risk then scarab else swift
+		assert(math.abs(part.CFrame.Position.X - gate.x) < .001)
+	end
+	local initial, grain, closed = glass.CFrame, seal.Sand.CFrame, scarab.CFrame
+	world.sealed = true
+	env:sync(world)
+	for _, child in seal:GetChildren() do assert(child.CFrame.Position.Y < -20) end
+	world.sealed = false
+	world.exitTime, world.renderTime = 3, 3.2
+	env:sync(world)
+	assert(glass.CFrame.Position.Y < -20 and scarab.CFrame ~= closed)
+	local opening = scarab.CFrame
+	world.renderTime = 3.7
+	env:sync(world)
+	assert(scarab.CFrame.Position.Y > opening.Position.Y)
+	world.renderTime = 3.2
+	env:sync(world)
+	assert(scarab.CFrame == opening)
+	world.exitTime, world.renderTime = nil, nil
+	env:sync(world)
+	assert(scarab.CFrame == closed and glass.CFrame == initial and seal.Sand.CFrame == grain)
+	env:destroy()
+	sentinel.clear()
+	assert(geometry.live == 0)
+	print("Optional budget, cancellation, room upgrade, seal pickup and route seeking passed")
+end
 -- A denied fourth allocation releases the three successful sections.
-assert(geometry.live == 0 and geometry.builds == 16, "geometry cache leaked or rebuilt on room change")
 geometry.limit = 3
 local sentinel = loadModule(scripts.Sentinel)
 sentinel.prepare()

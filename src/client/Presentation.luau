@@ -48,8 +48,12 @@ end
 
 -- Keep dismantled figures and fragments out of Workspace. The next wave, retry
 -- or replay can reattach them without rebuilding hundreds of instances at once.
+local function formFor(gun)
+	return if gun == "prism" then "prism" elseif gun == "fists" then "runner" else "sidearm"
+end
+
 local function takeRig(self, gun)
-	local form = if gun == "prism" then "prism" else "sidearm"
+	local form = formFor(gun)
 	local rig = table.remove(self.rigs[form]) or Art.enemy(self.folder, gun)
 	rig.model.Parent = self.folder
 	return { rig = rig, form = form }
@@ -122,7 +126,8 @@ function Presentation.new(level, guiParent, enqueue)
 		folder = folder, fx = fx, level = level, world = Room.build(level, folder), hands = Art.hands(folder),
 		hud = Hud.new(level, guiParent, enqueue), audio = Audio.new(folder), rng = Random.new(407),
 		actors = {}, shots = {}, drops = {}, flares = {}, wakes = {}, launches = {},
-		detailed = Sentinel.ready, rigs = {sidearm = {}, prism = {}},
+		detailed = Sentinel.ready, decorated = Sentinel.decorated,
+		rigs = {sidearm = {}, prism = {}, runner = {}},
 		roundPool = {[true] = {}, [false] = {}},
 	}, Presentation)
 	self.debris = Fragments.new(level, fx, self.audio)
@@ -186,7 +191,9 @@ end
 -- first. The far side keeps the pose for a few more ticks of world time.
 local function shatter(self, event)
 	local pose, debris = event.pose, self.debris
-	local actor = self.actors[event.id] or takeRig(self, pose.gun)
+	local actor = self.actors[event.id]
+	local borrowed = not actor or actor.form ~= formFor(pose.gun)
+	if borrowed then actor = takeRig(self, pose.gun) end
 	local rig = actor.rig
 	rig:pose(pose.x, pose.z, pose.yaw, pose.stride, pose.windup, pose.stagger,
 		pose.gun, pose.recoil, pose.aimPitch, pose.motion, true, pose.shuffle)
@@ -215,7 +222,7 @@ local function shatter(self, event)
 			fragment.tint, fragment.hot = color, if event.line then mint elseif event.returned then ice else amber
 		end
 	end)
-	if not self.actors[event.id] then releaseRig(self, actor) end
+	if borrowed then releaseRig(self, actor) end
 	-- A short fan of sharp splinters reads even when the clock stops on contact.
 	debris.born = event.time - 0.048
 	local phase = rng:NextNumber(0, math.pi)
@@ -693,6 +700,11 @@ local function syncScene(self, sim)
 	end
 	for id, enemy in pairs(sim.enemies) do
 		local actor = self.actors[id]
+		-- Losing the last round changes the threat, including when seeking a tape.
+		if actor and actor.form ~= formFor(enemy.gun) then
+			releaseRig(self, actor)
+			actor = nil
+		end
 		if not actor then
 			actor = takeRig(self, enemy.gun)
 			self.actors[id] = actor
@@ -757,9 +769,9 @@ end
 function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	-- An asynchronous bake can complete while the clock is frozen. Refresh
 	-- pooled and visible rigs together, without resetting the encounter.
-	if self.detailed ~= Sentinel.ready then
+	if self.detailed ~= Sentinel.ready or self.decorated ~= Sentinel.decorated then
 		clearRigs(self)
-		self.detailed = Sentinel.ready
+		self.detailed, self.decorated = Sentinel.ready, Sentinel.decorated
 		self.time = -1
 	end
 	local playing = run.mode == "play"
@@ -841,11 +853,15 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 		end
 		local toSpawn = math.atan2(spawn.x - entry.x, spawn.z - entry.z)
 		local radius = (if portrait then 5.2 elseif entry.halo then 4.86 else 4.29) + math.exp(-run.age * 2) * 0.5
+		-- The press has a glazed partition four studs from the first mask.
+		-- Move the lens inside it and widen the angle to keep the same framing.
+		local distance = if self.level.scene == "press" then math.min(radius, 3.84) else radius
+		local zoom = if self.level.scene == "press" then 1.05 * radius / distance else 1
 		local center = Vector3.new(entry.x, if portrait then 1.37 elseif entry.halo then 2.25 else 2.13, entry.z)
-		eye = Vector3.new(entry.x + math.sin(toSpawn + orbit) * radius, 2.73, entry.z + math.cos(toSpawn + orbit) * radius)
+		eye = Vector3.new(entry.x + math.sin(toSpawn + orbit) * distance, 2.73, entry.z + math.cos(toSpawn + orbit) * distance)
 		view = CFrame.lookAt(eye, center)
-		if not portrait then view *= CFrame.Angles(0, math.atan(math.min(2.8, aspect) * 0.23), 0) end
-		camera.FieldOfView = 64
+		if not portrait then view *= CFrame.Angles(0, math.atan(math.min(2.8, aspect) * .23 * zoom), 0) end
+		camera.FieldOfView = math.deg(2 * math.atan(math.tan(math.rad(32)) * zoom))
 	else
 		-- Last Hit can look over the player's shoulder. Keep the recorded
 		-- hands pointing at the original target as the camera turns away.

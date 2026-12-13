@@ -1,7 +1,8 @@
--- All geometry is built from local Roblox primitives. No asset requests during play.
+-- The room uses bundled geometry. No asset requests during play.
 local Lighting = game:GetService("Lighting")
 local World = game:GetService("Workspace")
 local Art = require(script.Parent:WaitForChild("Art"))
+local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
 local skyline = require(script.Parent:WaitForChild("Skyline"))
 
 local Room = {}
@@ -512,10 +513,36 @@ local function tokens(room, seat)
 		part(room, "Seal setting", V(0.32, 0.024, 0.07), slot, steel)
 	end
 	local hidden = C(0, -24, 0)
+	local glass
+	local grains = {}
 	return function(sim)
+		if not glass and Sentinel.decorated then
+			seal:ClearAllChildren()
+			glass = Sentinel.ornament("Hourglass")
+			glass.Parent = seal
+			for i = 1, 4 do
+				grains[i] = part(seal, "Sand", V(.054, .079, .054), hidden, rgb(255, 202, 61), nil, neon)
+			end
+		end
 		local t = sim.renderTime or sim.worldTime
 		local frame = C(seat.x, seat.y + 1.32 + math.sin(3 * t) * 0.11, seat.z) * A(0, 2.1 * t, 0)
-		seal:PivotTo(if sim.sealed or sim.exitTime then hidden else frame)
+		local pose = if sim.sealed or sim.exitTime then hidden else frame
+		if glass then
+			-- Turn at the end of a pour. Gravity reverses in the local frame
+			-- after each turn, so the grains always fall toward the floor.
+			local cycle = t / 3.4
+			local turn = math.clamp((cycle % 1 - .82) / .18, 0, 1)
+			local angle = math.pi * (math.floor(cycle) % 2 + turn^2 * (3 - 2 * turn))
+			glass.CFrame = pose * A(0, 0, angle)
+			local gravity = if math.cos(angle) > 0 then -1 else 1
+			for i, grain in grains do
+				local y = gravity * ((t * 1.9 + i / 4) % 1) * .59
+				grain.CFrame = glass.CFrame * C(0, y, 0)
+				grain.Transparency = math.sin(math.pi * turn)^2
+			end
+		else
+			seal:PivotTo(pose)
+		end
 		local a = sim.anchor
 		mark:PivotTo(if a then C(a.x, a.y, a.z) * A(0, math.pi / 4, 0) else hidden)
 	end
@@ -539,21 +566,35 @@ local function gate(room, b, exit, title)
 			end
 		end
 	end
-	local titlePanel = part(room, "Gallery lettering", V(10, 0.98, 0.1), C(gateX, 8.3, gateZ), paper)
+	local titlePanel = part(room, "Gallery lettering", V(10, 0.98, 0.1), C(gateX, 8.3, gateZ + .18), paper)
 	local nameLabel = letter(titlePanel, string.upper(exit.title or title), ink)
 	local exitPanel = part(room, "Exit signal", V(if exit.label then 6.3 else 2.3, 0.56, 0.15), C(gateX, 7.02, gateZ + 0.12), ink)
 	local caption = if exit.label then string.upper(exit.label) .. (if exit.risk then "   2X" else "") else "EXIT"
 	local exitLabel = letter(exitPanel, caption, if exit.label then stripe else paper)
 	local apron = part(room, "Exit threshold", V(5.8, 0.02, 1.1), C(gateX, 0.005, exit.z), plaster)
 	local active, aperture = false, 0
+	local relief
+	local function emblem(t)
+		local lift = t * t * (3 - 2 * t)
+		return C(gateX, 9.79 + .26 * lift, gateZ + .57 + lift * .33)
+			* A(.12 - .27 * math.sin(t * math.pi), 0, 0)
+	end
 	return {
 		signs = function(visible)
 			nameLabel.Visible, exitLabel.Visible = visible, visible
 			titlePanel.Transparency = if visible then 0 else 1
 			exitPanel.Transparency = titlePanel.Transparency
+			if relief then relief.Transparency = titlePanel.Transparency end
 		end,
 		sync = function(open, t)
+			if exit.label and not relief and Sentinel.decorated then
+				relief = Sentinel.ornament(if exit.risk then "Scarab" else "Swift")
+				relief.Transparency = titlePanel.Transparency
+				relief.CFrame = emblem(t)
+				relief.Parent = room
+			end
 			if t ~= aperture then
+				if relief then relief.CFrame = emblem(t) end
 				aperture = t
 				local distance = 2.86 * t * (2 - t)
 				leaves[1].CFrame = centers[1] * C(-distance, 0, 0)

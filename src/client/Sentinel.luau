@@ -4,10 +4,11 @@ local AssetService = game:GetService("AssetService")
 local EncodingService = game:GetService("EncodingService")
 local data = require(script.Parent:WaitForChild("SentinelData"))
 
-local Sentinel = { ready = false }
-local cache
+local ornaments = require(script.Parent:WaitForChild("OrnamentData"))
+local Sentinel = { ready = false, decorated = false }
+local cache, details
 
-local function build(set, name, encoded)
+local function build(set, name, encoded, colors)
 	local mesh = assert(AssetService:CreateEditableMesh(), "mesh budget exhausted")
 	local record = { mesh = mesh }
 	set[name] = record
@@ -17,7 +18,7 @@ local function build(set, name, encoded)
 	local bytes = EncodingService:Base64Decode(buffer.fromstring(encoded))
 	local n = buffer.readu16(bytes, 0)
 	local position = table.create(n)
-	local low, high = Vector3.one, -Vector3.one
+	local low, high = Vector3.one * 4, -Vector3.one * 4
 	local offset = 2
 	for i = 1, n do
 		local p = Vector3.new(buffer.readi16(bytes, offset), buffer.readi16(bytes, offset + 2),
@@ -30,7 +31,7 @@ local function build(set, name, encoded)
 	record.offset = CFrame.new(center)
 	local vertices, palette = table.create(n), {}
 	for i, p in position do vertices[i] = mesh:AddVertex(p - center) end
-	for i, tint in data.palette do palette[i] = mesh:AddColor(tint, 1) end
+	for i, tint in colors do palette[i] = mesh:AddColor(tint, 1) end
 	while offset < buffer.len(bytes) do
 		local i = buffer.readu16(bytes, offset) + 1
 		local j = buffer.readu16(bytes, offset + 2) + 1
@@ -61,39 +62,57 @@ local function release(set)
 	end
 end
 
--- Publish the entire rig together. Permission errors and small device budgets
--- leave the same animated, breakable low-detail shell available immediately.
+-- Each tier publishes atomically. The base rig stays usable if only some
+-- of the optional molds fit. A cancelled bake releases itself when resumed.
+local function bake(owner, set, source)
+	local ok, problem = pcall(function()
+		for name, encoded in source.meshes do
+			build(set, name, encoded, source.palette)
+			if cache ~= owner then return end
+		end
+	end)
+	if ok and cache == owner then return true end
+	release(set)
+	if cache == owner then
+		local fallback = if set == owner then "lightweight figure" else "simple ornaments"
+		warn("Crimson Sentinel using " .. fallback .. ": " .. tostring(problem))
+	end
+	return false
+end
+
 function Sentinel.prepare()
 	if cache then return end
 	local set = {}
 	cache = set
-	local ok, problem = pcall(function()
-		for name, encoded in data.meshes do
-			build(set, name, encoded)
-			if cache ~= set then return end
-		end
-	end)
-	if ok and cache == set then
-		Sentinel.ready = true
-	else
-		release(set)
-		if cache == set then
-			cache = nil
-			warn("Crimson Sentinel using the lightweight shell: " .. tostring(problem))
-		end
+	if not bake(set, set, data) then
+		if cache == set then cache = nil end
+		return
+	end
+	Sentinel.ready = true
+	local extra = {}
+	if bake(set, extra, ornaments) then
+		details, Sentinel.decorated = extra, true
 	end
 end
 
 function Sentinel.clear()
-	-- An in-flight bake releases its own temporary objects when it resumes.
+	if details then release(details) end
 	if Sentinel.ready then release(cache) end
-	Sentinel.ready, cache = false, nil
+	Sentinel.ready, Sentinel.decorated, cache, details = false, false, nil, nil
 end
 
-function Sentinel.attach(groups, bind)
+function Sentinel.attach(groups, bind, mask)
 	for name, record in cache do
-		bind(groups[name], record.part:Clone(), record.offset)
+		local template = if name == "Head" and mask and details then details[mask] else record
+		bind(groups[name], template.part:Clone(), template.offset)
 	end
+end
+
+function Sentinel.ornament(name)
+	local record = details[name]
+	local part = record.part:Clone()
+	part.CFrame = record.offset
+	return part
 end
 
 function Sentinel.shell(name, emit)

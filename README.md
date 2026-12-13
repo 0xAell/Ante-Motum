@@ -12,6 +12,8 @@ Click **Enter** to start a room with a full emitter. Tap or hold fire with any p
 | Prism | Press **E** for a three-way fan. All three rays share one energy cell. |
 | Bank | Press **Q** or right click for one rebound. An amber line shows the reflected path. It turns cyan if it would hit a figure in its current position. |
 
+Read the silhouettes as you move. Three cyan-banded fins warn of a Prism spread. The jackal ears mark a runner. The smooth mask with a single slit marks a regular shooter. A figure that runs out of rounds changes to the jackal as it starts to close in.
+
 A gold halo absorbs one hit. A **rebounded** shot bypasses it and returns two cells on a kill. A direct shot in Bank mode still has to break the halo.
 
 Each pattern draws on the same eight cells. An empty emitter refills in 0.58 seconds. Leave a partial charge alone for 0.74 seconds and it fills too, even while the room is frozen. Shoot an incoming red projectile to refill immediately.
@@ -32,7 +34,7 @@ In Night Shift the first figure in a line earns 200 points, the second 300, the 
 
 Press **N** on the title screen for an endless run. Your first room is **Loom**. Press **F** to mark the floor, fire through the glass, jump toward the gold seal and press **F** again to return. Only you move back. Everything you set in motion stays in play. A figure standing on the mark blocks the return. Pressing F near the mark cancels it for free.
 
-Each chapter takes you through five different rooms drawn from seven spaces. The layout, roles, cover heights and wave order depend on your route. Clear the floor, then walk into one of the two doors. The sign tells you the destination and rule. The amber door doubles points in the next room. Your selected pattern carries through a chapter and each room starts with full energy.
+Each chapter takes you through five different rooms drawn from seven spaces. The layout, roles, cover heights and wave order depend on your route. Clear the floor, then walk into one of the two doors. The sign tells you the destination and rule. A swift marks the blue door. The amber scarab doubles points in the next room. Your selected pattern carries through a chapter and each room starts with full energy.
 
 | Blue door | Amber door · double points |
 | --- | --- |
@@ -42,7 +44,7 @@ Each chapter takes you through five different rooms drawn from seven spaces. The
 
 Chain kills within 1.65 seconds on the room clock to build a multiplier up to **×5**. Breaking halos, intercepting red shots and collecting seals will also keep it alive. You can stop and look around without losing the chain. Points and seals count once you cross the threshold. A retry restores the same opening and keeps your previous rooms banked.
 
-Collect the gold seal before the last figure breaks for an extra Fold. **Three seals in five rooms** unlock a third perk choice. Every fifth room has four waves and a skippable replay. Pick a perk for the next chapter with the arrows. Available perks include two Folds per room, a 2.8-second chain window, 12 energy cells and one cell back per shooting kill.
+Collect the spinning gold hourglass before the last figure breaks for an extra Fold. It counts as one seal. **Three seals in five rooms** unlock a third perk choice. Every fifth room has four waves and a skippable replay. Pick a perk for the next chapter with the arrows. Available perks include two Folds per room, a 2.8-second chain window, 12 energy cells and one cell back per shooting kill.
 
 **M** returns to the title. **N** resumes at the start of your current room during this session. To come back later, copy the ten-digit chapter code on the menu. **V** opens the keypad. Enter a code and press **Enter**, or choose **Get Daily Code** for a shared opening that changes at midnight UTC. Try `0001522509` for a route from Loom to Roller Room through the amber door.
 
@@ -110,6 +112,8 @@ Mint diamonds mark Overprint hits. **Best Shot** plays a short side view at quar
 
 The foreground Sentinel follows the menu camera. Entering a room resets the pose. From there the feet, hands, head and shoulders follow the same clock as the moving figures and their replays.
 
+The walking and running curves in `src/client/Gait.luau` use samples from Meshy's walk and run motions, retargeted to the Sentinel's proportions. Each step follows the distance traveled. The support foot stays fixed through a straight stride and the free ankle follows a different lift and toe pitch for each gait. The joint solver keeps the knees and elbows connected.
+
 The supplied model was reduced from 774,548 to 3,452 triangles across 16 articulated sections. The client shares one set of meshes between figures. A palette of eight colors replaces the texture maps. The head and chest also have 24-face shells for shattering.
 
 The detailed version uses Roblox's [EditableMesh API](https://create.roblox.com/docs/reference/engine/classes/EditableMesh). For a published experience, review the Roblox terms and enable **Mesh / Image APIs** in the experience settings to use the full mesh. During loading, when access is unavailable or when a device runs out of mesh memory, the client uses the same animations with the simpler head and chest shells and primitive limbs. No model or animation asset IDs are required.
@@ -118,6 +122,18 @@ The generated geometry is checked in at `src/client/SentinelData.luau`. Normal b
 
 ```sh
 blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path/to/Meshy_AI_Crimson_Sentinel_20261212_texture.glb"
+```
+
+### Masks and room details
+
+The optional second pass adds 3,558 triangles across five shared templates. The Prism and Jackal heads replace the normal head on its existing joint. Their crests fracture into separate pieces. The hourglass turns and pours sand on the room clock. The swift and scarab lift as their doors slide open. Rewinding restores the poses, including a collected seal.
+
+If only the base rig fits in the mesh budget, the figures keep their detail. Primitive crests, a faceted seal and the colored route signs still identify the choices. No network requests or Meshy credentials are needed to run the game.
+
+`src/client/OrnamentData.luau` contains all five optimized meshes. To regenerate it, put the original Meshy outputs named `prism.glb`, `jackal.glb`, `hourglass.glb`, `swift.glb` and `scarab.glb` in one folder, then run the following command.
+
+```sh
+blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/path/to/Ante-Motum-Meshy"
 ```
 
 The source SHA-256 check in `tools/sentinel.py` protects the model-specific joint cuts. The client test checks every triangle for closed edges and consistent winding. It also exercises shared templates, a delayed mesh load, a partial allocation failure, the animated menu, planted soles and replay seeking with a simulated mesh service.
