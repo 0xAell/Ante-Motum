@@ -502,6 +502,7 @@ end
 type Enemy = {
 	id: number, x: number, z: number, yaw: number, stride: number, motion: number, shuffle: number,
 	lastX: number?, lastZ: number?, lastYaw: number?, lastStride: number?, lastMotion: number?, lastShuffle: number?,
+	lastWindup: number?, lastRecoil: number?, lastStagger: number?, lastPitch: number?,
 	windup: number, cooldown: number, stagger: number, recoil: number, gun: string, ammo: number,
 	aimPitch: number, lockYaw: number?, armor: number?, enraged: boolean?, lane: number, relocate: boolean?,
 	routeTimer: number, routeX: number?, routeZ: number?,
@@ -1112,6 +1113,7 @@ local function stepShift(self, e, dt)
 end
 
 local function stepEnemy(self, e: Enemy, dt: number): ()
+	e.lastWindup,e.lastRecoil,e.lastStagger,e.lastPitch=e.windup,e.recoil,e.stagger,e.aimPitch
 	e.lastX, e.lastZ, e.lastStride = e.x, e.z, e.stride
 	e.lastMotion, e.lastYaw, e.lastShuffle = e.motion, e.yaw, e.shuffle
 	e.recoil = math.max(0, e.recoil - dt * 4.4)

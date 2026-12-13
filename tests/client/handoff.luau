@@ -1,6 +1,6 @@
 -- Confirm and Flow share a button. Keep the physical key down across
 -- the handoff rather than sending a one-frame menu tap.
-return function(session,key,device,keys,pad,input,press,switch,tick,gui,signalFor,V3,menu)
+return function(session,key,device,keys,pad,input,press,switch,tick,gui,signalFor,V3,menu,engine,client)
 	local function down(code)
 		keys[code]=true
 		press(code)
@@ -50,10 +50,35 @@ return function(session,key,device,keys,pad,input,press,switch,tick,gui,signalFo
 	for _,code in {key.Space,key.W,key.C,key.D} do up(device.Keyboard,code) end
 	press(key.R) tick()
 	down(key.Space)
-	for _=1,240 do
-		tick()
+	-- At twice the simulation rate the shoulders should have two poses
+	-- per step, without delaying the glint or the release by a frame.
+	local render=client.render
+	local raising,returning,release,locked=0,0,false,false
+	client.render=function(view,sim,...)
+		render(view,sim,...)
+		if session.mode~="play" then return end
+		for id,e in sim.enemies do
+			local actor=view.actors[id]
+			if e.windup>=.75 then
+				assert(actor.windup>=.75)
+				locked=true
+			end
+			if e.recoil==1 then
+				assert(actor.recoil==1 and actor.windup==0)
+				release=true
+			end
+			if sim.blend>.01 and sim.blend<.99 then
+				if e.windup>0 and e.windup<.74 and actor.windup<e.windup then raising+=1 end
+				if e.recoil>0 and actor.recoil>e.recoil then returning+=1 end
+			end
+		end
+	end
+	for _=1,960 do
+		engine.callback(1/240)
 		if session.mode=="dead" then break end
 	end
+	client.render=render
+	assert(raising>12 and returning>5 and locked and release,`poses {raising} {returning} {locked} {release}`)
 	assert(session.mode=="dead")
 	up(device.Keyboard,key.Space)
 	tick(13)

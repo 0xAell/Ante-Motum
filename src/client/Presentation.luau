@@ -1134,12 +1134,20 @@ local function syncScene(self, sim)
 		local motion = blend(enemy.lastMotion, enemy.motion)
 		local shuffle = if enemy.shuffle == 0 then 0 else blend(enemy.lastShuffle, enemy.shuffle)
 		local yaw = blend(enemy.lastYaw, enemy.yaw)
+		-- Follow the same substep as the feet. Keep discrete contacts,
+		-- lock glints and releases on the simulation event frame.
+		local windup=if enemy.lastWindup and enemy.windup>enemy.lastWindup
+			then blend(enemy.lastWindup,enemy.windup) else enemy.windup
+		if enemy.windup>=.75 then windup=math.max(.75,windup) end
+		local recoil=math.max(enemy.recoil,blend(enemy.lastRecoil,enemy.recoil))
+		local stagger=math.max(enemy.stagger,blend(enemy.lastStagger,enemy.stagger))
+		local aimPitch=blend(enemy.lastPitch,enemy.aimPitch)
 		if actor.preview or actor.x ~= x or actor.z ~= z or actor.yaw ~= yaw or actor.stride ~= stride or actor.motion ~= motion
 			or actor.shuffle ~= shuffle or actor.shell ~= enemy.shell or enemy.armor or actor.armor
-			or actor.windup ~= enemy.windup or actor.stagger ~= enemy.stagger or actor.gun ~= enemy.gun
-			or actor.recoil ~= enemy.recoil or actor.aimPitch ~= enemy.aimPitch then
-			actor.rig:pose(x, z, yaw, stride, enemy.windup, enemy.stagger, enemy.gun,
-				enemy.recoil, enemy.aimPitch, motion, false, shuffle, enemy.shell, nil, nil, if enemy.cantor then nil else enemy.armor,
+			or actor.windup ~= windup or actor.stagger ~= stagger or actor.gun ~= enemy.gun
+			or actor.recoil ~= recoil or actor.aimPitch ~= aimPitch then
+			actor.rig:pose(x, z, yaw, stride, windup, stagger, enemy.gun,
+				recoil, aimPitch, motion, false, shuffle, enemy.shell, nil, nil, if enemy.cantor then nil else enemy.armor,
 				sim.renderTime or sim.worldTime, enemy.ringTime, enemy.ringSide, enemy.cantor)
 			local joints = actor.rig.joints
 			self.world.shadow(id, joints.FootL.frame, joints.FootR.frame)
@@ -1147,8 +1155,8 @@ local function syncScene(self, sim)
 			actor.preview = false
 			actor.shuffle, actor.shell = shuffle, enemy.shell
 			actor.x, actor.z, actor.yaw, actor.stride, actor.motion = x, z, yaw, stride, motion
-			actor.windup, actor.stagger, actor.gun = enemy.windup, enemy.stagger, enemy.gun
-			actor.recoil, actor.aimPitch = enemy.recoil, enemy.aimPitch
+			actor.windup, actor.stagger, actor.gun = windup, stagger, enemy.gun
+			actor.recoil, actor.aimPitch = recoil, aimPitch
 		end
 	end
 	for id, gun in pairs(self.drops) do
