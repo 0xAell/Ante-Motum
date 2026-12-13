@@ -40,7 +40,7 @@ The [tour](../audio/listen/eight-rooms.mp3) runs one full cycle through the clie
 | 1:12 | Lift | Between Floors | A new note entering below the climbing strings |
 | 1:24 | Shuttle | Last Local | Pairs of taps as the wheels cross a rail joint |
 
-Each recording carries a low bed of filtered air, machinery or passing traffic. The musician's clock keeps running when the office freezes. The desk and room parts crossfade at the current bar. The ordinary fallback uses an independent filtered air loop under the written notes. Gear, lost focus and a paused replay suspend the score. **Off** remains silent.
+Each recording carries a low bed of filtered air, machinery or passing traffic. The musician's clock keeps running when the office freezes. The desk and room parts crossfade at the current bar. The ordinary fallback uses an independent filtered air loop under the written notes. Opening Gear or leaving the game window suspends the score, as does pausing a full replay outside **Freeze**. **Off** remains silent.
 
 ## How to hear the recordings
 

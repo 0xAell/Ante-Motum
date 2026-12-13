@@ -119,17 +119,25 @@ return function(run,workspace,camera,key,device,input,keys,pad,hud,press,tap,tic
 	table.clear(pad)
 	send(key.DPadDown)
 	expect(start)
-	assert(run.feature==tape.takes[1] and #tape.takes>1,"Records should open on the first of several takes")
-	local nextTake=tape.takes[2]
+	-- The Carbon pilot clears Records with only one recorded shot.
+	-- Next wraps to that same shot. Move the camera first so a lost
+	-- D-pad press cannot satisfy the time and index checks by accident.
+	assert(run.feature==tape.takes[1])
+	local nextTake=tape.takes[if #tape.takes==1 then 1 else 2]
 	local nextTime=tape:opening(nextTake)
+	pad[1]={KeyCode=key.Thumbstick1,Position=V3.new(1,0,0)}
+	tick(8)
+	table.clear(pad)
+	assert(camera.CFrame~=fixed)
+	local previous=run.still
 	send(key.DPadRight)
 	assert(run.mode=="replay" and run.paused,"advancing to the next shot left the paused replay")
-	assert(run.feature==nextTake,string.format("expected take 2 of %d, reached %s at %.6f",
-		#tape.takes,tostring(run.feature and run.feature.index),tape.time))
-	assert(nextTime>=nextTake.impact,"second shot opens before contact")
+	assert(run.still~=previous and run.feature==nextTake and nextTime>=nextTake.impact)
+	if #tape.takes==1 then assert(camera.CFrame==fixed) end
 	expect(nextTime)
+	previous=run.still
 	send(key.DPadLeft)
-	assert(run.feature==tape.takes[1],"D-pad left should return to the first take")
+	assert(run.still~=previous and run.feature==tape.takes[1],"D-pad left should return to the first take")
 	expect(start)
 	switch(device.Keyboard)
 	keys[key.D]=true

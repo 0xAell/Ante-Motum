@@ -1842,6 +1842,23 @@ do
 	local tape = session.tape
 	local n = #tape.takes
 	assert(n > 1 and tape.takes[take.index] == take)
+	-- Lift's Pulse recording guarantees multiple distinct shots. Visit
+	-- the next one while paused, then come back to the three-way break.
+	switch(device.Gamepad1)
+	press(key.ButtonA)
+	tick()
+	assert(session.paused and session.still)
+	local neighbour=tape.takes[take.index % n+1]
+	press(key.DPadRight)
+	tick()
+	assert(session.paused and session.feature==neighbour and tape.time==tape:opening(neighbour))
+	press(key.DPadLeft)
+	tick()
+	assert(session.paused and session.feature==take and tape.time==tape:opening(take))
+	press(key.ButtonA)
+	tick()
+	assert(not session.paused and session.feature==take)
+	switch(device.Keyboard)
 	for i = 1, n do
 		tap("next")
 		local selected = tape.takes[(take.index - 1 + i) % n + 1]
