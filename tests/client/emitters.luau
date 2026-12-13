@@ -128,6 +128,32 @@ return function(workspace, scripts, loadModule, geometry)
 			local span=shell.style(id).width/(-pose(1,7,0,1,true).Z*math.tan(math.rad(27)))
 			assert(span>.20 and span<.23,"focused window width / viewport height")
 		end
+		-- At the highest lift the dot still looks through the glass. Use
+		-- the returned frame so the test includes the pitch of the bezel.
+		local styles = shell.style(id)
+		local name = ({"Louver","Second hand","Feather","Tooth"})[id]
+		local piece = if name and shell.get(id) then model:FindFirstChild(name) else nil
+		local function sample(kick,width,twist)
+			local mount=rig:pose(C.identity,"pulse",kick,0,0,0,false,width,0,7,false,1,0,twist)
+			local base = mount:PointToObjectSpace(V.zero)
+			local ray = mount:VectorToObjectSpace(V.new(0,0,-1))
+			for _,z in {-.054,.054} do
+				local p=base+ray*((z-base.Z)/ray.Z)
+				assert(math.abs(p.X)<styles.width-.03 and math.abs(p.Y)<styles.height*.88-.016,"occluded center")
+			end
+			return if piece then mount:ToObjectSpace(piece.CFrame) else nil
+		end
+		for _,width in {1,.49} do
+			local rest=sample(0,width,0)
+			local peak=sample(1,width,.53)
+			sample(1,width,-.53)
+			sample(-.13,width,0)
+			if name and shell.get(id) then
+				assert((rest.Position-peak.Position).Magnitude>.001 or rest.UpVector:Dot(peak.UpVector)<.9999,name)
+				assert(sample(0,width,0)==rest)
+			end
+		end
+		aligned(1)
 		local plate = model["Pulse plate"].CFrame
 		rig:pose(C.new(),"pulse",.55,0,0,0,false,1,0,7,true,1,0,.19)
 		assert((model["Pulse plate"].Position-plate.Position).Magnitude>.08)

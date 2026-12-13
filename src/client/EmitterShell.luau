@@ -276,6 +276,19 @@ local function sculpt(mesh, id, owner)
 				slab(fin,.071,.212,.043,if i==1 then s.trim else s.paint,.02,.006)
 				slab(fin*C(side*.004,.085,0),.061,.043,.047,if i==1 then iron else carbon,.011,.003)
 			end
+			-- A dark grille runs under the moving louvers.
+			local vent=C(x*1.11,-.255,.921)
+			slab(vent,.06,.152,.274,carbon,.023,.006)
+			slab(vent*C(side*.023,0,0),.024,.132,.241,soot,.01,.004)
+			for j=-2,2 do
+				slab(vent*C(side*.031,.003,.041*j)*A(-.28,0,0),.013,.096,.009,s.glow,.004,0)
+			end
+			slab(vent*C(0,.063,.049),.057,.024,.301,s.trim,.009,.003)
+			for j=1,5 do
+				local slat=C(side*.066,-.187,.376+.069*j)*A(.22,0,-side*.24)
+				slab(slat,.04,.051,.048,iron,.008,.004)
+				slab(slat*C(0,.026,.004),.032,.004,.025,carbon,.002,0)
+			end
 			slab(C(x*.97,-.266,.061),.054,.085,.367,s.trim,.015)
 			slab(C(x,-.275,.053),.051,.068,.372,s.paint,.01)
 		elseif id==2 then
@@ -291,13 +304,30 @@ local function sculpt(mesh, id, owner)
 			end
 			slab(C(x*1.093,-.244,.616),.015,.023,.602,s.trim,.006,.001)
 			slab(C(x*.81,-.209,.071),.045,.078,.183,pearl,.017)
+			local line = C(x*.663,-.181,.985)
+			slab(line,.045,.018,.397,brass,.007,.002)
+			slab(line*C(0,.009,0),.03,.004,.371,soot,.002,0)
+			for j=-2,2 do
+				slab(line*C(0,.013,.067*j)*A(0,.785,0),.018,.003,.018,s.trim,.002,0)
+			end
 		elseif id==3 then
 			local wing=C(x*.964,-.235,0)*A(0,side*.184,-side*.6)
 			rail(wing,{
 				{.217,.06,.065,soot},{.299,.12,.111,s.trim},{.386,.133,.158,s.paint},
 				{.702,.119,.217,s.paint,.013},{.857,.076,.162,carbon,.012},{.968,.032,.046,s.trim,-.004},
 			})
-			slab(wing*C(0,.096,.606)*A(-.138,0,0),.034,.033,.437,s.trim,.013)
+			-- Inlaid feathers follow the flare of the violet vanes.
+			local edge=wing*C(0,.096,.555)*A(-.132,0,0)
+			slab(edge,.074,.032,.378,carbon,.013,.006)
+			slab(edge*C(0,.014,.011),.044,.013,.348,s.trim,.005,.003)
+			slab(edge*C(0,.022,.026),.016,.005,.261,s.paint,.002,0)
+			for j=1,5 do
+				local quill=wing*C(side*.061,.012,.366+.062*j)*A(-.47,0,0)
+				slab(quill,.014,.147,.048,carbon,.006,.003)
+				slab(quill*C(side*.009,.014,.004),.008,.105,.018,if j%2==1 then s.trim else s.paint,.003,.001)
+			end
+			slab(C(x*.66,-.176,.576)*A(-.061,0,-side*.12),.032,.021,.433,iron,.006,.003)
+			slab(C(x*.66,-.164,.57)*A(-.061,0,-side*.12),.014,.009,.398,s.trim,.004,0)
 			slab(wing*C(0,-.084,.62),.064,.044,.479,carbon,.018)
 			rail(C(x*.56,-.248,0),{
 				{.21,.068,.083,carbon},{.46,.111,.157,s.paint},{.692,.095,.142,s.trim},
@@ -308,6 +338,19 @@ local function sculpt(mesh, id, owner)
 				{.238,.08,.083,soot},{.314,.126,.163,s.paint},{.363,.117,.145,iron},
 				{.86,.109,.161,carbon},{1.121,.173,.178,soot}
 			})
+			local back=C(x*1.152,-.268,1.031)*A(0,side*math.pi/2,0)
+			slab(back,.332,.139,.034,s.paint,.028,.007)
+			slab(back*C(0,0,.017),.31,.108,.02,soot,.021,.004)
+			slab(back*C(0,.061,.012),.277,.008,.014,s.trim,.002,0)
+			for j=-2,2 do
+				local vent=back*C(.049*j,0,.027)*A(0,0,-side*.38)
+				slab(vent,.029,.084,.011,iron,.006,.002)
+				slab(vent*C(0,0,.006),.014,.069,.005,s.trim,.002,0)
+			end
+			local fin=C(side*.097,-.176,.775)*A(-.112,0,side*.14)
+			slab(fin,.088,.039,.709,s.paint,.018,.007)
+			slab(fin*C(0,.018,.02),.061,.017,.629,soot,.007,.002)
+			slab(fin*C(0,.027,.014),.014,.004,.576,s.trim,.002,0)
 			for j=0,3 do
 				local f=C(x*1.059,-.285,.402+j*.142)*A(.37,0,side*.415)
 				slab(f,.11,.232,.117,if j==0 then iron else s.paint,.028,.008)

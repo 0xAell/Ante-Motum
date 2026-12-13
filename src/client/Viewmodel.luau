@@ -36,6 +36,91 @@ local function ease(t,low,high)
 	return u*u*(3-2*u)
 end
 
+-- Secondary motion for the detailed shells. Every attachment is baked
+-- once. Phase is sampled from the same spring and cooling curve as the
+-- hands, including on the frame of a release.
+local function mechanism(id,s,bone,add,place)
+	if id==1 then
+		local vents={}
+		for side=-1,1,2 do
+			for j=1,3 do
+				local vane=bone()
+				add(vane,"Louver",V(.028,.126,.043),C(0,-.052,0),s.paint)
+				add(vane,"Lip",V(.034,.022,.049),C(0,-.112,0),s.trim)
+				table.insert(vents,{vane,side,j})
+			end
+		end
+		return function(cf,travel,heat)
+			for _,v in vents do
+				local side,j=v[2],v[3]
+				local angle=.13+.68*math.max(0,heat*1.2-j*.10)+.27*travel
+				place(v[1],cf*C(side*.155,-.202,.793+.062*j)*A(-.31,0,side*angle))
+			end
+		end
+	elseif id==2 then
+		local wheel=bone()
+		local axis=C(s.body*.39,-.163,.46)*A(-math.pi/2,0,0)
+		add(wheel,"Second hand",V(.004,.037,.005),C(0,.012,.051),ivory)
+		local jewel=add(wheel,"Sun",V(.011,.011,.008),C(0,0,.053)*A(0,0,.785),s.glow)
+		jewel.Material=Enum.Material.Neon
+		for i=1,3 do
+			add(wheel,"Counterweight",V(.011,.005,.004),A(0,0,i*.31-.62)*C(0,-.022,.05),s.paint)
+		end
+		return function(cf,travel,heat,ammo)
+			local tick=(ammo+heat-.18*travel)*math.pi/6
+			place(wheel,cf*axis*A(0,0,tick))
+		end
+	elseif id==3 then
+		local fins={}
+		for _,side in {-1,1} do
+			for i=1,3 do
+				local fin=bone()
+				add(fin,"Feather",V(.057,.052,.234),C(0,0,.067),s.trim,"WedgePart")
+				add(fin,"Inlay",V(.039,.005,.174),C(0,.002,.068)*A(-.218,0,0),slate)
+				add(fin,"Barb",V(.012,.006,.139),C(0,.006,.068)*A(-.218,0,0),s.paint)
+				local edge=add(fin,"Vein",V(.021,.012,.193),C(0,-.02,.069),s.glow)
+				edge.Material=Enum.Material.Neon
+				table.insert(fins,{fin,side,i})
+			end
+		end
+		return function(cf,travel,heat,_,fan)
+			for _,v in fins do
+				local side,i=v[2],v[3]
+				local spread=.18*travel+.07*heat+(if fan then .14 else 0)
+				local feather=cf*C(side*(.142+.015*i),-.184+.012*i,.312+.089*i)
+				place(v[1],feather*A(-.09-spread*(1.3-.21*i),side*(.27+spread),-side*.53))
+			end
+		end
+	elseif id==4 then
+		local fins={}
+		for _,side in {-1,1} do
+			local arch=bone()
+			local tab=add(arch,"Corona",V(.038,.04,.383),C(0,0,.156),s.trim,"WedgePart")
+			tab.Material=Enum.Material.Neon
+			for j=1,5 do
+				add(arch,"Tooth",V(.061,.041,.027),C(0,.006,j*.061-.025)*A(.56,0,0),black)
+			end
+			fins[side]=arch
+		end
+		return function(cf,travel,heat,_,_,charged)
+			for side,arch in fins do
+				local lift=.22*travel+.09*heat+(if charged then .116 else 0)
+				place(arch,cf*C(.105*side,-.166,.371)*A(-lift,side*lift*.62,side*.29))
+			end
+		end
+	end
+	return nil
+end
+
+-- Kick about the shoulder, lift at the glass, focused lift, travel back.
+local response = {
+	[0]={.119,.066,.033,.117},
+	{.095,.047,.021,.085},
+	{.219,.105,.066,.152},
+	{.141,.076,.041,.116},
+	{.182,.085,.055,.145},
+}
+
 function Viewmodel.new(id,bone,add,bind,place)
 	local s=Shell.style(id)
 	local body,rotor,plate=bone(),bone(),bone()
@@ -126,6 +211,8 @@ function Viewmodel.new(id,bone,add,bind,place)
 		lamp(body,"Pendulum",V(.021,.021,.004),face*C(-.161,0,.02)*A(0,0,math.pi/4))
 	end
 	local rig={frame=id,shell=Shell.get(id),tip=tip}
+	local gear=if rig.shell then mechanism(id,s,bone,add,place) else nil
+	local r=response[id]
 	function rig:pose(camera,mode,focus,width,kick,roll,change,reload,ammo,charged,counter,charge,discharge)
 		local bank,fan = mode=="bank",mode=="prism"
 		charged=charged and mode=="pulse"
@@ -178,15 +265,16 @@ function Viewmodel.new(id,bone,add,bind,place)
 		-- This compensates for the changing projection as the FOV narrows.
 		local offset = V(shift.X*hip^1.80,shift.Y*hip,shift.Z+(-eye-shift.Z)*zoom^1.64)
 			+ V(-.008*settle*width, -.035*settle-.061*change, -.019*settle)
-			+ V(roll*(.029*hip+.004), kick*(.063*hip+.024), kick*(.104*hip+.032))
+			+ V(roll*(.029*hip+.004), kick*(r[2]*hip+r[3]*zoom), kick*r[4]*(1-.67*zoom))
 			+ V(.231*width*lift,-.049*lift-.019*latch,-.13*lift)
-		local pitch=.06*hip+kick*(.112*hip+.026)+.137*lift-.028*latch
+		local pitch=.06*hip+kick*(r[1]*hip+r[3]*1.25*zoom)+.137*lift-.028*latch
 		local aim = camera*C(offset)*A(pitch,.105*hip+.094*lift+.034*roll*hip,
 			s.cant*hip-.121*settle-.56*lift-.105*change+roll*(.072*hip+.014))
 		place(body,aim)
 		-- A shorter return on the insert makes the pulse read separately
 		-- from the motion of the wrist. It stays on the real-time clock.
 		local travel=math.clamp(kick*1.84,0,1)
+		if gear then gear(aim,travel,heat,ammo,fan,charged) end
 		line.Transparency=.61*(1-travel)
 		place(plate,aim*C(0,-.184+.014*travel,.52+.119*travel+.147*draw))
 		local spin = ease(progress,.14,.84)*2*math.pi

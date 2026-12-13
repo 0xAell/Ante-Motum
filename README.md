@@ -184,7 +184,9 @@ blender -b --factory-startup --python-exit-code 1 -P tools/sentinel.py -- "/path
 
 ### First-person models
 
-`src/client/EmitterShell.luau` builds the five original shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the same moving parts, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 8,308 to 10,320 triangles apiece. No external model or texture IDs are needed. The Vault poses a single copy of the selected frame without the gloves in a ViewportFrame. Only the camera moves during a turn. Closing the Vault releases that copy.
+`src/client/EmitterShell.luau` builds the five original shells from contours and colored surfaces in Luau. The client starts with a solid version, builds extra detail for each frame on first use after the Sentinel loads and caches the result across rooms. The solid version keeps the moving plate, dial, counter and sight when mesh access or memory is limited. `Viewmodel.luau` drives the glass, dial, moving plate, fins and gloves. The five detailed shells range from 8,860 to 10,776 triangles apiece. No external model or texture IDs are needed. The Vault poses a single copy of the selected frame without the gloves in a ViewportFrame. Only the camera moves during a turn. Closing the Vault releases that copy.
+
+In the detailed models, Spindle's vents open on a burst, Meridian's second hand counts down the cells, Vesper's vanes open wider in Prism and Eclipse lifts its orange fins when charged. Each has its own travel at the shoulder and through the glass.
 
 `Sparks.luau` draws brief streaks along ballistic arcs and stops them at the first wall, bench or floor. Launch sparks and colored reflections on the glass fade on the hand clock. Impact sparks stop with the shards and return on replay seeks. At most 64 streaks are active at once, or 24 in light mode.
 

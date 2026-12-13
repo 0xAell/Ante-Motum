@@ -48,6 +48,41 @@ local function button(parent, send, name, x, y, w, h, str, color, bg, size)
 	return p
 end
 
+-- One small flat silhouette per slot keeps the catalogue to a single
+-- 3D viewport, even when all 24 combinations have been found.
+local function stamp(cell,frame)
+	local root=block(cell,"Outline",19,9,67,27,nil,8)
+	local pieces={}
+	local function stroke(x,y,w,h,angle,trim)
+		local p=block(root,"Stroke",x,y,w,h,line,angle)
+		table.insert(pieces,{p,trim})
+	end
+	local long=frame==2 or frame==4
+	stroke(if long then 0 else 6,9,34,4)
+	stroke(18,7,39,8)
+	stroke(31,2,if frame==2 then 8 else 6,6,if frame==2 then 45 else 0)
+	stroke(39,13,6,12,-18)
+	stroke(54,8,9,10,-5)
+	if frame==1 then
+		stroke(22,13,6,11,14)
+		for x=0,2 do stroke(43+4*x,6,2,9,-18,true) end
+	elseif frame==2 then
+		stroke(20,10,10,10,45)
+		stroke(23,13,4,4,45,true)
+		stroke(42,9,14,2,0,true)
+	elseif frame==3 then
+		stroke(9,6,13,8)
+		stroke(25,10,8,8,45)
+		stroke(37,6,16,3,-9,true)
+		stroke(37,10,12,2,-9,true)
+	else
+		stroke(18,12,10,7,0)
+		stroke(2,7,6,8)
+		for x=0,2 do stroke(39+5*x,8,3,6,22,true) end
+	end
+	return pieces
+end
+
 local function build(self, v)
 	local veil = block(self.gui, "Vault",0,0,0,0,ink)
 	veil.Size, veil.Active, veil.ZIndex = UDim2.fromScale(1,1),true,10
@@ -75,7 +110,10 @@ local function build(self, v)
 		local cell = button(grid,self.send,"slot:"..i,x,y,103,48,"",faint,panel,13)
 		local stripe = block(cell,"Grade",0,0,3,48,line)
 		local installed = block(cell,"In use",91,5,7,7,mint,45)
-		self.slot[i] = {cell=cell, stripe=stripe, installed=installed}
+		local frame=(i-1)%4+1
+		local strokes=stamp(cell,frame)
+		local flag=block(cell,"Pursuit",9,6,6,6,gold,45)
+		self.slot[i] = {cell=cell, stripe=stripe, installed=installed,strokes=strokes,flag=flag}
 	end
 	self.stock = button(grid,self.send,"slot:0",0,449,155,42,"ORIGIN",paper,slate)
 	self.guide = text(grid,"Selection",168,445,378,48,15,faint,nil,right)
@@ -120,7 +158,7 @@ local function redraw(self, v, size, device)
 	self.status.Text = "SAVE   /   "..v.status.."       EQUIPPED   /   "..v:current().name
 	self.guide.Text = if device == "touch" then "TAP A SLOT TO INSPECT"
 		elseif device == "gamepad" then "D-PAD   SELECT     A   EQUIP     B   BACK"
-		else "ARROWS   SELECT     ENTER   EQUIP     G   BACK"
+		else "ARROWS  SELECT    ENTER  EQUIP    G  BACK"
 	local target = v:get(v.tracking)
 	self.pursuit.Text = if v.tracking==0 then "TRACK GEAR    /    3 BONUS CLEARS GUARANTEE A DROP"
 		else string.format("TRACKING   %s %s    /    %d OF 3 BONUS CLEARS",target.name,target.trait,v.progress)
@@ -138,7 +176,17 @@ local function redraw(self, v, size, device)
 		local color = if it.marks == 0 then line else colors[it.grade]
 		slot.cell.BackgroundColor3 = if current then tint elseif it.marks == 0 then panel else slate
 		slot.cell.TextColor3 = if current then ink elseif it.marks == 0 then faint else color
-		slot.cell.Text = if it.marks == 0 then "–" else v.grades[it.grade]
+		local locked = it.marks == 0
+		local style = Shell.style(it.frame)
+		local base = if current then style.paint else line:Lerp(style.paint,.31)
+		local edge = if current then ink else base:Lerp(style.trim,.49)
+		for _,stroke in slot.strokes do
+			stroke[1].Visible = locked
+			stroke[1].BackgroundColor3 = if stroke[2] then edge else base
+		end
+		slot.flag.Visible = i == v.tracking
+		slot.flag.BackgroundColor3 = if current then ink else gold
+		slot.cell.Text = if locked then "" else v.grades[it.grade]
 		slot.stripe.BackgroundColor3 = if current then coral else color
 		slot.installed.Visible = i == v.selected
 		slot.installed.BackgroundColor3 = if current then ink else mint
@@ -151,7 +199,9 @@ local function redraw(self, v, size, device)
 	local locked = v.cursor > 0 and selected.grade == 0
 	self.rank.Text = v.grades[selected.grade] or (if locked then "UNDISCOVERED" else "STANDARD")
 	self.rank.TextColor3 = tint
-	self.stockLabel.Text = if v.selected == v.cursor then "EQUIPPED" else ""
+	self.stockLabel.Text = if v.selected == v.cursor then "EQUIPPED" elseif tracking then "TRACKING"
+		elseif self.trial.Visible then "TRY  /  NO LOOT" else ""
+	self.stockLabel.TextColor3 = if v.selected == v.cursor then mint elseif tracking then gold else faint
 	self.name.Text, self.trait.Text, self.trait.TextColor3 = selected.name,selected.trait,tint
 	self.frameAction.Text, self.detail.Text = selected.ability,selected.detail
 	self.stats.Text = string.format("%02d CELLS   %.1f / S   %.2f S RECHARGE",selected.capacity,120/selected.ticks,selected.refill)
