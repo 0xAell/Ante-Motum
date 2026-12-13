@@ -1457,7 +1457,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	self.world.forms:render(sim,view.Position,self.lean,view.LookVector)
 	camera.Focus = view * CFrame.new(0, 0, -12)
 	if (playing or replaying) and not run.waiting and elapsed > 0 then
-		self.audio:score(eye, sim.worldTime, run.index, sim.wave)
+		self.audio:score(eye, sim.worldTime, run.index)
 		if not handling and sim.slide<=0 and not sim.airborne then self.walk+=sim.speed*elapsed*.90 end
 		if math.floor(self.walk / math.pi) > self.stride then
 			self.stride = math.floor(self.walk / math.pi)

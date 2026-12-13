@@ -34,6 +34,12 @@ Open **Gear** with **G**, the controller’s **View** button or a tap. Choose **
 
 [Full controls and replay](docs/handbook.md#controls) · [The eight cases](docs/narrative.md) · [The building](docs/environment.md)
 
+## Office of Hours
+
+[Listen to a short scene](audio/listen/in-game-mix.mp3) · [Two Punches, One Minute](audio/listen/two-punches.mp3) · [The Other Window](audio/listen/other-window.mp3) · [Effects alone](audio/listen/effects.mp3)
+
+The two clerks play the same five notes in opposite directions. The score follows the room clock without changing pitch. The regular build uses a live arrangement until Roblox audio IDs are configured. The [audio guide](docs/audio.md) covers the embedded Studio audition and the six recordings.
+
 ## Build and test
 
 Download the **Ante-Motum** artifact from a successful [GitHub Actions run](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml) or run this command from the repository root with Python 3.

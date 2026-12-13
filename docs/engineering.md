@@ -8,9 +8,11 @@ To run offline, point `LUAU_BIN_DIR` at the folder containing Luau, luau-compile
 
 1. Compile all scripts and tests. Run luau-analyze on the shared modules, test helpers and simulation suites. Generate a Rojo sourcemap and run luau-lsp against the full game, including both entry points. Flight, Handling, Lens, Meter, Timecard and Trace currently use strict mode.
 2. Run 45 simulation suites. The [body tests](../tests/body.luau) compare the sight, collision and replay at several frame rates. The [Carbon tests](../tests/carbon.luau) check paired shots, obstructions and charge refunds.
-3. Build an XML place and match each of its 76 scripts to source by name, class and content. Build the binary place. Run the [Lune harness](../tests/client/smoke.luau) against that file. The 24 client test files cover controls, layouts, animation, replay, rendering budgets and save recovery. The harness substitutes engine services. [Real device checks](playtest.md) are separate.
+3. Build an XML place and match each of its 81 scripts to source by name, class and content. Build the binary place. Run the [Lune harness](../tests/client/smoke.luau) against that file. The 25 client test files cover controls, layouts, animation, replay, rendering budgets and save recovery. The harness substitutes engine services. [Real device checks](playtest.md) are separate.
 
 The [comfort checks](../tests/client/comfort.luau) exercise the mix, overlapping cues and camera at different frame rates. The [session preferences](../src/client/Comfort.luau) own one [SoundGroup](https://create.roblox.com/docs/reference/engine/classes/SoundGroup) for the entire client. [Audio](../src/client/Audio.luau) attenuates closely spaced layers when their notes start. A paused frame leaves pending notes untouched. The harness checks routing, timings and gains. It cannot reproduce speaker response or Roblox’s final mix.
+
+The checker also reads the Vorbis headers and last page of each of the [six audio files](audio.md#connect-an-experience). It checks channel count, sample rate, final sample and end marker. The [music tests](../tests/client/music.luau) exercise the conductor with and without all layers loaded, the effects reel and the local stereo output.
 
 ### Longer runs
 

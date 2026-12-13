@@ -1,11 +1,12 @@
--- The cut points start on quiet samples in Roblox's built-in sounds.
+-- The custom reel and the built-in fallback share the same event pool.
 -- Give the leading transient to the player's hands. A dense cluster of
 -- high notes or fragments shares a softer, separate part of the mix.
+local Cues = require(script.Parent:WaitForChild("Cues"))
 local Audio = {}
 Audio.__index = Audio
 
 local carriers = {
-	click = { file = "action_footsteps_plastic.mp3", attack = 1.228, voices = 3, gain = 3.2, bands = {-9, 2, 1} },
+	click = { file = "action_jump_land.mp3", attack = .041, voices = 3, gain = 1.97, bands = {-7, 1, -1} },
 	paper = { file = "action_get_up.mp3", attack = .134762, voices = 4, gain = 2.5, bands = {-24, 2, 3} },
 	cloth = { file = "action_get_up.mp3", attack = .106, voices = 1, gain = 3.3, bands = {-8, 0, 1} },
 	knock = { file = "action_jump_land.mp3", attack = .037, voices = 4, gain = 2.35, bands = {3, 1, -6} },
@@ -14,7 +15,7 @@ local carriers = {
 	body = { file = "impact_explosion_03.mp3", attack = .047914, voices = 3, gain = .51, bands = {0,0,-5} },
 	edge = { file = "impact_explosion_03.mp3", attack = .064218, voices = 3, gain = .53, bands = {-30,1,2} },
 	wash = { file = "impact_water.mp3", attack = .058345, voices = 4, gain = .61, bands = {-20,-3,1}, swell = .026 },
-	latch = { file = "action_footsteps_plastic.mp3", attack = 1.237, voices = 3, gain = 3.1, bands = {-14,3,2} },
+	latch = { file = "action_jump_land.mp3", attack = .058, voices = 3, gain = 2.13, bands = {-9,2,0} },
 	reflection = { file = "impact_explosion_03.mp3", attack = .842, voices = 6, gain = 1.1, bands = {-7,0,-3}, swell = .038 },
 	bloom = { file = "impact_explosion_03.mp3", attack = .944, voices = 3, gain = .81, bands = {-9,0,-2}, swell = .079 },
 	strike = { file = "action_jump.mp3", attack = .087347, voices = 2, gain = 1.92, bands = {-14,-4,2} },
@@ -39,10 +40,11 @@ local function filter(sound, bands)
 	local eq = Instance.new("EqualizerSoundEffect")
 	eq.LowGain, eq.MidGain, eq.HighGain = bands[1], bands[2], bands[3]
 	eq.Parent = sound
+	return eq
 end
 
 function Audio.new(parent,comfort)
-	local self = setmetatable({ banks = {}, cursor = {}, recent = {}, rate = 1, paused = {} }, Audio)
+	local self = setmetatable({ banks = {}, cursor = {}, takes = {}, music = comfort and comfort.music, recent = {}, rate = 1, paused = {} }, Audio)
 	-- One continuous, non-spatial layer follows the room's clock, even during Flow.
 	local wind = Instance.new("Sound")
 	if comfort then wind.SoundGroup = comfort.bus end
@@ -75,14 +77,18 @@ function Audio.new(parent,comfort)
 			sound.RollOffMode = Enum.RollOffMode.InverseTapered
 			sound.RollOffMinDistance = 7
 			sound.RollOffMaxDistance = 80
-			filter(sound, sample.bands)
+			local eq=filter(sound, sample.bands)
 			sound.Parent = origin
-			table.insert(bank, { origin = origin, sound = sound, kind = kind, remaining = 0 })
+			table.insert(bank, { origin = origin, sound = sound, eq = eq, kind = kind, remaining = 0 })
 		end
 	end
 	return self
 end
 
+-- The recordings carry the decay of a tiled room. Give the tail space to
+-- die away and keep pitched confirmations in tune as their voices fade.
+local linger = {glass=1.85, grit=1.69, ring=1.8, tone=1.52, crack=1.79,
+	wash=1.42, reflection=1.3, edge=1.19, latch=1.42, knock=1.26, paper=1.21}
 local function volume(voice, envelope)
 	local ramp = if voice.swell then math.min(1,(1-envelope)*voice.duration/voice.swell) else 1
 	local fade = if voice.swell then envelope * (1.36 - .36*envelope) else envelope * envelope
@@ -105,14 +111,18 @@ local function soundVoice(self, voice, offset, rate)
 	local sound = voice.sound
 	sound.PlaybackSpeed = (voice.pitch + voice.bend * (1 - envelope)) * rate
 	sound.Volume = volume(voice,envelope)
-	sound.TimePosition = voice.start + offset * (voice.pitch + .5 * voice.bend * (1 - envelope))
-	sound:Play()
+	local start = voice.start + offset * (voice.pitch + .5 * voice.bend * (1 - envelope))
+	if voice.preview then
+		voice.at,voice.prevL,voice.prevR=start,nil,nil
+	else
+		sound.TimePosition=start
+		sound:Play()
+	end
 end
 
 function Audio:note(kind, position, pitch, gain, duration, bend, delay, variation)
 	if self.frozen then return end
 	local sample = carriers[kind]
-	gain *= sample.gain
 	local bank = self.banks[kind]
 	local index = self.cursor[kind] % #bank + 1
 	self.cursor[kind] = index
@@ -121,11 +131,41 @@ function Audio:note(kind, position, pitch, gain, duration, bend, delay, variatio
 	voice.remaining, voice.delay = 0, delay or 0
 	voice.duration = duration
 	voice.swell = sample.swell
-	voice.start = sample.attack + (variation or 0)
+	local sound = voice.sound
+	sound:Stop()
+	local music = self.music
+	local asset = music and music:asset("Materials")
+	voice.preview = music and music.preview or nil
+	if voice.preview or asset then
+		local cue = Cues[kind]
+		local take = self.takes[kind] or 0
+		self.takes[kind] = (take+1)%cue[2]
+		local slot = cue[1]+take
+		voice.duration *= linger[kind] or 1
+		if kind=="ring" or kind=="tone" then bend*=.31 end
+		voice.start = 2*slot+.04
+		pitch, bend, gain = pitch*cue[3], bend*cue[3], gain*cue[4]
+		if not voice.preview then
+			-- A frame hitch must never play the next effect on the reel.
+			if sound.SoundId~=asset then sound.SoundId=asset end
+			voice.imported=true
+			voice.eq.Enabled=false
+			sound.PlaybackRegionsEnabled=true
+			sound.PlaybackRegion=NumberRange.new(2*slot,2*slot+1.96)
+		end
+	else
+		if voice.imported then
+			voice.eq.Enabled=true
+			sound.PlaybackRegionsEnabled=false
+			sound.SoundId="rbxasset://sounds/"..sample.file
+			voice.imported=nil
+		end
+		voice.start = sample.attack + (variation or 0)
+		gain *= sample.gain
+	end
 	voice.pitch = math.max(.06,pitch)
 	voice.bend = math.max(.06 - voice.pitch,bend)
 	voice.gain = gain
-	voice.sound:Stop()
 	if voice.delay == 0 then soundVoice(self, voice, 0, self.rate) end
 end
 
@@ -449,6 +489,8 @@ function Audio:breakPane(position,crossing)
 end
 
 function Audio:spill(position)
+	self:note("glass",position+Vector3.new(-.58,-.65,0),1.37,.46,.44,-.09,.038)
+	self:note("glass",position+Vector3.new(.94,-.9,0),.93,.29,.41,-.14,.135)
 	self:note("grit",position,1.23,.51,.284,-.76)
 	self:note("ring",position,3.04,.19,.15,.32,.021)
 	self:note("grit",position,.87,.32,.32,-.29,.057,.047)
@@ -462,7 +504,10 @@ function Audio:fracture(position, pane)
 	self:note("ring", position + Vector3.new(0.42, 0, 0), 3.75, 0.27 * scale, 0.15, -0.36, 0.045)
 	self:note("click", position - Vector3.new(.83, .3, 0), 2.28, .29*scale, .12, -.63, .082)
 	self:note("ring", position + Vector3.new(1.1, -0.6, 0), 3.12, 0.16 * scale, 0.15, 0.20, 0.148)
-	if pane then self:note("ring", position, 1.92, 0.13, 0.19, -0.22, 0.24) end
+	if pane then
+		self:note("glass",position+Vector3.new(-.87,-.5,0),1.23,.42,.53,-.085,.024)
+		self:note("ring",position,1.92,0.13,0.19,-0.22,0.24)
+	end
 end
 
 -- The second crack belongs to the room clock. Hold it through an
@@ -505,9 +550,14 @@ function Audio:flyby(dt, position, distance, closing)
 		local nextBend=math.clamp(closing,-1,1)
 		self.bend=if self.stream==0 then nextBend else self.bend+(nextBend-self.bend)*(1-math.exp(-dt*27))
 	end
-	sound.Volume=3.3*gain
+	if self.stream==0 then
+		local wind=self.music and self.music:asset("Air")
+		self.customStream=wind or (self.music and self.music.preview)
+		if wind then sound.SoundId=wind end
+	end
+	sound.Volume=(if self.customStream then .224 else 3.3)*gain
 	sound.PlaybackSpeed=(.47+self.pressure*(1.86+.91*self.bend))*self.rate
-	if self.stream==0 then sound:Play() end
+	if self.stream==0 and not (self.music and self.music.preview) then sound:Play() end
 	self.stream=gain
 end
 
@@ -544,10 +594,13 @@ function Audio:update(dt, clock, rate)
 		if self.pressure > 0 then self.wind:Stop() end
 		pressure = 0
 	elseif self.pressure == 0 then
-		self.wind:Play()
+		local wind=self.music and self.music:asset("Air")
+		self.customWind=wind or (self.music and self.music.preview)
+		if wind then self.wind.SoundId=wind end
+		if not (self.music and self.music.preview) then self.wind:Play() end
 	end
 	self.pressure = pressure
-	self.wind.Volume = pressure * .78
+	self.wind.Volume = pressure * (if self.customWind then .048 else .78)
 	self.wind.PlaybackSpeed = (0.34 + pressure * 0.64) * rate
 	for _, bank in pairs(self.banks) do
 		for _, voice in ipairs(bank) do
@@ -568,19 +621,9 @@ function Audio:update(dt, clock, rate)
 	end
 end
 
--- The note progression lives on the simulation clock. Holding still lets the last note decay.
-local score = {
-	{ 0, 7, 12, 3, 0, 10, 7, 3 },
-	{ 0, 0, 3, 7, -5, 5, 3, 7 },
-	{ 12, 7, 3, 14, 7, 10, 5, 3 },
-	{ 0, 3, 7, 10, 12, 10, 7, 2 },
-	{ 12, 7, 0, 2, 3, 10, 7, -5 },
-	{ 0, 3, 7, 14, 10, 7, 15, 12 },
-	{ -5, 2, 7, 9, 0, 7, 14, 9 },
-	{ 2, 9, 14, 17, 5, 9, 12, 9 },
-}
-
-function Audio:score(position, time, room, wave)
+-- The physical clock and wheels stop with the office. The music
+-- follows its own conductor through focus, restarts and room changes.
+function Audio:score(position, time, room)
 	if self.express then room = 8 elseif self.skyline then room = 7 end
 	local second=math.floor(time)
 	if self.second~=second then
@@ -600,15 +643,6 @@ function Audio:score(position, time, room, wave)
 		self:note("knock",seat,.89,.105,.13,-.21)
 		self:note("knock",seat,1.05,.075,.084,-.23,.073)
 	end
-	local notes = score[room]
-	local pitch = 0.36 * 2 ^ (notes[beat % #notes + 1] / 12)
-	local accent = beat % 4 == 0
-	if wave >= 2 or beat % 2 == 0 then
-		self:note("tone", position, pitch, if accent then 0.15 else 0.073, 0.81, -0.024)
-	end
-	if accent or wave == 3 then
-		self:note("knock", position, 0.43, if accent then 0.18 else 0.09, 0.24, -0.16)
-	end
 end
 
 function Audio:reset()
@@ -620,6 +654,7 @@ function Audio:reset()
 	self.frozen = false
 	self.pressure,self.stream,self.bend=0,0,0
 	table.clear(self.recent)
+	table.clear(self.takes)
 	self.wind:Stop()
 	self.wind.Volume = 0
 	for _, bank in pairs(self.banks) do

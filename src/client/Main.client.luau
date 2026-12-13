@@ -14,6 +14,7 @@ local Controls = require(script.Parent:WaitForChild("Controls"))
 local Presentation = require(script.Parent:WaitForChild("Presentation"))
 local Concourse = require(script.Parent:WaitForChild("Concourse"))
 
+local Music = require(script.Parent:WaitForChild("Music"))
 local Comfort = require(script.Parent:WaitForChild("Comfort"))
 local Shell = require(script.Parent:WaitForChild("EmitterShell"))
 local Sentinel = require(script.Parent:WaitForChild("Sentinel"))
@@ -24,6 +25,7 @@ local run = Director.new(Levels, Combat, Replay, NightShift, os.time())
 local meter = require(shared:WaitForChild("Meter")).new()
 local vault = Vault.new(run.seed)
 run.comfort = Comfort.new()
+local music = Music.new(run.comfort)
 run:attachVault(vault)
 local profile = Profile.new(vault, function() run:applyItem() end)
 -- A fresh title defaults to Mara. Picking a room is always explicit,
@@ -119,11 +121,13 @@ RunService:BindToRenderStep(stepName, Enum.RenderPriority.Camera.Value + 1, func
 	if atDesk then
 		controls:deskBell(run.shift.concourse.bell)
 		view:renderDesk(camera,controls.device,focused)
+		music:update(run,frame,view.audio,dt,events)
 		return
 	end
 	view.debris.limit = if meter.lean then 184 else 320
 	view.lean = meter.lean
 	view:render(frame, camera, frame.yaw or run.yaw, frame.pitch or run.pitch, if vault.open then 0 else dt, events, controls.device, run)
+	music:update(run,frame,view.audio,dt,events)
 	if focused and not vault.open then meter:sample(delta,started) end
 	view.hud:meter(meter,view.detailed)
 end)
@@ -139,6 +143,7 @@ script.Destroying:Connect(function()
 	profile:destroy()
 	controls:destroy()
 	view:destroy()
+	music:destroy()
 	run.comfort:destroy()
 	Shell.clear()
 	Sentinel.clear()

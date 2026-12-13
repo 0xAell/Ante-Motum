@@ -24,6 +24,8 @@ Record elapsed seconds, leaving a dash for unseen events. Use session numbers on
 
 ## Sound and motion
 
+For the [recorded mix](audio.md), compare the local audition with a permissioned regular build. At the counter, listen for the reply after the second click. Keep moving, stop in Payroll and then move again. The bass and percussion should recede and return without a pitch change. Listen across the 96-second loop and retry twice. Check the close and distant glass, a rapid sequence, a paused tape and the **Off** setting. Try headphones and the laptop speakers at the same comfortable setting. Note any clicks, missing notes, dropouts or masked cues.
+
 After the first unassisted run, ask players to choose a comfortable listening level. Keep that level fixed for both mixes. Try the same room once with **On** and once with **Soft**. Alternate the order between players. Ask which cue they heard after several hits, whether they noticed an incoming shot, and which mix they would keep. Check that Off also mutes the desk, wind and replay.
 
 Compare **Full** and **Steady** while turning, moving into a slide and reviewing a hit. Check that focus still works, the red body stays visible through a burst and changing the setting leaves the shot path alone. Ask about glare, unwanted movement or tiring sounds. Stop the comparison if a player feels uncomfortable.

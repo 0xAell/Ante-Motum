@@ -1,0 +1,150 @@
+-- Exercise the same conductor in live, imported and embedded playback modes.
+local r = require("@lune/roblox")
+local function stubStem()
+	local s={TimeLength=96,TimePosition=0,IsLoaded=true}
+	function s:Play() self.started=(self.started or 0)+1 end
+	function s:Stop() self.started=nil end
+	function s:Pause() self.paused=true end
+	function s:Resume() self.paused=false end
+	return s
+end
+
+return function(scripts,loadModule)
+	local notes=loadModule(scripts.Arrangement)
+	local times,count,used=0,0,{}
+	for _,e in notes do
+		assert(e[1]>=times and e[1]<96000 and e[2]>=1 and e[2]<=4 and e[3]>=1 and e[3]<=10 and e[5]>0)
+		times=e[1]
+		used[e[2]]=true
+	end
+	assert(#notes==1040 and used[1] and used[2] and used[3] and used[4])
+	local cues=loadModule(scripts.Cues)
+	local occupied={}
+	for _,cue in cues do
+		for i=cue[1],cue[1]+cue[2]-1 do
+			assert(i>=0 and i<41 and not occupied[i])
+			occupied[i]=true
+			count+=1
+		end
+	end
+	assert(count==41)
+	local comfort=loadModule(scripts.Comfort).new()
+	local music=loadModule(scripts.Music).new(comfort)
+	local host=r.Instance.new("Folder")
+	local sfx=loadModule(scripts.Audio).new(host,comfort)
+	assert(sfx.music==music)
+	for kind in sfx.banks do assert(kind=="stream" or cues[kind]) end
+
+	local run={mode="title",level={},vault={},shift={concourse={}}}
+	local frame={clock=1,wave=3}
+	local function advance(n)
+		for _=1,n do music:update(run,frame,sfx,1/60,{}) end
+	end
+	advance(45)
+	assert(music.levels[1]>.31 and music.levels[2]==0 and music.levels[3]==0)
+	assert(music.cursor>0 and not music.playing and music.pool[1].sound.SoundGroup==comfort.bus)
+	run.mode="play"
+	advance(100)
+	assert(music.levels[2]>.18 and music.levels[3]>.18)
+	music:update(run,frame,sfx,1/60,{{kind="kill"}})
+	assert(music.duck>.3)
+	frame.clock=0
+	advance(60)
+	assert(music.levels[2]<.001 and music.levels[3]<.001 and music.levels[1]>.14)
+	run.mode,run.shift.concourse.read="concourse",true
+	advance(120)
+	assert(music.levels[4]>.23 and music.levels[1]<.061 and music.time>5)
+	local pos=music.time
+	run.vault.open=true
+	advance(20)
+	run.vault.open=false
+	run.mode,run.paused="replay",true
+	advance(6)
+	assert(music.paused and music.time==pos)
+	run.paused=false
+	music.time,music.index=95.99,#notes-1
+	advance(1)
+	assert(music.time<.01 and music.index==3 and not music.paused)
+
+	-- Do not bring in a half-loaded recording or let loops drift apart.
+	music.stems={stubStem(),stubStem(),stubStem(),stubStem()}
+	music.stems[2].IsLoaded=false
+	advance(3)
+	assert(not music.playing and not music.stems[1].started)
+	music.stems[2].IsLoaded=true
+	advance(1)
+	assert(music.playing)
+	for _,stem in music.stems do assert(stem.started==1 and stem.TimePosition==music.time) end
+	music.stems[4].TimePosition=11
+	advance(61)
+	assert(music.stems[4].TimePosition==music.stems[1].TimePosition)
+	run.paused=true
+	advance(2)
+	assert(music.stems[1].paused)
+	run.paused=false
+	advance(1)
+	assert(not music.stems[2].paused and music.stems[1].started==1)
+	local bank={IsLoaded=true,TimeLength=82,SoundId="rbxassetid://100001"}
+	music.loads.Materials=bank
+	for i=1,5 do
+		sfx:note("body",r.Vector3.zero,1,.5,.25,-.2)
+		local voice=sfx.banks.body[sfx.cursor.body]
+		local start=20+2*((i-1)%4)
+		assert(voice.sound.SoundId==bank.SoundId and voice.sound.PlaybackRegionsEnabled)
+		assert(voice.sound.PlaybackRegion.Min==start and voice.sound.PlaybackRegion.Max<start+2)
+		assert(math.abs(voice.sound.TimePosition-start-.04)<.0001)
+	end
+	bank.IsLoaded=false
+	sfx:note("body",r.Vector3.zero,1,.5,.25,-.2)
+	local rebound=sfx.banks.body[sfx.cursor.body]
+	assert(not rebound.sound.PlaybackRegionsEnabled and rebound.sound.SoundId~=bank.SoundId)
+	sfx:reset()
+
+	-- A block that straddles both a page edge and the end of the loop.
+	local folder=r.Instance.new("Folder")
+	for _,name in {"Room","Motion","Pressure","Window","Materials","Air"} do
+		local x=r.Instance.new("Folder")
+		x.Name,x.Parent=name,folder
+	end
+	local monitor=loadModule(scripts.Audition).new(folder)
+	local a,b=buffer.create(96000),buffer.create(96000)
+	buffer.writei16(a,96000-4,20000)
+	buffer.writei16(a,96000-2,-20000)
+	buffer.writei16(b,0,-20000)
+	buffer.writei16(b,2,20000)
+	monitor.layers[1].cache={[191]=a,[0]=b}
+	monitor.cursor=96*48000-128
+	music.levels={1,0,0,0}
+	local lft,rgt=monitor:mix(music,nil,r.CFrame.identity)
+	assert(buffer.len(lft)==256*4 and monitor.cursor==128)
+	assert(buffer.readf32(lft,127*4)>.1 and buffer.readf32(rgt,127*4)<-.1)
+	assert(buffer.readf32(lft,128*4)<-.1 and buffer.readf32(rgt,128*4)>.1)
+	monitor.layers[4].cache[0]=b
+	music.levels={0,0,0,1}
+	monitor.cursor=0
+	comfort:mix(3)
+	lft,rgt=monitor:mix(music,nil,r.CFrame.identity)
+	for offset=0,1020,4 do
+		assert(buffer.readf32(lft,offset)==0 and buffer.readf32(rgt,offset)==0)
+	end
+	comfort:mix(2)
+	monitor.cursor=0
+	lft,rgt=monitor:mix(music,nil,r.CFrame.identity)
+	assert(buffer.readf32(lft,0)<0 and buffer.tostring(lft)==buffer.tostring(rgt))
+	local writer={frames=0}
+	function writer:Space() return 4096-self.frames end
+	function writer:Write(buffers)
+		assert(#buffers==2 and buffer.len(buffers[1])==1024 and buffer.len(buffers[2])==1024)
+		self.frames+=256
+		return 256
+	end
+	monitor.writer=writer
+	assert(monitor:render(music,nil) and writer.frames==2048)
+	assert(monitor:render(music,nil) and writer.frames==2048)
+	folder:Destroy()
+	music:destroy()
+	assert(comfort.music==nil)
+	comfort:destroy()
+	host:Destroy()
+	print("Score phrases, booth reply, partial imports, 41 cuts, synchronized loops, mute and stereo blocks verified")
+end
