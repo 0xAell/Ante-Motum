@@ -314,9 +314,36 @@ local function feedback(self, camera, dt, events, visible)
 	end
 end
 
--- The ordinary contact flash is three frames long. Triptych gives an
--- immediate cue and a slower second pulse that peaks eight frames later.
--- Keep the middle open. The three arcs follow the playback clock too.
+-- A tapered gold ribbon sweeps behind each of the three leading points.
+-- Local offsets let the core and its edges move together on a single parent.
+local function buildCorona(self)
+	self.arc = {}
+	self.corona = block(self.gui,"Afterglow",0,0,0,0)
+	self.corona.Position = UDim2.fromScale(.5,.5)
+	local function fleck(parent, name, color, length, width, rotation)
+		local p = block(parent,name,0,0,1,1,color,rotation)
+		p.AnchorPoint = center
+		if length then
+			p.Position = UDim2.fromScale(.5,.5)
+			p.Size = UDim2.fromScale(length,width)
+		end
+		return p
+	end
+	for i=1,24 do
+		local lead = i%8 == 0
+		local p = fleck(self.corona,"Corona",if lead then paper else gold)
+		local tail = if lead then fleck(p,"Haze",rgb(255,142,24),.45,3.33,45)
+			else fleck(p,"Haze",rgb(255,142,24),1.13,3)
+		local edge = fleck(p,"Filament",rgb(255,255,235),1,if lead then .61 else .43)
+		local spark = fleck(self.corona,"Spark",if i%3==0 then gold else paper)
+		local cross = if lead then fleck(p,"Cross",paper,1.45,.30,90) else nil
+		local star = if lead then fleck(p,"Star",paper,.26,1.88,45) else nil
+		self.arc[i] = {p=p,tail=tail,edge=edge,spark=spark,cross=cross,star=star}
+	end
+end
+
+-- Keep the space inside the three arcs clear. The eighth frame at 60 Hz
+-- is the brightest. Both the rise and the fall follow the replay clock.
 local function corona(self, size, dt, events, active)
 	if self.phase then self.phase += dt end
 	for _,event in events do
@@ -324,16 +351,7 @@ local function corona(self, size, dt, events, active)
 		if event.kind=="triptych" then self.phase=0 end
 	end
 	local t = self.phase
-	if not self.corona and (self.composition.Visible or t) then
-		self.arc = {}
-		self.corona = block(self.gui,"Afterglow",0,0,0,0)
-		self.corona.Position = UDim2.fromScale(.5,.5)
-		for i=1,24 do
-			local segment = block(self.corona,"Corona",0,0,1,1,if i%8 == 0 then paper else gold)
-			segment.AnchorPoint = center
-			self.arc[i] = segment
-		end
-	end
+	if not self.corona and (self.composition.Visible or t) then buildCorona(self) end
 	if not active or not t or t >= .32 then
 		if self.corona then self.corona.Visible=false end
 		if t and t>=.32 then self.phase=nil end
@@ -345,16 +363,33 @@ local function corona(self, size, dt, events, active)
 	local fade = math.max(0,(t-.133)/.187)
 	local envelope = attack*(1-fade)^2
 	local span = math.min(size.X,size.Y)
-	for i,segment in self.arc do
-		local j,band = i%8, math.floor((i-1)/8)
-		local phi = (band*120 - 80 + j*9.8 + 54*t)*math.pi/180
-		local radius = span*(.071+.128*attack+.24*fade+.017*math.sin(j*2.1))
-		local length = radius*(if j==0 then .32 else .159)
-		local thickness = math.clamp(span*.006,2,7)
-		segment.Position = at(radius*math.cos(phi),radius*math.sin(phi))
-		segment.Size = at(length,thickness*(if j==0 then 1.2 elseif j==7 then .9 else .3+.07*j))
-		segment.Rotation = math.deg(phi) + (if j==0 then 0 else 90)
-		segment.BackgroundTransparency = 1-envelope*(if j==0 then .97 else .29+.09*j)
+	local thickness = math.clamp(span*.009,3,10)
+	local base = span*(.078 + .134*attack + .22*fade)
+	for i,ribbon in self.arc do
+		local p,j = ribbon.p,(i-1)%8
+		local lead = j==7
+		local angle = math.floor((i-1)/8)*120 - 133 + j*12 + 34*attack + 13*fade
+		local phi = math.rad(angle)
+		local x,y = math.cos(phi), math.sin(phi)
+		local radius = base * (.89+.016*j)
+		local strength = envelope*(.39+.087*j)
+		p.Position = at(radius*x,radius*y)
+		p.Size = at(radius*(if lead then .41 else .216),thickness*(if lead then 1.31 else .34+.094*j))
+		p.Rotation = angle + (if lead then 0 else 86)
+		p.BackgroundTransparency = 1-strength
+		ribbon.tail.BackgroundTransparency = 1-strength*.36
+		ribbon.edge.BackgroundTransparency = 1-strength*.97
+		if lead then
+			ribbon.cross.BackgroundTransparency = 1-strength*.96
+			ribbon.star.BackgroundTransparency = 1-strength
+		end
+		local spark = ribbon.spark
+		local d = radius + span*(.018+.009*(i*13%7)+fade*.17)
+		local length = thickness*(1.3+(i*17%9)*.73)
+		spark.Position = at(d*x,d*y)
+		spark.Size = at(length,thickness*(if i%3==0 then .78 else .36))
+		spark.Rotation = angle-18+j*4
+		spark.BackgroundTransparency = 1-envelope*(if i%2==0 then .88 else .56)
 	end
 end
 

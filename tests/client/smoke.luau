@@ -1094,7 +1094,13 @@ do
 	tick()
 	assert(sim.marks and hud("Triptych").Visible)
 	local glow = hud("Afterglow")
-	assert(not glow.Visible and #glow:GetChildren() == 24)
+	local sparks,stars,arcs = 0,0,0
+	for _,part in glow:GetDescendants() do
+		if part.Name == "Spark" then sparks+=1 end
+		if part.Name == "Star" then stars+=1 end
+		if part.Name == "Corona" then arcs+=1 end
+	end
+	assert(not glow.Visible and sparks == 24 and stars == 3 and arcs == 24)
 	press(key.ButtonR2)
 	tick(21)
 	assert(#sim.marks==1 and sim.shotsFired==0 and sim.worldTime==frozen)
@@ -1117,6 +1123,7 @@ do
 	local rising = arc.BackgroundTransparency
 	tick(4)
 	assert(arc.BackgroundTransparency < rising and arc.BackgroundTransparency < .8)
+	assert(hud("Star").BackgroundTransparency < .05 and hud("Spark").BackgroundTransparency < .52)
 	switch(device.MouseButton2)
 	press(nil)
 	tick(10)
