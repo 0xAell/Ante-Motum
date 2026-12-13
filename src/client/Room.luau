@@ -7,6 +7,7 @@ local skyline = require(script.Parent:WaitForChild("Skyline"))
 local express = require(script.Parent:WaitForChild("Express"))
 
 local Office = require(script.Parent:WaitForChild("Office"))
+local Looseleaf = require(script.Parent:WaitForChild("Looseleaf"))
 local Room = {}
 local V = Vector3.new
 local C = CFrame.new
@@ -407,7 +408,7 @@ function Room.build(level, parent)
 	end
 	local syncTokens = level.seal and tokens(room, level.seal)
 	local poseShadow, syncShadows, clearShadows = shadows(room)
-	local env = { model = room, shadow = poseShadow, resetShadows = syncShadows }
+	local env = { model = room, shadow = poseShadow, resetShadows = syncShadows, forms = Looseleaf.new(level,room,part) }
 	local panes, marks = {}, {}
 	function env:signs(visible,fade)
 		for _, door in gates do door.signs(visible,fade or 0) end

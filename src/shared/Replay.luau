@@ -106,7 +106,7 @@ function Replay:record(sim, yaw, pitch, dt, events)
 		suns = if sim.suns and next(sim.suns) then table.clone(sim.suns) else nil,
 		marks = if sim.marks then table.clone(sim.marks) else nil, charge = sim.charge, crowns = sim.crowns, duets = sim.duets,
 		arrivals = sim.arrivals, waveDelay = sim.waveDelay,
-		passLeft = sim.passLeft, passWave = sim.passWave,
+		passLeft = sim.passLeft, passWave = sim.passWave, papers = sim.papers,
 		exitTime = sim.exitTime, gateShot = sim.gateShot, sealed = sim.sealed, anchor = sim.anchor, cut = cut,
 		enemies = copyActors(sim.enemies, nil, "enemies"), shots = copyActors(sim.shots, nil, "shots"),
 		drops = copyActors(sim.drops, prev and prev.drops, "drops"),
@@ -386,6 +386,18 @@ function Replay:sample(dt)
 	frame.vx, frame.vz = interpolate(a.vx, b.vx, t), interpolate(a.vz, b.vz, t)
 	frame.speed = interpolate(a.speed, b.speed, t)
 	frame.worldTime = interpolate(a.worldTime, b.worldTime, t)
+	-- At low capture rates an impulse can fall between two samples.
+	-- Expose only the releases whose own timestamp has passed.
+	if a.papers~=b.papers and b.papers then
+		local entered
+		for id,motion in b.papers do
+			if not a.papers[id] and motion.time<=frame.worldTime then
+				entered=entered or table.clone(a.papers)
+				entered[id]=motion
+			end
+		end
+		if entered then frame.papers=table.freeze(entered) end
+	end
 	if a.waveDelay then frame.waveDelay = interpolate(a.waveDelay, b.waveDelay or 0, t) end
 	frame.yaw = a.yaw + angleDelta(a.yaw, b.yaw) * t
 	frame.pitch = interpolate(a.pitch, b.pitch, t)

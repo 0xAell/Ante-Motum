@@ -12,6 +12,7 @@ local Art = require(script.Parent:WaitForChild("Art"))
 local Audio = require(script.Parent:WaitForChild("Audio"))
 local Fragments = require(script.Parent:WaitForChild("Fragments"))
 local Glass = require(script.Parent:WaitForChild("Glass"))
+local Slipstream = require(script.Parent:WaitForChild("Slipstream"))
 local Interception = require(script.Parent:WaitForChild("Interception"))
 local Gate = require(game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum"):WaitForChild("Gate"))
 local GateLight = require(script.Parent:WaitForChild("GateLight"))
@@ -207,6 +208,7 @@ function Presentation.new(level, guiParent, enqueue)
 	end
 	self.sparks = Sparks.new(level,folder)
 	self.interception = Interception.new(level,folder)
+	self.slipstream = Slipstream.new(folder)
 	self.debris = Fragments.new(level, fx, self.audio, self.sparks)
 	self.sunburst = Sunburst.new(folder)
 	if level.cantor then self.cantor = Cantor.new(folder) end
@@ -404,6 +406,8 @@ local function newShot(self, hostile)
 			-- Dark facets behind the illuminated band give the shell
 			-- a silhouette against the sky from both ends of its flight.
 			piece("Core","Part",Vector3.new(.248,.248,.149),CFrame.new(0,0,-.071)*diamond,ink)
+			piece("Rim","Part",Vector3.new(.295,.295,.015),CFrame.new(0,0,-.01)*diamond,ivory,true)
+			piece("Bevel","Part",Vector3.new(.314,.314,.012),CFrame.new(0,0,.004)*diamond,ink)
 			piece("Ember","Part",Vector3.new(.212,.212,.033),CFrame.new(0,0,.014)*diamond,glass[4],true)
 			local function corner(i)
 				local angle=math.pi*.5*i
@@ -420,7 +424,7 @@ local function newShot(self, hostile)
 		end
 		local width = .203
 		piece("Edge", "Part", Vector3.new(width, width, 0.052), CFrame.new(0, 0, -0.17) * diamond, hot, true)
-		local apex = Vector3.new(0, 0, -0.42)
+		local apex = Vector3.new(0, 0, if hostile then -.393 else -.42)
 		local function rim(i)
 			local angle = math.pi * 0.5 * i
 			local r=.14
@@ -433,9 +437,10 @@ local function newShot(self, hostile)
 			end)
 		end
 	end
-	local point = if hostile then 0.088 else 0.049
-	local tip = piece("Tip", "Part", Vector3.new(point, point, 0.075),
+	local point = if hostile then .062 else .049
+	local tip = piece("Tip", "Part", Vector3.new(point, point, if hostile then point else .075),
 		CFrame.new(0, 0, -0.391) * diamond, if hostile then ivory else hot, true)
+	if hostile then tip.Shape=Enum.PartType.Ball end
 	local trail = part(holder, "Part", "Trace", if hostile then scarlet else ink, Vector3.new(0.105, 0.105, 1))
 	trail.Transparency = if hostile then 0.18 else 0.40
 	local tail = part(holder, "Part", "FineTrace", if hostile then scarlet else ink, Vector3.new(0.045, 0.045, 1))
@@ -517,6 +522,7 @@ local function poseShot(self, shot, round, actual, eye, pixel)
 		-- Draw the entire flight. For the first few studs the line
 		-- follows the animated hand, then settles onto the recorded
 		-- ray so it can be reconstructed even after the figure falls.
+		shot.axis,shot.travel,shot.id,shot.evaded=cf,distance,round.id,round.evaded
 		local near=point(.236)
 		local blend=math.clamp((distance-1.65)/3.35,0,1)
 		local origin=point(distance):Lerp(shot.start+dir*1.46,blend*blend*(3-2*blend))
@@ -927,6 +933,9 @@ local function process(self, event, time)
 		self.audio:note("ring", position, 2.95, 0.21, 0.115, -0.35)
 	elseif kind == "spent" then
 		self.audio:note("grit", position, 1.92, 0.24, 0.13, -0.56)
+	elseif kind == "paper" then
+		self.audio:note("paper",position,1.68+.066*event.id,.33,.131,-.69)
+		self.audio:note("paper",position,1.12,.27,.187,.28,.062)
 	elseif kind == "timecard" then
 		self.audio:note("click",position,1.71,.36,.09,.18)
 		self.audio:note("ring",position,1.88,.3,.24,.12,.042)
@@ -1130,6 +1139,7 @@ local function syncFlights(self, sim, eye, position, camera)
 	for id, shot in pairs(self.shots) do
 		if not sim.shots[id] then releaseShot(self, shot) self.shots[id] = nil end
 	end
+	self.slipstream:begin()
 	local distance,near,closing,chosen=12,nil,0,nil
 	for id, round in pairs(sim.shots) do
 		local shot = self.shots[id]
@@ -1144,12 +1154,14 @@ local function syncFlights(self, sim, eye, position, camera)
 		if round.hostile then
 			local delta=eye-actual
 			local d=delta.Magnitude
+			if not self.crossing then self.slipstream:consider(shot,d,id) end
 			if d<distance or (d==distance and chosen and id<chosen) then
 				near,distance,chosen=actual,d,id
 				closing=delta:Dot(Vector3.new(round.dx,round.dy,round.dz))/math.max(.5,d)
 			end
 		end
 	end
+	self.slipstream:render(pixel,self.lean)
 	self.near,self.nearDistance,self.closing=near,distance,closing
 end
 
@@ -1365,6 +1377,7 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if title and self.cantor then self.cantor:update(sim,self.actors,run.age,self.lean) end
 	if refresh then self.debris:render(renderTime, self.reversing or (events[1] and events[1].kind == "reset"),eye) end
 	camera.CFrame = view
+	self.world.forms:render(sim,view.Position,self.lean,view.LookVector)
 	camera.Focus = view * CFrame.new(0, 0, -12)
 	if (playing or replaying) and not run.waiting and elapsed > 0 then
 		self.audio:score(eye, sim.worldTime, run.index, sim.wave)
@@ -1528,9 +1541,9 @@ function Presentation:render(sim, camera, yaw, pitch, dt, events, device, run)
 	if mount and self.grip then Flash.update(self.flares,mount,camera,dir,self.grip) end
 	-- The lens can still be moving while the room is stopped.
 	if position then self.flightPosition=position end
-	if position or (self.flightFov~=camera.FieldOfView and next(sim.shots) and self.flightPosition) then
+	if position or ((self.flightFov~=camera.FieldOfView or self.flightLean~=self.lean) and next(sim.shots) and self.flightPosition) then
 		syncFlights(self,sim,origin,self.flightPosition,camera)
-		self.flightFov=camera.FieldOfView
+		self.flightFov,self.flightLean=camera.FieldOfView,self.lean
 	end
 	self.sparks:render(renderTime)
 	self.audio:flyby(elapsed,self.near,self.nearDistance,self.closing)
@@ -1576,6 +1589,7 @@ function Presentation:destroy()
 	end
 	self.sparks:destroy()
 	self.interception:destroy()
+	self.slipstream:destroy()
 	if self.gateLight then self.gateLight:destroy() end
 	self.sunburst:destroy()
 	if self.cantor then self.cantor:destroy() end

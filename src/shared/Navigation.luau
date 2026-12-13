@@ -94,5 +94,103 @@ function Navigation:waypoint(e: Point, target: Point): (number, number)
 	return e.x, e.z
 end
 
+local SPACING, EPS = 1.65, 1e-7
+-- Use the same circular footprint for standing on a block as for brushing
+-- its corners. Touching only the side of a bench gives no support.
+local function support(level, x, z, feet)
+	local height, block = 0, nil
+	if feet > 0 then
+		for _, w in level.walls do
+			if w.h <= height or w.h > feet + EPS then continue end
+			local dx = math.max(0, math.abs(x - w.x) - w.w / 2)
+			local dz = math.max(0, math.abs(z - w.z) - w.d / 2)
+			if dx^2 + dz^2 < BODY^2 - EPS then height, block = w.h, w end
+		end
+	end
+	return height, block
+end
+
+-- Clip one axis against the circular profile of each obstacle corner.
+local function moveAxis(level, a, b, delta, radius, alongX, feet)
+	if math.abs(delta) < EPS then return a end
+	local bounds = level.bounds
+	local low, high = bounds.minZ, bounds.maxZ
+	if alongX then low, high = bounds.minX, bounds.maxX end
+	local target = math.clamp(a + delta, low + radius, high - radius)
+	for _, w in level.walls do
+		if w.h <= feet + EPS then continue end
+		local ca, cb, ha, hb = w.z, w.x, w.d / 2, w.w / 2
+		if alongX then ca, cb, ha, hb = w.x, w.z, w.w / 2, w.d / 2 end
+		local gap = math.max(0, math.abs(b - cb) - hb)
+		if gap < radius then
+			local reach = ha + math.sqrt(radius * radius - gap * gap)
+			if delta > 0 and a <= ca - reach + EPS then
+				target = math.min(target, ca - reach)
+			elseif delta < 0 and a >= ca + reach - EPS then
+				target = math.max(target, ca + reach)
+			end
+		end
+	end
+	return target
+end
+
+local function clipBody(a, b, target, body, horizontal)
+	local ca, cb = body.z, body.x
+	if horizontal then ca, cb = body.x, body.z end
+	local gap = math.abs(b - cb)
+	if gap >= SPACING then return target end
+	local reach = math.sqrt(SPACING^2 - gap^2)
+	if target > a and a <= ca - reach + EPS then return math.min(target, ca - reach) end
+	if target < a and a >= ca + reach - EPS then return math.max(target, ca + reach) end
+	return target
+end
+
+local function axisStep(self, actor, a, b, delta, horizontal, feet)
+	local target = moveAxis(self.level, a, b, delta, BODY, horizontal, feet)
+	if actor ~= self then target = clipBody(a, b, target, self, horizontal) end
+	for _, other in self.enemies do
+		if other ~= actor then target = clipBody(a, b, target, other, horizontal) end
+	end
+	return target
+end
+
+-- At a rounded corner, clipping X and Z independently can cancel both
+-- components. Find the point of contact, keep the tangent part of the
+-- remaining step and move the outward axis first to clear the corner.
+local function move(self, actor, dx, dz)
+	local x, z = actor.x, actor.z
+	local level, r, feet = self.level, BODY, actor.feet or 0
+	local distance2 = dx * dx + dz * dz
+	if distance2 < EPS^2 then return x, z end
+	for _, wall in level.walls do
+		if wall.h <= feet + EPS then continue end
+		local sx, sz = x - wall.x, z - wall.z
+		local gx, gz = math.abs(sx) - wall.w / 2, math.abs(sz) - wall.d / 2
+		if gx <= 0 or gz <= 0 or gx > r + math.abs(dx) or gz > r + math.abs(dz) then continue end
+		gx, gz = math.sign(sx) * gx, math.sign(sz) * gz
+		local dot = gx * dx + gz * dz
+		if dot < 0 then
+			local gap = gx * gx + gz * gz - r * r
+			local disc = dot * dot - distance2 * gap
+			if disc > 0 then
+				local t = math.max(0, gap / (math.sqrt(disc) - dot))
+				if t < 1 then
+					local nx, nz = (gx + dx * t) / r, (gz + dz * t) / r
+					local inward = (1 - t) * (nx * dx + nz * dz)
+					dx, dz = dx - inward * nx, dz - inward * nz
+				end
+			end
+		end
+		if gx * dx < 0 and gz * dz > 0 then
+			local nextZ = axisStep(self, actor, z, x, dz, false, feet)
+			return axisStep(self, actor, x, nextZ, dx, true, feet), nextZ
+		end
+		break
+	end
+	local nextX = axisStep(self, actor, x, z, dx, true, feet)
+	return nextX, axisStep(self, actor, z, nextX, dz, false, feet)
+end
+
+Navigation.support, Navigation.move, Navigation.spacing = support, move, SPACING
 Navigation.clearPath, Navigation.makeGraph = clearPath, makeGraph
 return Navigation

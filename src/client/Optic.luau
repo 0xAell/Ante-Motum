@@ -30,13 +30,15 @@ function Optic.new(parent,mark)
 		local light=mark(group,"Index",ice,0,0,1,1,0)
 		slots[i]={rim=rim,light=light}
 	end
+	local corners={}
 	local pinch=mark(parent,"Intercept",ink,0,0,0,0,0)
 	pinch.Visible,pinch.BackgroundTransparency=false,1
 	for side=-1,1,2 do
 		for vertical=-1,1,2 do
 			local angle=side*vertical*42
-			mark(pinch,"Edge",ink,side*10,vertical*2.65,11,4.2,angle)
-			mark(pinch,"Notch",ice,side*10,vertical*2.65,8.5,2,angle)
+			local edge=mark(pinch,"Edge",ink,side*10,vertical*2.65,11,4.2,angle)
+			local notch=mark(pinch,"Notch",ice,side*10,vertical*2.65,8.5,2,angle)
+			table.insert(corners,{edge=edge,notch=notch,side=side,y=vertical*2.65})
 		end
 	end
 	local edges={}
@@ -47,7 +49,7 @@ function Optic.new(parent,mark)
 		local light=mark(p,"Light",tones[3],0,0,4,4,45)
 		edges[side]={group=p,light=light,rim=rim,ray={}}
 	end
-	return setmetatable({group=group,slots=slots,edges=edges,pinch=pinch},Optic)
+	return setmetatable({group=group,slots=slots,edges=edges,pinch=pinch,corners=corners},Optic)
 end
 
 local contacts={intercept=ice,crown=rgb(255,238,158),precision=gold,halo=ice,body=rgb(255,94,63)}
@@ -102,11 +104,22 @@ function Optic:fan(sim,aim,camera,scale,x,y,obscured,targetId)
 	return distinct,gems
 end
 
-function Optic:show(sim,size,raised,obscured,hit,contact,beat)
+function Optic:show(sim,size,raised,obscured,hit,contact,beat,span)
 	local noon=sim.weapon=="noon"
 	local empty=not noon and sim.ammo==0 and not (sim.weapon=="pulse" and sim.chord==3)
 	local lined=contact=="intercept" and not obscured and not empty
 	self.pinch.Visible=lined
+	if lined then
+		-- Keep both inward chevrons clear of the approaching tip.
+		local radius=math.round(math.max(10,(span or 0)*.76+8))
+		if self.pinchRadius~=radius then
+			self.pinchRadius=radius
+			for _,p in self.corners do
+				local pos=at(p.side*radius,p.y)
+				p.edge.Position,p.notch.Position=pos,pos
+			end
+		end
+	end
 	local visible=raised and not obscured and not empty and not lined and (sim.draw or 0)==0
 	if self.group.Visible~=visible then self.group.Visible=visible end
 	if not visible then return end

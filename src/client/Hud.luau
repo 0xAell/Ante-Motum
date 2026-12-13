@@ -769,13 +769,14 @@ local function approach(self, sim, camera, counter, shots)
 	if cx < 0 or cy < 0 or cx > viewport.X or cy > viewport.Y then return end
 	self.inbound.Visible = true
 	self.inbound.Position = at(cx, cy)
-	local radius = math.clamp(scale * 0.195 + 8, 12, 52)
+	local radius = if self.optic then math.clamp(scale*.302+12,19,83)
+		else math.clamp(scale*.195+8,12,52)
 	for i, arc in self.brackets do
 		local theta = math.rad(i * 90 + 45)
 		arc.rim.Position = at(math.cos(theta) * radius, math.sin(theta) * radius)
 		arc.inner.Position = arc.rim.Position
-		arc.rim.Size = if opening then at(19, 5) else at(13, 4)
-		arc.inner.Size = if opening then at(17, 3) else at(11, 2)
+		arc.rim.Size = if opening then at(16, 4) else at(11, 4)
+		arc.inner.Size = if opening then at(14, 2) else at(9, 2)
 		arc.inner.BackgroundColor3 = if counter then cyan elseif opening then amber else vermilion
 	end
 	return cx - viewport.X / 2, cy - viewport.Y / 2, radius, opening
@@ -1223,7 +1224,8 @@ function Hud:update(sim, camera, device, run, hit, flash, target, counter, strik
 		local raised=(sim.zoom or 0)>.74 and not sim.marks
 		if counter or sim.marks or (sim.draw or 0)>0 or (sim.reload or 0)>0 then contact=nil end
 		focusRing(self,sim,size,raised,contact)
-		self.optic:show(sim,size,raised,counter~=nil,hit,contact,self.beat)
+		local span=if sx then math.max(0,radius-12-math.sqrt(sx*sx+sy*sy)) else 0
+		self.optic:show(sim,size,raised,counter~=nil,hit,contact,self.beat,span)
 	end
 	for i, tick in self.ticks do
 		local a = (i - 1) * math.pi / 2

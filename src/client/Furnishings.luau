@@ -192,7 +192,8 @@ function Furniture.cover(add,level,w,index,accent)
 	if low then
 		counter(add,f,width,h,d,accent,scene=="eclipse")
 		if width>3.1 and not stamped then
-			files(add,f*C(-width*.207,h+.023,0)*A(0,.19,0),width>5)
+			-- Loose forms on the counter are drawn by Looseleaf.
+			if width>5 then add("Stapler",f*C(-.61,h+.119,.457)*A(.14,.32,0),.18,.204,.59,graphite) end
 			if width>6 and (scene=="gallery" or scene=="loom" or scene=="bindery") then
 				phone(add,f*C(width*.319,h,0)*A(0,-.357,0),accent)
 			elseif width>7 then files(add,f*C(width*.347,h+.023,.18)*A(0,-.36,0)) end

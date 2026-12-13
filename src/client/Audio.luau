@@ -4,6 +4,7 @@ Audio.__index = Audio
 
 local carriers = {
 	click = { file = "action_footsteps_plastic.mp3", attack = 1.228, voices = 3, gain = 3.8, bands = {-9, 4, 6} },
+	paper = { file = "action_get_up.mp3", attack = .135, voices = 4, gain = 2.5, bands = {-30, 3, 8} },
 	cloth = { file = "action_get_up.mp3", attack = .106, voices = 1, gain = 3.3, bands = {-8, 0, 1} },
 	knock = { file = "action_jump_land.mp3", attack = 0.037, voices = 4, gain = 2.6, bands = {5, 2, -5} },
 	-- Player attacks have their own voices. A multi-hit shatter or

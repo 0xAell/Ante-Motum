@@ -7,6 +7,7 @@ local reflect, OFFSET = Trace.reflect, Trace.offset
 local Handling = if script then require(script.Parent:WaitForChild("Handling")) else require("./Handling")
 local Holster = if script then require(script.Parent:WaitForChild("Holster")) else require("./Holster")
 local Card = if script then require(script.Parent:WaitForChild("Timecard")) else require("./Timecard")
+local Paper = if script then require(script.Parent:WaitForChild("Paper")) else require("./Paper")
 local Gate = if script then require(script.Parent:WaitForChild("Gate")) else require("./Gate")
 local Crossing = if script then require(script.Parent:WaitForChild("Crossing")) else require("./Crossing")
 local playerAt, crossing, caught = Crossing.playerAt, Crossing.sweep, Crossing.caught
@@ -39,7 +40,7 @@ local SLIDE = 0.45
 local WAVE_LEAD = 0.45
 local BODY = Crossing.body
 local REACH = 3.5
-local SPACING = 1.65
+local support, move, SPACING = Navigation.support, Navigation.move, Navigation.spacing
 local GUN_FLOOR = 0.32
 local OUTGOING_SPEED = Crossing.outgoing
 local PRISM_SPREAD = 0.21
@@ -64,102 +65,6 @@ end
 function Combat:lineCount(dir)
 	local count = self:alignment(dir)
 	return count
-end
-
--- Use the same circular footprint for standing on a block as for brushing
--- its corners. Touching only the side of a bench gives no support.
-local function support(level, x, z, feet)
-	local height, block = 0, nil
-	if feet > 0 then
-		for _, w in level.walls do
-			if w.h <= height or w.h > feet + EPS then continue end
-			local dx = math.max(0, math.abs(x - w.x) - w.w / 2)
-			local dz = math.max(0, math.abs(z - w.z) - w.d / 2)
-			if dx^2 + dz^2 < BODY^2 - EPS then height, block = w.h, w end
-		end
-	end
-	return height, block
-end
-
--- Clip one axis against the circular profile of each obstacle corner.
-local function moveAxis(level, a, b, delta, radius, alongX, feet)
-	if math.abs(delta) < EPS then return a end
-	local bounds = level.bounds
-	local low, high = bounds.minZ, bounds.maxZ
-	if alongX then low, high = bounds.minX, bounds.maxX end
-	local target = math.clamp(a + delta, low + radius, high - radius)
-	for _, w in level.walls do
-		if w.h <= feet + EPS then continue end
-		local ca, cb, ha, hb = w.z, w.x, w.d / 2, w.w / 2
-		if alongX then ca, cb, ha, hb = w.x, w.z, w.w / 2, w.d / 2 end
-		local gap = math.max(0, math.abs(b - cb) - hb)
-		if gap < radius then
-			local reach = ha + math.sqrt(radius * radius - gap * gap)
-			if delta > 0 and a <= ca - reach + EPS then
-				target = math.min(target, ca - reach)
-			elseif delta < 0 and a >= ca + reach - EPS then
-				target = math.max(target, ca + reach)
-			end
-		end
-	end
-	return target
-end
-
-local function clipBody(a, b, target, body, horizontal)
-	local ca, cb = body.z, body.x
-	if horizontal then ca, cb = body.x, body.z end
-	local gap = math.abs(b - cb)
-	if gap >= SPACING then return target end
-	local reach = math.sqrt(SPACING^2 - gap^2)
-	if target > a and a <= ca - reach + EPS then return math.min(target, ca - reach) end
-	if target < a and a >= ca + reach - EPS then return math.max(target, ca + reach) end
-	return target
-end
-
-local function axisStep(self, actor, a, b, delta, horizontal, feet)
-	local target = moveAxis(self.level, a, b, delta, BODY, horizontal, feet)
-	if actor ~= self then target = clipBody(a, b, target, self, horizontal) end
-	for _, other in self.enemies do
-		if other ~= actor then target = clipBody(a, b, target, other, horizontal) end
-	end
-	return target
-end
-
--- At a rounded corner, clipping X and Z independently can cancel both
--- components. Find the point of contact, keep the tangent part of the
--- remaining step and move the outward axis first to clear the corner.
-local function move(self, actor, dx, dz)
-	local x, z = actor.x, actor.z
-	local level, r, feet = self.level, BODY, actor.feet or 0
-	local distance2 = dx * dx + dz * dz
-	if distance2 < EPS^2 then return x, z end
-	for _, wall in level.walls do
-		if wall.h <= feet + EPS then continue end
-		local sx, sz = x - wall.x, z - wall.z
-		local gx, gz = math.abs(sx) - wall.w / 2, math.abs(sz) - wall.d / 2
-		if gx <= 0 or gz <= 0 or gx > r + math.abs(dx) or gz > r + math.abs(dz) then continue end
-		gx, gz = math.sign(sx) * gx, math.sign(sz) * gz
-		local dot = gx * dx + gz * dz
-		if dot < 0 then
-			local gap = gx * gx + gz * gz - r * r
-			local disc = dot * dot - distance2 * gap
-			if disc > 0 then
-				local t = math.max(0, gap / (math.sqrt(disc) - dot))
-				if t < 1 then
-					local nx, nz = (gx + dx * t) / r, (gz + dz * t) / r
-					local inward = (1 - t) * (nx * dx + nz * dz)
-					dx, dz = dx - inward * nx, dz - inward * nz
-				end
-			end
-		end
-		if gx * dx < 0 and gz * dz > 0 then
-			local nextZ = axisStep(self, actor, z, x, dz, false, feet)
-			return axisStep(self, actor, x, nextZ, dx, true, feet), nextZ
-		end
-		break
-	end
-	local nextX = axisStep(self, actor, x, z, dx, true, feet)
-	return nextX, axisStep(self, actor, z, nextX, dz, false, feet)
 end
 
 local function event(self, kind: string, x: number, y: number, z: number, details): ()
@@ -283,7 +188,7 @@ local function startWave(self): ()
 end
 
 function Combat.new(level)
-	local self = setmetatable({level = level, nodes = makeGraph(level)}, Combat)
+	local self = setmetatable({level = level, nodes = makeGraph(level), paperDesks = Paper.layout(level)}, Combat)
 	self:reset()
 	return self
 end
@@ -295,7 +200,7 @@ function Combat:equip(item, refill, second)
 	Holster.fit(self,item,second,refill)
 end
 
-function Combat:reset()
+function Combat:reset(): ()
 	self.x, self.z = self.level.spawn.x, self.level.spawn.z
 	self.eye, self.previousEye, self.renderEye = EYES, EYES, EYES
 	self.feet, self.previousFeet, self.vy, self.airborne = 0, 0, 0, false
@@ -348,6 +253,7 @@ function Combat:reset()
 	self.enemies, self.shots, self.drops, self.events = {}, {}, {}, {}
 	self.lastId, self.waveDelay, self.arrivals = 0, nil, nil
 	self.panes = table.clone(self.level.panes or {})
+	self.papers,self.paperLeft=table.freeze({}),#self.paperDesks
 	self.returns, self.shotsFired, self.clashes, self.crossfires = 0, 0, 0, 0
 	event(self, "reset", self.x, EYES, self.z)
 	for _, item in self.level.drops do
@@ -903,9 +809,11 @@ local function clash(self, a, b, da: number, db: number, fraction: number, from:
 	if not a.overprint then
 		triggerLights(self,a,ax,ay,az,1,from,fraction)
 		cutGlass(self, a.x, a.y, a.z, ax, ay, az, 0)
+		if self.paperLeft>0 then Paper.sweep(self,a,ax,ay,az,event) end
 		self.shots[a.id] = nil
 	end
 	cutGlass(self, b.x, b.y, b.z, bx, by, bz, 0)
+	if self.paperLeft>0 then Paper.sweep(self,b,bx,by,bz,event) end
 	self.shots[b.id] = nil
 	self.clashes += 1
 	if not a.zenith and a.gun ~= "triptych" then charge(self,2) end
@@ -1065,6 +973,7 @@ local function shotSegment(self, dt:number, from:number, span:number): ()
 		local step = math.min(1, t)
 		triggerLights(self,s,vx,vy,vz,step,from,span)
 		cutGlass(self, s.x, s.y, s.z, vx * step, vy * step, vz * step, 0)
+		if self.paperLeft>0 then Paper.sweep(self,s,vx*step,vy*step,vz*step,event) end
 		if s.hostile and not captured and not player and not s.passed and step > 0 then
 			passBy(self,s,vx,vy,vz,step,span,from)
 		end
@@ -1474,7 +1383,7 @@ end
 
 -- Read only this fixed tick's contacts. A held input can advance several
 -- ticks per render. A fan or piercing shot still spends at most one use.
-local function usePass(self,first)
+local function usePass(self,first:number): ()
 	local id=self.level.pass.id
 	local perk=Card.file(id).pass
 	for i=first,#self.events do

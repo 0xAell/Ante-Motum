@@ -120,6 +120,16 @@ The live optical sight evaluates current geometry—penetrating intact glass pan
 | **`2 IN FAN` / `3 IN FAN` / `3 IN LINE`** | Multi-target alignment readout for **Prism**, **Corona**, and **Overprint** piercing shots. |
 | **Enemy Silhouettes** | **Single horizontal slit:** standard shooter · **Three cyan-banded fins:** 3-way Prism shooter · **Jackal ears:** melee runner (shooters out of ammo shift into Jackals and rush) · **Amber glint + chime:** enemy aim locked. |
 
+### When the room stops
+
+![Sheets above the Records counter, a close pass in the Atrium, and a Boardroom interception followed by a Crown](docs/suspended.jpg)
+
+*Offline renders of the packaged game. Each pair shows a different way to read time.*
+
+In **Records**, walk up to the first counter and fire through the glass. Tap **Flow** to lift the loose forms, then let go. Look to the side and you can see the bend in each page. A sheet fades when it gets in the way of your aim.
+
+In **Atrium**, hold **Flow** until the first red shot leaves the far doorway. Watch the pale rim and the two arcs around it. The blue marks spread apart as it comes closer. Step aside and turn to watch it pass, or meet it head-on for an **Interception** like the one in **Boardroom**.
+
 ### Advanced Techniques
 
 - **Hit Streaks & Overprint:** Four ticks beside the ammo counter track consecutive hits (halo breaks and interceptions count; misses reset). Every **4th consecutive hit**—or any midair **Interception**—refills your primary and stores **Overprint**. Your next **Pulse** pierces halos, glass, figures, and enemy projectiles (`600` dmg vs. regular figures, `300` vs. armor; `200 / 300 / 400+` escalating Night Shift line points).
@@ -317,6 +327,7 @@ flowchart LR
   - An optional second pass (`OrnamentData.luau`, `3,558` triangles across 5 shared templates) adds fracturing **Prism** and **Jackal** crests, a sand-pouring **Hourglass** at the punch station, and animated **Swift** and **Scarab** gate reliefs.
   - `Glass.luau` slices panes radially from the exact impact point into up to `52` spinning triangular shards (`32` in light mode), sharing a priority-recycled `320`-wedge pool (`Fragments.luau`) with shattering Sentinels and `Sunburst.luau` / `Interception.luau` shock rings.
 - **Spatial Wall-Reflection Audio (`Audio.luau`):** Synthesizes distinct weapon voices, pitch-varied impacts, six-voice early reflections measured against nearby walls, and Doppler pitch falloff on the nearest incoming projectile within `12` studs—suspending cleanly on time-stop and silencing on replay seeks.
+- **Loose forms and flight trails** — `Paper.luau` records one impulse per stack, after checking cover and glass. `Looseleaf.luau` folds each page around a hinge and reconstructs it from the room clock during replay and Retake. `Slipstream.luau` shares up to 28 parts between the two nearest incoming flights. Reduced detail draws two sheets per stack and one seven-piece arc.
 - **Adaptive Frame-Budget Governor (`Meter.luau`, `P` Key):** Samples 1-second frame windows (`FPS`, `P95` frame interval, client callback ms, active quality tier). Two sustained slow windows automatically scale new effects to light mode (`184` max fragments, `2` flash lights); five smooth `60 Hz` (`16.7 ms`) windows restore full budgets (`320` fragments, `6` lights) without altering the 120 Hz simulation or hit registration.
 
 <details>
@@ -355,7 +366,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 | `src/shared/` | Pure simulation & rules (`Combat`, `Navigation`, `Gate`, `Levels`, `NightShift`, `Timecard`, `Director`, `Trace`, `Crossing`, `Flight`, `Handling`, `Holster`, `Lens`, `Replay`, `Retake`, `Vault`, `Meter`). |
 | `src/client/` | `Archive` draws the eight personnel files. `Office` and `Furnishings` build the tower. `Express` and `Lift` animate the shuttle and lift. The client also handles meshes, first-person motion, `GateLight` targets, HUD, replay cameras and spatial audio. |
 | `src/server/` | `Session.server.luau` — characterless solo setup and coalesced, monotonic `DataStoreService` persistence. |
-| `tests/` | `40` deterministic Luau simulation suites (`5–240 Hz`), `20` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
+| `tests/` | `41` deterministic Luau simulation suites (`5–240 Hz`), `21` Lune client test files (`tests/client/`), and autonomous pilots (`tests/support/`). |
 | `tools/` | `check.py` reproducible SHA-256-pinned build/test harness, plus `sentinel.py` and `ornaments.py` offline Blender bakers. |
 
 ---
@@ -366,9 +377,11 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 
 1. **Pinned Toolchain Fetch:** Downloads and SHA-256-verifies **Luau `0.749`**, **Rojo `7.7.1`**, and **Lune `0.11.2`** (or uses local `LUAU_BIN_DIR`, `ROJO`, and `LUNE` environment overrides for offline builds).
 2. **Bytecode Compilation & Static Analysis:** Compiles all Luau sources and tests with `luau-compile` and runs `luau-analyze` across shared simulation modules and test suites.
-3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `40` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
-4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`62` scripts).
-5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`20` client test files) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
+3. **Multi-Rate Simulation Suites (`5–240 Hz`):** Runs all `41` standalone Luau suites—clearing all seven arenas in both **Classic** and **Pulse** with each primary across `30, 60, and 144 Hz`, verifying `225` sight-vs-flight interception contacts, remote gate diamond exits & Power carryover, mid-lift optical reversals, glass breaches, Crown/Corona/Overprint scoring, Retake branching, and Vault save migrations.
+4. **Place Packaging & Source Integrity:** Builds `inspect.rbxlx` and `dist/Ante-Motum.rbxl` via Rojo, asserting that every packaged `LocalScript`, `Script`, and `ModuleScript` matches `src/` byte-for-byte (`65` scripts).
+5. **Simulated Client Playthroughs (`Lune`):** Executes `tests/client/smoke.luau` (`21` client test files) directly against the built `dist/Ante-Motum.rbxl` place—exercising keyboard/mouse, gamepad, and touch across six viewports (`568×320` to `1024×768`), closed-edge mesh winding, partial `EditableMesh` allocation fallbacks, wrist/cuff kinematics, and full replay seeking.
+
+The paper tests cover 10,752 trajectories, including desk and floor landings. The packaged client tests freeze the action, seek backward, switch detail and retry to check that the same pages and trails return without a second sound.
 
 `tests/archive.luau` exercises all eight card perks at 20, 30, 60, 144 and 240 Hz. It checks the one-use limit per wave, replay state, save migration and concurrent stamps. `tests/client/archive.luau` runs a five-floor route through the packaged client and reopens it through the keypad.
 
@@ -377,7 +390,7 @@ blender -b --factory-startup --python-exit-code 1 -P tools/ornaments.py -- "/pat
 ### Targeted Test Commands
 
 ```sh
-# Full build, static analysis, 60 test files, and dist/Ante-Motum.rbxl packaging
+# Full build, static analysis, 62 test files, and dist/Ante-Motum.rbxl packaging
 python3 tools/check.py
 
 # Run the packaged-place Lune client integration suite standalone
