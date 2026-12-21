@@ -61,10 +61,12 @@ function Clerk.new(add,anchor,id,copy)
 		face("Temple",C(s*.337,.139,-.047),.157,.43,.494,hair,true)
 		face("Ear",C(s*.368,-.014,-.004),.113,.24,.192,skin,true)
 		features[s]={
-			eye=face("Eye",C(s*.153,.032,.345),.079,.079,.044,eye,true),
+			eye=add("Eye",anchor*C(s*.153,.032,.345),.079,.079,.044,eye),
 			brow=add("Brow",anchor,.149,.032,.037,hair),
 			corner=add("Smile",anchor,.058,.024,.026,trim),
 		}
+		features[s].eye.Shape=Enum.PartType.Ball
+		features[s].eye.CastShadow=false
 		if id==5 then
 			face("Headset",C(s*.392,.014,-.02),.129,.349,.317,trim,true)
 			if (s>0)==copy then
@@ -156,24 +158,26 @@ function Clerk.new(add,anchor,id,copy)
 		end
 	end
 	local state=Gestures.new()
-	local last
+	local last,lastCue
 	local side=if copy then -1 else 1
 	return function(stop)
-		if last==stop.time then return end
+		if last==stop.time and lastCue==stop.cue then return end
 		Gestures.sample(state,stop,id,copy,if last then stop.time-last else nil)
-		last=stop.time
+		last,lastCue=stop.time,stop.cue
 		local depart=state.depart
 		local root=anchor*C(1.84*depart,0,-.48*depart)*A(0,side*.67*depart,0)
 		local body=root*C(0,state.height,0)*A(state.lean,state.turn,0)
 		local follow=math.clamp(math.atan2(stop.x-root.X,stop.z-root.Z),-.72,.72)
 		local glance=follow*.78*(1-state.attention)+side*state.look
-		local head=body*C(0,.651,.054)*A(state.pitch,glance,side*state.tilt)
+		local head=body*C(0,.651,.054)*A(state.pitch+state.nod,glance,side*state.tilt)
 		attach(groups.body,body)
 		attach(groups.head,head)
 		mouth.Size=V(.168+.063*state.smile,.021+.085*state.mouth,.034)
 		for s=-1,1,2 do
 			local expression=features[s]
 			local rise=state.brow*(if s==side then 1 else .38)
+			-- Follow the curve of each cheek under the spectacle rims.
+			expression.eye.CFrame=head*C(s*.153+state.eyeX,.032+state.eyeY,.345-s*.34*state.eyeX)
 			expression.eye.Size=V(.079,.015+.064*(1-state.blink),.044)
 			expression.brow.CFrame=head*C(s*.153,.146+rise,.346)*A(.05,0,s*(.044+rise))
 			expression.corner.CFrame=head*C(s*(.093+.023*state.smile),-.224+.021*state.smile,.318)

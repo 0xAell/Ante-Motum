@@ -1,12 +1,14 @@
 -- One performance per clerk. Wrists are in booth space, with positive X
 -- towards the lift. Mirroring that space lets a copy pick up a habit late.
+local shared=game:GetService("ReplicatedStorage"):WaitForChild("AnteMotum")
+local Glance=require(shared:WaitForChild("Glance"))
 local Gestures={}
 local V=Vector3.new
 local sin,exp=math.sin,math.exp
 function Gestures.new()
 	return {
 		outer=Vector3.zero, inner=Vector3.zero, pitch=0, tilt=0, look=0, lean=0,
-		attention=0, shrug=0, brow=0, smile=0, blink=0, mouth=0, height=0, turn=0, depart=0,
+		eyeX=0, eyeY=0, nod=0, attention=0, shrug=0, brow=0, smile=0, blink=0, mouth=0, height=0, turn=0, depart=0,
 	}
 end
 
@@ -35,7 +37,7 @@ function Gestures.sample(p,stop,id,copy,dt)
 	local react=if not speaking and call then pulse(age,.19,1.81,.46) else 0
 	local reply=if call and speaking then pulse(age,0,math.max(1.37,duration+.33),.33) else 0
 	local listen=if call then 1 else 0
-	local damp=if dt then 1-exp(-13*dt) else 1
+	local damp=if dt and dt>=0 then 1-exp(-13*dt) else 1
 	p.attention=settle(p.attention,listen,damp)
 	-- On the platform the answering voice is above the lift. In arrivals
 	-- the two clerks glance across the lane and can disagree with each other.
@@ -161,6 +163,13 @@ function Gestures.sample(p,stop,id,copy,dt)
 	p.blink=blink
 	-- Follow the recorded vowels between 40 ms samples, including silences.
 	-- Only the speaker mouths the line. Copies already have their own timing.
+	-- The gaze is sampled from the clip, including when audio is muted.
+	-- Cache only the onset. Pausing or rewinding never advances a gesture.
+	if p.line~=stop.take then
+		p.line=stop.take
+		p.onset=if stop.take then Glance.onset(stop.take.mouth) else nil
+	end
+	p.eyeX,p.eyeY,p.nod=Glance.sample(age,duration,p.onset,stop.voice,copy)
 	p.mouth=0
 	if speaking and stop.take and age>=0 and age<duration then
 		local shape=stop.take.mouth

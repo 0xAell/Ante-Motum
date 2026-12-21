@@ -62,7 +62,7 @@ return function(scripts,shared,loadModule)
 	assert(visit.turn==1 and speech.clip.path=="copy")
 	assert(math.abs(sound.TimePosition-speech.clip.at/1000)<.001)
 	local original,copy=Gestures.new(),Gestures.new()
-	local peak=0
+	local peak,glance,nod=0,0,0
 	for i=1,50 do
 		advance(.02)
 		Gestures.sample(original,visit,1,false,.02)
@@ -70,8 +70,14 @@ return function(scripts,shared,loadModule)
 		assert(original.mouth==0)
 		if i<=5 then assert(copy.mouth==0) end
 		peak=math.max(peak,copy.mouth)
+		glance=math.max(glance,original.eyeX)
+		nod=math.max(nod,original.nod)
+		assert(copy.nod==0)
 	end
-	assert(peak>.42)
+	assert(peak>.42 and glance>.018 and nod>.026)
+	local frozen=original.eyeX
+	Gestures.sample(original,visit,1,false,0)
+	assert(original.eyeX==frozen)
 	advance(.01,"bell")
 	assert(speech.clip.path=="clerk")
 	comfort:change("voiceMode")

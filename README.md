@@ -70,7 +70,9 @@ The regular build starts with a live arrangement and captions. The [audio guide]
 
 ## Build and test
 
-[Jillclimb replay · Reception freeze timing](tools/jillclimb/README.md)
+[Jillclimb replay · Reception freeze timing and dialogue cues](tools/jillclimb/README.md)
+
+For a close look at the performances, run `node tools/jillclimb/studio.mjs` after [engine setup](tools/jillclimb/README.md). Open `dist/Ante-Motum-dialogue.html` to play the local voice bank line by line. Scrub, slow down or mute a take and watch the listener pick up the speaker’s cue. The diagrams exaggerate the movement for inspection.
 
 Download the **Ante-Motum** artifact from a successful [GitHub Actions run](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml) or run this command from the repository root with Python 3.
 
