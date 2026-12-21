@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ante Motum · Dialogue desk</title>
+<style>
+:root { --ink:#143636; --teal:#1c6b68; --red:#ac3228; --paper:#faf7ed; --muted:#53696a; --rule:#b6c6bd; }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:#e9e5d8; font:16px/1.45 ui-sans-serif,system-ui,sans-serif; }
+main { width:min(1168px,95vw); margin:clamp(8px,3vh,38px) auto; background:var(--paper); border:1px solid #c6c7b9; border-radius:4px; overflow:hidden; box-shadow:0 12px 34px #524c3a12 }
+header,.row,.bar,footer {display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap}
+header { background:var(--ink); color:#fcf6e3; padding:21px 32px; border-bottom:5px solid #d6a157 }
+h1 {font:500 clamp(25px,3vw,40px)/1.1 Georgia,serif; margin:4px 0 }
+.mono,button,output,.ticker { font:600 12px/1.4 ui-monospace,Menlo,monospace; font-variant-numeric:tabular-nums }
+.mono { text-transform:uppercase; letter-spacing:.095em }
+header .mono { color:#ecd3a6 }
+.stamp {padding:8px 12px; border:1px solid #e9c284; border-radius:4px; letter-spacing:.06em}
+.layout { display:grid; grid-template-columns:280px minmax(0,1fr); }
+aside { background:#f1eddf; padding:18px 12px; border-right:1px solid var(--rule); }
+input,button,select {font-family:inherit; color:inherit; background:transparent; border-radius:5px; border:1px solid var(--rule)}
+#query {width:100%;padding:12px;background:var(--paper);font-size:15px}
+#list {overflow:auto;max-height:650px; margin-top:12px}
+button {cursor:pointer;padding:10px 14px;border-color:#879893;min-height:40px}
+button:hover { background:#dbe8df; }
+button:focus-visible,input:focus-visible,select:focus-visible { outline:3px solid #e1a021; outline-offset:-3px }
+button:disabled { opacity:.5;cursor:default }
+#list button { text-align:left;display:block;width:100%; font:14px/1.45 system-ui; border:0; border-bottom:1px solid #c2cfc6; border-radius:0;padding:12px 10px }
+#list small { display:block; margin-bottom:4px; font:600 11px ui-monospace,monospace; letter-spacing:.04em }
+#list span { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+#list [aria-current=true],#play { background:var(--teal); color:white }
+#play {min-width:96px}
+#play:hover {background:var(--ink)}
+article {padding:clamp(14px,2.75vw,32px);min-width:0}
+#role { border:1px solid; font-size:11px; padding:3px 9px; border-radius:25px; color:var(--red) }
+blockquote {margin:20px 0 18px; min-height:3.54em; font:normal clamp(22px,2.5vw,34px)/1.18 Georgia,serif; text-wrap:pretty }
+#stage {background:#eeefe4; border-block:1px dashed #97aca1; min-height:140px; display:grid;grid-template-columns:1fr 1fr}
+figure { margin:0;text-align:center; position:relative; padding:4px 0 13px }
+figure+figure{border-left:1px dashed #97aca1;color:var(--red)}
+figcaption { font-size:13px; font-weight:650 }
+figure svg {width:100%;display:block;height:clamp(104px,15vw,163px)}
+figure small {display:block; font-size:11px; letter-spacing:.02em}
+.wave { margin-top:18px; display:flex; gap:17px; font-size:12px; flex-wrap:wrap; font-weight:600 }
+.wave span:before {display:inline-block;content:"";width:13px;height:3px;background:currentColor;vertical-align:middle;margin-right:6px}
+.flow{color:var(--teal)} .response {color:var(--red)}
+#wave {width:100%; height:80px; display:block; margin-top:5px; background:linear-gradient(90deg,#b8c9bb55 1px,transparent 1px) 0 0/10% 100%}
+#time {display:block; margin:0;width:100%;accent-color:var(--ink); cursor:pointer; height:32px}
+.bar { margin-top:8px }
+select {padding:9px}
+#readout {display:block; margin:12px 0 0;color:var(--muted);font-size:12px }
+footer { font-size:12px; padding:13px 30px; color:var(--muted);border-top:1px solid var(--rule)}
+#mobile {display:none}
+@media(max-width:810px){
+ .layout{display:block} aside{display:none} header{padding:16px 14px} .stamp{display:none}
+ #mobile{display:block;width:100%;font-size:15px;margin:0 0 16px; text-overflow:ellipsis}
+ .bar {gap:6px;justify-content:flex-start} #clock {margin-left:auto} button{padding:8px 9px}
+ blockquote {min-height:0} .wave {gap:10px} footer{padding:12px 14px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="mono">Ante Motum &nbsp; / &nbsp; Office of Hours</div><h1>Dialogue desk</h1></div><div id="count" class="mono stamp"></div></header>
+<div class="layout">
+<aside><input id="query" type="search" placeholder="Find a line or a name" aria-label="Filter recordings"><div id="list"></div></aside>
+<article>
+<select id="mobile" aria-label="Choose a line"></select>
+<div class="row mono"><span id="actor"></span><span id="role"></span></div>
+<blockquote id="quote"></blockquote>
+<div id="stage"><figure></figure><figure></figure></div>
+<div class="wave"><span class="flow">Voice envelope</span><span class="response">Listener nod</span></div>
+<canvas id="wave" width="1400" height="155" aria-label="Voice amplitude and listener reaction"></canvas>
+<input id="time" type="range" min="0" step="1" value="0" aria-label="Line position in milliseconds">
+<div class="bar">
+<button id="play" type="button">Play</button>
+<div><button id="prev" aria-label="Previous line">←</button>
+<button id="next" aria-label="Next line">→</button></div>
+<select id="speed" aria-label="Speed"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+<label><input type="checkbox" id="silent"> Silent</label>
+<output id="clock"></output>
+</div>
+<div id="readout" class="ticker"></div>
+</article>
+</div>
+<footer><span>Luau poses sampled every 20 ms. The diagrams enlarge the eye and head movements.</span><span>Use ← → on the timeline for a single millisecond.</span></footer>
+</main>
+<audio id="sound" preload="auto" src="data:audio/ogg;base64,VOICE_DATA"></audio>
+<script>
+const clips=CUE_DATA;
+const $=s=>document.getElementById(s);
+const timeline=$('time'),list=$('list'),audio=$('sound'),mobile=$('mobile'),play=$('play'),speed=$('speed'),silent=$('silent');
+const faces=Array.from(document.querySelectorAll('figure'));
+faces.forEach((host,i)=>{
+ host.innerHTML='<svg viewBox="0 0 240 146" aria-hidden="true"><path d="M44 134H196 M120 4V142" stroke="#b5c7bd" stroke-dasharray="3 5"/><g class="skull"><path d="M78 131Q84 112 120 112T162 131" fill="currentColor"/><rect x="78" y="22" width="84" height="92" rx="31" fill="#faf7ed" stroke="currentColor" stroke-width="3"/><path d="'+(i?'M78 58Q61 18 109 18Q169 4 163 51L134 33L138 48L102 35Z':'M76 56Q62 41 81 30Q80 7 120 16Q160 4 165 48L154 54L143 37Q120 53 93 44L85 58Z')+'" fill="currentColor"/><path d="M117 75L114 85L122 85" fill="none" stroke="currentColor" stroke-width="2"/><g class="eyes" fill="currentColor"><circle cx="101" cy="68" r="5"/><circle cx="139" cy="68" r="5"/></g><ellipse class="mouth" cx="120" cy="96" rx="10" ry="1.5" fill="currentColor"/></g></svg><figcaption></figcaption><small></small>'
+});
+let selected=0,raf=0,active=false,origin=0,offset=0,generation=0;
+const pad=n=>String(n+1).padStart(2,'0');
+const time=t=>(t/1000).toFixed(3)+'s';
+function sample(arr,k,f,step){
+ const j=Math.floor(k),u=k-j,a=arr[j*step+f]||0;
+ return a+((arr[(j+1)*step+f]||0)-a)*u;
+}
+function draw(ms){
+ const c=clips[selected];
+ ms=Math.max(0,Math.min(Math.round(ms),c.duration));
+ timeline.value=ms;
+ $('clock').value=time(ms)+' / '+time(c.duration);
+ const level=ms===c.duration?0:sample(c.levels,ms/40,0,1);
+ faces.forEach((host,i)=>{
+   const read=j=>ms===c.duration?0:sample(c.samples,ms/20,3*i+j,6)/1e6;
+   const [x,y,nod]=[read(0),read(1),read(2)];
+   const speaker=c.role===(i?'copy':'clerk');
+   const away=c.role==='home';
+   host.querySelector('.skull').setAttribute('transform','translate(0 '+(away?0:nod*190)+')');
+   host.querySelector('.eyes').setAttribute('transform','translate('+(away?0:x*265)+' '+(away?0:-y*320)+')');
+   host.querySelector('.mouth').setAttribute('ry',1.5+(speaker?7*level:0));
+   host.querySelector('small').textContent=away?'Off stage':speaker?'Speaking':c.role==='wire'?'Listening to the wire':'Listening';
+   host.querySelector('figcaption').textContent=i?'Copy':'Clerk';
+   host.querySelector('svg').style.opacity=away ? .35 : 1;
+ });
+ const x=$('wave').getContext('2d'),w=x.canvas.width,h=x.canvas.height;
+ x.clearRect(0,0,w,h); x.fillStyle='#25837c';
+ const dx=w*40/c.duration;
+ c.levels.forEach((v,i)=>x.fillRect(i*dx,h-5,Math.max(2,dx*.65),-v*(h-15)));
+ if(c.role!=='home'){
+   x.strokeStyle='#ac3228'; x.lineWidth=4;x.beginPath();
+   for(let i=0;i<c.samples.length;i+=6){
+     const v=Math.max(c.samples[i+2],c.samples[i+5])/35000;
+     x.lineTo(i/6*20/c.duration*w,h-5-v*(h-15))
+   }
+   x.stroke();
+ }
+ x.fillStyle='#152e32';x.fillRect(Math.min(w-4,w*ms/c.duration),0,4,h);
+ $('readout').textContent='MASTER '+time(c.start+ms)+'   /   '+(c.role==='home'?'Narration only':'Voice cue '+(c.first<0?'—':time(c.first*40)))+'   /   '+(c.duration/1000).toFixed(2)+' s take';
+}
+function stop(){
+ generation++;active=false;audio.pause();cancelAnimationFrame(raf);play.textContent='Play';
+}
+function pick(i){
+ stop();selected=i;
+ const c=clips[i];
+ $('actor').textContent=pad(i)+'   /   '+c.actor;
+ $('role').textContent=c.role==='wire'?'Overhead speaker':c.role==='home'?'Closing narration':c.role;
+ $('quote').textContent='“'+c.text+'”';timeline.max=c.duration;
+ mobile.value=i;
+ $('prev').disabled=!i;$('next').disabled=i===clips.length-1;
+ for(const b of list.children)b.setAttribute('aria-current',String(Number(b.value)===i));
+ list.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'});
+ draw(0);
+}
+function filter(){
+ list.replaceChildren();
+ clips.forEach((c,i)=>{
+   if(!(c.actor+' '+c.role+' '+c.text).toLowerCase().includes($('query').value.toLowerCase().trim()))return;
+   const button=document.createElement('button'),label=document.createElement('small'),line=document.createElement('span');
+   label.textContent=pad(i)+'   '+c.actor+' / '+c.role.toUpperCase();line.textContent=c.text;
+   button.append(label,line);button.value=i;button.onclick=()=>pick(i);
+   button.setAttribute('aria-current',String(i===selected));list.append(button);
+ });
+ if(!list.children.length)list.textContent='No matching lines.';
+}
+function tick(){
+ if(!active)return;
+ const c=clips[selected];
+ const ms=silent.checked?offset+(performance.now()-origin)*Number(speed.value):audio.currentTime*1000-c.start;
+ if(ms>=c.duration||(!silent.checked&&audio.ended)){stop();draw(c.duration);return}
+ draw(ms);raf=requestAnimationFrame(tick);
+}
+play.onclick=async()=>{
+ if(active){stop();return}
+ const c=clips[selected],token=++generation;
+ active=true;play.textContent='Pause';offset=Number(timeline.value);
+ if(offset>=c.duration)offset=0;
+ origin=performance.now();
+ if(!silent.checked){
+   try{
+     audio.currentTime=(c.start+offset)/1000;audio.playbackRate=Number(speed.value);await audio.play()
+   }catch(e){
+     if(generation!==token)return;
+     audio.pause();silent.checked=true;origin=performance.now();
+     silent.parentElement.title='This browser cannot play the local Vorbis master. Using silent preview.';
+   }
+ }
+ if(generation===token)tick();
+};
+audio.ontimeupdate=()=>{const c=clips[selected];if(active&&!silent.checked&&audio.currentTime*1000>=c.start+c.duration){stop();draw(c.duration)}};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+timeline.oninput=()=>{stop();draw(Number(timeline.value))};
+silent.onchange=speed.onchange=stop;
+$('prev').onclick=()=>pick(Math.max(0,selected-1));
+$('next').onclick=()=>pick(Math.min(clips.length-1,selected+1));
+mobile.onchange=()=>pick(Number(mobile.value));
+$('query').oninput=filter;
+$('count').textContent=clips.length+' takes   /   48 kHz';
+clips.forEach((c,i)=>{
+ c.levels=Array.from(c.wave,s=>(s.charCodeAt(0)-65)/15);c.first=c.levels.findIndex(v=>v>=.4);
+ mobile.add(new Option(pad(i)+' · '+c.actor+' · '+c.text,i))
+});
+filter();pick(0);
+</script>
+</body>
+</html>
