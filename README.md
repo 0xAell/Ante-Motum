@@ -70,6 +70,8 @@ The regular build starts with a live arrangement and captions. The [audio guide]
 
 ## Build and test
 
+[Jillclimb replay · Reception freeze timing](tools/jillclimb/README.md)
+
 Download the **Ante-Motum** artifact from a successful [GitHub Actions run](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml) or run this command from the repository root with Python 3.
 
 ```sh
