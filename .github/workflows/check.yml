@@ -28,6 +28,7 @@ jobs:
       - name: Upload Ante-Motum.rbxl artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          retention-days: 1
           name: Ante-Motum
           path: dist/Ante-Motum.rbxl
           if-no-files-found: error
