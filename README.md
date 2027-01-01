@@ -1,12 +1,12 @@
 # Ante Motum
 
-[![Build and test](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml/badge.svg)](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml)
+[**Build for Roblox Studio**](#build-and-test) · [Field guide](docs/handbook.md) · [Freeze a replay](#freeze-a-replay) · [Inside the code](docs/engineering.md)
 
 **17:59. Nobody at the Office of Hours has clocked out.** Mara Vale has left her coat on a chair. She has three minutes to catch her bus. You punch one card and hear two clicks.
 
 ![Ante Motum title screen with the Crimson Sentinel in Reception](docs/clock-in.jpg)
 
-In this Roblox game you have your own clock and share the last bus home. Stop moving and the office freezes. Look around. A red figure is halfway through the glass. Another has already fired. Elsewhere on your server, someone may have just got another clerk out.
+Eight clerks need to catch the last bus. Each player has a clock of their own. Stop moving and the office freezes around you. A red figure hangs halfway through the glass. Another has already fired. While you line up your shot, a window on the bus lights up. Someone else made it out.
 
 ## Your first shift
 
@@ -26,7 +26,7 @@ In this Roblox game you have your own clock and share the last bus home. Stop mo
 
 Look left at the returns window. The seat marked **014** belongs to Mara. Each clerk who clocks out lights a different window for everyone in the server. Fill all eight and the doors close. You can do it alone, or follow different cases with friends. Everyone keeps their own pace, cards and rewards.
 
-The bus belongs to this server. Your collection travels with you when cloud saves are available. After it loads, **Clock In** takes you to the first missing clerk. File all eight cards and the next shift opens in **Overtime** at 18:01.
+Only the [seat lights](docs/engineering.md#last-bus) are shared. The bus starts empty on each new server. Your collection travels with you when cloud saves are available. After it loads, **Clock In** takes you to the first missing clerk. File all eight cards and the next shift opens in **Overtime** at 18:01.
 
 ## Freeze a replay
 
@@ -36,7 +36,9 @@ The bus belongs to this server. Your collection travels with you when cloud save
 
 Clear **Records** in **Practice**. Press **F** on the results screen or open **Replay** and tap **Freeze**. Move around the fragments with **A/D**. Step through the break with **W/S**. Hide the controls with **H** and press **Space** to keep watching from that angle.
 
-[Touch, controller and more replay controls](docs/handbook.md#freeze-a-replay)
+[The replay recorder](src/shared/Replay.luau) keeps poses in a circular buffer. A player can spend as long as they like lining up a shot without growing the recording indefinitely. During playback you can move the camera around the same instant without running the fight again.
+
+[Touch and controller shortcuts](docs/handbook.md#freeze-a-replay) · [How the camera works](docs/engineering.md)
 
 ## Controls
 
@@ -70,13 +72,15 @@ The regular build starts with a live arrangement and captions. The [audio guide]
 
 ## Build and test
 
-Download the **Ante-Motum** artifact from a successful [GitHub Actions run](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml) or run this command from the repository root with Python 3.
+From the repository root, run the [build script](tools/check.py) with Python 3. It downloads pinned tools, checks their hashes, runs the Luau tests and builds the place. [Offline setup](docs/engineering.md#building-the-place)
 
 ```sh
 python3 tools/check.py
 ```
 
-The check builds `dist/Ante-Motum.rbxl`. Local Studio play uses a session-only collection. A published test is required to check cloud saves.
+Open `dist/Ante-Motum.rbxl` in Roblox Studio and press **Play**. Studio keeps your collection for the session. Cloud saves require a published test.
+
+If you’re signed in to GitHub, you can also download the **Ante-Motum** artifact from a [successful build](https://github.com/0xAell/Ante-Motum/actions/workflows/check.yml) while it’s available. Builds expire after one day.
 
 [Engineering and asset builds](docs/engineering.md) · [First playtest](docs/playtest.md) · [Asset credits and rights](docs/credits.md)
 
